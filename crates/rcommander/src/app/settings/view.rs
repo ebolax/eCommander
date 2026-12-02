@@ -15,10 +15,8 @@ use rc_engine::{
     settings::{SettingKind, SettingPage, SettingSpec},
 };
 
-use super::{
-    Page, SettingsDialog, SettingsMessage, columns_page,
-    draft::{Draft, Field, Limit},
-    fonts_page, host_keys_view, plugins_view, shortcuts_view,
+use super::{Page, SettingsDialog, SettingsMessage, columns_page, draft::{Draft, Field, Limit},
+    fonts_page, host_keys_view, shortcuts_view,
     tabs::{self, Tab, Tabs},
     themes_page, wrap,
 };
@@ -92,12 +90,6 @@ impl SettingsDialog {
             .width(Length::Fill)
             .height(Length::Fill)
             .into(),
-            Some(_) if tab == Some(Tab::Installed) => {
-                scrollable(plugins_view::view(&self.plugins, tokens).padding([0, 12]))
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .into()
-            }
             // The thumbnails' rows, then their disk cache and its button (RC-100-89).
             Some(draft) if tab == Some(Tab::Thumbnails) => scrollable(
                 column![
@@ -384,8 +376,6 @@ fn setting_row<'a>(
         | SettingKind::WslThemes { .. }
         | SettingKind::Extensions { .. }
         | SettingKind::Associations { .. }
-        | SettingKind::Source { .. }
-        | SettingKind::Proxy { .. }
         | SettingKind::Arguments { .. }
         | SettingKind::Drives { .. }
         // field-label: the setting's label in its row

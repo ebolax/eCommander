@@ -25,7 +25,6 @@ mod folders;
 mod fonts;
 pub(super) mod ftp;
 pub(super) mod git;
-pub(super) mod inventory;
 mod keys;
 mod language;
 pub(super) mod layout;
@@ -34,7 +33,6 @@ mod lookup;
 mod macos;
 mod mouse;
 mod panel_lists;
-mod plugins;
 mod quick_search;
 pub(super) mod remote_edit;
 pub(super) mod search;
@@ -50,7 +48,6 @@ pub(super) mod totp;
 mod transfers;
 pub(super) mod tree;
 mod types;
-pub(super) mod update;
 mod vault;
 pub(super) mod viewer;
 pub(super) mod watch;
@@ -59,7 +56,7 @@ pub(super) mod workspaces;
 pub(super) mod wsl_themes;
 
 pub use archive::ARCHIVE_ENTER_KEY;
-pub use check::parse_associations;
+
 pub use colours::{
     COLOUR_KEYS, COLOUR_RULES_KEY, COLOUR_TOKENS, ColourRule, MAX_COLOUR_RULES, colour_key,
     colour_value, parse_colour_rules, write_colour_rules,
@@ -85,11 +82,6 @@ pub use language::LANGUAGE_KEY;
 pub use lookup::{is_protected, setting};
 pub use macos::{MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY};
 pub use mouse::{CLICK_CLEARS_MARKS_KEY, TAB_DRAG_KEY};
-pub use plugins::{
-    ASSOCIATIONS_KEY, COMPARE_LIMIT_KEY, CRASH_LIMIT_KEY, DEFAULT_COMPARE_LIMIT_MIB,
-    DEFAULT_RECENT_CALLS_SHOWN, DEVELOPMENT_MODE_KEY, ENABLED_KEY, OUTPUT_LIMIT_KEY,
-    PRELOAD_VIEWERS_KEY, RECENT_CALLS_SHOWN_KEY, VIEWER_TOKEN_COLORS_KEY,
-};
 pub use quick_search::{
     QUICK_SEARCH_ANYWHERE_KEY, QUICK_SEARCH_CASE_KEY, QUICK_SEARCH_FILTERS_KEY,
     QUICK_SEARCH_KEYS_KEY,
@@ -101,10 +93,6 @@ pub use transfers::{
     STRIP_ROWS_KEY, TOOLS_AT_ONCE_KEY, TOTAL_SPEED_KEY, TRANSFER_BUFFER_KEY,
     TRANSFER_PER_CONNECTION_KEY, TRANSFER_RETRY_COUNT_KEY, TRANSFER_RETRY_DELAY_KEY,
     TRANSFER_TOTAL_KEY,
-};
-pub use update::{
-    UPDATE_AUTO_KEY, UPDATE_CHANNEL_KEY, UPDATE_CHECK_KEY, UPDATE_IDLE_KEY, UPDATE_INTERVAL_KEY,
-    UPDATE_PROXY_KEY, UPDATE_RETENTION_KEY, UPDATE_SOURCE_KEY, UPDATE_WHATS_NEW_KEY,
 };
 
 pub use windows::{BUTTON_ICONS_KEY, DIALOG_WINDOWS_KEY, GPU_LOSS_NOTICE_KEY};
@@ -333,9 +321,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     vault::IDLE_LOCK,
     vault::MAX_UNLOCKED,
     vault::LOCK_ON_SESSION_LOCK,
-    vault::WINCRED_SOURCE,
     vault::SHARED_CREDENTIALS,
-    vault::CHECKOUT_KEEP_REASON,
     // Protected: the program that runs on F3 and F4 is a person's choice, never an agent's.
     SettingSpec {
         key: VIEWER_KEY,
@@ -425,15 +411,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     exchange::EXPORT_TRUST,
     exchange::EXPORT_HOTLIST,
     exchange::EXPORT_ENCRYPTED,
-    plugins::ENABLED,
-    plugins::PRELOAD_VIEWERS,
-    plugins::CRASH_LIMIT,
-    plugins::OUTPUT_LIMIT,
-    plugins::VIEWER_TOKEN_COLORS,
-    plugins::ASSOCIATIONS,
-    plugins::DEVELOPMENT_MODE,
-    plugins::RECENT_CALLS_SHOWN,
-    plugins::COMPARE_LIMIT,
     ssh_agent::AGENT_MAX_KEYS,
     ssh_certificates::SSH_CERTIFICATES,
     totp::TOTP_AUTOFILL,
@@ -445,7 +422,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     ftp::ASK_PLAINTEXT,
     sftp::CASE,
     sftp::UPLOAD_RIGHTS,
-    inventory::REFRESH_MINUTES,
     compare::TOOL,
     compare::ARGS,
 ];

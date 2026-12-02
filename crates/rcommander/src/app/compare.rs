@@ -27,8 +27,6 @@ mod diff_view;
 mod edit_keys;
 mod edit_mode;
 mod edit_view;
-mod structure;
-mod structure_view;
 mod sync;
 mod sync_input;
 mod sync_view;
@@ -42,17 +40,12 @@ use rc_engine::{
     sync::{ItemKind, RowFilter, SyncMode, SyncPlan, proposed_action},
 };
 
-use self::structure::StructureMsg;
-pub use self::{
-    diff::{DiffOption, DiffWindow, Loaded, Shown},
+pub use self::{diff::{DiffOption, DiffWindow, Loaded, Shown},
     edit_keys::{Answer, EditMsg},
     edit_mode::{Ask, Note, SaveCall, Then},
     sync::{Confirm, Flag, Phase, SyncDialog},
 };
-use super::{
-    App, Effect, Message,
-    dialog_windows::DialogWindow,
-    file_ops::{FileOpsMsg, FollowUp, Submitted},
+use super::{App, Effect, Message, dialog_windows::DialogWindow, file_ops::{FileOpsMsg, FollowUp, Submitted},
 };
 use crate::{
     i18n::t,
@@ -87,8 +80,6 @@ pub enum CompareMsg {
     DiffClose,
     /// The edit mode (RC-100-94).
     Edit(EditMsg),
-    /// The Structure view (RC-100-41).
-    Structure(StructureMsg),
     SyncMode(SyncMode),
     SyncFlag(Flag, bool),
     SyncTolerance(String),
@@ -263,18 +254,9 @@ impl App {
             window.options,
             window.cancel.clone(),
         );
-        let by_structure = structure::load(
-            self.engine.clone(),
-            window.left.clone(),
-            window.right.clone(),
-            window.cancel.clone(),
-        );
         Effect::Task(Task::batch([
             Task::perform(comparison, move |result| {
                 wrap(CompareMsg::DiffLoaded(generation, result))
-            }),
-            Task::perform(by_structure, move |result| {
-                structure::wrap(StructureMsg::Loaded(generation, result))
             }),
         ]))
     }
@@ -320,7 +302,6 @@ impl App {
             }
             CompareMsg::DiffClose => return self.unless_unsaved(Then::Close),
             CompareMsg::Edit(message) => return self.on_edit(message),
-            CompareMsg::Structure(message) => return self.on_structure(message),
             other => return self.on_sync(other),
         }
         Vec::new()
@@ -357,9 +338,6 @@ impl App {
     /// closes - asking first when changes are not saved -, Alt+Down and Alt+Up jump between the
     /// differences, the cursor keys scroll; every other key stays with the window.
     fn diff_key(&mut self, chord: &Chord, captured: bool) -> Vec<Effect> {
-        if let Some(effects) = self.structure_key(chord, captured) {
-            return effects;
-        }
         if let Some(effects) = self.diff_edit_key(chord, captured) {
             return effects;
         }

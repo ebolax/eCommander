@@ -22,7 +22,6 @@ mod portable;
 mod recover;
 mod term;
 mod theme;
-mod update_cli;
 
 use std::{path::PathBuf, process::ExitCode};
 
@@ -58,16 +57,6 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
-    /// The updater the window starts from a copy of itself (RC-100-06); hidden.
-    #[command(hide = true)]
-    ApplyUpdate {
-        #[arg(long)]
-        journal: PathBuf,
-    },
-    /// How the update check takes this installation (RC-100-52), for the package channels' CI;
-    /// hidden.
-    #[command(hide = true)]
-    InstallKind,
 }
 
 fn main() -> ExitCode {
@@ -78,8 +67,6 @@ fn main() -> ExitCode {
     // (RC-100-95) - before the update's recovery and before anything opens the database.
     portable::choose();
     match cli.command {
-        // An update the last run left half done ends before the window and its database open.
-        None if update_cli::recover_before_window() => ExitCode::SUCCESS,
         None => match app::run() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -88,7 +75,5 @@ fn main() -> ExitCode {
             }
         },
         Some(Command::Backup { target, overwrite }) => backup_cli::run(&target, overwrite),
-        Some(Command::ApplyUpdate { journal }) => update_cli::apply(&journal),
-        Some(Command::InstallKind) => update_cli::print_install_kind(),
     }
 }

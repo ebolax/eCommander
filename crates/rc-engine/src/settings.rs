@@ -42,7 +42,6 @@ pub use schema::drives::{
 };
 pub use schema::ftp::{FTP_ASK_PLAINTEXT_KEY, FTP_RESOLVE_LINKS_KEY};
 pub use schema::git::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_PROGRAM_KEY, GIT_STATUS_KEY};
-pub use schema::inventory::INVENTORY_REFRESH_MINUTES_KEY;
 pub use schema::layout::{
     DATE_WIDTH_KEY, EXT_WIDTH_KEY, MENU_BAR_KEY, MENU_BAR_STYLE_KEY, OWNER_COLUMN_KEY,
     OWNER_WIDTH_KEY, PACKED_WIDTH_KEY, PANEL_SPLIT_KEY, RIGHTS_WIDTH_KEY, SIZE_WIDTH_KEY,
@@ -94,12 +93,7 @@ pub use schema::{
     QUICK_SEARCH_KEYS_KEY, RIGHT_START_KEY, SELECT_FOLDERS_KEY, SETTINGS, SHELL_KEY,
     SPACE_MOVES_DOWN_KEY, SettingKind, SettingPage, SettingSpec, THEME_KEY, is_protected, setting,
 };
-pub use schema::{
-    ASSOCIATIONS_KEY, COMPARE_LIMIT_KEY, CRASH_LIMIT_KEY, DEFAULT_COMPARE_LIMIT_MIB,
-    DEFAULT_RECENT_CALLS_SHOWN, DEVELOPMENT_MODE_KEY, ENABLED_KEY as PLUGINS_ENABLED_KEY,
-    OUTPUT_LIMIT_KEY, PRELOAD_VIEWERS_KEY, RECENT_CALLS_SHOWN_KEY, parse_associations,
-};
-pub use schema::{CLICK_CLEARS_MARKS_KEY, TAB_DRAG_KEY, VIEWER_TOKEN_COLORS_KEY};
+pub use schema::{CLICK_CLEARS_MARKS_KEY, TAB_DRAG_KEY};
 pub use schema::{
     COLOUR_KEYS, COLOUR_RULES_KEY, COLOUR_TOKENS, ColourRule, MAX_COLOUR_RULES, colour_key,
     colour_value, parse_colour_rules, write_colour_rules,
@@ -127,10 +121,6 @@ pub use schema::{MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY};
 pub use schema::{
     TRANSFER_BUFFER_KEY, TRANSFER_PER_CONNECTION_KEY, TRANSFER_RETRY_COUNT_KEY,
     TRANSFER_RETRY_DELAY_KEY, TRANSFER_TOTAL_KEY,
-};
-pub use schema::{
-    UPDATE_AUTO_KEY, UPDATE_CHANNEL_KEY, UPDATE_CHECK_KEY, UPDATE_IDLE_KEY, UPDATE_INTERVAL_KEY,
-    UPDATE_PROXY_KEY, UPDATE_RETENTION_KEY, UPDATE_SOURCE_KEY, UPDATE_WHATS_NEW_KEY,
 };
 
 use crate::{Engine, EngineError, EngineEvent, Outcome, SettingsError};
@@ -376,10 +366,6 @@ impl Engine {
         // Archives open from now on under the new decoder memory (RC-080-35).
         if spec.key == DECODER_MEMORY_KEY {
             self.read_archive_limits().await;
-        }
-        // The switch, development mode and the crash limit reach the installed plugins at once.
-        if spec.key.starts_with("plugins.") {
-            self.plugin_settings_changed().await;
         }
         // The ignore list and the programs of the file filters hold at once (RC-100-92): both
         // panels are read again.

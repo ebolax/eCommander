@@ -183,15 +183,12 @@ codes! {
         EngineError::Sftp(error) => error.code(),
         EngineError::Certificate(error) => error.code(),
         EngineError::NetworkDrive(error) => error.code(),
-        EngineError::Plugin(error) => error.code(),
-        EngineError::SecretSource(error) => error.code(),
-        EngineError::Update(error) => error.code(),
         EngineError::Workspace(error) => error.code(),
-        EngineError::Inventory(error) => error.code(),
         EngineError::Hop { source, .. } => source.code(),
         EngineError::Forward(error) => error.code(),
         EngineError::ColumnSet(error) => error.code(),
         EngineError::UserCommand(error) => error.code(),
         EngineError::RemoteEdit(error) => error.code(),
+        EngineError::PortableRefused { code, .. } => code,
     }
 }

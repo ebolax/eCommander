@@ -31,9 +31,6 @@ mod host_keys;
 mod host_keys_view;
 mod lines_field;
 mod page;
-mod plugins;
-mod plugins_calls;
-mod plugins_view;
 mod save;
 mod saving;
 mod shortcuts;
@@ -62,7 +59,6 @@ pub use self::draft::{Changes, Limit, Loaded};
 use self::draft::{Draft, Field};
 pub use self::host_keys::TrustStoreCall;
 pub use self::page::Page;
-pub use self::plugins::{PluginsCall, PluginsMsg};
 pub use self::save::Stored;
 pub use self::shortcuts::{CommandKeyMsg, ShortcutsMsg, WorkspaceKeyMsg};
 pub use self::tabs::{Tab, Tabs};
@@ -72,9 +68,7 @@ pub(super) use self::themes_page::read as read_themes;
 // The read the dialog's task runs, for the tests that draw the pages (`field_walk`).
 #[cfg(test)]
 pub(super) use self::save::load;
-use super::{
-    App, Effect, Message,
-    escape::{enter, escape},
+use super::{App, Effect, Message, escape::{enter, escape},
     field_walk,
 };
 use crate::recover::LogPanic as _;
@@ -93,7 +87,6 @@ pub enum SettingsMessage {
     /// The system took the settings' file, or refused it; either way nothing follows.
     SettingsFileOpened,
     HostKeys(host_keys::HostKeysMsg),
-    Plugins(PluginsMsg),
     /// The Shortcuts tab (RC-100-21).
     Shortcuts(ShortcutsMsg),
     /// The keymap in force, read at a change of `keys.overrides`.
@@ -147,7 +140,6 @@ pub struct SettingsDialog {
     /// A save of this dialog runs: its answer is this dialog's (`saving.rs`).
     saving: bool,
     host_keys: host_keys::HostKeysPage,
-    plugins: plugins::PluginsPage,
     shortcuts: shortcuts::ShortcutsPage,
     themes: themes_page::ThemesPage,
     columns: columns_page::ColumnsPage,
@@ -164,7 +156,6 @@ impl SettingsDialog {
             busy: true,
             saving: false,
             host_keys: host_keys::HostKeysPage::default(),
-            plugins: plugins::PluginsPage::default(),
             shortcuts: shortcuts::ShortcutsPage::default(),
             themes: themes_page::ThemesPage::default(),
             columns: columns_page::ColumnsPage::default(),
@@ -223,14 +214,10 @@ impl App {
             // A menu entry opens its page on the first tab ("Plugins...": Installed).
             self.settings_tabs.first(page);
             effects.extend(self.host_keys_shown());
-            effects.extend(self.plugins_shown());
             return effects;
         }
         if let SettingsMessage::HostKeys(message) = message {
             return self.host_keys_message(message);
-        }
-        if let SettingsMessage::Plugins(message) = message {
-            return self.plugins_message(message);
         }
         if let SettingsMessage::Shortcuts(message) = message {
             return self.shortcuts_message(message);
@@ -279,10 +266,6 @@ impl App {
             if let Some(dialog) = self.settings.as_mut() {
                 dialog.themes.close_menu();
             }
-            // Back from the page's settings, the list follows them (`plugins.recent_calls_shown`).
-            if tab == Tab::Installed {
-                return self.plugins_shown();
-            }
             return Vec::new();
         }
         // Turning a page needs no database (the About page shows none of it, the Host keys page
@@ -293,7 +276,6 @@ impl App {
                 dialog.themes.close_menu();
             }
             let mut effects = self.host_keys_shown();
-            effects.extend(self.plugins_shown());
             return effects;
         }
         let (Some(dialog), Some(_db)) = (self.settings.as_mut(), self.db.clone()) else {
@@ -333,7 +315,6 @@ impl App {
             | SettingsMessage::OpenSettingsFile(_)
             | SettingsMessage::OpenPage(_)
             | SettingsMessage::HostKeys(_)
-            | SettingsMessage::Plugins(_)
             | SettingsMessage::Shortcuts(_)
             | SettingsMessage::Keymap(_)
             | SettingsMessage::Theme(_)

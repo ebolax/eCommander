@@ -60,13 +60,9 @@ impl Engine {
         if has_secrets(connection) || connection.credential_id.is_some() {
             return true;
         }
-        let sourced = match self.db() {
-            Ok(db) => db
-                .secret_sources(connection.id)
-                .await
-                .map_or(true, |references| !references.is_empty()),
-            Err(_) => true,
-        };
+        // A secret could once be mapped to a plugin's source; sources went with the plugins,
+        // so nothing else holds a secret here.
+        let sourced = false;
         if sourced {
             return true;
         }

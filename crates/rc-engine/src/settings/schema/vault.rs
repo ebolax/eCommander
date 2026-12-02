@@ -7,7 +7,6 @@
 use super::{SettingKind, SettingPage, SettingSpec};
 use crate::{
     SHARED_CREDENTIALS_KEY,
-    secret_sources::{CHECKOUT_KEEP_REASON_KEY, WINCRED_SOURCE_KEY},
     session_lock::LOCK_ON_SESSION_LOCK_KEY,
 };
 
@@ -52,18 +51,6 @@ pub(super) const LOCK_ON_SESSION_LOCK: SettingSpec = SettingSpec {
     restart: false,
 };
 
-/// Whether the Windows credential manager is offered as a secret source; it has no effect on
-/// other platforms.
-pub(super) const WINCRED_SOURCE: SettingSpec = SettingSpec {
-    key: WINCRED_SOURCE_KEY,
-    page: SettingPage::Vault,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.vault.wincred_source",
-    help: "setting.vault.wincred_source.help",
-    protected: true,
-    restart: false,
-};
-
 /// Whether a connection that points at a shared credential takes its user and secrets from it;
 /// off, every connection uses its own and the manager offers no credentials (RC-050-12).
 pub(super) const SHARED_CREDENTIALS: SettingSpec = SettingSpec {
@@ -76,14 +63,3 @@ pub(super) const SHARED_CREDENTIALS: SettingSpec = SettingSpec {
     restart: false,
 };
 
-/// Whether the reason given for a PAM system's checkout is kept for the connection's later
-/// checkouts until rCommander ends; off, one checkout uses it up (RC-100-38).
-pub(super) const CHECKOUT_KEEP_REASON: SettingSpec = SettingSpec {
-    key: CHECKOUT_KEEP_REASON_KEY,
-    page: SettingPage::Vault,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.vault.checkout_keep_reason",
-    help: "setting.vault.checkout_keep_reason.help",
-    protected: true,
-    restart: false,
-};

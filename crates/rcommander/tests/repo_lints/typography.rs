@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use crate::{catalogues, plugin_catalogues, workspace_root};
+use crate::{catalogues, workspace_root};
 
 /// The space before `:` and inside guillemets.
 const NO_BREAK: char = '\u{a0}';
@@ -69,32 +69,12 @@ fn catalogue_faults(name: &str, entries: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-/// The French catalogues of the bundled plugins, as (plugin, entries).
-fn french_plugin_catalogues(root: &Path) -> Vec<(String, Vec<(String, String)>)> {
-    let Ok(directories) = std::fs::read_dir(root.join("plugins")) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(String, Vec<(String, String)>)> = directories
-        .flatten()
-        .map(|entry| entry.path())
-        .filter_map(|path| {
-            let text = std::fs::read_to_string(path.join("locales/fr.json")).ok()?;
-            let entries = plugin_catalogues::entries(&text).ok()?;
-            Some((path.file_name()?.to_string_lossy().into_owned(), entries))
-        })
-        .collect();
-    found.sort();
-    found
-}
 
 /// Every French text spaces its punctuation as French does.
 #[test]
 fn french_punctuation_has_its_space() {
     let root = workspace_root();
     let mut found = catalogue_faults("fr.json", &catalogues::entries(&root, "fr"));
-    for (plugin, entries) in french_plugin_catalogues(&root) {
-        found.extend(catalogue_faults(&format!("{plugin}/fr.json"), &entries));
-    }
     assert!(
         found.is_empty(),
         "{} French texts lack the no-break space before : or the narrow one before ? ! ; \

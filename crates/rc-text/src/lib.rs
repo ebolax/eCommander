@@ -82,7 +82,6 @@ impl Decoder {
     }
 
     fn push_utf16(&mut self, bytes: &[u8], out: &mut String) {
-        let little = self.encoding == Encoding::Utf16Le;
         let mut units: Vec<u16> = Vec::with_capacity(bytes.len() / 2 + 1);
         if let Some(first) = self.half.take() {
             let Some((&second, rest)) = bytes.split_first_chunk::<1>() else {
@@ -90,15 +89,19 @@ impl Decoder {
                 self.half = Some(first);
                 return;
             };
-            units.push(join(first, second[0], little));
-            return self.consume(rest, little, units, out);
+            units.push(join(first, second[0], self.encoding == Encoding::Utf16Le));
+            return self.consume(rest, units, out);
         }
         let whole = bytes.len() - bytes.len() % 2;
-        units.extend(bytes[..whole].chunks_exact(2).map(|pair| join(pair[0], pair[1], little)));
-        self.consume(&bytes[whole..], little, units, out);
+        units.extend(
+            bytes[..whole]
+                .chunks_exact(2)
+                .map(|pair| join(pair[0], pair[1], self.encoding == Encoding::Utf16Le)),
+        );
+        self.consume(&bytes[whole..], units, out);
     }
 
-    fn consume(&mut self, tail: &[u8], little: bool, units: Vec<u16>, out: &mut String) {
+    fn consume(&mut self, tail: &[u8], units: Vec<u16>, out: &mut String) {
         // The odd byte of a chunk that ends mid-unit waits for the next one.
         if let Some(&extra) = tail.first() {
             self.half = Some(extra);

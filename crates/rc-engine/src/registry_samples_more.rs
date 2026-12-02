@@ -73,23 +73,6 @@ pub(super) fn more() -> Vec<Command> {
         },
         Command::ListCertificates { filter: None },
         Command::RemoveCertificate { id: 1 },
-        Command::DisablePlugin { id: "p".into() },
-        Command::EnablePlugin { id: "p".into() },
-        Command::InstallPlugin {
-            path: "/tmp/csv.rcplug".into(),
-            fingerprint: None,
-            digest: "00".repeat(32),
-        },
-        Command::ListPlugins { id: None },
-        Command::PreviewPlugin {
-            path: "/tmp/csv.rcplug".into(),
-        },
-        Command::RemovePlugin {
-            id: "p".into(),
-            version: "1.0.0".into(),
-        },
-        Command::ResumePlugin { id: "p".into() },
-        Command::RollbackPlugin { id: "p".into() },
         Command::SshExec(crate::SshExecRequest {
             connection_id: ConnectionId(1),
             command: "uptime".into(),
@@ -338,10 +321,6 @@ pub(super) fn more() -> Vec<Command> {
         Command::About {},
         Command::MakePortable {},
         Command::Quit {},
-        Command::GetUpdateStatus {},
-        Command::CheckForUpdates {},
-        Command::DownloadUpdate {},
-        Command::InstallUpdate {},
         Command::QueueAssign { job: 5, list: 1 },
         Command::QueueCreate {
             name: "Backup NAS".into(),
@@ -427,47 +406,6 @@ pub(super) fn more() -> Vec<Command> {
         Command::DeleteCredential {
             id: crate::CredentialId(2),
         },
-        Command::MapSecretSource(crate::SecretSourceRef {
-            connection_id: ConnectionId(1),
-            kind: crate::SecretKind::Password,
-            source: "plugin:019d0000-0000-7000-8000-0000000000b1".into(),
-            entry_id: "4f1c".into(),
-            entry_label: "web (root)".into(),
-        }),
-        Command::SearchSecretSource {
-            source: "plugin:019d0000-0000-7000-8000-0000000000b1".into(),
-            query: "web".into(),
-        },
-        Command::UnmapSecretSource {
-            connection_id: ConnectionId(1),
-            kind: crate::SecretKind::Key,
-        },
-        Command::ListSecretSources {
-            connection_id: Some(ConnectionId(1)),
-        },
-        Command::SetCheckoutReason {
-            connection_id: ConnectionId(1),
-            reason: "ticket 4711".into(),
-        },
-        Command::RefreshInventory {
-            source: crate::inventory::InventorySourceId(1),
-            preview: true,
-        },
-        Command::DeleteInventorySource {
-            source: crate::inventory::InventorySourceId(1),
-        },
-        Command::SaveInventorySource(crate::inventory::InventorySourceRequest {
-            id: None,
-            name: "NetBox".into(),
-            plugin_id: "019d0000-0000-7000-8000-0000000000c1".into(),
-            address: "https://netbox.example.net/".into(),
-            folder_id: None,
-            secrets: vec![crate::inventory::InventorySecret {
-                slot: "api_token".into(),
-                value: SecretParam::from(REDACTED),
-            }],
-        }),
-        Command::ListInventorySources {},
         Command::ListThemes {},
         Command::SelectTheme {
             mode: crate::settings::themes::ThemeMode::Dark,

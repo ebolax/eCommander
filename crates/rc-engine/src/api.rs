@@ -39,10 +39,6 @@ pub use crate::keymap::{
     MAX_OVERRIDES, MAX_THEME_KEY_ID, Override, Overrides, PHYSICAL_KEYS, Refusal, Reserved,
     THEME_KEY_PREFIX, WindowKey, physical_code, theme_key, theme_key_name,
 };
-pub use crate::plugin_admin::{
-    KeyStatus, PackagePreview, Permissions, PluginAdminError, PluginInfo, PluginSettingInfo,
-    PluginStart, PluginsOutcome, VersionInfo, bundled_plugins_dir,
-};
 pub use crate::properties::{DirSize, ItemProperties, NameFormat, PathUsage, PropertiesReport};
 pub use crate::read_guard::{RDM_EXPORT_PASSWORDS, ReadJudge, SSH_PRIVATE_FILE, TC_FTP_PASSWORDS};
 pub use crate::registry::{

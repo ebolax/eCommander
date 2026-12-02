@@ -4,7 +4,7 @@
 //! `main`, before the update's recovery and before anything opens the database
 //! (`rc_db::set_location`).
 //!
-//! The marker counts only where `rc_update::portable_mode::check` lets it: never for a package
+//! The marker counts only where `installation::portable::check` lets it: never for a package
 //! manager's installation, a folder this process cannot write, a network drive, a linked `data`
 //! or on macOS. Then the start goes on with the person's own data folder and the status line
 //! says why ([`refusal`]) - unlike Total Commander, which runs on with a read-only ini and offers
@@ -17,9 +17,9 @@
 use std::{path::Path, sync::OnceLock};
 
 use rc_db::DataLocation;
-use rc_update::{
-    install_kind::{self, Installation},
-    portable_mode,
+use rc_engine::installation::{
+    kind::{self as install_kind, Installation},
+    portable as portable_mode,
 };
 
 /// Why the marker was passed over, once decided.

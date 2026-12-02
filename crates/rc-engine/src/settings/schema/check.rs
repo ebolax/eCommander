@@ -28,8 +28,6 @@ impl SettingSpec {
             | SettingKind::Keymap { default }
             | SettingKind::Colour { default }
             | SettingKind::ColourRules { default }
-            | SettingKind::Source { default }
-            | SettingKind::Proxy { default }
             | SettingKind::Theme { default }
             | SettingKind::WslThemes { default }
             | SettingKind::Arguments { default }
@@ -179,29 +177,6 @@ impl SettingSpec {
                     })?;
                 Ok(Value::from(super::wsl_themes::write_wsl_themes(&rows)))
             }
-            SettingKind::Source { .. } => {
-                let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
-                if text.is_empty() {
-                    return Ok(Value::from(""));
-                }
-                if text.len() > MAX_TEXT {
-                    return Err("expected a shorter address".to_owned());
-                }
-                rc_update::Sources::mirror(text)
-                    .map(|_| Value::from(text.trim()))
-                    .map_err(|_| "expected an https:// folder without a login".to_owned())
-            }
-            SettingKind::Proxy { .. } => {
-                let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
-                if text.len() > MAX_TEXT {
-                    return Err("expected a shorter address".to_owned());
-                }
-                rc_update::ProxyChoice::parse(text)
-                    .map(|_| Value::from(text.trim()))
-                    .map_err(|reason| {
-                        format!("expected empty, direct or http(s)://host:port: {reason}")
-                    })
-            }
             SettingKind::Arguments { .. } => {
                 let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
                 let fits = text.len() <= MAX_TEXT
@@ -269,8 +244,6 @@ impl SettingSpec {
             SettingKind::Keymap { .. } => "keymap",
             SettingKind::Colour { .. } => "colour",
             SettingKind::ColourRules { .. } => "colour_rules",
-            SettingKind::Source { .. } => "source",
-            SettingKind::Proxy { .. } => "proxy",
             SettingKind::Theme { .. } => "theme",
             SettingKind::WslThemes { .. } => "wsl_themes",
             SettingKind::Arguments { .. } => "arguments",

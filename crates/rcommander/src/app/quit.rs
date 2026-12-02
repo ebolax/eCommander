@@ -247,10 +247,6 @@ impl App {
                 .await
                 .log_panic("app.finish_remote_edits");
             store.await;
-            engine.update_on_quit().await;
-            // What PAM systems lent the sessions goes back before the app ends (RC-100-38):
-            // last, a plugin's check-in being the one step that waits for somebody else.
-            engine.return_all_leases().await;
         };
         vec![Effect::Task(Task::perform(
             before_exit(QUIT_LIMIT, steps),

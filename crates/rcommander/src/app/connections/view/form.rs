@@ -76,12 +76,6 @@ pub(super) fn side<'a>(
         ));
     }
     // Where a stored connection's secrets come from (RC-100-34); not from a shared credential.
-    if form.id().is_some()
-        && form.shared.is_none()
-        && let Some(panel) = super::sources::panel(manager, form, tokens)
-    {
-        rows = rows.push(panel);
-    }
     // Its port forwards (RC-110-03).
     if let Some(panel) = super::forwards::panel(manager, tokens) {
         rows = rows.push(panel);

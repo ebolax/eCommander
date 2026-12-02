@@ -95,7 +95,7 @@ impl App {
         // The entries chosen in the menu bar (RC-080-18).
         all.push(super::palette::menu_bar::subscription());
         // The server inventories' schedule, `inventory.refresh_minutes` (RC-100-39).
-        all.push(super::connections::inventory::subscription(&self.engine));
+        
         // The pointer's moves only while a press on a row may become a drag (RC-080-01).
         if self.drag.tracking() {
             all.push(event::listen_with(super::drag::pointer_events));

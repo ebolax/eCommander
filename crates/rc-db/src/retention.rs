@@ -97,15 +97,6 @@ pub const DURABLE_TABLES: &[(&str, &str)] = &[
         "one row per hotlist entry or folder a person made; a person removes them",
     ),
     (
-        "inventory_source_secrets",
-        "at most one row per inventory source and secret slot a person stored; replaced when \
-         changed, deleted with its source (RC-100-39)",
-    ),
-    (
-        "inventory_sources",
-        "one row per server inventory a person set up; a person removes them (RC-100-39)",
-    ),
-    (
         "known_hosts",
         "one row per SSH host key a person trusted; replaced, never appended",
     ),
@@ -116,18 +107,6 @@ pub const DURABLE_TABLES: &[(&str, &str)] = &[
     (
         "login_scripts",
         "one row per login script a person made; a person removes them",
-    ),
-    (
-        "plugin_digest_revocations",
-        "one row per package version a person withdrew by its digest; never appended by use",
-    ),
-    (
-        "plugin_keys",
-        "one row per plugin signing key a person confirmed or revoked; a key id stays pinned",
-    ),
-    (
-        "plugins",
-        "one row per installed plugin: its switch and version choices, removed with the plugin",
     ),
     (
         "revoked_host_keys",
@@ -142,11 +121,6 @@ pub const DURABLE_TABLES: &[(&str, &str)] = &[
     (
         "saved_queues",
         "one row per transfer list a person saved under a name; a person removes them",
-    ),
-    (
-        "secret_sources",
-        "at most one row per connection and secret kind: the source a person mapped it to, never \
-         a value; replaced when changed and deleted with the connection",
     ),
     (
         "settings",

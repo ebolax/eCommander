@@ -83,13 +83,7 @@ pub enum SettingKind {
     },
     /// An `https://` folder serving the update manifests; empty for the official releases
     /// (RC-100-05).
-    Source {
-        default: &'static str,
-    },
     /// A proxy: empty for the system's, `direct`, or `http(s)://host:port` without a login.
-    Proxy {
-        default: &'static str,
-    },
     /// The id of a colour theme, built in or own (RC-100-50, `schema/themes.rs`).
     Theme {
         default: &'static str,

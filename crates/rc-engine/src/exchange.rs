@@ -18,7 +18,6 @@ mod connections_part;
 mod error;
 mod format;
 mod report;
-mod sources;
 mod themes;
 
 pub use error::ExchangeError;
@@ -29,5 +28,4 @@ pub use format::{
     HotlistPart, MAX_FILE_BYTES, MAX_ITEMS, MAX_TEXT, SOURCE_PREFIX, SealedFile, TrustPart, hex,
 };
 pub use report::{ExchangePart, ExchangeReport, ExchangeRow, ExportParts, ExportReport, RowStatus};
-pub use sources::ExportedSource;
 pub use themes::ExportedTheme;

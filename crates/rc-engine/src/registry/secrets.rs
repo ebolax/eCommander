@@ -1,5 +1,8 @@
-//! Stored secrets of the connections (RC-050-03), the sources a secret can be taken from instead
-//! of the vault (RC-100-34), and the reason a PAM system lends one for (RC-100-38).
+//! Stored secrets of the connections (RC-050-03): the private key file taken into the vault.
+//!
+//! The sources a secret could be taken from instead of the vault (RC-100-34) and the reason a PAM
+//! system lent one for (RC-100-38) went with the plugin system: on macOS a source was always a
+//! plugin's, so nothing but the vault and what a person types is left.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,34 +23,9 @@ pub struct ImportKeyRequest {
 /// This group's rows, sorted by id.
 pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
-        id: "secrets.checkout_reason",
-        class: CommandClass::GuiOnly,
-        summary: "The reason a PAM system is given when the connection's next login checks out its secret",
-    },
-    CommandSpec {
         id: "secrets.import_key",
         class: CommandClass::GuiOnly,
         summary: "Take a private key file (OpenSSH, PEM, PKCS#8, PuTTY ppk) and its passphrase into the vault",
-    },
-    CommandSpec {
-        id: "secrets.source_map",
-        class: CommandClass::GuiOnly,
-        summary: "Take a connection's password, key or passphrase from an entry of a secret source instead of the vault",
-    },
-    CommandSpec {
-        id: "secrets.source_search",
-        class: CommandClass::Read,
-        summary: "Search a secret source: entry ids, titles, users and addresses, never a value",
-    },
-    CommandSpec {
-        id: "secrets.source_unmap",
-        class: CommandClass::GuiOnly,
-        summary: "Take a connection's secret from the vault again instead of a secret source",
-    },
-    CommandSpec {
-        id: "secrets.sources",
-        class: CommandClass::Read,
-        summary: "The installed secret sources and whether each answers; with a connection, its references",
     },
 ];
 
@@ -56,30 +34,8 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
 macro_rules! commands {
     ($next:ident, $rest:tt, { $($done:tt)* }) => {
         $next! { $rest, { $($done)*
-            /// Asked for by [`crate::EngineEvent::CheckoutReasonNeeded`]; an empty reason
-            /// forgets the one held (RC-100-38).
-            "secrets.checkout_reason" => SetCheckoutReason {
-                connection_id: ConnectionId,
-                reason: String,
-            },
             "secrets.import_key" => ImportKey(ImportKeyRequest),
-            "secrets.source_map" => MapSecretSource(SecretSourceRef),
-            "secrets.source_search" => SearchSecretSource {
-                /// `plugin:<id>`, as `secrets.sources` names it.
-                source: String,
-                query: String,
-            },
-            "secrets.source_unmap" => UnmapSecretSource {
-                connection_id: ConnectionId,
-                kind: SecretKind,
-            },
-            "secrets.sources" => ListSecretSources {
-                /// This connection's references too.
-                #[serde(default)]
-                connection_id: Option<ConnectionId>,
-            },
         } }
     };
 }
 pub(super) use commands;
-

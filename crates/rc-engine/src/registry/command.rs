@@ -22,7 +22,7 @@ use super::{
 use crate::{
     ConnectionDraft, ConnectionId, ConnectionPatch, CredentialId, FolderId, HostKeyAnswer,
     ListMode, LoginScriptDraft, LoginScriptId, LoginScriptPatch, MultiRenameRequest, NameFormat,
-    PanelId, SecretKind, SecretParam, SecretSourceRef, SessionPrefs, SortKey, TermId, TermSize,
+    PanelId, SecretParam, SessionPrefs, SortKey, TermId, TermSize,
     compare::{ApplyBlocksRequest, ByContentRequest, FileCompareRequest},
     sync::{DirCompareRequest, SyncApplyRequest},
     viewer::{ReadHexRequest, ReadTextRequest},
@@ -44,7 +44,6 @@ use crate::workspaces::WorkspaceId;
 // The own commands and the Start menu (RC-100-86).
 use crate::user_commands::{StartItemDraft, StartItemId, UserCommandDraft, UserCommandId};
 // The inventory group's parameters (RC-100-39).
-use crate::inventory::{InventorySourceId, InventorySourceRequest};
 // The port forwards (RC-110-03).
 use super::SaveForwardRequest;
 // The column sets (RC-100-90).

@@ -448,18 +448,10 @@ pub enum Outcome {
     },
     /// Which build runs (`app.about`).
     About(crate::about::About),
-    /// The plugins, a package's preview or a plugin after a change (`plugins.*`, RC-100-09).
-    Plugins(Box<crate::PluginsOutcome>),
-    /// The secret sources, a search in one, or a connection's references (RC-100-34).
-    SecretSources(Box<crate::SecretSourcesOutcome>),
-    /// The self-update's state (`update.*`, RC-100-05).
-    Update(Box<crate::UpdateStatus>),
     /// The colour themes after a `theme` command (RC-100-50).
     Themes(Box<crate::settings::themes::ThemesOutcome>),
     /// What a `workspaces.*` command answers (RC-100-68).
     Workspaces(Box<crate::WorkspacesOutcome>),
-    /// The inventory sources, a sync or its preview, a source saved (`inventory.*`, RC-100-39).
-    Inventory(Box<crate::inventory::InventoryOutcome>),
     /// A connection's port forwards with their state, or every running one (RC-110-03).
     Forwards(Box<crate::ForwardsOutcome>),
     /// What a `column_sets.*` command answers (RC-100-90).

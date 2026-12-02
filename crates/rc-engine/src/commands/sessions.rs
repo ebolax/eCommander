@@ -54,8 +54,6 @@ impl Engine {
             live.session.disconnect().await;
         }
         let ftp = self.forget_remote(id).await;
-        // What a PAM system lent the connection goes back (RC-100-38).
-        self.return_leases(id).await;
         if quick {
             self.forget_quick(id);
             self.publish(EngineEvent::Drives);
@@ -96,7 +94,6 @@ impl Engine {
         let (session, hops) = match Box::pin(self.open_session(id, announce, &cancel)).await {
             Ok(opened) => opened,
             Err(error) => {
-                self.return_unused_leases(id).await;
                 return Err(error);
             }
         };
@@ -108,8 +105,6 @@ impl Engine {
             hops,
         };
         session.disconnect().await;
-        // A lease the test took goes back, unless the pooled session uses it (RC-100-38).
-        self.return_unused_leases(id).await;
         Ok(report)
     }
 
@@ -205,17 +200,15 @@ impl Engine {
         let (session, hops) = match Box::pin(self.open_session(id, announce, &cancel)).await {
             Ok(opened) => opened,
             Err(error) => {
-                // A login that failed gives back what a PAM system lent it (RC-100-38).
                 drop(setup);
-                self.return_unused_leases(id).await;
+
                 return Err(error);
             }
         };
         if cancel.is_cancelled() {
             // Closed while the last step finished: it does not go into the pool.
-            session.disconnect().await;
-            drop(setup);
-            self.return_unused_leases(id).await;
+            session.disconnect().await;            drop(setup);
+
             return Err(EngineError::Cancelled);
         }
         let idle_close_secs = self.session_prefs(id).await?.idle_close_secs;
@@ -297,9 +290,6 @@ async fn watch(inner: Weak<Inner>, id: ConnectionId, live: Arc<Live>) {
     };
     let engine = Engine { inner };
     engine.inner.sessions.slot(id).forget(&live);
-    // Closed, idle or lost: what a PAM system lent it goes back, unless a new session of the
-    // connection is up already (RC-100-38).
-    engine.return_unused_leases(id).await;
     let change = if live.closing.load(Ordering::SeqCst) {
         SessionChange::Closed
     } else {

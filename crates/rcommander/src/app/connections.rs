@@ -22,7 +22,6 @@ mod follow;
 mod form;
 mod forwards;
 mod import;
-pub(super) mod inventory;
 mod jobs;
 mod keys;
 mod open;
@@ -31,7 +30,6 @@ mod rdm_import;
 mod remote;
 mod save;
 mod session;
-mod sources;
 mod start;
 mod tc_import;
 mod tree;
@@ -54,20 +52,12 @@ pub use self::jobs::ConnJob;
 pub use self::keys::Focus;
 #[cfg(test)]
 pub(super) use self::view::TREE_STOP_ID;
-pub(super) use self::{
-    form::Edit,
-    import::ImportMsg,
-    rdm_import::RdmImportMsg,
-    sources::SourceMsg,
-    tc_import::TcImportMsg,
-    view::{FILTER_FIELD, VAULT_FIELD, body, layer, prompt_body, prompt_title, title},
+pub(super) use self::{form::Edit, import::ImportMsg, rdm_import::RdmImportMsg, tc_import::TcImportMsg, view::{FILTER_FIELD, VAULT_FIELD, body, layer, prompt_body, prompt_title, title},
 };
-use self::{
-    form::{Field, Form},
+use self::{form::{Field, Form},
     import::ImportDialog,
     jobs::Then,
     rdm_import::RdmImportDialog,
-    sources::SourcePanel,
     tc_import::TcImportDialog,
     tree::TreeState,
     vault::VaultPrompt,
@@ -116,8 +106,6 @@ pub struct ConnectionManager {
     pub favourites: Vec<ConnectionId>,
     /// The trusted FTPS certificates, shown under an FTPS connection's form (RC-070-02).
     pub certificates: Vec<rc_db::TrustedCertificate>,
-    /// The secret sources and the shown connection's references (RC-100-34).
-    pub sources: SourcePanel,
     /// The shown SSH connection's port forwards (RC-110-03).
     pub forwards: forwards::ForwardPanel,
     /// The login scripts by id and name.
@@ -136,8 +124,6 @@ pub struct ConnectionManager {
     pub tc_import: Option<TcImportDialog>,
     /// The page of the import from Remote Desktop Manager (RC-050-11), while it is shown.
     pub rdm_import: Option<RdmImportDialog>,
-    /// The page of the server inventories (RC-100-39), while it is shown.
-    pub inventory: Option<inventory::InventoryPage>,
     /// Opened by the settings for that import alone: leaving its page closes the manager.
     pub import_only: bool,
     /// A key or Escape asked to close the dialog.
@@ -204,8 +190,6 @@ pub enum ConnMsg {
     TcImport(TcImportMsg),
     /// The page of the import from Remote Desktop Manager (RC-050-11).
     RdmImport(RdmImportMsg),
-    /// The page of the server inventories (RC-100-39).
-    Inventory(inventory::InventoryMsg),
     /// Test, open or close a stored connection (`connections.test`, `.connect`, `.disconnect`).
     Test(ConnectionId),
     Connect(ConnectionId),
@@ -219,8 +203,6 @@ pub enum ConnMsg {
     RunCommand(ConnectionId),
     /// Forget a trusted FTPS certificate, by its id (RC-070-02).
     ForgetCertificate(i64),
-    /// The secret-source panel under the form (RC-100-34).
-    Source(SourceMsg),
     /// After Tab: the id of the stop of the focus ring that has the keyboard (RC-080-16).
     Focused(Option<iced::widget::Id>),
     /// The tree's toolbar, its context menu and the dragging (RC-100-63).
@@ -298,9 +280,6 @@ impl App {
         if let EngineEvent::SecretNeeded { .. } = event {
             return self.secret_needed();
         }
-        if let EngineEvent::CheckoutReasonNeeded { connection } = event {
-            return self.checkout_reason_needed(*connection);
-        }
         if let EngineEvent::Session { .. } = event {
             self.sessions_changed();
             return Vec::new();
@@ -376,12 +355,10 @@ impl ConnectionManager {
             ConnMsg::Duplicate => self.duplicate(),
             ConnMsg::NewCredential => self.new_credential(),
             ConnMsg::ForgetCertificate(id) => self.forget_certificate(id),
-            ConnMsg::Source(message) => self.on_source(message),
             ConnMsg::Forward(message) => self.on_forward(message),
             ConnMsg::Import(message) => self.on_import(message),
             ConnMsg::TcImport(message) => self.on_tc_import(message),
             ConnMsg::RdmImport(message) => self.on_rdm_import(message),
-            ConnMsg::Inventory(message) => self.on_inventory(message),
             message => self.form_message(message),
         }
     }
@@ -444,7 +421,8 @@ impl ConnectionManager {
                 Then::Sources | Then::SourceFound(_) | Then::SourceMapped | Then::SourceReason,
                 result,
             ) => {
-                return self.source_answer(then, result);
+                let _ = result;
+                return Vec::new();
             }
             (Then::Forwards | Then::ForwardDone | Then::ForwardsLan, result) => {
                 return self.forward_answer(then, result);

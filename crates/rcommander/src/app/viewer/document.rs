@@ -23,7 +23,6 @@ use std::{
     },
 };
 
-use rc_engine::plugins::PLUGIN_OUTPUT_NOT_OFFERED;
 
 use super::{
     lister::{Lister, Request},
@@ -124,13 +123,13 @@ pub trait DocumentSource: fmt::Debug + Send + Sync {
     /// The document's text opened for the Lister, written on the first ask (RC-100-29). A
     /// source without text answers that it offers none.
     fn text(&self) -> Answer<Opened> {
-        Box::pin(async { Err(PLUGIN_OUTPUT_NOT_OFFERED) })
+        Box::pin(async { Err("no viewer for this file") })
     }
 
     /// The document's picture, decoded for the image view and written on the first ask. A
     /// source without a picture answers that it offers none.
     fn picture(&self) -> Answer<Picture> {
-        Box::pin(async { Err(PLUGIN_OUTPUT_NOT_OFFERED) })
+        Box::pin(async { Err("no viewer for this file") })
     }
 }
 

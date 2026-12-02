@@ -47,8 +47,6 @@ pub use crate::commands::default_archive_name;
 pub use rc_ops::{ExtractSettings, PackFormat, PackSettings, UpdateSettings};
 /// Total Commander's selection masks, for the window's colours by file type (RC-100-43).
 pub use rc_ops::{Meter, mask::Mask};
-// Secrets taken from a source instead of the vault (RC-100-34).
-pub use crate::secret_sources::{SecretSourceError, SecretSourceRef, SecretSourcesOutcome};
 // Shared credentials in the connection tree (RC-050-12).
 pub use crate::commands::SHARED_CREDENTIALS_KEY;
 pub use crate::connections::{Credential, CredentialDraft, CredentialId, CredentialPatch};
@@ -60,12 +58,6 @@ pub use crate::state::{
     CursorView, FileDigest, ListMode, Outcome, PanelId, PanelSnapshot, PanelState, PanelView,
     Selection,
 };
-/// The self-update (RC-100-05 ... RC-100-07).
-pub use crate::updates::{
-    DownloadState, LastUpdate, REFUSAL_CODES as UPDATE_REFUSAL_CODES, UpdateNotice, UpdateRefusal,
-    UpdateStatus, notice_of as update_notice_of,
-};
-pub use rc_update::Offer as UpdateOffer;
 // The engine's own types moved here from `lib.rs`, to keep it under 500 lines.
 pub use crate::archives::{ArchiveInfo, archive_file, shown_path};
 pub use crate::certs::{

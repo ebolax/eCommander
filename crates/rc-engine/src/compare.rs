@@ -15,7 +15,6 @@ pub mod binary;
 pub mod edit;
 pub mod external;
 pub mod save;
-pub mod structure;
 pub mod text;
 
 use std::path::Path;
@@ -28,7 +27,6 @@ use crate::EngineError;
 use crate::recover::LogPanic as _;
 pub use binary::BinaryDifference;
 pub use edit::{CompareSide, Direction, EditSession, Origin, ReadOnly};
-pub use structure::StructureOutcome;
 pub use text::{
     DiffRow, Encoding, Line, LineEnding, LinePosition, RowKind, TextDiff, TextFile, TextOptions,
     Unified, Unmappable,
@@ -123,9 +121,6 @@ pub struct FileComparison {
     /// The line comparison, when the bytes differ and both files are text within
     /// [`TEXT_DIFF_LIMIT`] and [`text::MAX_LINES`].
     pub text: Option<TextComparison>,
-    /// The structural comparison, when the request asked for one (RC-100-41).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub structure: Option<StructureOutcome>,
 }
 
 /// The line comparison of two differing text files.
@@ -202,7 +197,6 @@ pub async fn compare_files(
         identical: difference.is_none(),
         first_difference: difference,
         text,
-        structure: None,
     })
 }
 

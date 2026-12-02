@@ -42,14 +42,12 @@ mod history;
 mod hostkeys;
 mod hotlist;
 mod import;
-mod inventory;
 mod login_scripts;
 mod manager;
 mod multi_rename;
 mod ops;
 mod panel;
 mod panel_lists;
-mod plugins;
 mod properties;
 mod queue;
 mod remote;
@@ -63,7 +61,6 @@ mod ssh_terminal;
 mod tabs;
 mod terminal;
 mod theme;
-mod update;
 mod user_commands;
 mod vault;
 mod viewer;
@@ -121,7 +118,6 @@ macro_rules! command_groups {
             file_ops,
             hostkeys,
             import,
-            inventory,
             login_scripts,
             multi_rename,
             manager,
@@ -129,7 +125,6 @@ macro_rules! command_groups {
             panel,
             remote,
             properties,
-            plugins,
             search,
             secrets,
             sessions,
@@ -145,7 +140,6 @@ macro_rules! command_groups {
             hotlist,
             queue,
             app,
-            update,
             theme,
             workspaces,
             forwards,

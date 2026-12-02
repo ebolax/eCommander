@@ -26,8 +26,7 @@ use super::{
 };
 use crate::{
     Connection, ConnectionDraft, ConnectionId, Engine, EngineError, FolderId, LoginScriptDraft,
-    LoginScriptId, LoginScriptInfo, LoginScriptPatch, Outcome, SecretKind, SecretParam,
-    SecretSourceRef, TreeChange, TreeItem,
+    LoginScriptId, LoginScriptInfo, LoginScriptPatch, Outcome, SecretKind, SecretParam, TreeChange, TreeItem,
     exchange::{
         ConnectionsPart, ExchangePart, ExchangeRow, ExportedConnection, ExportedScript,
         ExportedTheme, RowStatus, SOURCE_PREFIX,
@@ -133,10 +132,6 @@ impl Engine {
                     }
                 }
             };
-            // A source's secret goes to this server at connect: ticked by a person (RC-100-34).
-            if row.warning.is_none() && !entry.sources.is_empty() {
-                row.warning = Some("secret_sources".to_owned());
-            }
             // A key file on a share is never read (`local_key_path`), and still said.
             let key_path = entry.connection.key_path.as_deref();
             if row.warning.is_none()
@@ -229,17 +224,6 @@ impl Engine {
                 self.set_secret(id, SecretKind::Passphrase, &value).await?;
             }
             (None, None) => {}
-        }
-        for source in &entry.sources {
-            let reference = SecretSourceRef {
-                connection_id: id,
-                kind: source.kind,
-                source: source.source.clone(),
-                entry_id: source.entry_id.clone(),
-                entry_label: source.entry_label.clone(),
-            };
-            crate::secret_sources::check_reference(&reference)?;
-            db.set_secret_source(&reference).await?;
         }
         Ok(())
     }

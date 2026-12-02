@@ -240,8 +240,7 @@ pub enum Effect {
     QueueList(queue_window::ListCall),
     /// A command of the settings' Host keys page; its answer comes back to the page.
     TrustStore(settings::TrustStoreCall),
-    /// A command of the settings' Plugins page; its answer comes back to the page.
-    Plugins(settings::PluginsCall),
+
     /// A folder tree's level to read, or the folder a panel follows to (RC-100-88).
     Tree(tree::TreeCall),
 }

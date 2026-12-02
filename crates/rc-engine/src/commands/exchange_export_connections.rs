@@ -13,7 +13,7 @@ use crate::{
     Engine, EngineError, LoginScriptInfo, SecretKind, SecretRef,
     exchange::{
         ConnectionsPart, ExportSecret, ExportedConnection, ExportedForward, ExportedMark,
-        ExportedScript, ExportedScriptSecret, ExportedSource, SOURCE_PREFIX,
+        ExportedScript, ExportedScriptSecret, SOURCE_PREFIX,
     },
 };
 
@@ -88,12 +88,6 @@ impl Engine {
                 password: None,
                 private_key: None,
                 passphrase: None,
-                sources: db
-                    .secret_sources(connection.id)
-                    .await?
-                    .into_iter()
-                    .map(ExportedSource::from)
-                    .collect(),
                 jump: connection
                     .jump_id
                     .and_then(|jump| exported.get(&jump).cloned()),

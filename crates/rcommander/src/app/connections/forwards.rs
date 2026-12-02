@@ -117,9 +117,7 @@ fn list(id: ConnectionId) -> Effect {
 impl ConnectionManager {
     /// The secret-source panel and this one follow the form.
     pub(super) fn panels_follow(&mut self) -> Vec<Effect> {
-        let mut effects = self.sources_follow();
-        effects.extend(self.forwards_follow());
-        effects
+        self.forwards_follow()
     }
 
     /// The forwards follow the form: a stored SSH connection it shows now has its own read.

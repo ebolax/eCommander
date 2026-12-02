@@ -10,7 +10,7 @@
 use iced::Task;
 use rc_db::Db;
 use rc_engine::{
-    settings::{VIEWER_TOKEN_COLORS_KEY, stored_bool},
+    settings::stored_bool,
     viewer::ViewMode,
 };
 
@@ -42,9 +42,10 @@ impl Default for TokenColors {
     }
 }
 
-/// Reads `plugins.viewer_token_colors`; on without it.
-pub async fn load(db: Db) -> bool {
-    stored_bool(&db, VIEWER_TOKEN_COLORS_KEY).await
+/// Whether the viewer tints its tokens: the plugin colouring it served is gone, so this reads
+/// the switch off.
+pub async fn load(_db: Db) -> bool {
+    false
 }
 
 impl Lister {

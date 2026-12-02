@@ -306,17 +306,13 @@ pub enum EngineError {
     /// The list holds no job that can be saved: copies and moves are.
     #[error("the queue list holds no copy or move to save")]
     QueueListEmpty,
-    /// A `plugins.*` command failed (RC-100-09); keeps the code of its [`crate::PluginAdminError`].
-    #[error(transparent)]
-    Plugin(crate::PluginAdminError),
-    /// A secret source failed or a reference to one was refused (RC-100-34); keeps the code of
-    /// its [`crate::SecretSourceError`].
-    #[error(transparent)]
-    SecretSource(crate::SecretSourceError),
-    /// An update command was refused or failed (RC-100-05, RC-100-06); keeps the code of its
-    /// [`crate::UpdateRefusal`].
-    #[error(transparent)]
-    Update(crate::UpdateRefusal),
+    /// `app.make_portable` was refused: this copy cannot keep its data beside the program, or a
+    /// database is there already. `code` is stable; `detail` says what was found.
+    #[error("the copy cannot go portable ({code}): {detail}")]
+    PortableRefused {
+        code: &'static str,
+        detail: String,
+    },
     /// No colour theme has this id, or none this system offers (RC-100-50).
     #[error("there is no theme {id:?}")]
     ThemeUnknown { id: String },
@@ -345,9 +341,6 @@ pub enum EngineError {
     /// A workspace or its spec was refused (RC-100-68); keeps its error's code.
     #[error(transparent)]
     Workspace(crate::WorkspaceError),
-    /// An inventory source refused or its sync failed (RC-100-39); keeps its error's code.
-    #[error(transparent)]
-    Inventory(crate::inventory::InventorySourceError),
     /// A jump host failed (RC-110-03): `hop` its name, `index` of `total` its place; keeps the code.
     #[error("jump host {hop} (hop {index} of {total}): {source}")]
     Hop {

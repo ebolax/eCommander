@@ -11,8 +11,6 @@
 //!   is a frame of parts.
 //! * `typography` - French punctuation has its no-break space, in the app's and the bundled
 //!   plugins' catalogues.
-//! * `plugin_catalogues` - every bundled plugin ships `en.json`, `de.json`, `fr.json` and
-//!   `es.json`, each translation with English's name, description, codes and placeholders.
 //! * `focus_ring` - every checkbox, toggler, pick list, radio group, slider and hand-drawn
 //!   button of a dialog is a stop of its focus ring.
 //! * `field_labels` - every text field of a dialog has a visible label, not its placeholder
@@ -36,7 +34,6 @@ mod focus_ring;
 mod i18n_keys;
 mod no_console_window;
 mod no_german;
-mod plugin_catalogues;
 mod poison;
 mod scan;
 mod typography;

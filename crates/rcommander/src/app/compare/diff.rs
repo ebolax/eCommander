@@ -14,7 +14,6 @@ use rc_engine::{
 };
 
 use super::edit_mode::{Ask, EditCursor, Field, Note, SaveCall, Then};
-use super::structure::{DiffView, Structure};
 use crate::app::list_window::ListWindow;
 
 /// Rows kept above a difference jumped to, so its context shows.
@@ -84,10 +83,8 @@ pub struct DiffWindow {
     pub saving: Vec<SaveCall>,
     /// What follows once the saves are done: closing, or comparing again.
     pub then: Option<Then>,
-    /// The structural comparison of a compare plugin (RC-100-41, `structure.rs`).
-    pub structure: Structure,
-    /// The text view, or the Structure view while a plugin's comparison is there.
-    pub view: DiffView,
+    /// The text view.
+    pub view: (),
 }
 
 impl DiffWindow {
@@ -110,8 +107,7 @@ impl DiffWindow {
             note: None,
             saving: Vec::new(),
             then: None,
-            structure: Structure::Running,
-            view: DiffView::Text,
+            view: (),
         }
     }
 
@@ -130,8 +126,6 @@ impl DiffWindow {
         self.ask = None;
         self.note = None;
         self.then = None;
-        // Compared again by structure as well; the view the person chose stays.
-        self.structure = Structure::Running;
     }
 
     pub fn set_option(&mut self, option: DiffOption, on: bool) {

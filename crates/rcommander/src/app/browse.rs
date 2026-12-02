@@ -21,7 +21,7 @@ use super::{
     multi_rename::{Field, MrMsg, NamesMsg},
     palette::lists::ListDialog,
     quick_connect::QuickMsg,
-    settings::{PluginsMsg, SettingsMessage, ThemesMsg},
+    settings::{SettingsMessage, ThemesMsg},
     user_commands::{CmdMsg, OwnMsg, UcMsg},
 };
 use crate::{
@@ -58,7 +58,6 @@ pub enum PathField {
     /// The folder split and combine write into.
     ChecksumTarget,
     /// A plugin package to install (RC-100-09).
-    PluginPackage,
     /// The `.rctheme` file the Themes tab imports or exports (RC-100-50).
     ThemeFile,
     /// The multi-rename tool's file of new names, one per line (RC-100-96).
@@ -112,10 +111,9 @@ impl PathField {
                 } else {
                     Kind::Open
                 };
-                // An export is a JSON file now; the old ending still imports.
                 let exports = Filter {
                     label: t!("browse.filter.rcexport"),
-                    spec: "*.json;*.rcexport",
+                    spec: "*.rcexport",
                 };
                 (kind, vec![exports, all], Fallback::Dialog)
             }
@@ -199,17 +197,6 @@ impl PathField {
                 ],
                 Fallback::Dialog,
             ),
-            Self::PluginPackage => (
-                Kind::Open,
-                vec![
-                    Filter {
-                        label: t!("browse.filter.plugins"),
-                        spec: "*.rcplug",
-                    },
-                    all,
-                ],
-                Fallback::Dialog,
-            ),
             Self::ThemeFile => (
                 Kind::Open,
                 vec![
@@ -280,9 +267,6 @@ impl PathField {
             Self::RenameLog => Message::MultiRename(MrMsg::Text(Field::LogPath, path)),
             Self::RenameNames => Message::MultiRename(MrMsg::Names(NamesMsg::File(path))),
             Self::ChecksumTarget => Message::Checksum(ChecksumMsg::Target(path)),
-            Self::PluginPackage => {
-                Message::Settings(SettingsMessage::Plugins(PluginsMsg::Path(path)))
-            }
             Self::ThemeFile => Message::Settings(SettingsMessage::Themes(ThemesMsg::File(path))),
             Self::SelectionSave => super::palette::lists::picked(ListDialog::SelectionToFile, path),
             Self::SelectionLoad => {

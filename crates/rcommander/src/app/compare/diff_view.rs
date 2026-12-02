@@ -15,7 +15,7 @@ use rc_engine::{
     shown_path,
 };
 
-use super::{CompareMsg, DiffOption, DiffWindow, EditMsg, Shown, edit_view, structure_view, wrap};
+use super::{CompareMsg, DiffOption, DiffWindow, EditMsg, Shown, edit_view, wrap};
 use crate::{
     app::Message,
     format,
@@ -74,18 +74,12 @@ pub fn body<'a>(window: &'a DiffWindow, tokens: &'static Tokens) -> Element<'a, 
             DiffOption::LineEndings
         ),
     ]
-    .extend(structure_view::switch(window))
     .spacing(12)
     .align_y(Alignment::Center);
     let buttons = edit_view::buttons(window, tokens);
     let paths = row![path(&window.left, tokens), path(&window.right, tokens)].spacing(8);
-    let body: Element<'a, Message> = match (&window.shown, window.pane()) {
-        // A compare plugin's changes (RC-100-41).
-        (_, Some(pane)) if window.showing_structure() => structure_view::pane(pane, tokens),
-        (shown, _) => text_body(window, shown, tokens),
-    };
+    let body: Element<'a, Message> = text_body(window, &window.shown, tokens);
     column![tools, status(window, tokens)]
-        .extend(structure_view::note(window, tokens))
         .extend(edit_view::note(window, tokens))
         .push(paths)
         .push(body)

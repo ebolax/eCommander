@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use super::{
     ExchangeError, ExportSecret,
     format::{items, text},
-    sources::ExportedSource,
 };
 use crate::{ConnectionDraft, Step};
 
@@ -37,9 +36,6 @@ pub struct ExportedConnection {
     pub private_key: Option<ExportSecret>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passphrase: Option<ExportSecret>,
-    /// Secrets taken from a source instead (RC-100-34): references, never values.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub sources: Vec<ExportedSource>,
     /// The jump host, by the mark of its own entry in the file (RC-110-03); one the file does not
     /// hold, nor this installation, comes in as none, with a warning.
     #[serde(default, skip_serializing_if = "Option::is_none")]

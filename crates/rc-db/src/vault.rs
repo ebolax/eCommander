@@ -20,7 +20,6 @@ use sqlx::{AssertSqlSafe, Connection as _, SqliteConnection};
 use crate::recover::LockOrRecover as _;
 use crate::{
     CREDENTIALS_TABLE, Db, DbError, Result, SECRETS_ROW_ID, SECRETS_TABLE,
-    inventory::{INVENTORY_SECRET_COLUMN, INVENTORY_SECRETS_TABLE},
     login_scripts::{SCRIPT_SECRET_COLUMN, SCRIPT_SECRETS_TABLE},
 };
 
@@ -86,12 +85,7 @@ pub const SECRET_COLUMNS: &[SecretColumn] = &[
         column: "totp_seed_enc",
         row_id: SECRETS_ROW_ID,
     },
-    // An inventory source's API token and other slots (RC-100-39).
-    SecretColumn {
-        table: INVENTORY_SECRETS_TABLE,
-        column: INVENTORY_SECRET_COLUMN,
-        row_id: "id",
-    },
+
 ];
 
 /// What [`Db::remove_vault_meta`] did.

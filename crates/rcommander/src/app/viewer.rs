@@ -42,7 +42,6 @@ mod markdown;
 mod markdown_view;
 mod output;
 pub(in crate::app) mod picture;
-mod plugin;
 mod quick;
 mod quick_follow;
 mod run;
@@ -57,29 +56,22 @@ mod walk;
 mod window;
 
 use iced::{
-    Size,
+    Size, Task,
     widget::{Id, operation, text_editor::Action},
 };
 use rc_engine::{
-    Chord, Command, EngineEvent, ListerFiles, PanelId, VfsPath, settings::VIEWER_TOKEN_COLORS_KEY,
+    Chord, Command, EngineEvent, ListerFiles, PanelId, VfsPath, settings::stored_bool as _stored_bool,
 };
 
-use self::{
-    document::DocumentMessage,
-    find::FindOption,
-    keys::ListerKey,
-    lister::Lister,
-    load::{Found, Opened, Page, Picture},
+use self::{document::DocumentMessage, find::FindOption, keys::ListerKey, lister::Lister, load::{Found, Opened, Page, Picture},
     markdown::PreviewMessage,
-    plugin::{PluginOpened, Plugins},
     quick::{DirSummary, Quick, QuickShown},
     quick_follow::QuickPause,
     text_size::{TextSizeMsg, TextZoom},
     views::TokenColors,
     walk::Walk,
 };
-pub(super) use self::{
-    draw::{editor_style, read_only},
+pub(super) use self::{draw::{editor_style, read_only},
     text_size::wheel_events,
 };
 use super::{App, Effect, Message};
@@ -98,7 +90,6 @@ pub struct Viewers {
     /// `viewer.quick_view_pause_ms` (RC-110-28).
     pub quick_pause: QuickPause,
     /// The viewer plugins, loaded when first needed (RC-100-13).
-    plugins: Plugins,
     /// The files N and P step through, by Lister; a Lister not here steps through the panel's.
     walks: Vec<(u64, Walk)>,
     next_id: u64,
@@ -173,8 +164,6 @@ pub enum ViewerMessage {
     Document(u64, DocumentMessage),
     /// `plugins.viewer_token_colors` read.
     TokenColors(bool),
-    /// What the viewer plugin made of the file (RC-100-13).
-    Plugin(u64, PluginOpened),
 }
 
 fn wrap(message: ViewerMessage) -> Message {
@@ -193,22 +182,12 @@ impl App {
             Message::Engine(EngineEvent::SettingChanged { key }) if text_size::concerns(key) => {
                 Some(vec![Effect::Task(self.text_zoom_task())])
             }
-            Message::Engine(EngineEvent::SettingChanged { key })
-                if key == VIEWER_TOKEN_COLORS_KEY =>
-            {
-                Some(vec![Effect::Task(self.token_colors_task())])
-            }
             Message::Engine(EngineEvent::SettingChanged { key }) if quick_follow::concerns(key) => {
                 Some(vec![Effect::Task(self.quick_pause_task())])
             }
-            Message::Engine(EngineEvent::SettingChanged { key }) if plugin::concerns(key) => {
-                // Loaded again for the next file; documents open keep their sessions.
-                self.viewers.plugins = Plugins::default();
-                None
-            }
-            Message::Engine(EngineEvent::PluginsChanged) => {
-                // Installed, switched, rolled back or resumed (RC-100-09): the same.
-                self.viewers.plugins = Plugins::default();
+            Message::Engine(EngineEvent::SettingChanged { key })
+                if key.starts_with("plugins.") =>
+            {
                 None
             }
             Message::Engine(event @ EngineEvent::Panel { panel, .. })
@@ -276,7 +255,6 @@ impl App {
                 self.viewers.quick_pause = *pause;
                 return Vec::new();
             }
-            ViewerMessage::Plugin(id, opened) => return self.on_plugin(*id, opened.clone()),
             ViewerMessage::Preview(id, _) | ViewerMessage::Document(id, _) => *id,
             ViewerMessage::Summary(path, summary) => {
                 if let Some(Quick {
@@ -347,7 +325,7 @@ impl App {
             | ViewerMessage::QuickPause(_)
             | ViewerMessage::TextSize(_)
             | ViewerMessage::TokenColors(_)
-            | ViewerMessage::Plugin(..) => Vec::new(),
+            | ViewerMessage::QuickPause(_) => Vec::new(),
         };
         self.run(id, requests)
     }
@@ -364,6 +342,22 @@ impl App {
         viewers.walks.push((id, Walk::of(files, marked)));
         viewers.open.push(Lister::new(id, panel, path.clone()));
         vec![self.open_file(id, path)]
+    }
+
+    /// A file a Lister shows: the built-in reader. Viewer plugins went with the plugin
+    /// system, so no document of their own is opened any more.
+    fn open_task(&self, id: u64, path: VfsPath) -> Task<Message> {
+        let engine = self.engine.clone();
+        let db = self.db.clone();
+        Task::perform(
+            async move { load::open(engine, path, db).await },
+            move |opened| wrap(ViewerMessage::Opened(id, opened)),
+        )
+    }
+
+    /// The effect of opening `path` in the Lister `id`.
+    fn open_file(&self, id: u64, path: VfsPath) -> Effect {
+        Effect::Task(self.open_task(id, path))
     }
 
     /// A key for the open Lister `id`; `captured` when the search bar's field took it, where

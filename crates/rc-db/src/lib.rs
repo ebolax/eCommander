@@ -46,11 +46,9 @@ mod dir_frequent;
 mod error;
 mod error_log;
 mod hotlist;
-pub mod inventory;
 mod known_hosts;
 mod location;
 pub mod login_scripts;
-mod plugins;
 mod private_dir;
 mod recover;
 pub mod redact;
@@ -59,7 +57,6 @@ mod restore;
 mod retention;
 mod revoked_host_keys;
 mod saved_queues;
-mod secret_sources;
 mod secrets;
 mod session_prefs;
 mod settings;
@@ -109,10 +106,6 @@ pub use hotlist::{
 };
 pub use known_hosts::{HASHED_PREFIX, KnownHost, KnownHostSource, KnownHostsImport, NewKnownHost};
 pub use location::{DataLocation, LocationCell, data_dir, is_portable, location, set_location};
-pub use plugins::{
-    NewPluginExecution, PLUGIN_EXECUTIONS_MAX_PAGE, PluginExecution, PluginExecutionSummary,
-    StoredPlugin, StoredPluginKey,
-};
 pub use rename_log::{LoggedStep, RenameRun};
 pub use restore::{
     BackupInfo, RESTORE_DIGEST_KEY, RestoreReport, apply_pending_restore, is_rcommander_database,
@@ -124,7 +117,6 @@ pub use retention::{
 };
 pub use revoked_host_keys::{NewRevokedHostKey, RevokedHostKey};
 pub use saved_queues::SavedQueue;
-pub use secret_sources::{MAX_SOURCE_ENTRY_ID_CHARS, MAX_SOURCE_LABEL_CHARS, SecretSourceRef};
 pub use secrets::{
     CREDENTIALS_TABLE, CertificateValidity, KeyCertificate, SECRETS_ROW_ID, SECRETS_TABLE,
     SecretFlags, SecretKind, SecretOwner, StoredKey,

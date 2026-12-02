@@ -1,7 +1,7 @@
 //! Opening the connection manager and closing it when it asks (`Ctrl+F`).
 
 use super::{
-    App, Command, ConnectionManager, Effect, Focus, Then, credentials, keys, remote, run, sources,
+    App, Command, ConnectionManager, Effect, Focus, Then, credentials, keys, remote, run,
     start, view,
 };
 
@@ -28,7 +28,6 @@ impl App {
             run(Then::Vault, Command::GetVaultStatus),
             run(Then::Scripts, Command::ListLoginScripts),
             remote::list_certificates(),
-            sources::list_sources(),
             credentials::read_setting(),
         ]
     }

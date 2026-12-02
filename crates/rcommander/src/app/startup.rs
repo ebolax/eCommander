@@ -231,17 +231,6 @@ async fn prepare() -> Result<Setup, EngineError> {
             Ok(_) => {}
             Err(error) => tracing::warn!(code = error.code(), "the queue lists were not restored"),
         }
-        // The installed plugins (RC-100-09): beside the database, the bundled ones beside the
-        // executable; an update installed last run takes over now.
-        if let Some(data_dir) = db.path().and_then(Path::parent) {
-            engine.attach_plugins(data_dir.to_path_buf(), rc_engine::bundled_plugins_dir());
-            if let Err(error) = engine.start_plugins().await {
-                tracing::warn!(
-                    code = error.code(),
-                    "the installed plugins were not checked"
-                );
-            }
-        }
         match Vault::open(db.clone()).await {
             Ok(vault) => {
                 engine.attach_vault(vault);
@@ -395,7 +384,6 @@ impl App {
             // The viewer plugins, after the window, so the first F3 waits for nothing (RC-110-48);
             // beside them the terminal shells, whose WSL list may take seconds (RC-110-64).
             .chain(Task::batch([
-                app.preload_viewers_task(),
                 Task::future(crate::term::load_shells(app.engine.clone())).discard(),
             ]));
         (

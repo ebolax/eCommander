@@ -43,7 +43,7 @@ impl Engine {
             }
         }
         let (left_vfs, right_vfs) = (self.vfs(&left)?, self.vfs(&right)?);
-        let mut comparison = compare::compare_files(
+        let comparison = compare::compare_files(
             Side {
                 vfs: &*left_vfs,
                 path: &left,
@@ -57,11 +57,6 @@ impl Engine {
             &call_token(),
         )
         .await?;
-        if request.structure {
-            let token = call_token();
-            let structure = self.structure_paths(&left, &right, &token);
-            comparison.structure = Some(Box::pin(structure).await?);
-        }
         Ok(Outcome::FileComparison(comparison))
     }
 

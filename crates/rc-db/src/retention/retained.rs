@@ -67,27 +67,6 @@ pub const RETAINED_TABLES: &[RetainedTable] = &[
             max_age_days: 365,
         },
     },
-    // Every plugin call (RC-100-09): plugin, version, export, outcome, code, duration - codes,
-    // never a plugin's words. A viewer in Quick View calls on every cursor move, so the default
-    // keeps a busy day.
-    RetainedTable {
-        table: "plugin_executions",
-        time_column: "recorded_at",
-        rows_key: "retention.plugin_executions.max_rows",
-        age_key: "retention.plugin_executions.max_age_days",
-        defaults: RetentionLimits {
-            max_rows: 10_000,
-            max_age_days: 30,
-        },
-        floor: RetentionLimits {
-            max_rows: 100,
-            max_age_days: 1,
-        },
-        ceiling: RetentionLimits {
-            max_rows: 100_000,
-            max_age_days: 365,
-        },
-    },
     // The panels' folder history (RC-010-03).
     RetainedTable {
         table: "dir_history",

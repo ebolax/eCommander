@@ -201,16 +201,6 @@ impl Engine {
             return self.owner_secret(owner, secret, announce).await;
         }
         // A reference to a source comes first; the vault is not touched then (RC-100-34).
-        if let Some(reference) = self
-            .db()?
-            .secret_source(secret.connection, secret.kind)
-            .await?
-        {
-            return self
-                .secret_from_source(&reference, announce)
-                .await
-                .map(Some);
-        }
         self.vault_secret(secret, announce).await
     }
 

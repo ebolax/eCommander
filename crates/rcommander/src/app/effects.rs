@@ -86,9 +86,6 @@ impl App {
             Effect::TrustStore(call) => {
                 Task::perform(call.run(self.engine.clone()), std::convert::identity)
             }
-            Effect::Plugins(call) => {
-                Task::perform(call.run(self.engine.clone()), std::convert::identity)
-            }
             Effect::Tree(call) => {
                 Task::perform(call.run(self.engine.clone()), std::convert::identity)
             }
