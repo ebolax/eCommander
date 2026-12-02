@@ -47,6 +47,8 @@ pub use crate::commands::default_archive_name;
 pub use rc_ops::{ExtractSettings, PackFormat, PackSettings, UpdateSettings};
 /// Total Commander's selection masks, for the window's colours by file type (RC-100-43).
 pub use rc_ops::{Meter, mask::Mask};
+// Secrets taken from a source instead of the vault (RC-100-34).
+pub use crate::secret_sources::{SecretSourceError, SecretSourceRef, SecretSourcesOutcome};
 // Shared credentials in the connection tree (RC-050-12).
 pub use crate::commands::SHARED_CREDENTIALS_KEY;
 pub use crate::connections::{Credential, CredentialDraft, CredentialId, CredentialPatch};
@@ -58,6 +60,12 @@ pub use crate::state::{
     CursorView, FileDigest, ListMode, Outcome, PanelId, PanelSnapshot, PanelState, PanelView,
     Selection,
 };
+/// The self-update (RC-100-05 ... RC-100-07).
+pub use crate::updates::{
+    DownloadState, LastUpdate, REFUSAL_CODES as UPDATE_REFUSAL_CODES, UpdateNotice, UpdateRefusal,
+    UpdateStatus, notice_of as update_notice_of,
+};
+pub use rc_update::Offer as UpdateOffer;
 // The engine's own types moved here from `lib.rs`, to keep it under 500 lines.
 pub use crate::archives::{ArchiveInfo, archive_file, shown_path};
 pub use crate::certs::{
@@ -74,6 +82,13 @@ pub use crate::workspaces::{
     ApplyMode, PanelSpec, TabSpec, TermSpec, Workspace, WorkspaceError, WorkspaceId, WorkspaceSpec,
     WorkspacesOutcome,
 };
+// Jump hosts and local port forwards of SSH connections (RC-110-03).
+pub use crate::connections::{Forward, ForwardDraft, LOOPBACK, MAX_FORWARDS, MAX_JUMPS};
+pub use crate::forwards::{
+    ForwardChange, ForwardError, ForwardView, ForwardsOutcome, MAX_FORWARD_CONNECTIONS, is_loopback,
+};
+pub use crate::hostkeys::HopLabel;
+pub use crate::registry::SaveForwardRequest;
 // The column sets and the comments view (RC-100-90).
 pub use crate::columns::{
     Align, AutoDefault, Column, ColumnSet, ColumnSetError, ColumnSetId, ColumnSetSpec,
@@ -111,6 +126,12 @@ pub use crate::sessions::{
     SshState,
 };
 
+pub use crate::login_scripts::{
+    LoginScript, LoginScriptDeletion, LoginScriptDraft, LoginScriptError, LoginScriptId,
+    LoginScriptInfo, LoginScriptPatch, LoginScriptRecord, Pattern, PatternError, SCHEMA_VERSION,
+    ScriptInvalid, ScriptSecretLabel, ScriptSecretRef, ScriptSecrets, SecretError, SecretSource,
+    Step,
+};
 
 pub use crate::tabs::{
     FrequentFolder, HISTORY_LIMIT, Relocated, TabId, TabView, TabsError,

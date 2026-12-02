@@ -15,6 +15,7 @@ pub mod binary;
 pub mod edit;
 pub mod external;
 pub mod save;
+pub mod structure;
 pub mod text;
 
 use std::path::Path;
@@ -27,6 +28,7 @@ use crate::EngineError;
 use crate::recover::LogPanic as _;
 pub use binary::BinaryDifference;
 pub use edit::{CompareSide, Direction, EditSession, Origin, ReadOnly};
+pub use structure::StructureOutcome;
 pub use text::{
     DiffRow, Encoding, Line, LineEnding, LinePosition, RowKind, TextDiff, TextFile, TextOptions,
     Unified, Unmappable,

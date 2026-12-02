@@ -36,6 +36,10 @@ rc-db = { path = "../rc-db" }
 rc-engine = { path = "../rc-engine" }
 # Credential files coloured in the built-in viewer (RC-110-07): the bundled viewers' tokenizers,
 # plain Rust libraries linked natively (no plugin runtime); the XML viewer without its component.
+rc-plugin-config-viewer = { path = "../../plugins/config-viewer" }
+rc-plugin-json-viewer = { path = "../../plugins/json-viewer" }
+rc-plugin-xml-viewer = { path = "../../plugins/xml-viewer", default-features = false }
+rc-plugin-yaml-viewer = { path = "../../plugins/yaml-viewer" }
 # `fc-match` for the system's font families on Linux, without a console window (RC-100-71).
 rc-process = { path = "../rc-process" }
 rc-recover = { path = "../rc-recover" }
@@ -44,6 +48,7 @@ rc-rename = { path = "../rc-rename" }
 rc-term = { path = "../rc-term" }
 rc-term-widget = { path = "../rc-term-widget" }
 # The hidden `apply-update` and the recovery before the window opens (RC-100-06).
+rc-update = { path = "../rc-update" }
 rc-vault = { path = "../rc-vault" }
 # The backend of a listing: per-file icons only on the local file system (RC-010-10).
 rc-vfs = { path = "../rc-vfs" }

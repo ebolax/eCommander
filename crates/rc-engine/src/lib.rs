@@ -93,14 +93,19 @@ mod event;
 pub mod exchange;
 pub mod file_filter;
 mod flat;
+pub mod forwards;
 pub mod git;
 mod hostkeys;
 mod hotlist;
 pub mod ignore_list;
 pub mod import;
+pub mod inventory;
 mod keymap;
+mod login_scripts;
 mod mask;
 mod mcp_questions;
+mod plugin_admin;
+pub mod plugins;
 mod properties;
 mod question_desk;
 pub mod quick_search;
@@ -111,6 +116,7 @@ mod registry;
 mod remote;
 mod remote_edit;
 pub mod search;
+pub mod secret_sources;
 mod secrets;
 pub mod session_lock;
 pub mod sessions;
@@ -124,6 +130,7 @@ mod test_support;
 mod transfers;
 pub mod tree;
 pub mod unpacked;
+mod updates;
 pub mod user_commands;
 pub mod viewer;
 mod watch;
@@ -206,6 +213,8 @@ struct Inner {
     archives: archives::ArchiveCatalog,
     /// The FTPS certificate questions waiting for a person (RC-070-02).
     certificates: certs::CertificateDesk,
+    /// The plugin folder, its execution log and the plugins' health (RC-100-09).
+    plugins: OnceLock<plugin_admin::PluginDesk>,
     /// The walks of `files.search` waiting for their next page (RC-080-50).
     search_pages: Mutex<commands::search::SearchPages>,
     /// The results of `files.find_duplicates` waiting for their next page (RC-100-98).
@@ -320,6 +329,7 @@ impl Engine {
                 remotes: remote::Remotes::default(),
                 archives: archives::ArchiveCatalog::default(),
                 certificates: certs::CertificateDesk::default(),
+                plugins: OnceLock::new(),
                 search_pages: Mutex::default(),
                 duplicate_pages: Mutex::default(),
                 updates: updates::UpdateDesk::default(),

@@ -72,6 +72,9 @@ portable-pty = "0.9"
 # Property tests only (dev-dependency); without the fork and timeout runners.
 proptest = { version = "1", default-features = false, features = ["std"] }
 rand = "0.10"
+# The text encodings the bundled plugins read (RC-100-22): BOM detection and a streaming decoder
+# from UTF-8, UTF-16 and three code pages; no dependency, builds for wasm32.
+rc-plugin-text = { path = "crates/rc-plugin-text" }
 # Test certificates for the FTPS tests (rc-remote, dev-dependency), on the same aws-lc-rs.
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 # The multi-rename search and replace (rc-rename) and the file search's name and content patterns
@@ -100,6 +103,9 @@ russh-sftp = "4"
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 secrecy = "0.10"
+# Strict SemVer of a plugin's version and `min_app_version` (rc-plugin-host, RC-100-08); the version
+# already in the lock.
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.11"
@@ -118,12 +124,19 @@ thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 tokio-util = "0.7"
+# The plugin manifest (rc-plugin-host, RC-100-08), rDownloader's format; the version already in the
+# lock.
+toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 # Already in the tree through `stringprep`, at its version: rc-rename's macOS name keys and the
 # panels' name order (RC-110-84).
 unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }
 url = "2"
+# The plugin runtime (rc-plugin-host only, RC-100-08; docs/plugins.md "New dependencies"):
+# rDownloader's version and features. `cache` keeps compiled plugins on disk between starts,
+# `parallel-compilation` spreads a cache miss over the cores; no WASI, no `wat`.
+wasmtime = { version = "51.0.0", default-features = false, features = ["anyhow", "async", "cache", "component-model", "component-model-async", "cranelift", "parallel-compilation", "runtime", "std"] }
 # The archive backend (RC-030-01) and packing (RC-030-04), pure Rust, so the Windows cross-build
 # links no further C code: bzip2 0.6 defaults to libbz2-rs-sys, flate2 to miniz_oxide, zstd is
 # ruzstd (its encoder too). sevenz's `aes256` makes an encrypted 7z header say `password_required`
@@ -140,6 +153,15 @@ zip = { version = "9", default-features = false, features = ["aes-crypto", "bzip
 # RC-070-02); the version rcgen already brings into the tree, no features.
 x509-parser = { version = "0.18", default-features = false }
 zeroize = "1.9"
+# Plugin package signatures (rc-plugin-host, RC-100-09): Ed25519 over the package digest, and the
+# PKCS#8 PEM `rcommander plugin keygen` writes; the version already in the lock through russh.
+ed25519-dalek = { version = "3", features = ["pem", "pkcs8"] }
+# The test components of rc-plugin-host's `test-support` feature (RC-100-09): the versions its
+# tests already build them with, which Wasmtime 51 brings (wasmparser and wasm-encoder 0.263);
+# `~` keeps `wat` on that line, so no second wasm-encoder enters the lock (RC-100-57, RC-110-44).
+wat = "~1.263.0"
+wit-component = "0.263.0"
+wit-parser = "0.263.0"
 # The guest side of a plugin (RC-100-12): the bundled plugins' `src/guest.rs` on wasm32 only, never
 # in `rcommander.exe`; the SDK templates ask for the same version (scripts/check-sdk-templates.sh).
 wit-bindgen = "0.63"

@@ -37,20 +37,25 @@ mod diagnostics;
 mod drives;
 mod file;
 mod file_ops;
+mod forwards;
 mod history;
 mod hostkeys;
 mod hotlist;
 mod import;
+mod inventory;
+mod login_scripts;
 mod manager;
 mod multi_rename;
 mod ops;
 mod panel;
 mod panel_lists;
+mod plugins;
 mod properties;
 mod queue;
 mod remote;
 mod remote_edit;
 mod search;
+mod secrets;
 mod sessions;
 mod settings;
 mod ssh_exec;
@@ -58,6 +63,7 @@ mod ssh_terminal;
 mod tabs;
 mod terminal;
 mod theme;
+mod update;
 mod user_commands;
 mod vault;
 mod viewer;
@@ -74,6 +80,7 @@ pub use connections::{
 pub use diagnostics::{ErrorLogRequest, RetentionRequest};
 pub use escalation::{ESCALATIONS, Escalation, escalation};
 pub use file::{CombineRequest, SplitRequest};
+pub use forwards::SaveForwardRequest;
 pub use import::{
     ConfigExportRequest, ConfigImportRequest, RdmImportRequest, SshConfigImportRequest,
     TcImportRequest, TcPasswordsRequest,
@@ -82,6 +89,7 @@ pub use ops::{DeleteRequest, TransferRequest};
 pub use panel::{MaskRequest, ZoomStep};
 pub use remote::QuickConnectRequest;
 pub use search::{DuplicatesRequest, SearchRequest};
+pub use secrets::ImportKeyRequest;
 pub use ssh_exec::SshExecRequest;
 pub use vocabulary::{CommandClass, CommandSpec, CursorStep, CursorTarget};
 pub use workspaces::{CreateWorkspaceRequest, UpdateWorkspaceRequest};
@@ -113,13 +121,17 @@ macro_rules! command_groups {
             file_ops,
             hostkeys,
             import,
+            inventory,
+            login_scripts,
             multi_rename,
             manager,
             ops,
             panel,
             remote,
             properties,
+            plugins,
             search,
+            secrets,
             sessions,
             settings,
             ssh_exec,
@@ -133,8 +145,10 @@ macro_rules! command_groups {
             hotlist,
             queue,
             app,
+            update,
             theme,
             workspaces,
+            forwards,
             column_sets,
             user_commands,
             remote_edit,

@@ -50,6 +50,7 @@ pub mod inventory;
 mod known_hosts;
 mod location;
 pub mod login_scripts;
+mod plugins;
 mod private_dir;
 mod recover;
 pub mod redact;
@@ -108,6 +109,10 @@ pub use hotlist::{
 };
 pub use known_hosts::{HASHED_PREFIX, KnownHost, KnownHostSource, KnownHostsImport, NewKnownHost};
 pub use location::{DataLocation, LocationCell, data_dir, is_portable, location, set_location};
+pub use plugins::{
+    NewPluginExecution, PLUGIN_EXECUTIONS_MAX_PAGE, PluginExecution, PluginExecutionSummary,
+    StoredPlugin, StoredPluginKey,
+};
 pub use rename_log::{LoggedStep, RenameRun};
 pub use restore::{
     BackupInfo, RESTORE_DIGEST_KEY, RestoreReport, apply_pending_restore, is_rcommander_database,
