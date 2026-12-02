@@ -31,13 +31,15 @@ use tokio::io::AsyncReadExt as _;
 
 use crate::{
     Db, MIGRATOR,
-    backup::{BackupError, BackupReport, PartFile, SIDECARS, integrity_problems, settings_backup_for},
+    backup::{
+        BackupError, BackupReport, PartFile, SIDECARS, integrity_problems, settings_backup_for,
+    },
     forget_row, read_row,
 };
 
 mod held;
-mod settings;
 mod schema;
+mod settings;
 
 /// The end of the safety backup's generated name: `rcommander-<stamp>-before-restore.db`.
 const SAFETY_SUFFIX: &str = "-before-restore";
@@ -203,10 +205,11 @@ pub async fn apply_pending_restore(database: &Path) -> Result<bool, BackupError>
     drop(file);
     // A backup taken while a restore waited holds that digest too: none outlives its swap.
     clear_digest(database).await;
-    settings::apply_staged(database, expected_settings).await.map_err(swap)?;
+    settings::apply_staged(database, expected_settings)
+        .await
+        .map_err(swap)?;
     Ok(true)
 }
-
 
 /// Sets the staged file at `staged` aside for `reason` and clears the digest: the database at
 /// `database` stays.

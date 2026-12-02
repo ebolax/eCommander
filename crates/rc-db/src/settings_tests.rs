@@ -92,7 +92,9 @@ async fn a_file_holds_the_settings_and_reads_back_after_a_restart() {
     let file = crate::settings_path_for(&database);
     {
         let db = Db::open(&database).await.expect("open");
-        db.set("appearance.theme", "fluent-dark").await.expect("set");
+        db.set("appearance.theme", "fluent-dark")
+            .await
+            .expect("set");
         db.set("viewer.text_zoom", &1.25_f64).await.expect("set");
         db.set("appearance.name_cut", &false).await.expect("set");
         db.close().await;
@@ -108,7 +110,10 @@ async fn a_file_holds_the_settings_and_reads_back_after_a_restart() {
 
     let db = Db::open(&database).await.expect("reopen");
     assert_eq!(
-        db.get::<String>("appearance.theme").await.expect("get").as_deref(),
+        db.get::<String>("appearance.theme")
+            .await
+            .expect("get")
+            .as_deref(),
         Some("fluent-dark")
     );
     assert_eq!(
@@ -125,7 +130,9 @@ async fn a_hand_edited_file_is_the_setting_at_the_next_start() {
     let database = dir.path().join(crate::DB_FILE);
     let file = crate::settings_path_for(&database);
     let db = Db::open(&database).await.expect("open");
-    db.set("appearance.theme", "fluent-light").await.expect("set");
+    db.set("appearance.theme", "fluent-light")
+        .await
+        .expect("set");
     db.close().await;
 
     std::fs::write(
@@ -138,7 +145,10 @@ async fn a_hand_edited_file_is_the_setting_at_the_next_start() {
 
     let db = Db::open(&database).await.expect("reopen");
     assert_eq!(
-        db.get::<String>("appearance.theme").await.expect("get").as_deref(),
+        db.get::<String>("appearance.theme")
+            .await
+            .expect("get")
+            .as_deref(),
         Some("midnight"),
         "the edit holds"
     );
@@ -216,7 +226,9 @@ async fn a_broken_file_is_moved_aside() {
     let database = dir.path().join(crate::DB_FILE);
     let file = crate::settings_path_for(&database);
     let db = Db::open(&database).await.expect("open");
-    db.set("appearance.theme", "fluent-light").await.expect("set");
+    db.set("appearance.theme", "fluent-light")
+        .await
+        .expect("set");
     db.close().await;
     std::fs::write(&file, "{ not json").expect("write");
 
@@ -230,7 +242,10 @@ async fn a_broken_file_is_moved_aside() {
     db.close().await;
     assert!(!file.exists(), "the broken file moved aside");
     let rejected = dir.path().join(format!("{SETTINGS_FILE}.rejected"));
-    assert_eq!(std::fs::read_to_string(&rejected).expect("kept"), "{ not json");
+    assert_eq!(
+        std::fs::read_to_string(&rejected).expect("kept"),
+        "{ not json"
+    );
 }
 
 #[tokio::test]

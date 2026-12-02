@@ -270,7 +270,9 @@ impl Db {
         // The settings' file stands beside the database; a database in memory keeps them in
         // memory. One opened for the first time by this build still has them in the table of its
         // database: those rows move to the file once.
-        let settings = Arc::new(Store::load(path.as_ref().map(|file| settings_path_for(file))));
+        let settings = Arc::new(Store::load(
+            path.as_ref().map(|file| settings_path_for(file)),
+        ));
         if !settings.has_file() {
             let moved: bool = sqlx::query_scalar("SELECT COUNT(*) FROM settings WHERE key = ?")
                 .bind(settings::MIGRATED_KEY)

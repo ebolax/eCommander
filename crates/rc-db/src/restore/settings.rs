@@ -41,7 +41,11 @@ fn file_name_of(path: &Path) -> String {
 /// # Errors
 ///
 /// [`super::BackupError::Target`] when the file cannot be read or written.
-pub(super) async fn stage(db: &Db, source: &Path, database: &Path) -> Result<(), super::BackupError> {
+pub(super) async fn stage(
+    db: &Db,
+    source: &Path,
+    database: &Path,
+) -> Result<(), super::BackupError> {
     use super::BackupError;
     let staged = staged_path(database);
     let beside = super::settings_backup_for(source);
@@ -89,10 +93,7 @@ pub(super) async fn stored_digest(database: &Path) -> Option<String> {
 ///
 /// A file that does not match its digest is removed, never installed: the settings that are
 /// there stay.
-pub(super) async fn apply_staged(
-    database: &Path,
-    expected: Option<String>,
-) -> std::io::Result<()> {
+pub(super) async fn apply_staged(database: &Path, expected: Option<String>) -> std::io::Result<()> {
     let staged = staged_path(database);
     match std::fs::symlink_metadata(&staged) {
         Ok(meta) if meta.file_type().is_file() => {}

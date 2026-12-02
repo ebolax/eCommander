@@ -85,7 +85,6 @@ pub const SECRET_COLUMNS: &[SecretColumn] = &[
         column: "totp_seed_enc",
         row_id: SECRETS_ROW_ID,
     },
-
 ];
 
 /// What [`Db::remove_vault_meta`] did.

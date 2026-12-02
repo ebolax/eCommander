@@ -83,6 +83,7 @@ mod view;
 mod viewer;
 mod window_state;
 mod workspaces;
+mod zoom_strip;
 
 use std::sync::{Arc, Mutex};
 
@@ -391,6 +392,9 @@ impl App {
                 return vec![Effect::Task(seen)];
             }
             Message::WindowSeen(id, change, maximized) => self.window_seen(id, change, maximized),
+            // The top band's double click: the window is asked how it stands, then turned.
+            Message::WindowZoom => return self.window_zoom(),
+            Message::WindowZoomed(maximized) => return self.window_zoomed(maximized),
             Message::CloseRequested(id) => return self.close_requested(id),
             Message::Saved => return vec![Effect::Task(startup::leave())],
             Message::KeyCaptured(chord) => return self.on_key(chord, true),

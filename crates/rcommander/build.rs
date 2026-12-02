@@ -96,5 +96,3 @@ fn utc_now() -> String {
         rest % 60
     )
 }
-
-

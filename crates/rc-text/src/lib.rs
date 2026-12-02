@@ -37,7 +37,10 @@ pub fn detect(bytes: &[u8], fallback: Encoding) -> (Encoding, usize) {
         }
     }
     let head = &bytes[..bytes.len().min(4096)];
-    (std::str::from_utf8(head).map_or(fallback, |_| Encoding::Utf8), 0)
+    (
+        std::str::from_utf8(head).map_or(fallback, |_| Encoding::Utf8),
+        0,
+    )
 }
 
 /// A decoder of one [`Encoding`], fed in chunks.
@@ -142,8 +145,11 @@ fn join(first: u8, second: u8, little: bool) -> u16 {
 /// A UTF-16 unit, with its low half when it is a surrogate pair; U+FFFD when it stands alone.
 fn utf16_char(unit: u16, low: Option<u16>) -> char {
     match (unit, low) {
-        (high, Some(low)) if (0xD800..=0xDBFF).contains(&high) && (0xDC00..=0xDFFF).contains(&low) => {
-            let combined = 0x1_0000 + ((u32::from(high) - 0xD800) << 10) + (u32::from(low) - 0xDC00);
+        (high, Some(low))
+            if (0xD800..=0xDBFF).contains(&high) && (0xDC00..=0xDFFF).contains(&low) =>
+        {
+            let combined =
+                0x1_0000 + ((u32::from(high) - 0xD800) << 10) + (u32::from(low) - 0xDC00);
             char::from_u32(combined).unwrap_or(char::REPLACEMENT_CHARACTER)
         }
         (_, None) if !(0xD800..=0xDFFF).contains(&unit) => {

@@ -18,7 +18,7 @@ use iced::{
 use rc_engine::PanelId;
 
 use super::{
-    App, Message, button_bar, context_menu, database_dialog,
+    App, Message, button_bar, context_menu, database_dialog, zoom_strip,
     dialog_windows::DialogWindow,
     drive_bar, multi_rename, palette, properties, quick_connect,
     resize::{self, ResizeMsg},
@@ -75,6 +75,10 @@ impl App {
             Some(beside) => row![beside, panels].height(Length::Fill).into(),
             None => panels,
         };
+        // macOS with the Mac's look draws no title bar, so the free band along its top edge is
+        // the app's own: a double click there zooms the window (`zoom_strip.rs`). It stands in
+        // the height the container used to leave empty, so nothing moves down.
+        let mac = theme::mac_look();
         let shows = self.button_bar.settings;
         let mut bottom = column![].spacing(4);
         if shows.command_line {
@@ -85,8 +89,9 @@ impl App {
             bottom = bottom.push(status_bar::status_bar(self, tokens));
         }
         // The menu bar rCommander draws where no system menu is attached (RC-080-33).
-        let mut parts: Vec<Element<'_, Message>> = palette::menu_bar::view::bar(self, tokens)
+        let mut parts: Vec<Element<'_, Message>> = zoom_strip::band()
             .into_iter()
+            .chain(palette::menu_bar::view::bar(self, tokens))
             .collect();
         parts.extend(button_bar::horizontal(self, tokens));
         parts.extend(drive_bar::above_panels(self, tokens));
@@ -94,7 +99,9 @@ impl App {
         parts.push(bottom.into());
         // macOS with the Mac's look: the content reaches under the transparent title bar
         // (`startup.rs`); its height stays free for the traffic lights.
-        let top = if theme::mac_look() { 30.0 } else { 8.0 };
+        // The band of the hidden title bar is now a part of its own; the spacing under it is the
+        // column's, so the top padding is the ordinary one.
+        let top = if mac { 0.0 } else { 8.0 };
         let window = container(column(parts).spacing(8))
             .padding(iced::Padding {
                 top,

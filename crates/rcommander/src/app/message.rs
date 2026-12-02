@@ -160,6 +160,10 @@ pub enum Message {
     ButtonIcons(bool),
     /// The switches of the panels' refresh, read when the app came back from another program
     /// (`refocus.rs`).
+    /// The top band double-clicked with the left button: zoom or restore the window.
+    WindowZoom,
+    /// How the window said it stood, which the toggle turns the other way.
+    WindowZoomed(bool),
     Refocus(super::refocus::Switches),
     /// The workspaces window, its list and the engine's answers (RC-100-68).
     Workspaces(workspaces::WsMsg),

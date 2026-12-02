@@ -65,10 +65,12 @@ impl Db {
     /// The stored JSON does not fit the type asked ([`DbError::Json`]).
     pub async fn get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         self.settings.value(key).map_or(Ok(None), |value| {
-            serde_json::from_value(value).map(Some).map_err(|source| DbError::Json {
-                key: key.to_owned(),
-                source,
-            })
+            serde_json::from_value(value)
+                .map(Some)
+                .map_err(|source| DbError::Json {
+                    key: key.to_owned(),
+                    source,
+                })
         })
     }
 
@@ -235,13 +237,13 @@ impl Store {
     /// `bytes` is not an object of settings, or the file cannot be written.
     pub fn restore(&self, bytes: &[u8]) -> Result<()> {
         let text = std::str::from_utf8(bytes).map_err(|source| DbError::SettingsFile {
-            path: self.path().unwrap_or(Path::new(SETTINGS_FILE)).to_path_buf(),
+            path: self
+                .path()
+                .unwrap_or(Path::new(SETTINGS_FILE))
+                .to_path_buf(),
             source: io::Error::new(io::ErrorKind::InvalidData, source),
         })?;
-        let values = parse(
-            self.path().unwrap_or(Path::new(SETTINGS_FILE)),
-            text,
-        )?;
+        let values = parse(self.path().unwrap_or(Path::new(SETTINGS_FILE)), text)?;
         let Some(path) = &self.file else {
             *self.held_mut() = values;
             return Ok(());
@@ -267,7 +269,11 @@ impl Store {
     /// the file, made once and marked by [`MIGRATED_KEY`] so it is never made again. Deleting the
     /// file afterwards is a person's reset to the defaults, not a reason to read the table.
     /// Says whether anything moved.
-    pub(crate) fn adopt(&self, rows: Vec<(String, String)>, already_migrated: bool) -> Result<bool> {
+    pub(crate) fn adopt(
+        &self,
+        rows: Vec<(String, String)>,
+        already_migrated: bool,
+    ) -> Result<bool> {
         if self.file.is_none() || self.has_file() || already_migrated {
             return Ok(false);
         }
@@ -398,10 +404,12 @@ pub(crate) async fn read_row(
     connection: &mut sqlx::SqliteConnection,
     key: &str,
 ) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
-        .bind(key)
-        .fetch_optional(connection)
-        .await?)
+    Ok(
+        sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+            .bind(key)
+            .fetch_optional(connection)
+            .await?,
+    )
 }
 
 /// Stores an internal row of the database's `settings` table, on `connection`.
@@ -423,10 +431,7 @@ pub(crate) async fn write_row(
 }
 
 /// Removes an internal row of the database's `settings` table.
-pub(crate) async fn forget_row(
-    connection: &mut sqlx::SqliteConnection,
-    key: &str,
-) -> Result<()> {
+pub(crate) async fn forget_row(connection: &mut sqlx::SqliteConnection, key: &str) -> Result<()> {
     sqlx::query("DELETE FROM settings WHERE key = ?")
         .bind(key)
         .execute(connection)

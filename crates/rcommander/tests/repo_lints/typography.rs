@@ -69,7 +69,6 @@ fn catalogue_faults(name: &str, entries: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-
 /// Every French text spaces its punctuation as French does.
 #[test]
 fn french_punctuation_has_its_space() {

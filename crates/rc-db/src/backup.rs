@@ -140,7 +140,14 @@ impl Db {
             readers: self.readers.clone(),
             file: self.path().map(Path::to_path_buf),
         };
-        run(source, folder, false, suffix, Some(self.settings.snapshot())).await
+        run(
+            source,
+            folder,
+            false,
+            suffix,
+            Some(self.settings.snapshot()),
+        )
+        .await
     }
 }
 
