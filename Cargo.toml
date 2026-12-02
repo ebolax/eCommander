@@ -1,0 +1,224 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.2"
+authors = ["eCommander Contributors"]
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ebolax/eCommander"
+# The dependencies more than one crate uses, at one version each. A crate that adds a dependency
+# others will share puts it here and takes it with `<name>.workspace = true`.
+[workspace.dependencies]
+# The terminal emulation of rc-term, rendered by rc-term-widget (the iced_term 0.8 fork).
+alacritty_terminal = "0.26"
+anyhow = "1"
+# The vault's key derivation (rc-vault, ADR 0002): argon2id only, no password-hash strings.
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+async-trait = "0.1"
+# Only the bits the MCP server needs: HTTP/1 on 127.0.0.1, no TLS.
+# Hashed known_hosts names (`|1|salt|hash`): base64 salt and hash, HMAC-SHA1 over the host name.
+base64 = "0.23"
+# Checksums (rc-checksum), copy verification (rc-ops), the staged restore's digest (rc-db) and the
+# health probe's keyed challenge (rc-mcp, RC-080-12).
+blake3 = "1.8"
+# The vault's field encryption (XChaCha20-Poly1305); nonces come from `rand`.
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+# Text decoding: code pages of archive names (rc-vfs, RC-030-01); UTF-16 and Windows-1252 with BOM
+# sniffing in the content search (rc-engine, RC-020-03).
+encoding_rs = "0.8"
+futures-util = "0.3"
+# Lower-case hex of bytes, once for the workspace (RC-110-30); in the tree already through russh.
+hex = "0.4"
+hmac = "0.13"
+# rc-term-widget (forked from iced_term 0.8, ADR 0001) is built against iced 0.14 and its core
+# and graphics crates; bump the three together. `image-without-codecs`: the viewer's image widget
+# (RC-020-07), fed decoded pixels, so iced brings no decoder of its own. `markdown`: the viewer's
+# Markdown preview (RC-020-09), iced's own parser and widgets over pulldown-cmark.
+iced = { version = "0.14", features = ["advanced", "canvas", "image-without-codecs", "markdown", "tokio"] }
+# `file.open` (rc-engine): `open` on macOS, `xdg-open` on Linux.
+open = { version = "5.4", default-features = false }
+iced_core = "0.14"
+iced_graphics = { version = "0.14", default-features = false }
+# The viewer's image mode (rcommander, RC-020-07): decoders for the formats Lister shows, no more.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
+# Thumbnails of large JPEG photos (rcommander, RC-110-67): decoded at 1/2, 1/4 or 1/8 of their
+# size in the inverse DCT, which zune-jpeg (image's decoder) cannot. Pure Rust, MIT or Apache-2.0,
+# image's own JPEG decoder before 0.25; no `rayon`, one tile is one thread.
+jpeg-decoder = { version = "0.3", default-features = false }
+# Dates and times (RC-110-36, in place of chrono): instants, civil times, the system's time zone
+# (the bundled tzdb on Windows, the system's elsewhere) and `strftime`. Unlicense OR MIT. No
+# `serde` feature: the stored formats are written by the crates' own `time` modules.
+jiff = { version = "1.0.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+# The native menu bar (rcommander, RC-080-18): NSMenu on macOS; MIT or Apache-2.0, from Tauri.
+# No default features keeps GTK out; on our single platform the crate still compiles.
+muda = { version = "0.22.0", default-features = false }
+# The panels' file watcher (rc-engine, RC-110-02): ReadDirectoryChangesW, inotify and FSEvents
+# behind one API; CC0-1.0. No default features but FSEvents, so macOS needs no kqueue.
+notify = { version = "9.0.0", default-features = false, features = ["macos_fsevent"] }
+# The owner column of a local listing on Unix (rc-vfs, RC-060-02): user and group names through
+# safe `getpwuid_r`/`getgrgid_r` wrappers; the space of a file system (`statvfs`, RC-080-31).
+# The version zip brings (russh-cryptovec still brings 0.31).
+nix = { version = "0.32", default-features = false, features = ["fs", "user"] }
+# The Markdown preview (rcommander, RC-020-09): the parser iced's `markdown` feature brings, at
+# its version, read directly only to find raw HTML and show it as text; no second parser.
+pulldown-cmark = { version = "0.12", default-features = false }
+# The local pseudo-terminal of rc-term: ConPTY on Windows, openpty elsewhere.
+portable-pty = "0.9"
+# Property tests only (dev-dependency); without the fork and timeout runners.
+proptest = { version = "1", default-features = false, features = ["std"] }
+rand = "0.10"
+# Test certificates for the FTPS tests (rc-remote, dev-dependency), on the same aws-lc-rs.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+# The multi-rename search and replace (rc-rename) and the file search's name and content patterns
+# (rc-engine, RC-020-03): linear time, so a pattern from MCP cannot stall the engine; look-around
+# is not needed.
+regex = "1"
+# The stdio proxy and the instance probe talk to http://127.0.0.1 only, so no TLS backend.
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+# The SVG viewer plugin's renderer (RC-100-28); it re-exports usvg, tiny-skia and fontdb (0.12 and
+# 0.24 since RC-100-60, beside iced's 0.11 and 0.23, in the wasm guest only). Without system fonts
+# and memory-mapped font files: `text` with the font the plugin brings, `raster-images` for
+# `data:` PNG, JPEG, GIF, WebP.
+# rmcp 3.2+: the server macros, stdio, Streamable HTTP server and (for the stdio proxy) client.
+# The import from Remote Desktop Manager (rc-engine, RC-050-11) and the SVG viewer plugin, at
+# usvg's version: a read-only XML tree (one dependency, memchr) that refuses DTDs by
+# default, so no entity is ever expanded or fetched (0.20 stays in the tree through fontdb).
+roxmltree = "0.21"
+# SSH (rc-remote, rc-term): 0.65 since RC-100-58 (client API unchanged; the testkit server
+# takes `PublicKeyOffer`/`VerifiedPublicKey`); its `keys` re-export ssh-key (fingerprints,
+# randomart, OpenSSH public key parsing).
+russh = "0.65"
+# SFTP (rc-remote) over a russh channel; version 3 as in rDownloader.
+russh-sftp = "4"
+# TLS for FTPS (rc-remote) on aws-lc-rs, which russh already links; the platform verifier
+# checks against the system roots (CryptoAPI on Windows).
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+secrecy = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+# SHA-256 fingerprints of FTPS certificates (rc-remote).
+sha2 = "0.11"
+# Line diffs for compare by content (rc-engine, RC-020-04): no dependencies of its own.
+similar = { version = "3", default-features = false, features = ["std"] }
+# Runtime queries and `sqlx::migrate!` only, never the `query!` macros (AGENTS.md).
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
+# FTP and FTPS (rc-remote); `deprecated` enables implicit FTPS (port 990).
+suppaftp = { version = "13.0", default-features = false, features = ["deprecated", "tokio", "tokio-rustls-aws-lc-rs"] }
+# The interface language: the system's preferred languages (Windows, macOS), safe bindings.
+sys-locale = "0.3"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+# Already in the tree through `stringprep`, at its version: rc-rename's macOS name keys and the
+# panels' name order (RC-110-84).
+unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }
+url = "2"
+# The archive backend (RC-030-01) and packing (RC-030-04), pure Rust, so the Windows cross-build
+# links no further C code: bzip2 0.6 defaults to libbz2-rs-sys, flate2 to miniz_oxide, zstd is
+# ruzstd (its encoder too). sevenz's `aes256` makes an encrypted 7z header say `password_required`
+# instead of an unknown method; `compress` (and lzma-rust2's `encoder`) write 7z and tar.xz; zip's
+# `aes-crypto` reads AES-encrypted zips with a password (RC-030-03).
+bzip2 = "0.6"
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+lzma-rust2 = { version = "0.25", default-features = false, features = ["encoder", "std", "xz"] }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+sevenz-rust2 = { version = "0.25", default-features = false, features = ["aes256", "bzip2", "compress", "ppmd"] }
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2", "deflate64"] }
+# The subject, issuer and validity of an FTPS certificate a person decides about (rc-remote,
+# RC-070-02); the version rcgen already brings into the tree, no features.
+x509-parser = { version = "0.18", default-features = false }
+zeroize = "1.9"
+# The guest side of a plugin (RC-100-12): the bundled plugins' `src/guest.rs` on wasm32 only, never
+# in `rcommander.exe`; the SDK templates ask for the same version (scripts/check-sdk-templates.sh).
+wit-bindgen = "0.63"
+# EXIF of photos (RC-100-99): the image view's EXIF tree and `file.properties` in the core, and
+# TIFF, HEIC and camera raw files in the media viewer plugin; pure Rust, BSD-2-Clause, the version
+# iced_graphics already brings into the tree.
+kamadak-exif = "0.6"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Every `allow` says why (`reason = "..."`), so a lint switched off is never a mystery.
+allow_attributes_without_reason = "warn"
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# Test packages: optimised like a release, but in parallel code units and without LTO, which is
+# what makes a release build wait on one core. Line tables stay, unstripped, so a panic in a test
+# package names its files and lines (on Windows from rcommander.pdb, which the test package
+# carries beside the exe). Published releases keep `release`.
+[profile.release-test]
+inherits = "release"
+codegen-units = 16
+lto = false
+debug = "line-tables-only"
+strip = "none"
+
+[profile.dev]
+debug = "line-tables-only"          # backtraces stay, DWARF shrinks a lot
+split-debuginfo = "unpacked"        # deduplicates debug info instead of copying it
+
+# SQLite itself: sqlx's `sqlite` feature builds the bundled amalgamation with `cc`, which takes the
+# package's `OPT_LEVEL` (`-O0` without this line), and every rc-db test opens databases.
+# rc-vault adds the same override for `argon2` and `blake2` (its key derivation takes seconds
+# unoptimised).
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+# The plugin runtime (RC-100-08), as rDownloader keeps it: Wasmtime and Cranelift unoptimised make
+# every test that compiles a component seconds slower. A profile override takes one package name
+# each, no pattern.
+[profile.dev.package.cranelift-assembler-x64]
+opt-level = 3
+[profile.dev.package.cranelift-bforest]
+opt-level = 3
+[profile.dev.package.cranelift-bitset]
+opt-level = 3
+[profile.dev.package.cranelift-codegen]
+opt-level = 3
+[profile.dev.package.cranelift-codegen-shared]
+opt-level = 3
+[profile.dev.package.cranelift-control]
+opt-level = 3
+[profile.dev.package.cranelift-entity]
+opt-level = 3
+[profile.dev.package.cranelift-frontend]
+opt-level = 3
+[profile.dev.package.cranelift-native]
+opt-level = 3
+[profile.dev.package.regalloc2]
+opt-level = 3
+[profile.dev.package.wasmparser]
+opt-level = 3
+[profile.dev.package.wasmtime]
+opt-level = 3
+[profile.dev.package.wasmtime-environ]
+opt-level = 3
+[profile.dev.package.wasmtime-internal-core]
+opt-level = 3
+[profile.dev.package.wasmtime-internal-cranelift]
+opt-level = 3

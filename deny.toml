@@ -1,0 +1,82 @@
+[graph]
+all-features = true
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-pc-windows-msvc",
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+]
+
+[advisories]
+yanked = "warn"
+# Every ignored advisory names its reason and the condition under which it leaves the list
+# (reviewed in RC-080-03, docs/security/). RUSTSEC-2026-0344 (ruzstd decompression bomb) was
+# never ignored: .zst files are untrusted input; ruzstd 0.9.1 fixes it (RC-080-13).
+ignore = [
+  # Unmaintained, no known vulnerability: paste (a build-time macro of metal, macOS GPU only)
+  # and ttf-parser (fontdb and owned_ttf_parser in iced's font stack). Leave with the iced
+  # release that drops them.
+  { id = "RUSTSEC-2024-0436", reason = "unmaintained build-time macro of metal (macOS); no vulnerability" },
+  { id = "RUSTSEC-2026-0192", reason = "unmaintained font parser of iced's font stack; no vulnerability" },
+  # Unmaintained, no known vulnerability: zvariant, zbus_names and zvariant_derive, through zbus
+  # 5 <- mundy <- iced_winit (the desktop's light/dark setting on Linux). Leave with the iced
+  # release on zbus 6.
+  { id = "RUSTSEC-2026-0370", reason = "unmaintained zbus part under iced_winit; no vulnerability" },
+  { id = "RUSTSEC-2026-0371", reason = "unmaintained zbus part under iced_winit; no vulnerability" },
+  { id = "RUSTSEC-2026-0372", reason = "unmaintained zbus part under iced_winit; no vulnerability" },
+  # chrono unmaintained (2026-11-19), no known vulnerability and no successor release. rCommander's
+  # own crates use jiff since RC-110-36, suppaftp since 13 (RC-110-43), russh-sftp since 4
+  # (RC-110-50); rmcp, russh-util and schemars still bring chrono. Drop this once
+  # `cargo tree -i chrono` is empty.
+  { id = "RUSTSEC-2026-0543", reason = "unmaintained, no vulnerability; brought by rmcp, russh-util and schemars (RC-110-36)" },
+]
+
+[licenses]
+confidence-threshold = 0.8
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "bzip2-1.0.6",
+  "CC0-1.0",
+  "GPL-3.0-or-later",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+
+[bans]
+# A second version of a crate is a warning, not an error: the GUI stack (iced, wgpu, winit) and
+# the two TLS back ends (rustls with aws-lc-rs, ring through russh and reqwest) hold their own
+# versions of windows-sys, bitflags, getrandom, rand and others, which this workspace cannot
+# unify. Each is a size question, not a security one; a duplicated crypto crate is reviewed in
+# docs/security/ (RC-080-03).
+multiple-versions = "warn"
+# No `*` version anywhere; the workspace's own crates are path dependencies without a version,
+# which is allowed because none of them is published (`publish = false` in every crate).
+wildcards = "deny"
+allow-wildcard-paths = true
+# RAR is not read (RC-110-05, owner 2026-11-07): the crates that bundle or port RARLAB's UnRAR
+# carry the UnRAR licence, which forbids using the code to recreate a RAR packer - a further
+# restriction GPL-3.0-or-later does not allow - while their metadata says MIT or Apache-2.0, so
+# the licence check above would let them through. A later job reads RAR only with a pure-Rust
+# decoder of proven origin; RAR is never written.
+deny = [
+    { crate = "unrar", reason = "bundles RARLAB's UnRAR, under the UnRAR licence (RC-110-05)" },
+    { crate = "unrar_sys", reason = "bundles RARLAB's UnRAR, under the UnRAR licence (RC-110-05)" },
+    { crate = "unrar-ng", reason = "bundles RARLAB's UnRAR, under the UnRAR licence (RC-110-05)" },
+    { crate = "unrar-ng-sys", reason = "bundles RARLAB's UnRAR, under the UnRAR licence (RC-110-05)" },
+    { crate = "unrar-rs", reason = "a port of RARLAB's UnRAR, under the UnRAR licence (RC-110-05)" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

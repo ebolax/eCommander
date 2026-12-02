@@ -1,0 +1,29 @@
+[package]
+name = "rc-rename"
+description = "The multi-rename engine: Total Commander masks, preview, conflicts, rename order and undo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# The date placeholders' local times, and the modification time of a `RenameSource` an MCP call
+# sends (written as before by `src/serde_time.rs`).
+jiff.workspace = true
+# The encodings of a name list read from a file (RC-100-96): BOM, UTF-8, UTF-16, ANSI.
+rc-text = { path = "../rc-text" }
+regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+# The name keys on macOS (RC-080-70): APFS and HFS+ take a composed and a decomposed umlaut as
+# one name, so the keys are NFC. Already in the tree (through `stringprep`), at its version.
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+# The rendering's properties over any name and range (RC-110-70).
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

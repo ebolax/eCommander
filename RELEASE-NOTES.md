@@ -1,0 +1,377 @@
+# Release notes
+
+What each rCommander version changes for you, in a few plain points. Every detail, for
+developers too, is in [CHANGELOG.md](CHANGELOG.md).
+
+<!--
+How a section is written: "## X.Y.Z", newest first, then one to eight "- " points in English of
+what a user notices: what is new, what works better, what is fixed. At most 200 characters each,
+ending with a full stop. No job numbers, no paths, no code, no internals (pipeline, tests,
+refactoring). A version without anything a user notices says only: Maintenance release: internal
+changes only, no change in behaviour.
+-->
+
+## 0.26.1
+
+- Maintenance release: internal changes only, no change in behaviour.
+
+## 0.26.0
+
+- Files unpacked from downloaded archives, copied from downloads or fetched from servers keep Windows' download mark, so SmartScreen and Office's Protected View still warn about them.
+- Large copies and moves between local drives are faster through the system's own copy; inside one network share the server copies by itself. Progress, pause and cancel work as before.
+- rCommander follows Windows' high contrast colours and text size, and uses the Windows menu bar while a screen reader runs. Fields now carry visible captions, not only grey hints.
+- Names with umlauts and accents sort as in Explorer. Numbers, sizes and dates follow your language, counts read right in every language, and many texts were reworded to be clearer.
+- The window no longer waits for a start folder or tabs on an unreachable share, large folders show their first rows at once, and thumbnails of big photos appear much faster.
+- AI agents now have to ask before saving a connection to a new server or copying anything onto a server, and a call with wrong arguments is refused before any question.
+- Unpacking is safer: on Windows a name Windows cannot store gets a safe name as in 7-Zip, unpacking stops at 64 GiB and checks the free space first, and hidden characters in names show as codes.
+- Programs on an SSH server may set the clipboard only when you allow it. The dark looks show errors readably, and About shows the copyright and every library's licence text.
+
+## 0.25.1
+
+- rCommander now starts faster after the update to 0.25. The bundled plugins are no longer prepared anew at every start.
+- Bundled plugins rebuilt with a new rCommander version now replace the installed ones, so their fixes reach you.
+- The window title now reads "made with ♥ by Alexander Herling / DEGOYA.digital".
+
+## 0.25.0
+
+- rCommander starts faster: the plugins are no longer prepared anew at every start, only after they or rCommander were updated.
+- The first file you open in Lister or Quick View no longer pauses while the viewer plugins load; a setting on the Plugins page turns this off.
+- SFTP connections cope better with unusual servers: an unknown status code or extended file attributes no longer break a session or a folder listing.
+- Updated libraries with their latest fixes.
+
+## 0.24.3
+
+- On Windows a panel now notices when the folder it shows is deleted, and reads the folder again when Windows drops change notices, as it already did on Linux.
+- Updated components for folder watching, FTP and FTPS connections, plugins and SSH connections, with their latest fixes.
+
+## 0.24.2
+
+- Every open SFTP, FTP or FTPS connection gets its own button in the drive bar: a click takes you back to the folder you left, a right click disconnects it. A setting turns the buttons off.
+- After you allow a plain FTP login or accept a server's certificate, the connection opens right away in the same panel, without an error first and without connecting again.
+- On macOS you can now map and disconnect network shares; macOS asks for the user name and password itself and can keep them in the keychain, rCommander never sees them.
+- Almost every dialog button now shows an icon before its label; a setting switches the icons off.
+- The symbols on the button bar now sit in the middle of their buttons instead of slightly to the left.
+- Updated components, among them the one for ZIP archives, with their latest fixes.
+
+## 0.23.3
+
+- The SVG viewer uses a newer drawing engine and still refuses specially crafted pictures that would keep it busy, including three new ways such a picture could slip past its limits.
+
+## 0.23.2
+
+- The built-in database engine is updated to fix a flaw a specially prepared database file could trigger when restoring a backup.
+- Updated components for SSH connections, archives and the assistant connection, with their latest fixes.
+
+## 0.23.1
+
+- While a copy onto a phone runs, the panel showing the phone says so, Ctrl+R reports the device as busy, and copying the same file again says it is still being transferred.
+- Assistants connected over MCP can no longer write into rCommander's program folder or move its files away, switch it to portable mode, or save a workspace that opens another computer's share.
+- Text an assistant reads is now masked even when it begins with a web address, and an address with a password inside a text loses the password.
+- Renaming to the same name in another upper or lower case no longer replaces a different file in a folder that tells case apart, such as a WSL folder.
+- Overwriting on a server or a phone no longer loses the old file when the copy fails or is cancelled, and changing one file comment keeps the folder's other comments intact, on servers too.
+- Quick View stays smooth on servers while an arrow key is held, and terminals pass the wheel and the right and middle button to programs such as tmux, htop and Midnight Commander.
+- After a long context menu or drag during a copy the progress no longer stays stuck, and quitting with a hanging plugin closes after five seconds.
+- Updates without a database change no longer copy the database first, thumbnails keep loading when a handler hangs, and the disk usage tool stops when its window closes.
+
+## 0.22.0
+
+- Right-click the button bar for its own menu: change or delete a button, edit the bar, pick the symbol size, switch to flat buttons or hide the bar.
+- Button bar symbols now take any size from 16 to 48 pixels, with adjustable room around them and an optional flat look, for both bars.
+- Copying onto a phone shows its real progress while the file goes over, and the copy dialog keeps the phone as the target instead of a folder on your disk.
+- Long messages in the status lines are cut at their end and shown whole in a tooltip, instead of running under the parts beside them.
+
+## 0.21.0
+
+- Your own commands, a Start menu and button bars as in Total Commander: import .bar files, drop files on a button, run as administrator; bar buttons show icons with tooltips, and your own commands take a symbol of their own or one from a built-in collection.
+- File lists gain a folder tree, thumbnails, git status, your own column sets and quick file filters, and they refresh by themselves when a folder changes; the path bar and cd understand folder variables such as %LOCALAPPDATA%, and old locked folders such as "Application Data" open the folder they point to.
+- Internal associations open files by type with programs you choose (Alt+F3 uses the other viewer, Shift+F3 shows only the file under the cursor); find files searches inside archives and through Everything, and new tools find duplicate files and show what fills a disk.
+- Files on SFTP and FTP servers open for editing through a local copy whose saves go back up; SSH connections can go through jump hosts, forward ports and log in with OpenSSH user certificates.
+- Archives can be changed in place; copy and move take rename masks such as *.bak, multi-rename learned more of Total Commander's, and a portable mode keeps all data beside the program.
+- New viewers show Office documents, the text of PDFs, the details of pictures, audio and video, and certificates and keys with their expiry, their chain and whether a key belongs to its certificate, without ever showing a private key; to-do lists (.todo) show in colour with their dates, and so do .env, .npmrc and other files holding credentials, without any plugin seeing them.
+- In the viewer, Ctrl+A selects and Ctrl+C copies the whole text, not just the page you see; code in the Markdown preview shows in a monospaced font and, for common languages, in colour; the compare window can edit and hand off to another tool.
+- The Themes settings show where each theme is used, and a right click on a theme uses it for the light or dark mode or a WSL distribution.
+
+## 0.20.0
+
+- Install and restart now downloads the update first when needed, so there is no separate Download step any more.
+- Updates now install by themselves when you quit rCommander; switch it off under Settings > Updates. Quitting never waits for a download.
+- Dialogs stay in front of the main window on Linux, and confirming a dialog or closing the Lister no longer sends rCommander behind other programs.
+- SSH logins that ask for a one-time code: store the seed with the connection and rCommander answers with the current code; login scripts can send it too.
+- Server inventories: an inventory plugin keeps a folder of connections in step with NetBox, Proxmox or another system.
+- New viewers colour Terraform/HCL, Protocol Buffers, GraphQL, Ruby, Perl, Lua, VBScript, reStructuredText, LaTeX and BibTeX; Visual Studio solutions open in the config viewer with a tree.
+- SVG files with huge arcs or deeply layered effects are refused as too complex at once instead of hanging the viewer.
+
+## 0.19.0
+
+- New viewers colour Dockerfiles, SQL, Makefiles, server configuration (nginx, Apache, SSH, crontab, hosts) and C, C++, C#, Java, Kotlin, Go and Rust in the Lister and Quick View.
+- Viewers now recognise files by their whole name, such as Dockerfile or Makefile; JSONC, JSON5, JSON Lines and more config and shell files open coloured too.
+- Bundled viewers come back after an old development install, and the plugin list names a package whose key is not trusted instead of calling it unsigned.
+- Links to folders can be copied and moved; a setting chooses the folder's contents, the link itself or skipping it. A multi-rename that fails halfway undoes itself.
+- Settings > MCP lists every call an agent made; an agent now asks before it reads a terminal's screen; new switches give a new token at every start and turn the log off.
+- Terminal programs copy to the clipboard only from a terminal you see, with a switch for SSH; on Linux and macOS closing a terminal ends programs that ignore the hang-up.
+- Revoked SSH host keys stop the connection, plain FTP asks before sending a password, SFTP upload rights are a setting, and a paused FTP copy no longer holds up others.
+- Also fixed: export passwords need 8 characters, safer restores, private database files on Linux and macOS, % kept in Total Commander paths, no freeze from slow Explorer menu entries.
+
+## 0.18.1
+
+- Dragging files on Windows shows the drag picture and cursor from the start, and you can switch windows with Alt+Tab while dragging and drop there.
+- After an update, What's new opens the changelog in your browser, and the notice closes with Close instead of Later.
+- rCommander's winget package uses the current manifest format.
+
+## 0.18.0
+
+- Security update: a series of fixes from a code audit, for archives, the MCP server, the terminal, updates and file operations.
+- A new MCP setting asks you before an agent reads or writes anything outside the folders the two panels show.
+- Crafted tar and zip archives that unpack to far more than they hold are refused before anything is written.
+- Moving files to another drive makes sure the copy is on disk before the original is deleted.
+- Files downloaded from a server never become set-uid programs or writable by everyone; an agent cannot set such rights either.
+- A program's output in the terminal can no longer make the panel change folder or type a command.
+- A crash is now written to the error log, so it can be reported.
+
+## 0.17.0
+
+- Phones, tablets and cameras on USB appear in the drive bar on Windows and Linux: browse them, copy files both ways, make folders and delete. A setting turns this off.
+- On an Android phone choose File transfer first; a locked phone shows a hint instead of an empty folder.
+- Logging in over SSH no longer stalls when the SSH agent cannot sign with one key; the next key or method is tried.
+- Damaged 7z archives are reported as an error instead of closing the program, and 7z archives you pack keep every name.
+- The SVG viewer counts the work of every reused shape, embedded pictures included, so a crafted SVG can no longer slow it down.
+
+## 0.16.1
+
+- Security update of the zip library: a crafted zip archive could make the program quit instead of reporting an error.
+
+## 0.16.0
+
+- A Python viewer: .py, .pyw and .pyi files and Python scripts open coloured in the Lister and Quick View, f-strings and decorators included.
+- On Windows a middle click or Shift+click on the taskbar button opens another rCommander window. A pin made earlier needs unpinning and pinning again once.
+- Switching between workspaces no longer piles up tabs: by default a workspace shows only its own tabs, and a folder already open is never opened twice.
+- The Plugins page sums up a plugin's calls and lists the latest ones behind a click; how many it lists is a setting, 0 hides the list.
+- The drive setting in Settings > Folders now says what it means: any drive letter typed in the command line, d: was only the example.
+- Plugins run on the newest Wasmtime with its security fixes; they are compiled once more at the first start.
+
+## 0.15.0
+
+- Eight more colour themes, each light and dark: Gruvbox, Dracula, Catppuccin, Tokyo Night, Everforest, Rosé Pine, Kanagawa and Ayu.
+- Coming back from another program reads the local panels again, so a file you just saved appears; the cursor stays where it was.
+- The addresses on the About page open in your browser; a button beside each copies it.
+- On Linux the dialogs use the same font as the main window, and tiling window managers can float them by the window class rcommander-popup.
+- On Windows the menu bar and its menus now take the theme's colours; the Windows menu is still a choice in Settings.
+- The drive bar's menus open right under the button you click, » lists exactly the drives and servers that did not fit, and a folder's button lists only its servers.
+- Workspaces: save what both panels show - tabs, folders, servers, terminals, the divider, even a theme - under a name and bring it back in one step with Ctrl+Shift+W, the command palette, the Workspaces menu or a key of its own; one can open at every start.
+- The connection manager has a toolbar and a right-click menu to rename, move up and down, indent and outdent; entries keep the order you give them, dragging shows where they land, and any folder can get its own drive bar button.
+
+## 0.14.0
+
+- Give each WSL distribution its own light and dark theme: a panel on it, its tab and its terminal take those colours, so you see at a glance where you are.
+- Switch the colour theme from the command palette (Ctrl+Shift+P): one entry per theme and mode, your own themes included.
+- Put a theme on a key of its own in the keyboard settings; a key whose theme was deleted is marked and says so.
+- On Linux under Wayland (for example GNOME or Hyprland), the copy, move and other file dialogs no longer leave an empty window behind.
+- The update page now shows what a new version brings.
+
+## 0.13.0
+
+- Colour themes: choose a theme for light and one for dark mode, from Fluent, Classic, High contrast, Solarized, Nord or Mac, covering the whole window and the terminal.
+- Make your own themes: duplicate one and edit every colour with a live preview of the window, a contrast warning, and export or import as a .rctheme file.
+- A connection can carry its own theme: the panel and the SSH terminal of that server take its colours, so you see at a glance which server you are on.
+- Your own colours from earlier versions become the theme Custom, and colours imported from Total Commander land there too.
+- Install and update rCommander through Homebrew on macOS and Linux, Scoop and winget on Windows, and apt or dnf on Debian, Ubuntu and Fedora.
+- An installation from a package manager is updated by it: the update page shows the command to run instead of installing by itself.
+
+## 0.12.0
+
+- rCommander looks like a Mac app on macOS: menus in the menu bar, Cmd works as Ctrl, macOS colours and fonts with your accent colour; the settings can switch the look and Cmd back.
+- Plugins run on an updated WebAssembly engine that fixes three security flaws.
+- Thanks to dogsventuring-sascha, who contributed the Mac look.
+
+## 0.11.1
+
+- SFTP servers on Windows or macOS that ignore upper and lower case are recognised: renaming a.txt to A.TXT works there, and copying a folder into itself under another case is refused.
+
+## 0.11.0
+
+- Select and copy in the Markdown preview: drag across paragraphs, lists, tables and code, double-click a word, Ctrl+A for all, Ctrl+C copies plain text.
+
+## 0.10.0
+
+- rCommander speaks German, French and Spanish beside English: choose the language in the settings, or leave it on Automatic to follow your system.
+- The terminal keys stay on the same key on every keyboard: the key right of L (Ctrl+Ö, Ctrl+;) and the key left of 1 (Ctrl+^, Ctrl+`, Ctrl+²); menus show your layout's character.
+
+## 0.9.1
+
+- The first release you can download: 0.9.0 was announced but its packages never reached the download page. 0.9.1 brings everything 0.9.0 lists.
+
+## 0.9.0
+
+- rCommander is public: source, downloads and the handbook are on GitHub, and the website is rcommander.net.
+- New packages for macOS on Apple Silicon and Intel, beside Windows and Linux.
+- rCommander checks for updates, shows a notice when one is there, and installs a signed update on your word.
+- Updates can also install by themselves when you quit or while rCommander is idle; a failed update is taken back.
+- Closing rCommander now ends every terminal and its programs within about three seconds, so the program file can be replaced.
+- Help > About links the source, the handbook and the changelog.
+
+## 0.8.7
+
+- Searching backwards in the viewer (F3) on a large file on an FTP server is much faster: a match near the start of a 256 MiB file is found in seconds instead of about two minutes.
+
+## 0.8.6
+
+- An assistant's call confirmed with a code, or allowed for the session, runs on exactly the files that were shown; if a panel has moved to another folder by then, nothing happens.
+- Moving a file on the same drive never replaces a file that appeared under the target name in the meantime; you are asked instead.
+- Pasting text with a control character such as Ctrl+C into a terminal asks first, as pasting several lines does.
+- A file opened from an archive is unpacked into a folder only you can read.
+- A plugin is installed only from the exact file its preview showed.
+- The colour picker stays in front of rCommander's window, and Quick Connect refuses port 0.
+- Many small speed-ups: selecting in large folders, file search page by page, the connection tree, the Lister and the settings dialog.
+
+## 0.8.5
+
+- FTP folders show their links at once; a link is looked up when you open, enter or copy it, and a link to a folder then shows as a folder.
+- A new setting, Look up FTP links when listing (Transfers), looks up every link of a listing as before.
+
+## 0.8.4
+
+- Unpacking many files from a solid 7z or a compressed tar archive is much faster, and cancelling stops at once.
+- Viewing a large file on an FTP server reads from where you jump to instead of from the start, also when searching backwards.
+- Chinese, Japanese, emoji and accented characters are drawn correctly in the terminal, which also keeps up better with fast output.
+- Large FTP folders fill in while they arrive instead of after a long wait.
+- Masks separate by spaces as well as semicolons and keep quoted masks together, in selecting, searching, unpacking and synchronizing, as in Total Commander.
+- The synchronize list keeps its rows filled when the window is resized, like the other lists.
+
+## 0.8.3
+
+- Copy, move and delete work on exactly what their dialog showed, even if the selection changes before you press OK.
+- A second archive password question waits until the first is answered instead of pushing it away; none is lost or asked twice.
+- Touchpads scroll smoothly in the panels, search results, compare, sync and multi-rename lists.
+- A plugin update signed by another key than the installed plugin is refused until you remove the old one.
+- cmd and Windows PowerShell always start from Windows itself, never a program of the same name in PATH.
+- At most 5 agent keys are offered per SSH login, the connection's own key first (Settings, Terminal).
+- Older automatic database backups are removed, the newest 10 are kept (Settings, Exchange).
+- An AI assistant can no longer write Git hooks or VS Code tasks, and files it copies are checked again just before they are read.
+
+## 0.8.2
+
+- An AI assistant's question now runs exactly what it shows: changing the selection or folder while you read no longer changes what is deleted, copied or opened.
+- An assistant's command that carries a password or token is refused instead of being shown to you masked.
+- Unpacking or copying out of an archive over an existing file no longer loses that file when the entry is damaged or you cancel.
+- On the .. line without a selection, pack, unpack, checksum and multi-rename do nothing instead of taking the first file.
+- A file dropped from Explorer lands in the panel under the pointer, also with the divider moved or a panel maximized.
+- The import pages read only the file you previewed, and Quick Connect asks twice for a new master password.
+- xz and 7z archives that need too much memory to unpack are refused (Settings, Folders, Archive decoder memory).
+- Cancelling on an FTP server no longer makes the next command read the wrong answer; security updates of libraries.
+
+## 0.8.1
+
+- In the connection manager, Shift+Enter opens a terminal on the selected SSH server and Ctrl+Enter connects to it, straight from the list or the filter.
+- Fixed a one-pixel see-through line between the dark menu bar and the panels on Windows 11.
+
+## 0.8.0
+
+- The connection manager (Ctrl+F) opens with the cursor in its list, on the connection you used last; typing a letter there filters (Settings, Keyboard).
+- Duplicate a connection with Shift+F5 or the Duplicate button: the copy keeps its password and key, and its name is ready to change.
+- d: in the command line opens the other panel's folder even when this panel is already on that drive, as in Total Commander (Settings, Folders).
+
+## 0.7.0
+
+- Packing, unpacking, checksums, synchronizing and multi-rename start at once instead of waiting behind a running copy (Settings, Transfers).
+- The Total Commander import also brings its colours, its colours by file type and the file lists' font.
+- A package for Linux on 64-bit ARM.
+
+## 0.6.1
+
+- Ctrl+Alt+V pastes a screenshot into a terminal as the path of an image file, so Claude Code and similar programs can read it, also on an SSH server (Windows; Settings, Terminal).
+
+## 0.6.0
+
+- Copy and paste in a terminal as in Windows Terminal: Ctrl+C or a right click copies selected text, Ctrl+V pastes, and copying on select can be switched on (Settings, Terminal).
+- Copying inside programs that take the mouse, such as Claude Code, now reaches the clipboard, also over SSH; hold Shift to select in the terminal itself.
+- Alt with a letter in a terminal goes to the program instead of opening a menu.
+- A new folder (F7) is made at once, even while a large copy or move runs in the background.
+- The active panel's blue border now runs all round, also along the top.
+- An AI assistant's connection to rCommander closes when rCommander does, so an update can replace the files.
+
+## 0.5.2
+
+- When an AI assistant runs commands in a terminal or on a server, you can allow it there for 30 minutes instead of confirming every single command.
+- The status bar shows what an AI assistant may do without asking; a click takes it all back. The time can be changed or the offer switched off (Settings, MCP server).
+
+## 0.5.1
+
+- Shells and the programs they started now close together with rCommander on Windows, also after a crash; a new setting keeps started programs running (Settings, Terminal).
+- The login-script editor is clearer: numbered steps joined by a line, the secret chosen from a list, arrow buttons to reorder, Save and Delete at the bottom.
+- A warning marks a Send secret step that does not follow a wait for a password prompt; it can be switched off (Settings, Terminal).
+
+## 0.5.0
+
+- Linux now has the menu bar too: File, Mark, Commands, Net, View, Configuration and Help at the top, by mouse or Alt with the underlined letter.
+
+## 0.4.7
+
+- A new setting lets Space select an entry and keep the cursor on it instead of moving to the next line (Settings, Folders).
+
+## 0.4.6
+
+- Shared credentials: keep a user, password and key once in the connection manager and let many connections use them; change the password once for all.
+- An AI assistant can list and organise shared credentials, but never sees their secrets or points a connection at one.
+
+## 0.4.5
+
+- A connection's password can come from the Windows Credential Manager, free and without a plugin: choose it under the connection, search, pick the entry.
+- When the password manager no longer has the chosen entry, connecting says so and asks you to pick it again.
+
+## 0.4.4
+
+- A plugin's licence key is typed hidden on the Plugins page and never shown to an AI assistant.
+- The Plugins list shows when a password manager plugin is locked, not answering or has no licence.
+
+## 0.4.3
+
+- A connection's password, private key or passphrase can come from a password manager plugin instead of rCommander's vault: choose the source under the connection, search, pick the entry.
+- The secret is fetched from the password manager at every connect and never stored; a locked or unreachable password manager is named when you connect.
+
+## 0.4.2
+
+- Colours by file type now colour the extension column of the full view too, not only the name.
+- The scroll bar of the settings pages stands at the window's right edge, as on the other pages.
+
+## 0.4.1
+
+- Pick colours in Windows' colour dialog: Choose... beside every colour of the Colours tab, and ... at each rule's colours.
+
+## 0.4.0
+
+- Choose your own colours for the file lists, as in Total Commander: text, background, cursor, marked names and the accent, for the light and the dark look.
+- Colour file names by type: rules such as *.exe in red, with a preview and a warning when text gets hard to read.
+
+## 0.3.1
+
+- A graphics driver reset no longer fills the database with gigabytes of errors that slowed rCommander down; a database bloated that way shrinks back by itself.
+- When the graphics card loses its device, rCommander asks whether to restart instead of freezing; switch it off under Settings -> Appearance.
+- The queue window marks running jobs, lines up each file under its path and shows the speed of all running jobs together.
+- F2 in a copy's progress window sends it to the background, as F2 in the copy dialog puts it into the queue.
+
+## 0.3.0
+
+- Alt with the underlined letter works in every dialog - properties, pack, checksums, find files, compare, connections, queue, settings - and ticks checkboxes or jumps to a field too.
+- Recording a new key in Settings -> Keyboard -> Shortcuts no longer presses a button when you type its letter.
+
+## 0.2.0
+
+- Folder tabs as in Total Commander - Ctrl+T, Ctrl+W, Ctrl+Tab, locked tabs, drag to reorder - with a history per tab and a hotlist on Ctrl+D; » and Ctrl+Shift+A list them all; tabs survive a restart.
+- F5 to F8 as in Total Commander: OK runs at once, F2 queues; the queue shows every job, the bar its first five; F7 offers the name under the cursor; cut copies resume; F8 deletes for good.
+- Drag files between panels, in from or out to the Explorer, a mail or a browser; Ctrl+C/X/V exchange files with the Explorer; change any key in Settings -> Keyboard -> Shortcuts.
+- Multi-rename on Ctrl+M with masks, preview, presets and undo; compare files and folders, synchronize them; checksum files made and verified, .sfv with Enter; split, combine; find on Alt+F7.
+- F3 or Ctrl+Q show text, hex, pictures, SVG, Markdown, .nfo art; Ctrl+wheel sizes text; plugins colour JSON, XML, YAML, CSV, configs, scripts, diffs, logs, web code (7: tree, source); properties.
+- Zip, 7z and tar archives open like folders: test, unpack, pack, F3 and F4 on a file, F5 copies folders out, Skip all; tabs inside them survive a restart; safe from archive bombs.
+- A connection manager on Ctrl+F - type to filter - with secrets in a vault that locks on Win+L, sleep and after 8 hours, then carries on once unlocked; imports from ssh config, TC and RDM.
+- SSH, FTP and FTPS servers in a panel, first files at once, plain FTP flagged, the terminal there is the server's shell; F5/F6 copy to drives and between servers, resume; Ctrl+Shift+F disconnects.
+
+## 0.1.0
+
+- Two file panels with Total Commander's keys: full and brief views, sort by column, Owner column; drag widths, divider, scroll bar; long names end in …, whole on hover; Explorer's icons and menu.
+- Select as in Total Commander or with Ctrl/Shift+click as in the Explorer: Insert, Space, Shift with the arrows, Num+ and Num- by a mask, Num* inverts; marked rows keep their font.
+- A Windows menu bar, dark in dark mode; Enter opens or starts a file; a command line, quick search and a filter; Copy name and full path; the path above a panel is clickable.
+- A drive bar with drives, free space and WSL; a drive the other panel shows opens at its folder; Alt+F1/F2 map and disconnect network drives, which reconnect when opened; slow shares never freeze.
+- Ctrl+Ö turns a panel into a terminal in its folder and back, Ctrl+Ä spreads it over the window; Ctrl+Shift+Ö picks the shell, Ctrl+Shift+A lists the sessions; it never moves a panel to a share.
+- Every dialog and question in a movable window of its own, as in Total Commander; Browse... beside paths; in every dialog Tab, Alt+letter, Escape, F10 or X cancel.
+- Back up rCommander's data from the menu bar or with "rcommander backup"; export settings, connections, host keys and hotlist, encrypted if you like, and import them on another PC.
+- AI assistants drive rCommander over MCP, asking you first (Deny preselected) before anything risky; they never see secrets, write into rCommander's, SSH or autostart folders, or keep the vault open.

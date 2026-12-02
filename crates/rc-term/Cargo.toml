@@ -1,0 +1,41 @@
+[package]
+name = "rc-term"
+description = "rCommander's terminal sessions: back ends (local PTY, WSL, SSH channel) feeding alacritty_terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+alacritty_terminal.workspace = true
+# PowerShell's shell integration as `-EncodedCommand` (`integration/`).
+base64.workspace = true
+portable-pty.workspace = true
+# The integration's nonce per session (`integration.rs`): marks from a program's output carry
+# none, so they move nothing (RC-040-04).
+rand.workspace = true
+# A WSL distribution's login shell is asked with `wsl.exe` (`wsl_shell.rs`, RC-080-65).
+rc-process = { path = "../rc-process" }
+rc-recover = { path = "../rc-recover" }
+rc-vfs = { path = "../rc-vfs" }
+# The SSH back end drives a session channel of the connection rc-remote opened.
+russh.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+# A closed terminal's program that ignores the hang-up gets SIGTERM, then SIGKILL, to its
+# process groups (`local_pty/hangup.rs`, RC-080-62); the version already in the workspace.
+nix = { workspace = true, features = ["signal"] }
+
+[dev-dependencies]
+# The in-process shell server the SSH back end is tested against.
+rc-remote = { path = "../rc-remote", features = ["testkit"] }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio-util.workspace = true
+
+[lints]
+workspace = true

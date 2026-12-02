@@ -1,0 +1,13 @@
+[package]
+name = "rc-text"
+description = "Text decoding shared by the core: byte-order marks, UTF-8, UTF-16 and Windows-1252"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

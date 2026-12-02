@@ -1,0 +1,51 @@
+[package]
+name = "rc-vfs"
+description = "The virtual file system every panel and operation works against"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# The backend conformance suite (`rc_vfs::conformance`) for the tests of other backends' crates.
+conformance = []
+# The in-memory backend (`rc_vfs::MemoryFs`) and the test wrappers (`rc_vfs::testing`) for the
+# tests of crates that work against `Vfs`.
+memory = []
+
+[dependencies]
+async-trait.workspace = true
+bzip2.workspace = true
+encoding_rs.workspace = true
+flate2.workspace = true
+jiff.workspace = true
+lzma-rust2.workspace = true
+rc-recover = { path = "../rc-recover" }
+ruzstd.workspace = true
+rc-process = { path = "../rc-process" }
+secrecy.workspace = true
+serde.workspace = true
+sevenz-rust2.workspace = true
+tar.workspace = true
+# The file written onto a portable device, spooled until its size is known (`device/write.rs`,
+# RC-100-61): MTP takes a file whole, its size first.
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zip.workspace = true
+
+# User and group names of the owner column (`local/unix.rs`); the space of a file system
+# (`local/space.rs`); a macOS-only build still pulls the shared workspace features.
+nix.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+# Paused time for the time limits of `TimeoutFs` (`timeout_tests.rs`).
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

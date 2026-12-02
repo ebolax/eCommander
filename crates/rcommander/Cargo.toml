@@ -1,0 +1,77 @@
+[package]
+name = "ecommander"
+description = "eCommander, a two-panel file manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "ecommander"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+# The names of the thumbnails' tiles on disk: a hash of path, size, time and tile size (RC-100-89).
+blake3.workspace = true
+clap.workspace = true
+directories.workspace = true
+# Raster images for the file icons (RC-010-10) and the viewer (RC-020-07): RGBA handles only,
+# no iced codecs; the viewer decodes through `image` with its own limits.
+iced = { workspace = true, features = ["image-without-codecs"] }
+image.workspace = true
+jiff.workspace = true
+# Open files and URLs with the system's default application on macOS.
+open.workspace = true
+# A large JPEG photo's thumbnail decoded at a fraction of its size (RC-110-67).
+jpeg-decoder.workspace = true
+# The thumbnail a camera embeds in a JPEG's EXIF block, found for the file's tile (RC-110-67).
+kamadak-exif.workspace = true
+# The native menu bar (RC-080-18): built everywhere, attached on macOS.
+muda.workspace = true
+# The certificate viewer's report, put into words and a tree (`app/viewer/cert.rs`, RC-110-08).
+rc-cert = { path = "../rc-cert" }
+rc-db = { path = "../rc-db" }
+rc-engine = { path = "../rc-engine" }
+# Credential files coloured in the built-in viewer (RC-110-07): the bundled viewers' tokenizers,
+# plain Rust libraries linked natively (no plugin runtime); the XML viewer without its component.
+# `fc-match` for the system's font families on Linux, without a console window (RC-100-71).
+rc-process = { path = "../rc-process" }
+rc-recover = { path = "../rc-recover" }
+# Which characters are invisible or turn the direction, shown as escapes (RC-110-62).
+rc-rename = { path = "../rc-rename" }
+rc-term = { path = "../rc-term" }
+rc-term-widget = { path = "../rc-term-widget" }
+# The hidden `apply-update` and the recovery before the window opens (RC-100-06).
+rc-vault = { path = "../rc-vault" }
+# The backend of a listing: per-file icons only on the local file system (RC-010-10).
+rc-vfs = { path = "../rc-vfs" }
+serde.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+tokio.workspace = true
+# Warnings of settings that were not stored; rc-db's diagnostics install the subscriber.
+tracing.workspace = true
+# The watch for a lost graphics device, a layer of that subscriber (gpu_loss.rs).
+tracing-subscriber.workspace = true
+# The Markdown preview (RC-020-09): raw HTML found and turned into text before iced parses it.
+pulldown-cmark.workspace = true
+
+[dev-dependencies]
+# The error-code lists the i18n test holds against the catalogue.
+rc-ops = { path = "../rc-ops" }
+rc-remote = { path = "../rc-remote" }
+tempfile.workspace = true
+# Reads the bundled icon font in its tests (theme/icon_tests.rs); already in the tree through
+# iced's font stack.
+ttf-parser = "0.25"
+
+# The repository's own rules as tests, one binary (`cargo nextest run -p ecommander --test
+# repo_lints`).
+[[test]]
+name = "repo_lints"
+path = "tests/repo_lints/main.rs"
+
+[lints]
+workspace = true

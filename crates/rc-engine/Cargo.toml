@@ -1,0 +1,86 @@
+[package]
+name = "rc-engine"
+description = "eCommander's GUI-free core: panels, the command registry, the event stream, host-key questions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+# The About page and `app.about` read both (RC-010-19).
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+rc-text = { path = "../rc-text" }
+# The host's failures arrive as `anyhow::Error` (`plugin_admin/error.rs`, RC-100-09).
+anyhow.workspace = true
+# The journal of a rename job (rc_ops::StepJournal), the SSH session's host-key gate and
+# credentials (rc-remote's traits), and the stream-only test backends.
+async-trait.workspace = true
+directories.workspace = true
+encoding_rs.workspace = true
+hex.workspace = true
+# The dates of `clipboard.copy_names` details, in local time (RC-020-06).
+jiff.workspace = true
+# The EXIF of photos: the image view's EXIF tree and `file.properties` (RC-100-99).
+kamadak-exif.workspace = true
+# Whether the process of an unpacked or edited copy still runs (`unpacked.rs`): signal 0, which
+# macOS answers too (it has no `/proc`); the crate and its `signal` feature are rc-term's already.
+# Also unmounting a network share on macOS (`drives/macos.rs`, RC-110-40).
+nix = { workspace = true, features = ["signal", "mount"] }
+# The panels' file watcher (`watch/native.rs`, RC-110-02).
+notify.workspace = true
+open.workspace = true
+# Certificates and keys taken apart and checked for the built-in viewer (`viewer::cert`, RC-110-08).
+rc-cert = { path = "../rc-cert" }
+rc-checksum = { path = "../rc-checksum" }
+rc-db = { path = "../rc-db" }
+rc-ops = { path = "../rc-ops" }
+# Plugin packages, their installation, versions and trust (`plugin_admin/`, RC-100-09), and the
+# viewer plugins in Lister and Quick View (`plugins/`, RC-100-13): the runtime, the contract's
+# records and its failures.
+# The selection and list files of the panels (RC-100-92): UTF-16 and ANSI read as rename lists are.
+# The external compare tool starts without a console window (RC-100-94).
+rc-process = { path = "../rc-process" }
+rc-recover = { path = "../rc-recover" }
+rc-remote = { path = "../rc-remote" }
+rc-rename = { path = "../rc-rename" }
+rc-term = { path = "../rc-term" }
+# The self-update (RC-100-04 ... RC-100-07): the check, the download, the hand-over to the updater.
+rc-vault = { path = "../rc-vault" }
+rc-vfs = { path = "../rc-vfs" }
+# The unguessable name of a clipboard image pasted as a path (`commands/terminal_image.rs`).
+rand.workspace = true
+regex.workspace = true
+# The export of Remote Desktop Manager (`import/rdm.rs`, RC-050-11), DTDs refused.
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+# A viewer plugin's output, a file of the session removed with its document (`plugins/open.rs`).
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+# The panels' name order: a letter's accents from its canonical decomposition (`sort/fold.rs`,
+# RC-110-84).
+unicode-normalization.workspace = true
+# The host and port of an inventory's HTTPS address, for its certificate trust (RC-100-40).
+url.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+# A working viewer component and signed packages of it (`plugin_admin` tests, RC-100-09); the
+# viewer adapter's tests run the host's test-bed components (`plugins/`, RC-100-13).
+# The in-process SSH server for the session pool's tests.
+rc-remote = { path = "../rc-remote", features = ["testkit"] }
+# The tests' wrapping backends (`rc_vfs::testing`, RC-080-24).
+rc-vfs = { path = "../rc-vfs", features = ["memory"] }
+# The property test that the ASCII path of the name order agrees with its passes (RC-110-93).
+proptest.workspace = true
+# The settings test that a bad stored value is logged.
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
