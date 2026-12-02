@@ -17,8 +17,13 @@ use iced::{
 
 use super::{App, Effect, Message};
 
-/// The band's height: the hidden title bar's.
-const HEIGHT: f32 = 30.0;
+/// The height the view left free for the hidden title bar.
+const TITLE_BAR: f32 = 30.0;
+/// The spacing the window's column puts between its parts.
+const SPACING: f32 = 8.0;
+/// The band's own height: the free title bar's less the column's spacing under it, so the parts
+/// below stand exactly where they did when the height was empty padding.
+const HEIGHT: f32 = TITLE_BAR - SPACING;
 
 /// The band along the top edge, `None` where the system still draws its own title bar - there
 /// the double click is the system's and the app draws no band.

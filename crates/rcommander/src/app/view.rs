@@ -98,9 +98,8 @@ impl App {
         parts.push(panels);
         parts.push(bottom.into());
         // macOS with the Mac's look: the content reaches under the transparent title bar
-        // (`startup.rs`); its height stays free for the traffic lights.
-        // The band of the hidden title bar is now a part of its own; the spacing under it is the
-        // column's, so the top padding is the ordinary one.
+        // (`startup.rs`). Its height is either the free padding or the zoom band that stands in
+        // it (`zoom_strip.rs`), so the parts below never move.
         let top = if mac { 0.0 } else { 8.0 };
         let window = container(column(parts).spacing(8))
             .padding(iced::Padding {
