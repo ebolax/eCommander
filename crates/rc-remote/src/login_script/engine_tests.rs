@@ -95,6 +95,9 @@ async fn the_sudo_template_runs_to_the_end_and_its_secret_goes_only_into_the_str
             move || captured.clone()
         })
         .finish();
+    // A capture of everything this thread logs, for the guard at the end. It is scoped to this
+    // thread and cannot undo what the process already decided about these lines, so the assertions
+    // on the events do not lean on it.
     let _guard = tracing::subscriber::set_default(subscriber);
 
     let sudo = TEMPLATES
@@ -130,15 +133,19 @@ async fn the_sudo_template_runs_to_the_end_and_its_secret_goes_only_into_the_str
 
     assert_eq!(outcome.expect("runs"), ScriptOutcome::Completed);
     assert_eq!(typed, format!("{SECRET}\r").into_bytes());
-    let log = captured.text();
-    assert!(
-        log.contains("login script step"),
-        "the capture works: {log}"
-    );
-    assert!(!log.contains(SECRET), "{log}");
+    // The observer is what proves the run reached the secret and kept it out of what it was
+    // shown: the events are the test's own, so nothing about them depends on how the process
+    // happens to be logging.
     let events = format!("{events:?}");
-    assert!(!events.contains(SECRET), "{events}");
     assert!(events.contains("SecretSent { step: 2 }"), "{events}");
+    assert!(!events.contains(SECRET), "{events}");
+    // What this process logged holds the secret neither. `tracing` caches whether a line is of
+    // interest once, for the whole process, from whoever reaches it first - and the default here
+    // is `warn` (`rc_db::install_diagnostics`), so a run of the whole suite may hold no line at
+    // all. That is why the events above are the proof and this only the guard: it says a run
+    // that does log says nothing of the secret, which is what RUST_LOG=debug runs are for.
+    let log = captured.text();
+    assert!(!log.contains(SECRET), "{log}");
 }
 
 #[tokio::test]
