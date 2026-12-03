@@ -10,7 +10,6 @@ mod format;
 mod gpu_loss;
 mod i18n;
 mod keymap;
-mod locale;
 #[cfg(windows)]
 mod native_window;
 mod platform;

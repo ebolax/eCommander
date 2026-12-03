@@ -283,10 +283,6 @@ pub enum Outcome {
     TcPasswordsImported(crate::import::total_commander_report::TcPasswordsReport),
     /// What an import from Remote Desktop Manager planned (`dry_run`) or did.
     RdmImported(crate::import::rdm_report::RdmImportReport),
-    /// What an export of settings and connections wrote (RC-080-19).
-    ConfigExported(crate::exchange::ExportReport),
-    /// What an import of such an export planned (`dry_run`) or did.
-    ConfigImported(crate::exchange::ExchangeReport),
     /// A search page: hits in walk order, the next page's cursor (`None` at the end), the walk.
     SearchResults {
         hits: Vec<SearchHit>,

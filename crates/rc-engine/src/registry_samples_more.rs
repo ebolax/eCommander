@@ -275,20 +275,6 @@ pub(super) fn more() -> Vec<Command> {
             only: Some(vec!["ftp:nas".into()]),
             ..crate::TcPasswordsRequest::default()
         }),
-        Command::ExportConfig(crate::ConfigExportRequest {
-            path: "C:/Users/me/Documents/rcommander.rcexport".into(),
-            parts: crate::exchange::ExportParts::ALL,
-            password: Some(crate::SecretParam::from(crate::REDACTED)),
-            secrets: true,
-            plain_secrets: false,
-            overwrite: false,
-        }),
-        Command::ImportConfig(crate::ConfigImportRequest {
-            path: "C:/Users/me/Documents/rcommander.rcexport".into(),
-            dry_run: true,
-            only: Some(vec!["setting:appearance.theme".into()]),
-            ..crate::ConfigImportRequest::default()
-        }),
         Command::OpenDiff {},
         Command::CompareByContent(crate::compare::ByContentRequest {
             left: Some(rc_vfs::VfsPath::local("/a/left.txt")),

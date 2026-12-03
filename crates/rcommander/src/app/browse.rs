@@ -17,7 +17,6 @@ use super::{
     button_bar::{BbMsg, WinMsg},
     checksum::ChecksumMsg,
     connections::{ConnMsg, Edit, ImportMsg, RdmImportMsg, TcImportMsg},
-    database_dialog::DatabaseMsg,
     multi_rename::{Field, MrMsg, NamesMsg},
     palette::lists::ListDialog,
     quick_connect::QuickMsg,
@@ -37,9 +36,6 @@ pub enum PathField {
     ConnectionKey,
     /// The quick connection's private key file.
     QuickKey,
-    /// The database dialog: the file an export goes to, the export to import (RC-080-19).
-    ConfigExport,
-    ConfigImport,
     /// A path setting of the settings dialog: a start folder, the viewer, the editor, the
     /// compare tool or the git program (RC-100-97).
     Setting(&'static SettingSpec),
@@ -90,18 +86,6 @@ impl PathField {
                 ],
                 Fallback::SshFolder,
             ),
-            Self::ConfigExport | Self::ConfigImport => {
-                let kind = if self == Self::ConfigExport {
-                    Kind::Save
-                } else {
-                    Kind::Open
-                };
-                let exports = Filter {
-                    label: t!("browse.filter.rcexport"),
-                    spec: "*.rcexport",
-                };
-                (kind, vec![exports, all], Fallback::Dialog)
-            }
             Self::ButtonProgram => (
                 Kind::Open,
                 vec![
@@ -241,7 +225,6 @@ impl PathField {
         match self {
             Self::ConnectionKey => Message::Connections(ConnMsg::Edit(Edit::KeyPath(path))),
             Self::QuickKey => Message::QuickConnect(QuickMsg::KeyPath(path)),
-            Self::ConfigExport | Self::ConfigImport => Message::Database(DatabaseMsg::Path(path)),
             Self::Setting(spec) => Message::Settings(SettingsMessage::Edit(spec.key, path)),
             Self::SshConfig => Message::Connections(ConnMsg::Import(ImportMsg::Path(path))),
             Self::Wincmd => Message::Connections(ConnMsg::TcImport(TcImportMsg::Wincmd(path))),

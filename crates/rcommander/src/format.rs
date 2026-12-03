@@ -1,7 +1,6 @@
 //! How numbers, sizes and dates read in the panels: counts grouped and sizes in bytes, KiB, MiB
-//! and up with the marks of the interface's language (RC-110-83), dates in the order and clock
-//! of the system's locale, Unix rights as `ls -l` prints them; a size typed into a field read
-//! back as bytes.
+//! and up with English's marks (RC-110-83), dates in the order and clock of the system's region,
+//! Unix rights as `ls -l` prints them; a size typed into a field read back as bytes.
 
 use std::{sync::OnceLock, time::SystemTime};
 
@@ -12,35 +11,20 @@ use jiff::{
 };
 use rc_engine::{Entry, EntryKind};
 
-use crate::{
-    i18n::t,
-    locale::{self, Lang},
-};
+use crate::i18n::t;
 
-/// The decimal mark and the group separator of `lang`: `1,234.5` in English, `1.234,5` in
-/// German and Spanish, `1 234,5` in French with U+202F NARROW NO-BREAK SPACE between the groups.
-fn marks(lang: Lang) -> (char, char) {
-    match lang {
-        Lang::En => ('.', ','),
-        Lang::De | Lang::Es => (',', '.'),
-        Lang::Fr => (',', '\u{202f}'),
-    }
-}
+/// The marks English writes a number with: `1,234.5`. The other languages' marks went with their
+/// catalogues (RC-100-47, owner 2026-12-03); dates still follow the system's region (`date_pattern`).
+const DECIMAL: char = '.';
+const GROUP: char = ',';
 
-/// `1234567` grouped by three as the interface's language writes it: `1,234,567` in English,
-/// `1.234.567` in German and Spanish, `1 234 567` in French.
+/// `1234567` grouped by three: `1,234,567`.
 pub fn count(number: u64) -> String {
-    count_in(locale::current(), number)
-}
-
-/// [`count`] in `lang`.
-pub(crate) fn count_in(lang: Lang, number: u64) -> String {
-    let (_, group) = marks(lang);
     let digits = number.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3 * 3);
     for (i, digit) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(group);
+            out.push(GROUP);
         }
         out.push(digit);
     }
@@ -53,10 +37,10 @@ pub fn percent(share: f32) -> String {
 }
 
 /// A size in the largest binary unit that keeps it at 1 or more: `512 B`, `1.5 KiB`, `23 MiB`;
-/// one decimal below 10, with the decimal mark of the interface's language (`1,5 KiB` in
-/// German). The whole part stays ungrouped: below 1024 in every unit but the last.
+/// one decimal below 10, with English's decimal mark. The whole part stays ungrouped: below 1024
+/// in every unit but the last.
 pub fn size(bytes: u64) -> String {
-    let (unit, value) = scaled(locale::current(), bytes);
+    let (unit, value) = scaled(bytes);
     match unit {
         0 => t!("size.bytes", value = value),
         1 => t!("size.kib", value = value),
@@ -66,8 +50,8 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
-/// The unit of a size (0 bytes, 1 KiB, up to 4 TiB) and its number as `lang` writes it.
-fn scaled(lang: Lang, bytes: u64) -> (usize, String) {
+/// The unit of a size (0 bytes, 1 KiB, up to 4 TiB) and its number as the panels write it.
+fn scaled(bytes: u64) -> (usize, String) {
     if bytes < 1024 {
         return (0, bytes.to_string());
     }
@@ -78,7 +62,7 @@ fn scaled(lang: Lang, bytes: u64) -> (usize, String) {
         unit += 1;
     }
     let text = if value < 10.0 {
-        format!("{value:.1}").replace('.', &marks(lang).0.to_string())
+        format!("{value:.1}").replace('.', &DECIMAL.to_string())
     } else {
         format!("{value:.0}")
     };
@@ -263,4 +247,3 @@ pub fn parse_size(text: &str) -> Option<u64> {
         }
     }
 }
-

@@ -26,10 +26,11 @@ use serde_json::json;
 const REACH: &str = include_str!("reach.json");
 
 /// The places of the window a `via` names as `window:<place>` besides the keymap's window keys:
-/// the settings and the database dialog (both in the command palette), the command line, and the
-/// menu bar's entries that ask for a file first (RC-100-92, `palette/lists.rs`).
+/// the settings (in the command palette), the command line, and the menu bar's entries that ask for
+/// a file first (RC-100-92, `palette/lists.rs`). The database dialog is no place: it went with the
+/// export and the import of settings (owner, 2026-12-03).
 #[cfg(test)]
-pub const SURFACES: &[&str] = &["settings", "database", "cmdline", "menu"];
+pub const SURFACES: &[&str] = &["settings", "cmdline", "menu"];
 
 /// How a command without a key is reached.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -211,4 +212,3 @@ fn reachable(
             Reach::Asked(_) | Reach::Shown(_) | Reach::Omitted(_) => false,
         })
 }
-

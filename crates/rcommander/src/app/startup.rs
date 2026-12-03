@@ -12,9 +12,7 @@ use iced::{Task, system, window};
 use rc_db::Db;
 use rc_engine::{
     Engine, EngineError, Keymap, VfsPath,
-    settings::{
-        LANGUAGE_KEY, MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY, THEME_KEY, stored_bool, stored_setting,
-    },
+    settings::{MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY, THEME_KEY, stored_bool, stored_setting},
 };
 use rc_vault::Vault;
 
@@ -120,10 +118,6 @@ async fn prepare() -> Result<Setup, EngineError> {
             Db::open_in_memory().await.ok()
         }
     };
-    // The language of this run, before the window's first text (RC-100-47).
-    if let Some(db) = &db {
-        choose_language(db).await;
-    }
     if let Some(db) = &db {
         // Warn and error lines into the error log, the console on stderr; the watch for a lost
         // graphics device beside them.
@@ -262,12 +256,6 @@ async fn prepare() -> Result<Setup, EngineError> {
         dialogs,
         workspace,
     })
-}
-
-/// The language the setting names, taken for this run; `auto` leaves the desktop's.
-async fn choose_language(db: &Db) {
-    let value = stored_setting(db, LANGUAGE_KEY).await;
-    crate::locale::choose_setting(value.as_ref().and_then(|v| v.as_str()).unwrap_or_default());
 }
 
 async fn saved_theme(db: &Db) -> ThemeChoice {

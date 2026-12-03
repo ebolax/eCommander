@@ -24,7 +24,7 @@ Rust. Based on rCommander, with the pane-internal viewer disabled.
 - Workspaces: both panels' tabs, servers and terminals saved under a name and brought back in
   one step.
 - Every action is also available to AI agents through a built-in MCP server.
-- In English, German, French and Spanish.
+- In English.
 
 Website: <https://ecommander.app>
 

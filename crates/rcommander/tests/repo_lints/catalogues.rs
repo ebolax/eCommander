@@ -1,12 +1,12 @@
-//! Guards the translations (RC-100-47): every catalogue in `crates/rcommander/locales/` beside
-//! `en.json` - `de.json`, `fr.json`, `es.json`, each compiled in by `i18n.rs` - has exactly
-//! `en.json`'s keys, each once, with the same `{placeholders}` per key and no empty text; and
-//! the names of the languages, which the language setting shows, stay in their own language in
-//! every catalogue. A key a translation lacks would fall back to English at run time; the lint
-//! keeps that from shipping. A text that names a number is a pair, `<key>.one` and `<key>.other`
-//! (RC-110-82): in every catalogue, `en.json` too, each form has its partner, both name
-//! `{count}` - the value that chooses between them - and the `one` form names no placeholder the
-//! `other` form lacks, since one call fills both.
+//! Guards the one catalogue (RC-100-47 retired: eCommander is English only, owner 2026-12-03).
+//! `crates/rcommander/locales/en.json` is the whole of the interface's words, and this holds its
+//! shape: no key twice, no empty text, and every plural pair whole (RC-110-82) - a form that names
+//! `{count}` has its partner, the partner names `{count}` too, and the `one` form names no
+//! placeholder the `other` form lacks, since one call fills both. A second `.json` in `locales/`
+//! would be a language the window cannot switch to, so it is a fault too.
+//!
+//! `i18n_keys` holds the `t!` keys and this catalogue against each other; `counted_texts` keeps a
+//! number from going into a text any other way than a pair or a frame of parts.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -18,16 +18,8 @@ use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 
 use crate::workspace_root;
 
-/// The catalogues `i18n.rs` compiles in beside English.
-pub(crate) const TRANSLATIONS: &[&str] = &["de", "fr", "es"];
-
-/// The keys whose text is the same in every catalogue: each language's name in that language.
-const SAME_EVERYWHERE: &[&str] = &[
-    "setting.appearance.language.en",
-    "setting.appearance.language.de",
-    "setting.appearance.language.fr",
-    "setting.appearance.language.es",
-];
+/// The catalogue file, and the only one `locales/` may hold.
+const ENGLISH: &str = "en";
 
 /// The placeholder that chooses a pair's form, and the forms.
 const COUNT: &str = "count";
@@ -93,73 +85,45 @@ pub(crate) fn listed(keys: &[&str]) -> String {
     }
 }
 
-/// What is wrong with the catalogue `name` against `english`, one line per kind of fault.
-pub(crate) fn faults(
-    name: &str,
-    english: &[(String, String)],
-    other: &[(String, String)],
-) -> Vec<String> {
-    let mut faults = Vec::new();
+/// The entries of the catalogue `<lang>.json`.
+pub(crate) fn entries(root: &Path, lang: &str) -> Vec<(String, String)> {
+    let path = root.join(format!("crates/rcommander/locales/{lang}.json"));
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("locales/{lang}.json is not readable: {error}"));
+    serde_json::from_str::<Entries>(&text)
+        .unwrap_or_else(|error| panic!("locales/{lang}.json does not map keys to strings: {error}"))
+        .0
+}
+
+/// What is wrong with the catalogue's texts: a key twice (a JSON map keeps the last of two equal
+/// keys without a word, so one of the texts would never show), an empty text, and a text of no
+/// letters at all - a key the window shows as its own words by accident.
+fn text_faults(entries: &[(String, String)]) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut twice = Vec::new();
-    for (key, _) in other {
+    for (key, _) in entries {
         if !seen.insert(key.as_str()) {
             twice.push(key.as_str());
         }
     }
-    // The last of two equal keys, as the window's map keeps it.
-    let texts: BTreeMap<&str, &str> = other
-        .iter()
-        .map(|(key, text)| (key.as_str(), text.as_str()))
-        .collect();
-    let missing: Vec<&str> = english
-        .iter()
-        .map(|(key, _)| key.as_str())
-        .filter(|key| !seen.contains(key))
-        .collect();
-    let known: BTreeSet<&str> = english.iter().map(|(key, _)| key.as_str()).collect();
-    let extra: Vec<&str> = seen
-        .iter()
-        .copied()
-        .filter(|key| !known.contains(key))
-        .collect();
-    let empty: Vec<&str> = other
+    let empty: Vec<&str> = entries
         .iter()
         .filter(|(_, text)| text.trim().is_empty())
         .map(|(key, _)| key.as_str())
         .collect();
-    let mut placeholders_differ = Vec::new();
-    let mut not_same = Vec::new();
-    for (key, text) in english {
-        let Some(translated) = texts.get(key.as_str()) else {
-            continue;
-        };
-        if placeholders(text) != placeholders(translated) {
-            placeholders_differ.push(key.as_str());
-        }
-        if SAME_EVERYWHERE.contains(&key.as_str()) && text != translated {
-            not_same.push(key.as_str());
-        }
-    }
-    for (what, keys) in [
-        ("keys missing (en.json has them)", missing),
-        ("keys en.json does not have", extra),
-        ("keys given more than once", twice),
-        ("empty texts", empty),
-        ("placeholders differ from en.json", placeholders_differ),
-        ("language names not as in en.json", not_same),
-    ] {
+    let mut faults = Vec::new();
+    for (what, keys) in [("keys given more than once", twice), ("empty texts", empty)] {
         if !keys.is_empty() {
-            faults.push(format!("{name}: {} {what}: {}", keys.len(), listed(&keys)));
+            faults.push(format!("en.json: {} {what}: {}", keys.len(), listed(&keys)));
         }
     }
     faults
 }
 
-/// What is wrong with the pairs of the catalogue `name`: a form whose text names `{count}` and
-/// whose partner is missing or names no `{count}`, and a `one` form with a placeholder its
-/// `other` form lacks. A key ending in `.one` or `.other` without `{count}` is no form.
-fn pair_faults(name: &str, entries: &[(String, String)]) -> Vec<String> {
+/// What is wrong with the pairs of `entries`: a form whose text names `{count}` and whose partner is
+/// missing or names no `{count}`, and a `one` form with a placeholder its `other` form lacks. A key
+/// ending in `.one` or `.other` without `{count}` is no form.
+fn pair_faults(entries: &[(String, String)]) -> Vec<String> {
     let texts: BTreeMap<&str, &str> = entries
         .iter()
         .map(|(key, text)| (key.as_str(), text.as_str()))
@@ -199,48 +163,27 @@ fn pair_faults(name: &str, entries: &[(String, String)]) -> Vec<String> {
         ("one forms with a placeholder the other form lacks", extra),
     ] {
         if !keys.is_empty() {
-            faults.push(format!("{name}: {} {what}: {}", keys.len(), listed(&keys)));
+            faults.push(format!("en.json: {} {what}: {}", keys.len(), listed(&keys)));
         }
     }
     faults
 }
 
-/// The entries of the catalogue `<lang>.json`.
-pub(crate) fn entries(root: &Path, lang: &str) -> Vec<(String, String)> {
-    let path = root.join(format!("crates/rcommander/locales/{lang}.json"));
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("locales/{lang}.json is not readable: {error}"));
-    serde_json::from_str::<Entries>(&text)
-        .unwrap_or_else(|error| panic!("locales/{lang}.json does not map keys to strings: {error}"))
-        .0
-}
-
-/// Strict: on a branch that carries only the placeholder `{}` of a catalogue, this lists every
-/// key as missing - it passes once the translations are merged.
+/// Every text of the catalogue is said: no key twice and none empty.
 #[test]
-fn every_translation_has_the_english_keys_and_placeholders() {
-    let root = workspace_root();
-    let english = entries(&root, "en");
-    let found: Vec<String> = TRANSLATIONS
-        .iter()
-        .flat_map(|lang| faults(&format!("{lang}.json"), &english, &entries(&root, lang)))
-        .collect();
+fn every_text_is_whole() {
+    let found = text_faults(&entries(&workspace_root(), ENGLISH));
     assert!(
         found.is_empty(),
-        "catalogues differ from en.json:\n{}",
+        "the catalogue is not well formed:\n{}",
         found.join("\n")
     );
 }
 
-/// Every pair in every catalogue is whole (RC-110-82): a lone form would read its partner from
-/// English, or show its key.
+/// Every pair is whole: a lone form would show its key at a count that asks for the other.
 #[test]
 fn every_plural_pair_is_whole() {
-    let root = workspace_root();
-    let found: Vec<String> = std::iter::once("en")
-        .chain(TRANSLATIONS.iter().copied())
-        .flat_map(|lang| pair_faults(&format!("{lang}.json"), &entries(&root, lang)))
-        .collect();
+    let found = pair_faults(&entries(&workspace_root(), ENGLISH));
     assert!(
         found.is_empty(),
         "plural pairs are not whole:\n{}",
@@ -248,65 +191,44 @@ fn every_plural_pair_is_whole() {
     );
 }
 
-/// Every catalogue file beside `en.json` is one `i18n.rs` compiles in: a new language is a
-/// variant of `locale::Lang` and a line in both.
+/// `locales/` holds the English catalogue and no other: a language is a catalogue, a `Lang` and a
+/// setting the window no longer has (RC-100-47 retired).
 #[test]
-fn every_catalogue_file_is_a_known_language() {
+fn english_is_the_only_catalogue() {
     let directory = workspace_root().join("crates/rcommander/locales");
-    let mut found: Vec<String> = std::fs::read_dir(&directory)
+    let found: Vec<String> = std::fs::read_dir(&directory)
         .expect("locales/ is readable")
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             name.strip_suffix(".json").map(str::to_owned)
         })
-        .filter(|lang| lang != "en")
+        .filter(|lang| lang != ENGLISH)
         .collect();
-    found.sort();
-    let mut known: Vec<&str> = TRANSLATIONS.to_vec();
-    known.sort_unstable();
-    assert_eq!(found, known);
+    assert!(
+        found.is_empty(),
+        "locales/ holds {found:?}, but eCommander is English only: the app has no language to \
+         switch to and `i18n.rs` compiles no second catalogue in"
+    );
 }
 
-/// The lint fails on what it is for: a missing key, an extra one, one given twice, an empty
-/// text, a lost placeholder and a translated language name.
+/// The lint fails on what it is for: a key twice and an empty text.
 #[test]
-fn the_lint_reports_every_kind_of_fault() {
-    fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
-        list.iter()
-            .map(|(key, text)| ((*key).to_owned(), (*text).to_owned()))
-            .collect()
-    }
-    let english = pairs(&[
-        ("app.title", "rCommander"),
-        ("copy.count", "Copy {count} files to {target}?"),
+fn the_lint_reports_a_broken_text() {
+    let entries: Vec<(String, String)> = [
+        ("app.title", "eCommander"),
         ("app.quit", "Quit"),
-        ("setting.appearance.language.de", "Deutsch"),
-    ]);
-    let good = pairs(&[
-        ("app.title", "rCommander"),
-        ("copy.count", "Copier {count} fichiers vers {target} ?"),
-        ("app.quit", "Quitter"),
-        ("setting.appearance.language.de", "Deutsch"),
-    ]);
-    assert!(faults("good.json", &english, &good).is_empty());
-    let bad = pairs(&[
-        ("app.title", " "),
-        ("copy.count", "Copier {count} fichiers ?"),
-        ("app.extra", "x"),
-        ("app.extra", "y"),
-        ("setting.appearance.language.de", "German"),
-    ]);
-    let found = faults("bad.json", &english, &bad);
+        ("app.quit", "Exit"),
+        ("copy.count", " "),
+    ]
+    .iter()
+    .map(|(key, text)| ((*key).to_owned(), (*text).to_owned()))
+    .collect();
     assert_eq!(
-        found,
+        text_faults(&entries),
         [
-            "bad.json: 1 keys missing (en.json has them): app.quit",
-            "bad.json: 1 keys en.json does not have: app.extra",
-            "bad.json: 1 keys given more than once: app.extra",
-            "bad.json: 1 empty texts: app.title",
-            "bad.json: 1 placeholders differ from en.json: copy.count",
-            "bad.json: 1 language names not as in en.json: setting.appearance.language.de",
+            "en.json: 1 keys given more than once: app.quit",
+            "en.json: 1 empty texts: copy.count",
         ]
     );
     assert_eq!(
@@ -333,11 +255,11 @@ fn the_lint_reports_a_broken_pair() {
     .map(|(key, text)| ((*key).to_owned(), (*text).to_owned()))
     .collect();
     assert_eq!(
-        pair_faults("bad.json", &entries),
+        pair_faults(&entries),
         [
-            "bad.json: 2 plural forms without their partner (with {count}): ops.failed.one, \
+            "en.json: 2 plural forms without their partner (with {count}): ops.failed.one, \
              queue.title.other",
-            "bad.json: 1 one forms with a placeholder the other form lacks: drop.refused",
+            "en.json: 1 one forms with a placeholder the other form lacks: drop.refused",
         ]
     );
 }

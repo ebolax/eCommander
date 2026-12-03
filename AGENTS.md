@@ -25,8 +25,9 @@ workspace with an Iced 0.14 GUI. See `docs/ARCHITECTURE.md` for the structure an
 - Comments and doc comments are English only.
 - Comments explain **why**, naming the rule or decision they serve (e.g. `RC-100-09`),
   not what the next line of Rust obviously does.
-- User-visible text is never a literal in code: add keys to all four catalogues in
-  `crates/rcommander/locales/` (`en`, `de`, `es`, `fr`).
+- User-visible text is never a literal in code: add its key to `crates/rcommander/locales/en.json`.
+  English is the only interface language (owner, 2026-12-03: RC-100-47 retired), so there is one
+  catalogue and no language setting; `locale.rs` and `typography.rs` went with the other languages.
 
 ## Layout constraints that the lints enforce
 
@@ -52,13 +53,19 @@ cargo check --workspace --all-targets   # includes tests and repo lints
 cargo test -p <crate>                   # tests for the affected crate only
 cargo test -p ecommander --test repo_lints   # the repository's own rules
 cargo run --bin ecommander              # GUI testing
+scripts/target-diet.sh --report         # what the build cache holds twice over
 ```
 
 - Run tests only for affected crates; the full suite takes minutes.
 - Never run a release build during development; use `cargo check`. For a quick
   optimized package use `cargo build --profile release-test` or
   `scripts/package-macos.sh --profile release-test`.
-- Never run `cargo clean` unless the owner asks; keep incremental artifacts.
+- Never run `cargo clean` unless the owner asks; the cache is what makes a build quick.
+- Cargo keeps one tree per compilation unit and never collects a superseded one, so `target/` grows
+  with every change of profile, of feature unification (a `-p` run after a `--workspace` one) or of
+  a dependency's hash. Prune it with `scripts/target-diet.sh`, which keeps the newest tree of every
+  unit: `--report` to see the duplicates, `--dry-run` to change nothing, `--days 30` and `--all`
+  for the wider cuts. Do that in preference to a `cargo clean`.
 - Do not package anything during development; only `scripts/package-macos.sh` produces
   a bundle, into `artifacts/macos/ecommander-<version>-macos-aarch64/eCommander.app`
   (it stages a folder and writes no `.zip`).

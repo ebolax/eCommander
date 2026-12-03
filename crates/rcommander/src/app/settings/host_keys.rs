@@ -269,7 +269,7 @@ fn order(stored: &Stored) -> (bool, bool, &str, Option<u16>, &str) {
 
 /// The note an import leaves: how many keys came, stayed, differ and were skipped.
 pub fn import_note(report: &ImportReport) -> String {
-    Counted::now().host_keys_imported(
+    Counted::host_keys_imported(
         &report.path,
         [
             report.added as u64,
@@ -413,4 +413,3 @@ impl App {
         Some(Vec::new())
     }
 }
-

@@ -67,7 +67,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
     (
         Tab::Window,
         &[
-            "appearance.language",
             "appearance.theme",
             "appearance.connection_themes",
             "appearance.menu_bar",
@@ -311,4 +310,3 @@ pub fn strip<'a>(page: Page, chosen: Tab, tokens: &'static Tokens) -> Element<'a
         tokens,
     )
 }
-

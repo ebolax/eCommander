@@ -1,8 +1,7 @@
 //! The command palette (RC-080-05): Ctrl+Shift+P, a window key of the keymap, opens a field over
 //! the window that finds every action by its name or its key - the keymap's bindings and window
-//! keys, the commands without a key the palette runs itself (`reach.json`), and the settings, the
-//! database dialog with its export and import (RC-080-19), which have no key, and the divider
-//! between the panels back to 50 % (RC-010-20).
+//! keys, the commands without a key the palette runs itself (`reach.json`), the settings, which
+//! have no key, and the divider between the panels back to 50 % (RC-010-20).
 //! Typing narrows the list, ArrowUp and ArrowDown (PageUp, PageDown) choose, Enter runs, Escape
 //! closes; a click runs a row too.
 //!
@@ -32,7 +31,6 @@ pub(super) use self::view::overlay;
 use super::{
     App, Effect, Message,
     cmdline::CmdLineMsg,
-    database_dialog::{DatabaseMsg, DialogMode},
     drive_bar::{DriveMessage, actions::DriveAction},
     resize::{ResizeMsg, Target},
     settings::SettingsMessage,
@@ -52,9 +50,6 @@ pub const PAGE: usize = 12;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
     Settings,
-    Database,
-    /// The database dialog on the export or the import of settings and connections (RC-080-19).
-    Exchange(DialogMode),
     /// The network drive dialogs (RC-010-16), where the platform maps network drives.
     Network(DriveAction),
 }
@@ -158,21 +153,6 @@ pub fn entries(keymap: &Keymap, rows: &[ReachRow], network: bool) -> Vec<Entry> 
         String::new(),
         Action::Open(Surface::Settings),
     ));
-    entries.push(entry(
-        "database",
-        String::new(),
-        Action::Open(Surface::Database),
-    ));
-    for (name, mode) in [
-        ("config_export", DialogMode::Export),
-        ("config_import", DialogMode::Import),
-    ] {
-        entries.push(entry(
-            name,
-            String::new(),
-            Action::Open(Surface::Exchange(mode)),
-        ));
-    }
     entries.push(entry(
         "center_divider",
         String::new(),
@@ -393,10 +373,6 @@ impl App {
             },
             Action::Bound(command) => self.run_bound(*command),
             Action::Open(Surface::Settings) => self.apply(Message::Settings(SettingsMessage::Open)),
-            Action::Open(Surface::Database) => self.apply(Message::Database(DatabaseMsg::Open)),
-            Action::Open(Surface::Exchange(mode)) => {
-                self.apply(Message::Database(DatabaseMsg::OpenMode(mode)))
-            }
             Action::Open(Surface::Network(action)) => {
                 self.apply(Message::Drive(DriveMessage::Run(self.active, action, None)))
             }
@@ -404,4 +380,3 @@ impl App {
         }
     }
 }
-

@@ -4,8 +4,6 @@
 macro_rules! arms {
     ($next:ident, $state:tt, $self:ident, { $($done:tt)* }) => {
         $next! { $state, $self, { $($done)*
-            Command::ExportConfig(request) => $self.export_config(&request).await,
-            Command::ImportConfig(request) => $self.import_config(&request).await,
             Command::ImportSshConfig(crate::SshConfigImportRequest {
                 path,
                 dry_run,

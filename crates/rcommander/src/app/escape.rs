@@ -44,7 +44,6 @@ impl App {
     pub(super) fn dialog_open(&self) -> bool {
         let manager = self.has_keys(DialogWindow::Connections);
         let panels = self.settings.is_some()
-            || self.database.is_some()
             || self.properties.is_some()
             || self.quick.is_some()
             || self.archive.is_some()
@@ -89,4 +88,3 @@ impl App {
         panels || questions || overlays
     }
 }
-

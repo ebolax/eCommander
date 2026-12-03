@@ -13,7 +13,6 @@
 //! - `state`: `Absent`, `Locked`, `Unlocked`, the idle lock (deferred by the person's use only),
 //!   the longest time unlocked and the delay after failed attempts.
 //! - `rekey`: a new master password re-encrypts every secret column in one transaction.
-//! - `envelope`: an export sealed with a password of its own (RC-080-19), never the vault's key.
 //!
 //! The crate knows nothing of connections: which columns hold secrets is
 //! [`rc_db::SECRET_COLUMNS`], and when to ask for the password is the GUI's decision. Unlocking
@@ -22,7 +21,6 @@
 #![warn(unreachable_pub)]
 
 mod aead;
-mod envelope;
 mod error;
 mod kdf;
 mod recover;
@@ -31,7 +29,6 @@ mod state;
 mod types;
 mod vault;
 
-pub use envelope::{EXPORT_AAD, SealedExport, open_export, seal_export};
 pub use error::{Result, VaultError};
 pub use kdf::KdfParams;
 pub use state::{

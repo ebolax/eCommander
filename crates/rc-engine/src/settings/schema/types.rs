@@ -14,8 +14,6 @@ pub enum SettingPage {
     Transfers,
     /// What keys do beyond the keymap: F10 (RC-080-17); and the keymap's deviations (RC-100-21).
     Keyboard,
-    /// What the export of settings and connections starts with (RC-080-19).
-    Exchange,
     /// Plugins: the master switch, suspension, output limits, associations (RC-100-09).
     Plugins,
 }

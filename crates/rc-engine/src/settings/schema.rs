@@ -18,14 +18,12 @@ mod delete;
 pub(super) mod disk_usage;
 mod drive_line;
 pub(super) mod drives;
-mod exchange;
 mod file_ops;
 mod folders;
 mod fonts;
 pub(super) mod ftp;
 pub(super) mod git;
 mod keys;
-mod language;
 pub(super) mod layout;
 pub(super) mod login_scripts;
 mod lookup;
@@ -63,10 +61,6 @@ pub use colours::{
 pub use compare::{COMPARE_ARGS_KEY, COMPARE_TOOL_KEY};
 pub use delete::PERMANENT_WITHOUT_TRASH_KEY;
 pub use drive_line::{DRIVE_LINE_BUTTONS_KEY, DRIVE_LINE_VOLUME_KEY};
-pub use exchange::{
-    EXPORT_CONNECTIONS_KEY, EXPORT_ENCRYPTED_KEY, EXPORT_HOTLIST_KEY, EXPORT_SETTINGS_KEY,
-    EXPORT_TRUST_KEY,
-};
 pub use file_ops::{COPY_LINKS_KEY, RENAME_SELECTION_DIALOG_KEY, RENAME_UNDO_ON_FAILURE_KEY};
 pub use fonts::{
     DEFAULT_FONT_SIZE, LIST_FONT_KEY, LIST_FONT_SIZE_KEY, MARK_HIDDEN_KEY, MAX_FONT_SIZE,
@@ -77,7 +71,6 @@ pub use keys::{
     CONFIRM_QUIT_KEY, CONNECTIONS_FOCUS_LIST_KEY, CONTEXT_MENU_KEYS_KEY, F10_KEY, KEYMAP_KEY,
     UNDERLINE_ACCESS_KEYS_KEY,
 };
-pub use language::LANGUAGE_KEY;
 pub use lookup::{is_protected, setting};
 pub use macos::{MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY};
 pub use mouse::{CLICK_CLEARS_MARKS_KEY, TAB_DRAG_KEY};
@@ -134,7 +127,6 @@ pub const INTEGRATION_KEY: &str = "terminal.shell_integration";
 
 /// Every setting, in the dialog's order.
 pub const SETTINGS: &[SettingSpec] = &[
-    language::LANGUAGE,
     themes::THEME,
     themes::THEME_LIGHT,
     themes::THEME_DARK,
@@ -405,11 +397,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     colours::DARK_ACCENT,
     colours::RULES,
     windows::GPU_LOSS_NOTICE,
-    exchange::EXPORT_SETTINGS,
-    exchange::EXPORT_CONNECTIONS,
-    exchange::EXPORT_TRUST,
-    exchange::EXPORT_HOTLIST,
-    exchange::EXPORT_ENCRYPTED,
     ssh_agent::AGENT_MAX_KEYS,
     ssh_certificates::SSH_CERTIFICATES,
     totp::TOTP_AUTOFILL,

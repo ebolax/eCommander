@@ -101,7 +101,7 @@ pub(super) fn test_summary(job: &JobSnapshot) -> Option<String> {
         JobState::Cancelled => t!("archive.test.cancelled"),
         _ => t!("archive.test.failed"),
     };
-    let mut text = vec![Counted::now().archive_test(
+    let mut text = vec![Counted::archive_test(
         &name,
         state,
         [passed, damaged.len() as u64, encrypted.len() as u64],
@@ -123,4 +123,3 @@ impl App {
         }
     }
 }
-

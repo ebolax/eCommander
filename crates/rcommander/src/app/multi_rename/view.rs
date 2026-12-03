@@ -328,11 +328,11 @@ fn status<'a>(
             (error.text.clone(), danger)
         }
         (Status::None, Preview::Ready { changes, conflicts }) if *conflicts > 0 => (
-            Counted::now().rename_conflicts(*conflicts as u64, *changes as u64),
+            Counted::rename_conflicts(*conflicts as u64, *changes as u64),
             danger,
         ),
         (Status::None, Preview::Ready { changes, .. }) => (
-            Counted::now().rename_changes(*changes as u64, dialog.list.len() as u64),
+            Counted::rename_changes(*changes as u64, dialog.list.len() as u64),
             tokens.text_secondary,
         ),
         (Status::None, _) => (String::new(), tokens.text_secondary),

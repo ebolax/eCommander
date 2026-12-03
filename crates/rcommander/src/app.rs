@@ -25,7 +25,6 @@ mod coalesce;
 mod compare;
 mod connections;
 mod context_menu;
-mod database_dialog;
 mod dialog_keys;
 mod dialog_windows;
 mod drag;
@@ -97,7 +96,7 @@ pub use message::{Effect, Job, Message};
 pub use startup::run;
 
 use self::{
-    database_dialog::DatabaseDialog, keys::Prompt, message::JobQueue, panel::Pane,
+    keys::Prompt, message::JobQueue, panel::Pane,
     properties::PropsDialog, terminal_pane::TermPanes, window_state::WindowState,
 };
 use crate::{
@@ -138,8 +137,6 @@ pub struct App {
     settings_tabs: settings::Tabs,
     /// News for the status bar: a backup's progress and result, a restore done at the start.
     pub info: Option<String>,
-    /// The database dialog, while it is open.
-    pub database: Option<DatabaseDialog>,
     /// The open host-key questions and their dialog (RC-050-07).
     host_keys: hostkeys::HostKeyDialogs,
     /// The file icons of the lists.
@@ -238,7 +235,6 @@ impl App {
             settings: None,
             settings_tabs: settings::Tabs::default(),
             info: None,
-            database: None,
             host_keys: hostkeys::HostKeyDialogs::default(),
             icons: icons::Icons::default(),
             tabs: tab_rows,
@@ -423,7 +419,6 @@ impl App {
             }
             Message::Drive(message) => return self.on_drive(message),
             Message::Settings(message) => return self.settings_message(message),
-            Message::Database(message) => return self.on_database(message),
             Message::HostKey(message) => return self.on_host_key(message),
             Message::Icons(message) => return self.on_icons(message),
             Message::Thumbnails(message) => return self.on_thumbnails(message),

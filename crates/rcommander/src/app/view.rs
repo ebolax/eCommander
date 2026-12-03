@@ -18,13 +18,13 @@ use iced::{
 use rc_engine::PanelId;
 
 use super::{
-    App, Message, button_bar, context_menu, database_dialog, zoom_strip,
+    App, Message, button_bar, context_menu,
     dialog_windows::DialogWindow,
     drive_bar, multi_rename, palette, properties, quick_connect,
     resize::{self, ResizeMsg},
     search, status_bar, tabs,
     tools::{disk_usage_view, select_duplicates_view},
-    tree,
+    tree, zoom_strip,
 };
 use crate::theme::{self, Tokens};
 
@@ -145,15 +145,9 @@ impl App {
             Some(open) => stack![window, super::checksum::overlay(open, tokens)].into(),
             None => window,
         };
-        let database = self.database.as_ref();
-        let database = database.filter(|_| !self.windowed(DialogWindow::Database));
         let props = self.properties.as_ref();
         let props = props.filter(|_| !self.windowed(DialogWindow::Properties));
-        let dialog = match (database, props) {
-            (Some(dialog), _) => Some(database_dialog::overlay(dialog, tokens)),
-            (None, Some(dialog)) => Some(properties::overlay(dialog, tokens)),
-            (None, None) => None,
-        };
+        let dialog = props.map(|dialog| properties::overlay(dialog, tokens));
         let window = match dialog {
             Some(dialog) => stack![window, dialog].into(),
             None => window,

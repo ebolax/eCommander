@@ -5,12 +5,10 @@
 //! * `no_console_window` - every spawn asks for no console window on Windows.
 //! * `i18n_keys` - every `t!` key is in `locales/en.json`, every key there is used, none twice;
 //!   a plural pair is named with its `count`.
-//! * `catalogues` - every translation has `en.json`'s keys and placeholders, no empty text; every
+//! * `catalogues` - the English catalogue is well formed and `locales/` holds no other; every
 //!   plural pair is whole.
 //! * `counted_texts` - a number a word agrees with is the `{count}` of a pair; a text with several
 //!   is a frame of parts.
-//! * `typography` - French punctuation has its no-break space, in the app's and the bundled
-//!   plugins' catalogues.
 //! * `focus_ring` - every checkbox, toggler, pick list, radio group, slider and hand-drawn
 //!   button of a dialog is a stop of its focus ring.
 //! * `field_labels` - every text field of a dialog has a visible label, not its placeholder
@@ -36,7 +34,6 @@ mod no_console_window;
 mod no_german;
 mod poison;
 mod scan;
-mod typography;
 
 fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

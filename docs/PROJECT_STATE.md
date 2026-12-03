@@ -5,16 +5,16 @@ Snapshot: 2026-12-03, commit `d082357`. Workspace version 0.0.3. Git history sta
 commit, not in individual commits).
 
 Counts, for orientation: 15 crates (`crates/*`, the binary's package is `ecommander`),
-44 command groups with ~300 command ids, 32 migration files (versions up to 0034),
-12 settings pages, 5 retained tables, 3544 locale keys in each of the four catalogues,
+44 command groups with 316 command ids, 32 migration files (versions up to 0034),
+11 settings pages, 5 retained tables, 3426 keys in the one English catalogue,
 13 JSON table files beside `eCommander.db`, 15 tables in the database.
 
 Verified current state:
 
 ```
 cargo check --workspace --all-targets   → 0 errors, 0 code warnings
-cargo test --workspace                  → 1852 passed, 0 failed
-cargo test -p ecommander --test repo_lints → 42 passed, 0 failed
+cargo test --workspace                  → 1841 passed, 0 failed
+cargo test -p ecommander --test repo_lints → 39 passed, 0 failed
 cargo build --bin ecommander            → 2 non-code warnings (see Known issues)
 cargo run --bin ecommander              → window opens, no panic/error in the log
 ```
@@ -42,6 +42,8 @@ reference for deleted subsystems).
 | **Inventories, secret sources, structure compare** (commit `535ead9`) | `rc-engine/src/{inventory,secret_sources}`, `compare/structure.rs`, `registry/{inventory,secrets-sources}`, their dispatch arms and schema rows; `app/connections/{inventory,sources}.rs`, `app/compare/structure*.rs`; `rc-db/src/{inventory,secret_sources,plugins}.rs`. Tables `inventory_sources`, `inventory_source_secrets`, `secret_sources` dropped by migration 0034. `SettingKind::Source`/`Proxy` removed. |
 | **Settings to JSON** (commit `535ead9` and before) | Settings moved from the SQLite `settings` table to `ecommander.json` beside the database; export and import produce and read JSON; the export extension is `.json`. |
 | **Backup and restore** (owner's decision, 2026-12-03) | `rc-db/src/backup.rs`, `backup/{error,prune}.rs`, `restore.rs`, `restore/{held,schema,settings}.rs` and their tests; `Db::backup_to`, `Db::restore_from`, `apply_pending_restore`, `backup_file`, `prune_backups`, `BACKUP_DIR`, `DataLocation::backups()`, `settings_backup_for`, the internal `settings` rows API (`read_row`, `forget_row`, `Db::internal_row`, `read_setting_of`, `forget_setting_of`); engine `commands/database.rs`, `registry/backup.rs`, `dispatch/arms/backup.rs`, `settings/schema/backup.rs` (`backup.keep`), `Outcome::DatabaseBackup`/`RestoreStaged`, `EngineError::Backup`; app `backup_cli.rs`, `console.rs` (with its dangling `mod windows;`), the `ecommander backup` subcommand, the dialog's Backup and Restore tabs and the start-up restore step; 32 locale keys in all four catalogues. Kept and renamed: `backup/private_file.rs` → `rc-db/src/private_file.rs` (`write_private_file`, `PartFile`, `publish`, `flush`), used by the settings store, the table files and an export. The database migrations still create and seed the tables an older build filled; `migrate::cross_over` drops them at the open that moves their rows out (see the storage section below). |
+| **Languages other than English** (owner's decision, 2026-12-03, retires RC-100-47) | `locales/de.json`, `locales/fr.json`, `locales/es.json` (3544 keys each, deleted whole; the seven `setting.appearance.language*` keys also left `en.json`, 3544 → 3537) and `crates/rcommander/src/locale.rs` (`Lang`, its `of_tag`/`find`/`of_setting`, the `CHOSEN`/`desktop` lookup of the POSIX variables and `sys_locale`'s preferred languages); `i18n.rs`'s per-language catalogues, its `fill_in`, its language-aware plural rule and the `t!(in lang; ...)` macro arm; `i18n::counted::Counted`'s language field and `Counted::now()` (the texts are now `Counted::<name>(..)`); `format::{marks, count_in}` and the German/Spanish/French number marks; the `settings/schema/language.rs` row (`appearance.language`, `LANGUAGE_KEY`), its `SETTINGS` entry and `startup.rs`'s `choose_language`, and its seven `setting.appearance.language*` keys. Kept: the key machinery, since a user-visible text is never a literal; the plural pairs, since English agrees a word with a count; `format::date_pattern` and `platform/locale_format.rs`, which read the **system's** region rather than the app's language; `sys-locale`, which those two still use. |
+| **Settings export and import** (owner's decision, 2026-12-03, retires RC-080-19) | `rc-engine/src/exchange.rs` and `exchange/{connections_part,error,format,report,themes}.rs`, `commands/exchange_{export,export_connections,connections,connections_values,import,import_rows,links,places,themes,fixture}.rs`, the `config.export`/`config.import` commands with `ConfigExportRequest`/`ConfigImportRequest`, their dispatch arms, `Outcome::ConfigExported`/`ConfigImported` and `EngineError::Exchange`; the remembered export rows `settings/schema/exchange.rs` (`EXPORT_*_KEY`, `exchange.export.*`) and `SettingPage::Exchange`; `rc-vault/src/envelope.rs` (+ its tests), `KdfParams::IMPORT_MAX`, `checked_import` and `KdfParams::above`; the app's `database_dialog*` (1366 lines: the export and import tabs, their view, and the portable-mode offer), `Message::Database`, `Effect::Database`, `DialogWindow::Database`, `BrowseTarget::{ConfigExport,ConfigImport}`, the palette's `Surface::Database`/`Action::Exchange` and its three entries, the Configuration menu's Database / Export / Import entries, and Settings → Import/Export (`Page::Import`) with its `tc_import` section. Kept: the connection imports of Total Commander, Remote Desktop Manager and an ssh_config (the menu's own entries), portable mode's data move (`app.make_portable`, `Db::copy_data_to`, now with no button - `portable::offered` and `Icon::Portable` carry `#[allow(dead_code)]`), the connection-origin marker `exchange.installation`, and `private_file::write_private_file` for the settings and table files. 111 locale keys went (80 the lint named, 31 under the exempt `error.`/`keys.`/`menubar.` prefixes). |
 | **UI trims** | Toolbar Quick View button removed from the default button bar, the glyph table and migration 0033's stored bar. The inactive panel's cursor outline removed (`theme::row`). |
 
 ### Storage split: files beside the database, and what stays in SQLite
@@ -120,6 +122,13 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
   nothing shifts.
 - `rc-engine` `EngineError::PortableRefused`, `Engine::get_json_prefix`, `DataLocation`-adjacent
   `settings_path_for`, and `Db` settings accessors that no longer touch SQL.
+- `scripts/target-diet.sh` — the build cache's diet: cargo keeps one tree per compilation unit and
+  never collects a superseded one, so `target/` had grown to 73 GB here (23 trees of rc-engine's
+  library, 533 `incremental/` trees). The script keeps the newest `--keep` trees of every unit and
+  drops the rest, with `--report`, `--dry-run`, `--days`, `--fresh`, `--incremental`, `--all` and
+  `--target-dir`; `scripts/tests/target-diet.sh` covers it. `Cargo.toml`'s `[profile.dev]` is
+  `incremental = false`, which is what keeps the incremental half from coming back and what makes a
+  hand-run cargo agree with `scripts/lib/lock.sh`, which already sets `CARGO_INCREMENTAL=0`.
 - `crates/rc-db/src/json_store.rs` (+ `json_store/file.rs`), `migrate.rs` and `timestamp.rs` —
   the per-table JSON store, the one-time move out of the database, and the UTC text the old
   `strftime('%Y-%m-%dT%H:%M:%fZ','now')` columns wrote. Tests: `json_store_tests.rs`,
@@ -143,9 +152,23 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
   constants** without regenerating the fonts.
 - 62 build warnings → 0 code warnings.
 - rc-remote flaky test fixed (`5fa4ad7`).
+- `target/` 73 GB → 9.6 GB: `scripts/target-diet.sh --incremental` (3597 trees), then a full
+  `cargo check --workspace --all-targets` over the pruned cache — 53 s the first time, 27 s once the
+  units were there again, 0 errors — and a second diet run, which finds hundreds of superseded trees
+  in the gigabytes rather than tens of them. The cost of `incremental = false` is that a crate whose
+  source changed is compiled again rather than file by file; unchanged crates are still skipped.
 - ~180 dead locale keys removed from all four catalogues.
-- Two repo lints retired with what they guarded: `strict_params` (MCP tool schemas),
-  `plugin_catalogues` (bundled plugins).
+- English only: the three translation catalogues, `locale.rs`, the language setting and the
+  per-language plural and number formatting are gone (see the removed table). `locales/en.json`
+  holds 3537 keys; `i18n.rs` compiles that one in, and a missing key shows itself as before.
+- Settings export and import removed (see the removed table): the database dialog, the
+  `exchange` commands of `rc-engine`, the sealed-export half of `rc-vault` and the
+  Settings → Import/Export page. 111 locale keys and two commands went; the dialog's
+  "settings file" section moved to the Retention page, so `ecommander.json` is still one click away.
+- Three repo lints retired with what they guarded: `strict_params` (MCP tool schemas),
+  `plugin_catalogues` (bundled plugins) and `typography` (French punctuation). `catalogues` now
+  guards the one catalogue's shape - no key twice, no empty text, every plural pair whole, and no
+  second file in `locales/` - so a language cannot creep back in uninvited (39 lint tests).
 
 ## Known issues
 

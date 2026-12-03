@@ -154,14 +154,6 @@ fn reading_holds_the_release_floor_in_every_build() {
     ));
     assert_eq!(KdfParams::read_floor(KdfParams::DEFAULT), KdfParams::MIN);
     assert_eq!(KdfParams::read_floor(KdfParams::MIN), KdfParams::MIN);
-    assert!(matches!(
-        CHEAP.checked_import(KdfParams::DEFAULT),
-        Err(VaultError::BadParameters)
-    ));
-    assert_eq!(
-        KdfParams::MIN.checked_import(KdfParams::DEFAULT).ok(),
-        Some(KdfParams::MIN)
-    );
     // The tests' own weak parameters are read only by a process that makes keys with them, and
     // only in a debug build.
     assert_eq!(
@@ -182,35 +174,4 @@ fn reading_holds_the_release_floor_in_every_build() {
             KdfParams::MIN
         }
     );
-}
-
-/// RC-080-68: an export from elsewhere is capped below the own database - 256 MiB, eight passes,
-/// four lanes - and refused above it as too costly, not as damaged.
-#[test]
-fn an_import_is_capped_below_the_own_database() {
-    let cap = KdfParams::IMPORT_MAX;
-    assert_eq!(cap.checked_import(CHEAP).ok(), Some(cap));
-    assert_eq!(
-        KdfParams::DEFAULT.checked_import(KdfParams::DEFAULT).ok(),
-        Some(KdfParams::DEFAULT)
-    );
-    for costly in [
-        KdfParams {
-            m_cost_kib: 1024 * 1024,
-            ..CHEAP
-        },
-        KdfParams {
-            m_cost_kib: cap.m_cost_kib + 1,
-            ..CHEAP
-        },
-        KdfParams { t_cost: 9, ..CHEAP },
-        KdfParams { p_cost: 5, ..CHEAP },
-    ] {
-        assert!(
-            matches!(costly.checked_import(CHEAP), Err(VaultError::TooCostly)),
-            "{costly:?}"
-        );
-    }
-    // The own database keeps its higher cap.
-    assert!(KdfParams::from_meta(&meta(KDF_NAME, 1024 * 1024, 16, 16), CHEAP).is_ok());
 }

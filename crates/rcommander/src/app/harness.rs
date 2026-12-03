@@ -13,7 +13,6 @@ use tokio::sync::broadcast::{self, error::TryRecvError};
 
 use super::{
     App, Effect, Job, Message,
-    database_dialog::DatabaseMsg,
     properties::PropsMsg,
     run_job,
     viewer::document::{Answer, DocumentSource, Token, TreeNode},
@@ -140,10 +139,6 @@ impl Harness {
                     }
                     Effect::ShowTerminal(panel) => self.terminals_shown.push(panel),
                     Effect::WalkFields { back, .. } => self.fields_walked.push(back),
-                    Effect::Database(job) => {
-                        let result = job.run(self.app.engine().clone()).await;
-                        queue.push_back(Message::Database(DatabaseMsg::Finished(Box::new(result))));
-                    }
                     Effect::HostKey(job) => {
                         let answer = job.run(self.app.engine().clone()).await;
                         queue.push_back(Message::HostKey(answer));

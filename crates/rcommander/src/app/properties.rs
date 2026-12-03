@@ -398,7 +398,7 @@ impl App {
             }
             Ok(Outcome::AttributesSet(report)) if report.failed > 0 => {
                 dialog.phase =
-                    Phase::Failed(Counted::now().attributes_partly(report.changed, report.failed));
+                    Phase::Failed(Counted::attributes_partly(report.changed, report.failed));
             }
             Ok(Outcome::AttributesSet(report)) => {
                 self.info = Some(t!("props.attributes_done", count = report.changed));
@@ -447,4 +447,3 @@ fn relinked(link: &str, kind: LinkKind) -> String {
         (_, None) => link.to_owned(),
     }
 }
-

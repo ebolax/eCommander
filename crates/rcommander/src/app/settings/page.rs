@@ -20,12 +20,10 @@ pub enum Page {
     Transfers,
     /// The installed plugins and their switches (RC-100-09).
     Plugins,
-    /// Imports from other programs: Total Commander's (RC-050-10).
-    Import,
 }
 
 impl Page {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 11] = [
         Self::Appearance,
         Self::Folders,
         Self::Keyboard,
@@ -37,6 +35,5 @@ impl Page {
         Self::Programs,
         Self::Transfers,
         Self::Plugins,
-        Self::Import,
     ];
 }

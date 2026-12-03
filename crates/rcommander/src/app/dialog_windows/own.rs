@@ -90,7 +90,6 @@ impl App {
             DialogWindow::Settings
             | DialogWindow::Queue
             | DialogWindow::MultiRename
-            | DialogWindow::Database
             | DialogWindow::Properties
             | DialogWindow::QuickConnect
             | DialogWindow::Network
@@ -186,4 +185,3 @@ impl App {
         )
     }
 }
-

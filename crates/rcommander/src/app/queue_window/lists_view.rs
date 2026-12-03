@@ -208,7 +208,7 @@ pub(super) fn lists_bar<'a>(
                 unloadable: 0,
             } => (t!("queue.note.loaded", count = jobs), false),
             Note::Loaded { jobs, unloadable } => (
-                Counted::now().loaded_unloadable(*jobs as u64, *unloadable as u64),
+                Counted::loaded_unloadable(*jobs as u64, *unloadable as u64),
                 true,
             ),
             Note::Refused(code) => (error_text(code), true),

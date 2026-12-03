@@ -42,13 +42,12 @@ pub use crate::keymap::{
 pub use crate::properties::{DirSize, ItemProperties, NameFormat, PathUsage, PropertiesReport};
 pub use crate::read_guard::{RDM_EXPORT_PASSWORDS, ReadJudge, SSH_PRIVATE_FILE, TC_FTP_PASSWORDS};
 pub use crate::registry::{
-    COMMANDS, ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest,
-    CombineRequest, Command, CommandClass, CommandSpec, ConfigExportRequest, ConfigImportRequest,
-    CursorStep, CursorTarget, DeleteRequest, DuplicatesRequest, ErrorLogRequest, ImportKeyRequest,
-    MaskRequest, MoveConnectionRequest, MoveFolderRequest, QuickConnectRequest, RdmImportRequest,
-    RetentionRequest, SaveConnectionRequest, SaveFields, SearchRequest, SecretChange, SplitRequest,
-    SshConfigImportRequest, SshExecRequest, TcImportRequest, TcPasswordsRequest, TransferRequest,
-    ZoomStep, spec,
+    COMMANDS, ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest, CombineRequest,
+    Command, CommandClass, CommandSpec, CursorStep, CursorTarget, DeleteRequest, DuplicatesRequest,
+    ErrorLogRequest, ImportKeyRequest, MaskRequest, MoveConnectionRequest, MoveFolderRequest,
+    QuickConnectRequest, RdmImportRequest, RetentionRequest, SaveConnectionRequest, SaveFields,
+    SearchRequest, SecretChange, SplitRequest, SshConfigImportRequest, SshExecRequest,
+    TcImportRequest, TcPasswordsRequest, TransferRequest, ZoomStep, spec,
 };
 pub use crate::remote::{
     FTP_SCHEME, ftp_location,

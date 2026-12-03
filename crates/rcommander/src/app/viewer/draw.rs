@@ -312,7 +312,7 @@ fn dir_view<'a>(
     let numbers = match summary {
         None => t!("viewer.loading").to_owned(),
         Some(Ok(summary)) => {
-            Counted::now().quick_dir(summary.files, summary.dirs, format::size(summary.bytes))
+            Counted::quick_dir(summary.files, summary.dirs, format::size(summary.bytes))
         }
         Some(Err(message)) => message.clone(),
     };
@@ -395,4 +395,3 @@ fn zoom_text(zoom: Zoom) -> String {
         percent = (zoom.scale * 100.0).round()
     )
 }
-

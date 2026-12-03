@@ -1,52 +1,15 @@
 //! Importing connections from other programs' configuration (RC-050-06), Total Commander's
 //! hotlist, tabs and FTP connections (RC-050-09) and Remote Desktop Manager's connections
-//! (RC-050-11); rCommander's own export and import of its settings and connections (RC-080-19).
+//! (RC-050-11). eCommander's own export and import of its settings went on the owner's decision of
+//! 2026-12-03, which retired RC-080-19.
 
 use serde::{Deserialize, Serialize};
 
 use super::{CommandClass, CommandSpec};
 use crate::{
-    FolderId, SecretParam,
-    exchange::ExportParts,
+    FolderId,
     import::total_commander_report::{TcParts, TcTabsMode},
 };
-
-/// The parameters of `config.export`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ConfigExportRequest {
-    /// The file to write (`.rcexport`).
-    pub path: String,
-    #[serde(default)]
-    pub parts: ExportParts,
-    /// The export password the file is sealed with; unencrypted when `None`.
-    #[serde(default)]
-    pub password: Option<SecretParam>,
-    /// Passwords, private keys and passphrases go with the connections.
-    #[serde(default)]
-    pub secrets: bool,
-    /// The person confirmed that an unencrypted file holds them in clear.
-    #[serde(default)]
-    pub plain_secrets: bool,
-    /// Replace the file if it exists.
-    #[serde(default)]
-    pub overwrite: bool,
-}
-
-/// The parameters of `config.import`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ConfigImportRequest {
-    /// The `.rcexport` file.
-    pub path: String,
-    /// Its export password, when it is sealed.
-    #[serde(default)]
-    pub password: Option<SecretParam>,
-    /// Only the preview: nothing is written.
-    #[serde(default)]
-    pub dry_run: bool,
-    /// The keys of the rows to import; every new or changed row without a warning when `None`.
-    #[serde(default)]
-    pub only: Option<Vec<String>>,
-}
 
 /// The parameters of `connections.import_ssh_config`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,17 +82,6 @@ pub struct RdmImportRequest {
 
 /// This group's rows, sorted by id.
 pub(super) const COMMANDS: &[CommandSpec] = &[
-    // Secrets and trust decisions go into and come out of the file: a person's (RC-080-19).
-    CommandSpec {
-        id: "config.export",
-        class: CommandClass::GuiOnly,
-        summary: "Export settings, connections, trusted host keys and certificates, hotlist and tabs to a file, unencrypted or sealed with an export password",
-    },
-    CommandSpec {
-        id: "config.import",
-        class: CommandClass::GuiOnly,
-        summary: "Import an eCommander export: dry_run previews new, changed and conflicting rows; secrets go straight into the vault",
-    },
     CommandSpec {
         id: "connections.import_ssh_config",
         class: CommandClass::Write,
@@ -159,8 +111,6 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
 macro_rules! commands {
     ($next:ident, $rest:tt, { $($done:tt)* }) => {
         $next! { $rest, { $($done)*
-            "config.export" => ExportConfig(ConfigExportRequest),
-            "config.import" => ImportConfig(ConfigImportRequest),
             "connections.import_ssh_config" => ImportSshConfig(SshConfigImportRequest),
             "import.remote_desktop_manager" => ImportRemoteDesktopManager(RdmImportRequest),
             "import.total_commander" => ImportTotalCommander(TcImportRequest),
@@ -169,4 +119,3 @@ macro_rules! commands {
     };
 }
 pub(super) use commands;
-

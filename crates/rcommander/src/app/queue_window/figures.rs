@@ -82,7 +82,7 @@ pub(super) fn detail(job: &JobSnapshot) -> Option<String> {
     if progress.files_total == 0 {
         return None;
     }
-    let counts = Counted::now().progress_counts(
+    let counts = Counted::progress_counts(
         (progress.files_done, progress.files_total),
         (
             format::size(progress.bytes_done),

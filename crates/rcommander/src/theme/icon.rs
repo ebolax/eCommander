@@ -135,7 +135,10 @@ pub enum Icon {
     GoTo,
     /// Count sizes (`calculator`).
     Count,
-    /// Make portable (`usb_stick`).
+    /// Make portable (`usb_stick`). Kept in the glyph table with its code point, as the tables of
+    /// `icon.rs` are one row per glyph; the offer that used it went with the database dialog
+    /// (owner, 2026-12-03).
+    #[allow(dead_code, reason = "row of the glyph table; its dialog is gone")]
     Portable,
     /// Into the background (`arrow_minimize`).
     Background,
@@ -273,4 +276,3 @@ impl Icon {
         }
     }
 }
-

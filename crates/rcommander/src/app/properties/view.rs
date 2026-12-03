@@ -90,7 +90,7 @@ fn facts<'a>(report: &'a PropertiesReport, tokens: &'static Tokens) -> Element<'
     if let (Some(total), true) = (&report.total, report.items.len() > 1) {
         rows = rows.push(fact(
             t!("props.selection"),
-            Counted::now().files_and_folders(total.files, total.dirs),
+            Counted::files_and_folders(total.files, total.dirs),
             tokens,
         ));
         rows = rows.push(fact(t!("props.size"), size_text(total.bytes), tokens));
@@ -113,7 +113,7 @@ fn facts<'a>(report: &'a PropertiesReport, tokens: &'static Tokens) -> Element<'
             .push(fact(t!("props.size"), size_text(usage.bytes), tokens))
             .push(fact(
                 t!("props.contains"),
-                Counted::now().files_and_folders(usage.files, usage.dirs),
+                Counted::files_and_folders(usage.files, usage.dirs),
                 tokens,
             )),
         (EntryKind::Dir, None) => rows.push(fact(
@@ -267,7 +267,7 @@ fn usage_rows<'a>(usage: &DirUsage, tokens: &'static Tokens) -> Element<'a, Mess
         fact(t!("props.size"), size_text(usage.bytes), tokens),
         fact(
             t!("props.contains"),
-            Counted::now().files_and_folders(usage.files, usage.dirs),
+            Counted::files_and_folders(usage.files, usage.dirs),
             tokens
         ),
     ]

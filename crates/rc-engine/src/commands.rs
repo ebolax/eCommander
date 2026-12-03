@@ -24,16 +24,6 @@ mod dir_count;
 mod drives;
 pub(crate) mod duplicates;
 pub(crate) mod elevate;
-mod exchange_connections;
-mod exchange_export;
-mod exchange_export_connections;
-#[cfg(test)]
-mod exchange_fixture;
-mod exchange_import;
-mod exchange_import_rows;
-mod exchange_links;
-mod exchange_places;
-mod exchange_themes;
 mod favourites;
 pub(crate) mod file_filters;
 pub(crate) mod file_ops;

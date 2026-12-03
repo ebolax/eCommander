@@ -9,8 +9,8 @@ use crate::{
     app::{
         App, Message, archive_ops, associations, button_bar,
         checksum::{self, ChecksumWindow},
-        connections, database_dialog, drive_bar, file_ops, multi_rename, properties, quick_connect,
-        search, settings, ssh_exec, tabs,
+        connections, drive_bar, file_ops, multi_rename, properties, quick_connect, search,
+        settings, ssh_exec, tabs,
         tools::{disk_usage_view, select_duplicates_view},
         tree, user_commands, workspaces,
     },
@@ -47,7 +47,6 @@ impl App {
                 DialogWindow::MultiRename,
                 own && self.multi_rename.as_ref().is_some_and(|dialog| dialog.open),
             ),
-            (DialogWindow::Database, own && self.database.is_some()),
             (DialogWindow::Properties, own && self.properties.is_some()),
             (DialogWindow::QuickConnect, own && self.quick.is_some()),
             (
@@ -157,10 +156,7 @@ impl App {
             DialogWindow::LoginScripts => self.login_scripts_body(),
             DialogWindow::Lister(id) => return self.lister_body(id, tokens).into_iter().collect(),
             DialogWindow::Queue => None,
-            DialogWindow::Database => self
-                .database
-                .as_ref()
-                .map(|dialog| database_dialog::body(dialog, tokens)),
+
             DialogWindow::Properties => self
                 .properties
                 .as_ref()
@@ -255,7 +251,6 @@ impl App {
             DialogWindow::Checksum => t!("checksum.result.title"),
             DialogWindow::LoginScripts => t!("login_scripts.title"),
             DialogWindow::Lister(lister) => return self.lister_title(lister),
-            DialogWindow::Database => self.database.as_ref().map_or("", database_dialog::title),
             DialogWindow::Properties => self.properties.as_ref().map_or("", properties::title),
             DialogWindow::QuickConnect => t!("quick.title"),
             DialogWindow::Network => self
@@ -301,7 +296,6 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
     match kind {
         DialogWindow::Connections => Some(connections::FILTER_FIELD),
         DialogWindow::MultiRename => Some(multi_rename::Field::NameMask.id()),
-        DialogWindow::Database => Some(database_dialog::PATH_FIELD),
         DialogWindow::QuickConnect => Some(quick_connect::HOST_FIELD),
         DialogWindow::Network => Some(drive_bar::network::REMOTE_FIELD),
         DialogWindow::Archive => Some(archive_ops::TARGET_FIELD),
@@ -331,4 +325,3 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
         | DialogWindow::DiskUsage => None,
     }
 }
-

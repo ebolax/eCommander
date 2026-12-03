@@ -50,20 +50,10 @@ impl KdfParams {
         p_cost: 16,
     };
 
-    /// The most a sealed export may ask for (RC-080-68): a file from elsewhere is anyone's, so
-    /// its cap is lower than the own database's [`KdfParams::MAX`] - four times the default
-    /// memory, eight passes, four lanes. Above it the import is refused before argon2 runs
-    /// ([`VaultError::TooCostly`]).
-    pub const IMPORT_MAX: Self = Self {
-        m_cost_kib: 256 * 1024,
-        t_cost: 8,
-        p_cost: 4,
-    };
-
-    /// The least a vault, a password change or a sealed export may use, and a stored row or an
-    /// export may name (RC-080-42): OWASP's floor for argon2id, 19 MiB and two passes. Below it
-    /// a row is damaged or an attacker's - cheap to guess against - not a vault this program
-    /// made; [`KdfParams::DEFAULT`] lies well above it.
+    /// The least a vault or a password change may use, and a stored row may name (RC-080-42):
+    /// OWASP's floor for argon2id, 19 MiB and two passes. Below it a row is damaged or an
+    /// attacker's - cheap to guess against - not a vault this program made;
+    /// [`KdfParams::DEFAULT`] lies well above it.
     pub const MIN: Self = Self {
         m_cost_kib: 19 * 1024,
         t_cost: 2,
@@ -130,25 +120,6 @@ impl KdfParams {
     /// [`VaultError::BadParameters`] for a value out of its bounds.
     pub(crate) fn checked(self) -> Result<Self> {
         self.within(Self::make_floor(), Self::MAX)
-    }
-
-    /// The parameters a sealed export names, read by a process that seals with `ours`: refused
-    /// with [`VaultError::TooCostly`] above [`KdfParams::IMPORT_MAX`], before anything is
-    /// derived, and with [`VaultError::BadParameters`] below the read floor.
-    ///
-    /// # Errors
-    ///
-    /// As above.
-    pub(crate) fn checked_import(self, ours: Self) -> Result<Self> {
-        if self.above(Self::IMPORT_MAX) {
-            return Err(VaultError::TooCostly);
-        }
-        self.within(Self::read_floor(ours), Self::IMPORT_MAX)
-    }
-
-    /// Whether any value exceeds its counterpart in `max`.
-    pub(crate) fn above(self, max: Self) -> bool {
-        self.m_cost_kib > max.m_cost_kib || self.t_cost > max.t_cost || self.p_cost > max.p_cost
     }
 
     /// The parameters when each lies between `min` and `max`.

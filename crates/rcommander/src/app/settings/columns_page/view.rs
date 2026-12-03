@@ -25,7 +25,7 @@ use crate::{
     },
 };
 
-/// A field in a pick list, shown by its translated name.
+/// A field in a pick list, shown by its catalogue name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FieldChoice(Field);
 
@@ -35,7 +35,7 @@ impl fmt::Display for FieldChoice {
     }
 }
 
-/// A field's name in the window's language.
+/// A field's name, from the catalogue.
 fn field_name(field: Field) -> &'static str {
     match field {
         Field::Name => t!("column.field.name"),

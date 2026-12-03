@@ -343,7 +343,7 @@ fn delete_question<'a>(
     let name = manager.tree.name_of(item);
     let question = match item {
         TreeItem::Folder(_) => {
-            Counted::now().delete_folder(&name, folders.saturating_sub(1), connections)
+            Counted::delete_folder(&name, folders.saturating_sub(1), connections)
         }
         TreeItem::Connection(_) => t!("connections.delete_connection", name = name),
         TreeItem::Credential(_) => t!(
@@ -379,4 +379,3 @@ fn small<'a>(icon: Option<Icon>, title: &'static str, message: ConnMsg) -> Eleme
         .on_press(message.clone());
     layout::keyed(focus::Stop::button(face, title, Some(message)), title)
 }
-

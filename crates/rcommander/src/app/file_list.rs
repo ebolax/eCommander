@@ -219,7 +219,7 @@ fn status_text<'a>(pane: &'a Pane, tokens: &'static Tokens) -> Element<'a, Messa
         }
         (None, None) => {
             let sums = pane.summary();
-            let text = Counted::now().panel_status(
+            let text = Counted::panel_status(
                 (
                     crate::format::size(sums.selected_bytes),
                     crate::format::size(sums.bytes),

@@ -41,9 +41,9 @@ const SCHEMA_KEYS: &str = "setting.";
 /// The forms of a pair: `t!("key", count = n)` reads `key.one` or `key.other`.
 const PLURAL_FORMS: [&str; 2] = ["one", "other"];
 
-/// The keys `t!("...")` and `t!(in lang; "...")` name in `text`, in order - also where rustfmt
-/// put the key on the next line - each with whether the call gives a `count`. Comment lines (the
-/// macro's own documentation) are not code.
+/// The keys `t!("...")` name in `text`, in order - also where rustfmt put the key on the next
+/// line - each with whether the call gives a `count`. Comment lines (the macro's own
+/// documentation) are not code.
 fn keys_in(text: &str) -> Vec<(String, bool)> {
     let code = text
         .lines()
@@ -58,13 +58,8 @@ fn keys_in(text: &str) -> Vec<(String, bool)> {
         })
         .filter_map(|(at, call)| {
             let arguments = &code[at + call.len()..];
-            // `t!(in lang; "key", ...)` names its key after the language (RC-110-91).
             let named = arguments.trim_start();
-            let named = named
-                .strip_prefix("in ")
-                .and_then(|rest| rest.split_once(';'))
-                .map_or(named, |(_, key)| key);
-            let key = named.trim_start().strip_prefix('"')?.split('"').next()?;
+            let key = named.strip_prefix('"')?.split('"').next()?;
             Some((key.to_owned(), gives_count(arguments)))
         })
         .collect()
@@ -311,26 +306,6 @@ fn the_lint_reads_a_plural_pair_by_its_count() {
     );
     assert_eq!(pair_of("queue.marked.one"), Some("queue.marked"));
     assert_eq!(pair_of("queue.marked.someone"), None);
-}
-
-/// `t!(in lang; "key", ...)` (RC-110-91) names its key as `t!("key", ...)` does, a pair with its
-/// `count` and a frame without one.
-#[test]
-fn the_lint_reads_a_key_named_in_a_language() {
-    let source = r#"let files = t!(in lang; "props.sum.files", count = self.n(files));
-        let sum = t!(in self.0;
-            "props.sum",
-            files = files,
-        );
-        let lost = t!(in lang; "props.lost", n = 1);"#;
-    let sources = vec![("src/demo.rs".to_owned(), source.to_owned())];
-    let catalogue: Vec<String> = ["props.sum", "props.sum.files.one", "props.sum.files.other"]
-        .map(str::to_owned)
-        .into();
-    let found = check(&sources, &catalogue);
-    assert_eq!(found.missing, ["src/demo.rs: props.lost"]);
-    assert!(found.unused.is_empty(), "{:?}", found.unused);
-    assert!(found.uncounted.is_empty(), "{:?}", found.uncounted);
 }
 
 /// A key only a test names counts as unused (RC-080-54): the old scan took the tests' keys as

@@ -74,7 +74,7 @@ pub fn own_colours(theme: &Theme) -> (ThemeAccent, BTreeMap<String, String>) {
     (accent, flatten(look, follows))
 }
 
-/// `theme` as a file holds it; a built-in one under its name in the interface's language.
+/// `theme` as a file holds it; a built-in one under its catalogue name.
 pub fn exported(theme: &Theme) -> Vec<u8> {
     let (accent, tokens) = own_colours(theme);
     let name = theme::builtin::name(&theme.id)
@@ -88,4 +88,3 @@ pub fn exported(theme: &Theme) -> Vec<u8> {
         ..theme.clone()
     })
 }
-

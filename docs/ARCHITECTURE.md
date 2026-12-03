@@ -153,16 +153,24 @@ build wrote holds only what is listed here. The secrets in them are encrypted
 (`SECRET_COLUMNS`, `rc-vault`); a column that ever moves to a file moves as base64 ciphertext,
 never as plain text.
 
-## Export and import
+## Exchange of settings: gone
 
-- `config.export` / `config.import` (RC-080-19) write and read a JSON file with the
-  `format` marker `rcommander-export`; the suggested extension is now `.json`. A file
-  named `.rcexport` by an older build still imports: what identifies a file is its
-  `format` field, never its ending.
-- Both are offered by the database dialog (`rcommander/src/app/database_dialog*`), which
-  since the backup removal holds the two exchange tabs and the portable-mode offer
-  (`app/database_dialog/portable.rs`, `app.make_portable`); the export's parts and
-  encryption are remembered in settings (`EXPORT_*_KEY`).
+- There is no `config.export` / `config.import` (RC-080-19 retired on the owner's decision of
+  2026-12-03), no database dialog to offer them in and no Settings → Import/Export page: the
+  settings are the person's own `ecommander.json`, opened from the Retention page and edited by
+  hand, which is the way out of the feature the export was.
+- What the exports read and wrote stays where it lives: `rc-db`'s settings file, its table files,
+  `rc-vault`'s encrypted columns. `rc-vault::envelope` (the sealed export file, `EXPORT_AAD`,
+  `KdfParams::IMPORT_MAX`) went with them; `private_file::write_private_file` stays for the
+  settings and the table files.
+- Connections imported earlier keep their origin (`connections/origin.rs`, the
+  `exchange.installation` marker and a source such as `rcexport:abc`): it is data the person sees,
+  not the removed feature.
+- The imports that stayed are of *other programs*: Total Commander, Remote Desktop Manager and an
+  OpenSSH config (`import.*`, `connections.import_ssh_config`), each from the Configuration menu.
+- Portable mode's data move (`rc_db::Db::copy_data_to`, `app.make_portable`) stays, but nothing in
+  the window offers it: the database dialog carried that button, and this macOS-only target refuses
+  portable mode anyway. The `ecommander.portable` marker beside the program still works.
 
 ## Key files
 
@@ -207,9 +215,10 @@ before the plugin removal; nothing reads them.
 ## Conventions
 
 - Comments and doc comments are English only (`repo_lints::no_german`).
-- Every user-visible text is an `i18n` key in `crates/rcommander/locales/{en,de,es,fr}.json`;
-  a count that agrees with a word is the `{count}` of a `key.one`/`key.other` pair
-  (`repo_lints::counted_texts`).
+- Every user-visible text is an `i18n` key in `crates/rcommander/locales/en.json`, the one
+  catalogue: eCommander is English only, so there is no `Lang`, no language setting and no system
+  language lookup (RC-100-47 retired, owner 2026-12-03). A count that agrees with a word is still
+  the `{count}` of a `key.one`/`key.other` pair (`repo_lints::counted_texts`).
 - Files are kept under 500 lines (`repo_lints::file_length`); a subsystem that outgrows it
   splits into submodules re-exported where the old path was public.
 - A poisoned lock or a joined panic is never taken silently

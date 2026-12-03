@@ -169,7 +169,7 @@ pub enum Align {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct Column {
     pub field: Field,
-    /// The title in the header; the translated field name when `None`.
+    /// The title in the header; the field's catalogue name when `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// In pixels at the default list font size, as `columns.*_width`.
@@ -384,4 +384,3 @@ pub fn clean_name(name: &str) -> Result<String, ColumnSetError> {
     }
     Ok(name.to_owned())
 }
-

@@ -15,7 +15,9 @@ use rc_engine::{
     settings::{SettingKind, SettingPage, SettingSpec},
 };
 
-use super::{Page, SettingsDialog, SettingsMessage, columns_page, draft::{Draft, Field, Limit},
+use super::{
+    Page, SettingsDialog, SettingsMessage, columns_page,
+    draft::{Draft, Field, Limit},
     fonts_page, host_keys_view, shortcuts_view,
     tabs::{self, Tab, Tabs},
     themes_page, wrap,
@@ -25,8 +27,6 @@ use crate::{
         Message,
         associations::AssocMsg,
         browse::{self, PathField},
-        connections::{ConnMsg, TcImportMsg},
-        database_dialog::{DatabaseMsg, DialogMode},
     },
     i18n::{lookup, t},
     theme::{self, Tokens, fit, focus, icon::Icon, layout},
@@ -171,7 +171,6 @@ fn page_title(page: Page) -> &'static str {
         Page::Programs => t!("settings.page.programs"),
         Page::Transfers => t!("settings.page.transfers"),
         Page::Plugins => t!("settings.page.plugins"),
-        Page::Import => t!("settings.page.import"),
     }
 }
 
@@ -184,7 +183,6 @@ fn schema_page(page: Page) -> Option<SettingPage> {
         Page::Shortcuts => None,
         Page::Terminal => Some(SettingPage::Terminal),
         Page::Vault => Some(SettingPage::Vault),
-        Page::Import => Some(SettingPage::Exchange),
         Page::Retention | Page::HostKeys => None,
         Page::Programs => Some(SettingPage::Programs),
         Page::Transfers => Some(SettingPage::Transfers),
@@ -204,7 +202,6 @@ pub(super) fn dialog_page(page: SettingPage) -> Page {
         SettingPage::Vault => Page::Vault,
         SettingPage::Programs => Page::Programs,
         SettingPage::Transfers => Page::Transfers,
-        SettingPage::Exchange => Page::Import,
         SettingPage::Plugins => Page::Plugins,
     }
 }
@@ -226,25 +223,16 @@ pub(super) fn page_view<'a>(
         }
     }
     match page {
-        Page::Retention => rows = rows.push(retention(draft, tokens)),
-        Page::Import => rows = rows.push(import(draft, tokens)),
+        // The settings' file lives here now: the Import/Export page went with the exchange
+        // (owner, 2026-12-03), and a person who edits `ecommander.json` by hand still finds it.
+        Page::Retention => {
+            rows = rows
+                .push(retention(draft, tokens))
+                .push(settings_file(tokens))
+        }
         _ => {}
     }
     rows
-}
-
-/// The imports from other programs; Total Commander's opens its page of the connection manager.
-/// The export and import of eCommander's own settings and connections (RC-080-19) open the
-/// database dialog in the main window, which takes the settings' place: offered only while
-/// nothing here is unsaved.
-///
-/// Above them the settings' own file, with its path and a button that opens it in the program
-/// the system has for `.json`: a person who would set a value by hand is one click from it, and
-/// what they change takes effect at the next start.
-fn import<'a>(draft: &Draft, tokens: &'static Tokens) -> Element<'a, Message> {
-    let file = settings_file(tokens);
-    let tc = tc_import(draft, tokens);
-    column![file, tc].spacing(16).into()
 }
 
 /// The settings' file: where it is, and the way to open it.
@@ -265,35 +253,6 @@ fn settings_file<'a>(tokens: &'static Tokens) -> Element<'a, Message> {
         hint(t!("settings.file.help"), tokens),
         label(shown),
         layout::secondary_icon_button(Icon::Edit, t!("settings.file.open"), open),
-    ]
-    .spacing(6)
-    .into()
-}
-
-/// Total Commander's imports, and the export and the import of eCommander's own.
-fn tc_import<'a>(draft: &Draft, tokens: &'static Tokens) -> Element<'a, Message> {
-    let open = Message::Connections(ConnMsg::TcImport(TcImportMsg::Open));
-    let saved = draft.changes().is_ok_and(|changes| changes.is_empty());
-    let exchange = |mode| saved.then_some(Message::Database(DatabaseMsg::OpenMode(mode)));
-    column![
-        label(t!("settings.import.total_commander")),
-        hint(t!("settings.import.total_commander_help"), tokens),
-        layout::secondary_icon_button(Icon::Import, t!("tc_import.open"), Some(open)),
-        label(t!("settings.import.rcommander")),
-        hint(t!("settings.import.rcommander_help"), tokens),
-        row![
-            layout::secondary_icon_button(
-                Icon::Export,
-                t!("settings.import.export"),
-                exchange(DialogMode::Export)
-            ),
-            layout::secondary_icon_button(
-                Icon::Import,
-                t!("settings.import.import"),
-                exchange(DialogMode::Import)
-            ),
-        ]
-        .spacing(8),
     ]
     .spacing(6)
     .into()

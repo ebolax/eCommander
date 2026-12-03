@@ -283,7 +283,7 @@ fn listed<'a>(
 fn status<'a>(window: &'a DiskUsageWindow, tokens: &'static Tokens) -> Element<'a, Message> {
     let total = &window.total;
     // One whole sentence per fact (RC-110-86).
-    let mut text = vec![Counted::now().disk_usage_total(
+    let mut text = vec![Counted::disk_usage_total(
         size_of(window.choices.size_by, total),
         total.files,
         total.dirs,

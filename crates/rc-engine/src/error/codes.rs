@@ -23,8 +23,7 @@ macro_rules! codes {
             /// [`rc_ops::OpsError::ALL_CODES`], an SSH agent's one of
             /// [`rc_remote::AgentError::ALL_CODES`], the vault's one of
             /// [`rc_vault::VaultError::ALL_CODES`], a checksum run's one of
-            /// [`rc_checksum::ChecksumError::ALL_CODES`], a backup one of
-                        /// [`crate::exchange::ExchangeError::ALL_CODES`], a multi-rename rule's one of
+            /// [`rc_checksum::ChecksumError::ALL_CODES`], a multi-rename rule's one of
             /// [`rc_rename::RenameError::ALL_CODES`], a login script's one of
             /// [`rc_db::login_scripts::LoginScriptError::ALL_CODES`] or
             /// [`rc_remote::login_script::ScriptInvalid::ALL_CODES`], an SSH session's one of
@@ -168,7 +167,6 @@ codes! {
         EngineError::Ops(error) => error.code(),
         EngineError::Term(error) => error.code(),
         EngineError::Connection(error) => error.code(),
-        EngineError::Exchange(error) => error.code(),
         EngineError::Agent(error) => error.code(),
         EngineError::Vault(error) => error.code(),
         EngineError::Checksum(error) => error.code(),

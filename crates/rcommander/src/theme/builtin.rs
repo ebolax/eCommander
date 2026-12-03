@@ -154,7 +154,7 @@ pub fn follows_system_accent(id: &str) -> bool {
     )
 }
 
-/// The name of the built-in theme `id` in the interface's language; `None` for an own theme.
+/// The name of the built-in theme `id`, from the catalogue; `None` for an own theme.
 pub fn name(id: &str) -> Option<&'static str> {
     Some(match id {
         "fluent-light" | "fluent-dark" => t!("theme.builtin.fluent"),
@@ -174,4 +174,3 @@ pub fn name(id: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
-

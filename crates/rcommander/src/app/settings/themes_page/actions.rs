@@ -28,7 +28,7 @@ pub(super) fn draft_of(theme: &Theme, new: bool) -> ThemeDraft {
     }
 }
 
-/// The name a theme is shown under: a built-in one's in the interface's language.
+/// The name a theme is shown under: a built-in one's from the catalogue.
 pub(super) fn shown_name(theme: &Theme) -> &str {
     theme::builtin::name(&theme.id)
         .filter(|_| theme.builtin)
@@ -351,4 +351,3 @@ impl App {
         vec![Effect::Task(self.themes_task())]
     }
 }
-

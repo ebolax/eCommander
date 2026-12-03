@@ -12,7 +12,6 @@ use tokio::sync::mpsc;
 
 use super::{
     archive_ops, browse, cert_trust, checksum, cmdline, compare, connections, context_menu,
-    database_dialog::{DatabaseJob, DatabaseMsg},
     dialog_windows, drag, drive_bar, file_ops, hostkeys, icons, login_scripts, multi_rename,
     palette,
     properties::{PropsJob, PropsMsg},
@@ -91,8 +90,6 @@ pub enum Message {
     Drive(drive_bar::DriveMessage),
     /// The settings dialog (RC-010-09).
     Settings(settings::SettingsMessage),
-    /// The database dialog: back up, restore.
-    Database(DatabaseMsg),
     /// The host-key dialogs (RC-050-07).
     HostKey(hostkeys::HostKeyMsg),
     /// The file icons: their setting, loaded icons (RC-010-10).
@@ -226,8 +223,6 @@ pub enum Effect {
         back: bool,
         then: Option<fn(Option<iced::widget::Id>) -> Message>,
     },
-    /// A backup or a restore for the database dialog; its outcome comes back to the dialog.
-    Database(Box<DatabaseJob>),
     /// An answer of a host-key dialog; the engine's reply comes back to the dialog.
     HostKey(Box<hostkeys::HostKeyJob>),
     /// A job of the file operations; the job the engine accepted comes back to them.

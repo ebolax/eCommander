@@ -55,11 +55,14 @@ use iced::{
     Size, Task,
     widget::{Id, operation, text_editor::Action},
 };
-use rc_engine::{
-    Chord, Command, EngineEvent, ListerFiles, PanelId, VfsPath,
-};
+use rc_engine::{Chord, Command, EngineEvent, ListerFiles, PanelId, VfsPath};
 
-use self::{document::DocumentMessage, find::FindOption, keys::ListerKey, lister::Lister, load::{Found, Opened, Page, Picture},
+use self::{
+    document::DocumentMessage,
+    find::FindOption,
+    keys::ListerKey,
+    lister::Lister,
+    load::{Found, Opened, Page, Picture},
     markdown::PreviewMessage,
     quick::{DirSummary, Quick, QuickShown},
     quick_follow::QuickPause,
@@ -67,7 +70,8 @@ use self::{document::DocumentMessage, find::FindOption, keys::ListerKey, lister:
     views::TokenColors,
     walk::Walk,
 };
-pub(super) use self::{draw::{editor_style, read_only},
+pub(super) use self::{
+    draw::{editor_style, read_only},
     text_size::wheel_events,
 };
 use super::{App, Effect, Message};
@@ -181,9 +185,7 @@ impl App {
             Message::Engine(EngineEvent::SettingChanged { key }) if quick_follow::concerns(key) => {
                 Some(vec![Effect::Task(self.quick_pause_task())])
             }
-            Message::Engine(EngineEvent::SettingChanged { key })
-                if key.starts_with("plugins.") =>
-            {
+            Message::Engine(EngineEvent::SettingChanged { key }) if key.starts_with("plugins.") => {
                 None
             }
             Message::Engine(event @ EngineEvent::Panel { panel, .. })
@@ -205,9 +207,7 @@ impl App {
             Message::Press if self.lister_over_main() => Some(Vec::new()),
             Message::Key(chord) if self.views_parent_row(chord) => Some(Vec::new()),
             Message::Key(chord)
-                if self.viewers.quick.is_some()
-                    && self.database.is_none()
-                    && self.drive_bar.menu.is_none() =>
+                if self.viewers.quick.is_some() && self.drive_bar.menu.is_none() =>
             {
                 if let Some(effects) = self.quick_key(chord) {
                     return Some(effects);
@@ -229,7 +229,6 @@ impl App {
     fn views_parent_row(&self, chord: &Chord) -> bool {
         let pane = self.pane(self.active);
         self.prompt.is_none()
-            && self.database.is_none()
             && self.drive_bar.menu.is_none()
             && pane.on_parent()
             && matches!(
@@ -432,4 +431,3 @@ impl App {
 fn bar_of(viewers: &Viewers) -> Option<find::BarKind> {
     viewers.open.last().and_then(|lister| lister.find.bar)
 }
-

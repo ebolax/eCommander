@@ -75,9 +75,13 @@ pub fn refusal() -> Option<&'static str> {
     REFUSAL.get().copied()
 }
 
-/// Whether the database dialog offers to make this copy portable: not on macOS, whose signed
-/// bundle a marker would break, and not when it is portable already.
+/// Whether a copy may offer to make itself portable: not on macOS, whose signed bundle a marker
+/// would break, and not when it is portable already.
+///
+/// Kept for the `app.make_portable` command, which still moves the data (`rc_engine::portable`);
+/// nothing shows it since the database dialog went with the export and the import (owner,
+/// 2026-12-03) - and on this macOS-only target it was never shown anyway.
+#[allow(dead_code, reason = "the portable offer went with the dialog")]
 pub fn offered() -> bool {
     !cfg!(target_os = "macos") && !rc_db::is_portable()
 }
-

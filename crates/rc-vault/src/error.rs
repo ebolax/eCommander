@@ -34,8 +34,9 @@ pub enum VaultError {
     /// The stored key-derivation parameters are not usable.
     #[error("the vault's key derivation parameters are not usable")]
     BadParameters,
-    /// A sealed export asks more memory, passes or lanes of argon2 than an import gives
-    /// ([`crate::KdfParams::IMPORT_MAX`]); nothing was derived (RC-080-68).
+    /// A key derivation asks more memory, passes or lanes than this program allows; nothing was
+    /// derived (RC-080-68). Sealed exports asked it and are gone (owner, 2026-12-03); the code
+    /// stays, because an error code is a contract the error table keeps.
     #[error("the export's key derivation asks more than an import allows")]
     TooCostly,
     /// The key derivation stopped before it finished.

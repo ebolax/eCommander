@@ -3,7 +3,7 @@
 
 use super::{DEFAULT_DARK, DEFAULT_LIGHT};
 
-/// A built-in theme: its id, its English name (the window shows it translated) and its mode.
+/// A built-in theme: its id, its English name (the window's catalogue name) and its mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuiltinTheme {
     pub id: &'static str,

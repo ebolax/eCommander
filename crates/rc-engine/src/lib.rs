@@ -90,7 +90,6 @@ mod dispatch;
 mod drives;
 mod error;
 mod event;
-pub mod exchange;
 pub mod file_filter;
 mod flat;
 pub mod forwards;

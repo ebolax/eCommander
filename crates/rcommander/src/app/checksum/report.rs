@@ -53,7 +53,7 @@ pub fn shown(job: &JobSnapshot) -> Option<Shown> {
             JobReport::ChecksumsVerified { report, omitted },
         ) => {
             let summary = &report.summary;
-            let title = Counted::now().checksum_verified(
+            let title = Counted::checksum_verified(
                 &file(path),
                 [
                     summary.ok,
@@ -147,4 +147,3 @@ fn verify_row(entry: &VerifyEntry) -> Row {
         detail,
     }
 }
-

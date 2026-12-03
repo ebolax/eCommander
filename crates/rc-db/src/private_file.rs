@@ -2,10 +2,10 @@
 //! owner-only, on disk before it has its name.
 //!
 //! This is the part of the old backup code that was never about backups. The settings store
-//! ([`crate::settings`]), a table's file ([`crate::JsonStore`]) and an export
-//! (`rc_engine::commands::exchange_export`) all write this way, because a program that keeps a
-//! person's data must not leave a half-written file behind when the disk is full or it is
-//! killed mid-write.
+//! ([`crate::settings`]) and a table's file ([`crate::JsonStore`]) write this way, because a
+//! program that keeps a person's data must not leave a half-written file behind when the disk is
+//! full or it is killed mid-write. The export of settings wrote it too, until that went
+//! (owner's decision of 2026-12-03).
 //!
 //! Moved out of `backup.rs` when the backup and restore feature was removed (the owner's decision
 //! of 2026-12-03: it is not used); nothing here names a backup.

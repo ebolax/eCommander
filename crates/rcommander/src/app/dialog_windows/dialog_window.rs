@@ -30,7 +30,6 @@ pub enum DialogWindow {
     Checksum,
     LoginScripts,
     Lister(u64),
-    Database,
     Properties,
     QuickConnect,
     Network,
@@ -63,7 +62,7 @@ pub enum DialogWindow {
 
 impl DialogWindow {
     /// Every kept place once: `Lister(0)` stands for every Lister, which share one.
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 39] = [
         Self::Settings,
         Self::Queue,
         Self::Connections,
@@ -73,7 +72,6 @@ impl DialogWindow {
         Self::Checksum,
         Self::LoginScripts,
         Self::Lister(0),
-        Self::Database,
         Self::Properties,
         Self::QuickConnect,
         Self::Network,
@@ -118,7 +116,6 @@ impl DialogWindow {
         match self {
             Self::Settings
             | Self::MultiRename
-            | Self::Database
             | Self::Properties
             | Self::QuickConnect
             | Self::Network
@@ -208,7 +205,6 @@ impl DialogWindow {
             Self::Checksum => "window.dialog.checksum",
             Self::LoginScripts => "window.dialog.login_scripts",
             Self::Lister(_) => "window.dialog.lister",
-            Self::Database => "window.dialog.database",
             Self::Properties => "window.dialog.properties",
             Self::QuickConnect => "window.dialog.quick_connect",
             Self::Network => "window.dialog.network_drive",
@@ -245,7 +241,6 @@ impl DialogWindow {
             Self::Checksum => Size::new(760.0, 560.0),
             Self::LoginScripts => Size::new(1000.0, 700.0),
             Self::Lister(_) => Size::new(900.0, 640.0),
-            Self::Database => Size::new(760.0, 560.0),
             Self::Properties => Size::new(720.0, 600.0),
             Self::QuickConnect => Size::new(720.0, 540.0),
             Self::Network => Size::new(520.0, 320.0),
@@ -282,7 +277,6 @@ impl DialogWindow {
             Self::Checksum => Size::new(520.0, 360.0),
             Self::LoginScripts => Size::new(760.0, 520.0),
             Self::Lister(_) => Size::new(420.0, 300.0),
-            Self::Database => Size::new(560.0, 380.0),
             Self::Properties => Size::new(520.0, 380.0),
             Self::QuickConnect => Size::new(520.0, 440.0),
             Self::Network => Size::new(420.0, 260.0),

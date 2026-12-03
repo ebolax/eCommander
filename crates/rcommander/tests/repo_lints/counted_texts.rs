@@ -1,10 +1,10 @@
 //! Guards the texts with numbers (RC-110-91): a number a word of its text agrees with - "1 file",
-//! "2 files", "1 fichier", "2 fichiers" - is the `{count}` of a pair, `<key>.one`/`<key>.other`
+//! "2 files" - is the `{count}` of a pair, `<key>.one`/`<key>.other`
 //! (RC-110-82), which a text holds once. A text with several such numbers is a frame whose
 //! placeholders are parts, each a pair `<frame>.<part>` of its own that the window fills first
 //! (`i18n::counted`). The lint knows such a number by the name of its placeholder, [`COUNTS`]: in
-//! `en.json`, whose placeholders every translation shares, one of them is a fault unless the pair
-//! `<frame>.<name>` stands beside its text, the frame being the key without its `.one`/`.other`.
+//! `en.json`, one of them is a fault unless the pair `<frame>.<name>` stands beside its text, the
+//! frame being the key without its `.one`/`.other`.
 //! A number no word agrees with - `{done} of {total}`, `{shown} of {count} crates`, a fixed limit -
 //! has a name of its own outside the list.
 

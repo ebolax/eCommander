@@ -124,10 +124,6 @@ pub enum EngineError {
         #[source]
         source: std::io::Error,
     },
-    /// An export or an import of settings and connections failed (RC-080-19); keeps the code of
-    /// its [`crate::exchange::ExchangeError`].
-    #[error(transparent)]
-    Exchange(#[from] crate::exchange::ExchangeError),
     /// A setting or a retention limit is unknown, protected or does not fit (RC-110-35's group);
     /// keeps its variant's code.
     #[error(transparent)]

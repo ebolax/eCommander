@@ -23,8 +23,6 @@ impl App {
             Message::KeyCaptured(chord) if self.checksum_has_keys() => {
                 self.checksum_key(chord, true)
             }
-            // The database dialog, then the open drive menu, has the keyboard.
-            Message::Key(chord) if self.database.is_some() => self.database_key(chord),
             Message::Key(chord) if self.properties.is_some() => self.properties_key(chord),
             Message::Key(chord) if self.quick.is_some() => self.quick_connect_key(chord),
             Message::Key(chord) if self.drive_bar.menu.is_some() => self.drive_menu_key(chord),

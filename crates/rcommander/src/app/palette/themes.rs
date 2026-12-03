@@ -27,7 +27,7 @@ pub const LISTED: &[&str] = &["theme.select"];
 pub struct ThemeRow {
     pub mode: ThemeMode,
     pub id: String,
-    /// Its name as the window shows it, a built-in one's translated.
+    /// Its name as the window shows it, a built-in one's from the catalogue.
     pub name: String,
     /// Its mode draws with it.
     pub chosen: bool,
@@ -50,7 +50,7 @@ pub fn known() -> Vec<ThemeRow> {
     rows
 }
 
-/// A theme's name as the window shows it: a built-in one's in the window's language.
+/// A theme's name as the window shows it: a built-in one's from the catalogue.
 fn shown_name(theme: &Theme) -> String {
     theme::builtin::name(&theme.id)
         .filter(|_| theme.builtin)
@@ -117,4 +117,3 @@ pub fn add_rows(entries: &mut Vec<Entry>, themes: &[ThemeRow]) {
     }
     entries.sort_by_key(|entry| entry.label.to_lowercase());
 }
-

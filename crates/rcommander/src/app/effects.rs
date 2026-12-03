@@ -9,7 +9,6 @@ use rc_engine::{Command, CursorTarget, Engine, PanelId};
 use super::{
     App, Effect, Job, Message,
     cert_trust::{self, Again, CertTrustMsg},
-    database_dialog::DatabaseMsg,
     field_walk, file_ops, queue_window, window_state,
 };
 
@@ -63,9 +62,6 @@ impl App {
                 Some(then) => field_walk::walk(back).chain(field_walk::focused().map(then)),
                 None => field_walk::walk(back),
             },
-            Effect::Database(job) => Task::perform(job.run(self.engine.clone()), |result| {
-                Message::Database(DatabaseMsg::Finished(Box::new(result)))
-            }),
             Effect::HostKey(job) => Task::perform(job.run(self.engine.clone()), Message::HostKey),
             Effect::Ops(submit) => Task::perform(submit.run(self.engine.clone()), |done| {
                 Message::FileOps(file_ops::FileOpsMsg::Submitted(Box::new(done)))

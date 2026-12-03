@@ -345,7 +345,7 @@ fn status<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a, 
         (Some(field), _) => (invalid(*field).to_owned(), danger),
         (None, Run::Idle) => (t!("search.idle").to_owned(), tokens.text_secondary),
         (None, Run::Running { dir, stats }) => (
-            Counted::now().search_running(
+            Counted::search_running(
                 dialog.results.len() as u64,
                 stats.entries,
                 dir.as_ref().map(hits::shown).unwrap_or_default(),

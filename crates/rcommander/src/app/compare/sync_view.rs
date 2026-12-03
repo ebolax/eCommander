@@ -260,7 +260,7 @@ fn status<'a>(dialog: &SyncDialog, tokens: &'static Tokens) -> Element<'a, Messa
 
 /// What the comparison found and how to change it, one whole sentence each (RC-110-86).
 fn found(summary: &SyncSummary, dialog: &SyncDialog) -> String {
-    let mut text = vec![Counted::now().sync_found([
+    let mut text = vec![Counted::sync_found([
         summary.equal,
         summary.left_newer + summary.right_newer + summary.different + summary.kind_mismatch,
         summary.left_only,
