@@ -173,6 +173,14 @@ strip = "none"
 [profile.dev]
 debug = "line-tables-only"          # backtraces stay, DWARF shrinks a lot
 split-debuginfo = "unpacked"        # deduplicates debug info instead of copying it
+# Incremental state was the biggest part of this checkout's cache and the least of it used: 34 GiB
+# of the 66 GiB under `target/debug` was 533 `incremental/` trees, nearly all of them superseded
+# copies that cargo never collects (`cargo clean` is all-or-nothing; `scripts/target-diet.sh` is
+# not). It was also inconsistent: `scripts/lib/lock.sh` sets `CARGO_INCREMENTAL=0` for the builds it
+# runs, because sccache cannot cache incremental output, so a hand-run cargo wrote trees a scripted
+# build would never read. Off for both: the unit fingerprints still skip every crate that did not
+# change, and only a crate whose source was edited is compiled again, in its usual codegen units.
+incremental = false
 
 # SQLite itself: sqlx's `sqlite` feature builds the bundled amalgamation with `cc`, which takes the
 # package's `OPT_LEVEL` (`-O0` without this line), and every rc-db test opens databases.
