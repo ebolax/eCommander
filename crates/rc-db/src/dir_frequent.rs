@@ -4,12 +4,19 @@
 //! One row per folder, its location the engine's `VfsPath` JSON, opaque here. A visit adds one to
 //! the folder's count; every 30 days since a row was last halved its count is halved, on the way in
 //! (a visit) and on the way out (a read), so a folder used often long ago fades without a sweep of
-//! its own. The table is retained (`RETAINED_TABLES`): the shared sweep drops rows not visited
-//! for long and, past the row limit, the oldest ones.
+//! its own. The table lives in `dir_frequent.json` beside the database ([`crate::JsonStore`]) and
+//! is retained (`RETAINED_TABLES`): the shared sweep drops rows not visited for long and, past the
+//! row limit, the ones that were there first - the rows' `id`, which is the order they were added.
+//! [`adopt`] copies the rows out of an older build's database.
 
-use sqlx::{Connection as _, Row as _};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::Row as _;
 
-use crate::{Db, Result};
+use crate::{Db, JsonStore, Result, timestamp};
+
+/// The table's file.
+const TABLE: &str = "dir_frequent";
 
 /// The time after which a count is halved, in seconds: 30 days.
 pub const FREQUENT_HALF_LIFE_SECS: i64 = 30 * 24 * 60 * 60;
@@ -24,6 +31,19 @@ pub struct FrequentDir {
     pub location: String,
     /// The visits, halved for every 30 days since the count was last halved.
     pub visits: i64,
+}
+
+/// A folder as the file holds it.
+#[derive(Debug, Serialize, Deserialize)]
+struct Row {
+    #[serde(default)]
+    id: i64,
+    location: String,
+    visits: i64,
+    /// Unix seconds from which `visits` counts, moved on by every halving.
+    counted_since: i64,
+    /// When it was last shown, UTC: the sweep's age limit reads this.
+    last_visit: String,
 }
 
 /// `visits` counted since `since` (unix seconds) as they stand at `now`: halved once for every
@@ -52,43 +72,36 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// The read or the write fails.
+    /// The file does not read or write.
     pub async fn record_frequent(&self, location: &str, now: i64) -> Result<()> {
         if location.len() > MAX_LOCATION {
             return Ok(());
         }
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with("BEGIN IMMEDIATE").await?;
-        let known =
-            sqlx::query("SELECT visits, counted_since FROM dir_frequent WHERE location = ?")
-                .bind(location)
-                .fetch_optional(&mut *tx)
-                .await?;
-        match known {
-            Some(row) => {
-                let (visits, since) =
-                    decayed(row.try_get("visits")?, row.try_get("counted_since")?, now);
-                sqlx::query(
-                    "UPDATE dir_frequent SET visits = ?, counted_since = ?, \
-                     last_visit = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE location = ?",
-                )
-                .bind(visits.saturating_add(1))
-                .bind(since)
-                .bind(location)
-                .execute(&mut *tx)
-                .await?;
+        let store = self.json_store();
+        let known = store
+            .read_all(TABLE)?
+            .into_iter()
+            .filter_map(of)
+            .find(|held| held.location == location);
+        let held = match known {
+            Some(found) => {
+                let (visits, since) = decayed(found.visits, found.counted_since, now);
+                Row {
+                    visits: visits.saturating_add(1),
+                    counted_since: since,
+                    last_visit: timestamp::now_iso8601(),
+                    ..found
+                }
             }
-            None => {
-                sqlx::query(
-                    "INSERT INTO dir_frequent (location, visits, counted_since) VALUES (?, 1, ?)",
-                )
-                .bind(location)
-                .bind(now)
-                .execute(&mut *tx)
-                .await?;
-            }
-        }
-        tx.commit().await?;
+            None => Row {
+                id: 0,
+                location: location.to_owned(),
+                visits: 1,
+                counted_since: now,
+                last_visit: timestamp::now_iso8601(),
+            },
+        };
+        store.put(TABLE, to_row(&held))?;
         Ok(())
     }
 
@@ -97,31 +110,77 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// The read fails.
+    /// The file does not read.
     pub async fn frequent_dirs(&self, limit: usize, now: i64) -> Result<Vec<FrequentDir>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let rows = sqlx::query(
-            "SELECT location, visits, counted_since FROM dir_frequent ORDER BY last_visit DESC",
-        )
-        .fetch_all(self.readers())
-        .await?;
-        let mut dirs = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let (visits, _) = decayed(row.try_get("visits")?, row.try_get("counted_since")?, now);
-            if visits > 0 {
-                dirs.push(FrequentDir {
-                    location: row.try_get("location")?,
-                    visits,
-                });
-            }
-        }
-        // Stable: of equal counts the one visited last stays first.
-        dirs.sort_by_key(|a| std::cmp::Reverse(a.visits));
-        dirs.truncate(limit);
-        Ok(dirs)
+        let mut held: Vec<Row> = self
+            .json_store()
+            .read_all(TABLE)?
+            .into_iter()
+            .filter_map(of)
+            .map(|row| Row {
+                visits: decayed(row.visits, row.counted_since, now).0,
+                ..row
+            })
+            .filter(|row| row.visits > 0)
+            .collect();
+        // Most visits first; of equal counts the folder visited last stays first, and of equal
+        // times the one added first, which is what the old `ORDER BY last_visit DESC` plus a
+        // stable sort gave.
+        held.sort_by(|a, b| {
+            b.visits
+                .cmp(&a.visits)
+                .then_with(|| b.last_visit.cmp(&a.last_visit))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        Ok(held
+            .into_iter()
+            .take(limit)
+            .map(|row| FrequentDir {
+                location: row.location,
+                visits: row.visits,
+            })
+            .collect())
     }
+}
+
+/// A row as a folder; a row whose fields do not fit is left out rather than counted as a folder
+/// without a name.
+fn of(row: Value) -> Option<Row> {
+    serde_json::from_value(row).ok()
+}
+
+/// A folder as a row.
+fn to_row(held: &Row) -> Value {
+    serde_json::to_value(held).unwrap_or(Value::Null)
+}
+
+/// Copies the folders out of an older build's database, when `dir_frequent.json` is not there.
+pub(crate) async fn adopt(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABLE) {
+        let rows = sqlx::query(
+            "SELECT id, location, visits, counted_since, last_visit FROM dir_frequent ORDER BY id",
+        )
+        .fetch_all(&mut *writer)
+        .await?;
+        let held: Vec<Value> = rows
+            .iter()
+            .filter_map(|row| {
+                let held = Row {
+                    id: row.try_get("id").ok()?,
+                    location: row.try_get("location").ok()?,
+                    visits: row.try_get("visits").ok()?,
+                    counted_since: row.try_get("counted_since").ok()?,
+                    last_visit: row.try_get("last_visit").ok()?,
+                };
+                serde_json::to_value(held).ok()
+            })
+            .collect();
+        store.adopt(TABLE, held)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

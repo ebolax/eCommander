@@ -1,14 +1,22 @@
-//! The button bars (`button_bars`, migration 0033, RC-100-87): Total Commander's `.bar` files,
-//! one row per bar with its name and its buttons as versioned JSON.
+//! The button bars (`button_bars`, RC-100-87): Total Commander's `.bar` files, one row per bar
+//! with its name and its buttons as versioned JSON.
 //!
 //! The engine checks what goes in (the spec, the sub-bars, cycles and depth) and reads what comes
 //! back as untrusted; this module keeps the text, holds the table to [`MAX_BUTTON_BARS`] rows, a
 //! name to [`MAX_BUTTON_BAR_NAME`] characters and a spec to [`MAX_BUTTON_BAR_SPEC`] bytes. The
-//! table is durable ([`crate::DURABLE_TABLES`]); the migration made the bar "Default".
+//! table lives in `button_bars.json` beside the database, like every table that changes while the
+//! program runs ([`crate::JsonStore`]); a folder an older build wrote still has it in the
+//! database, and [`adopt`] copies it out the first time this build reads it - which is also how
+//! the bar "Default" that the migration made arrives.
 
-use sqlx::{Connection as _, Row as _, SqliteConnection, sqlite::SqliteRow};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::Row as _;
 
-use crate::{Db, DbError};
+use crate::{Db, DbError, JsonStore, Result};
+
+/// The table's file.
+const TABLE: &str = "button_bars";
 
 /// The most button bars kept.
 pub const MAX_BUTTON_BARS: usize = 64;
@@ -20,7 +28,7 @@ pub const MAX_BUTTON_BAR_NAME: usize = 64;
 pub const MAX_BUTTON_BAR_SPEC: usize = 64 * 1024;
 
 /// One button bar as stored: its spec is the engine's JSON, unread here.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredButtonBar {
     pub id: i64,
     pub name: String,
@@ -46,21 +54,175 @@ pub enum ButtonBarStoreError {
     Db(#[from] DbError),
 }
 
-impl From<sqlx::Error> for ButtonBarStoreError {
-    fn from(error: sqlx::Error) -> Self {
-        Self::Db(DbError::Sqlx(error))
-    }
-}
-
 impl ButtonBarStoreError {
-    /// Whether a write failed on a unique constraint: a name another bar has.
+    /// Whether a write failed on a name another bar has: the store answers
+    /// [`DbError::NameTaken`], which is what the engine turns into its own message.
     #[must_use]
     pub fn is_unique_violation(&self) -> bool {
         matches!(self, Self::Db(error) if error.is_unique_violation())
     }
 }
 
-type StoreResult<T> = Result<T, ButtonBarStoreError>;
+/// A `Result` of the button bars.
+pub(crate) type StoreResult<T> = std::result::Result<T, ButtonBarStoreError>;
+
+impl Db {
+    /// Every button bar, by id: the bar "Default" of the first start first.
+    ///
+    /// # Errors
+    ///
+    /// The file does not read.
+    pub async fn button_bars(&self) -> StoreResult<Vec<StoredButtonBar>> {
+        self.bars()
+    }
+
+    /// The button bar `id`; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// The file does not read.
+    pub async fn button_bar(&self, id: i64) -> StoreResult<Option<StoredButtonBar>> {
+        self.bar(id)
+    }
+
+    /// Stores a bar as a new one (`id` `None`) or over the bar `id`, and returns it as stored. The
+    /// engine checks the spec; a name another bar has is refused here, since a JSON file has no
+    /// unique index to fail on.
+    ///
+    /// # Errors
+    ///
+    /// [`ButtonBarStoreError::NotFound`], [`ButtonBarStoreError::TooMany`] for a new one beyond
+    /// [`MAX_BUTTON_BARS`], a name or spec that does not fit, a taken name, or the write fails;
+    /// nothing is stored.
+    pub async fn save_button_bar(
+        &self,
+        id: Option<i64>,
+        name: &str,
+        spec: &str,
+    ) -> StoreResult<StoredButtonBar> {
+        check_name(name)?;
+        check_spec(spec)?;
+        let held = self.bars()?;
+        if held
+            .iter()
+            .any(|bar| Some(bar.id) != id && bar.name.eq_ignore_ascii_case(name))
+        {
+            return Err(ButtonBarStoreError::Db(DbError::NameTaken {
+                name: name.to_owned(),
+            }));
+        }
+        let stored = match id {
+            Some(id) => {
+                if !held.iter().any(|bar| bar.id == id) {
+                    return Err(ButtonBarStoreError::NotFound { id });
+                }
+                StoredButtonBar {
+                    id,
+                    name: name.to_owned(),
+                    spec: spec.to_owned(),
+                }
+            }
+            None => {
+                if held.len() >= MAX_BUTTON_BARS {
+                    return Err(ButtonBarStoreError::TooMany {
+                        max: MAX_BUTTON_BARS,
+                    });
+                }
+                StoredButtonBar {
+                    id: 0,
+                    name: name.to_owned(),
+                    spec: spec.to_owned(),
+                }
+            }
+        };
+        let row = self
+            .json_store()
+            .put(TABLE, serde_json::to_value(stored).map_err(DbError::Serde)?)
+            .map_err(ButtonBarStoreError::Db)?;
+        Ok(bar_of(row))
+    }
+
+    /// Gives the bar `id` the name `name`; the bar as stored.
+    ///
+    /// # Errors
+    ///
+    /// [`ButtonBarStoreError::NotFound`], a name that does not fit or another bar has, or the
+    /// write fails.
+    pub async fn rename_button_bar(&self, id: i64, name: &str) -> StoreResult<StoredButtonBar> {
+        check_name(name)?;
+        let current = self.bar(id)?.ok_or(ButtonBarStoreError::NotFound { id })?;
+        let taken = self
+            .bars()?
+            .into_iter()
+            .any(|bar| bar.id != id && bar.name.eq_ignore_ascii_case(name));
+        if taken {
+            return Err(ButtonBarStoreError::Db(DbError::NameTaken {
+                name: name.to_owned(),
+            }));
+        }
+        let row = self
+            .json_store()
+            .put(
+                TABLE,
+                serde_json::to_value(StoredButtonBar {
+                    name: name.to_owned(),
+                    ..current
+                })
+                .map_err(DbError::Serde)?,
+            )
+            .map_err(ButtonBarStoreError::Db)?;
+        Ok(bar_of(row))
+    }
+
+    /// Removes the bar `id`; whether there was one. The engine refuses a bar another opens.
+    ///
+    /// # Errors
+    ///
+    /// The write fails.
+    pub async fn delete_button_bar(&self, id: i64) -> StoreResult<bool> {
+        self.json_store()
+            .remove(TABLE, &Value::from(id))
+            .map_err(ButtonBarStoreError::Db)
+    }
+
+    /// The bars as the file holds them, by id.
+    fn bars(&self) -> StoreResult<Vec<StoredButtonBar>> {
+        Ok(self
+            .json_store()
+            .read_all(TABLE)
+            .map_err(ButtonBarStoreError::Db)?
+            .into_iter()
+            .map(bar_of)
+            .collect())
+    }
+
+    /// One bar by id.
+    fn bar(&self, id: i64) -> StoreResult<Option<StoredButtonBar>> {
+        Ok(self
+            .json_store()
+            .one(TABLE, &Value::from(id))
+            .map_err(ButtonBarStoreError::Db)?
+            .map(bar_of))
+    }
+}
+
+/// A row as a bar; a row whose fields do not fit is read as an empty bar rather than lost, so one
+/// hand edit does not hide the others.
+fn bar_of(row: Value) -> StoredButtonBar {
+    StoredButtonBar {
+        id: row.get("id").and_then(Value::as_i64).unwrap_or(0),
+        name: row
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        spec: row
+            .get("spec")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+    }
+}
 
 /// Refuses a name that is empty, too long or holds a control character.
 fn check_name(name: &str) -> StoreResult<()> {
@@ -83,144 +245,26 @@ fn check_spec(spec: &str) -> StoreResult<()> {
     Ok(())
 }
 
-fn bar_from_row(row: &SqliteRow) -> sqlx::Result<StoredButtonBar> {
-    Ok(StoredButtonBar {
-        id: row.try_get("id")?,
-        name: row.try_get("name")?,
-        spec: row.try_get("spec")?,
-    })
-}
-
-impl Db {
-    /// Every button bar, by id: the bar "Default" of the first start first.
-    ///
-    /// # Errors
-    ///
-    /// The read fails.
-    pub async fn button_bars(&self) -> StoreResult<Vec<StoredButtonBar>> {
+/// Copies the bars out of an older build's database, when `button_bars.json` is not there yet.
+pub(crate) async fn adopt(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABLE) {
         let rows = sqlx::query("SELECT id, name, spec FROM button_bars ORDER BY id")
-            .fetch_all(self.readers())
+            .fetch_all(&mut *writer)
             .await?;
-        Ok(rows
+        let bars: Vec<Value> = rows
             .iter()
-            .map(bar_from_row)
-            .collect::<sqlx::Result<Vec<_>>>()?)
+            .filter_map(|row| {
+                let held = StoredButtonBar {
+                    id: row.try_get("id").ok()?,
+                    name: row.try_get("name").ok()?,
+                    spec: row.try_get("spec").ok()?,
+                };
+                serde_json::to_value(held).ok()
+            })
+            .collect();
+        store.adopt(TABLE, bars)?;
     }
-
-    /// The button bar `id`; `None` when there is none.
-    ///
-    /// # Errors
-    ///
-    /// The read fails.
-    pub async fn button_bar(&self, id: i64) -> StoreResult<Option<StoredButtonBar>> {
-        let row = sqlx::query("SELECT id, name, spec FROM button_bars WHERE id = ?")
-            .bind(id)
-            .fetch_optional(self.readers())
-            .await?;
-        Ok(row.as_ref().map(bar_from_row).transpose()?)
-    }
-
-    /// Stores a bar as a new one (`id` `None`) or over the bar `id`, and returns it as stored. The
-    /// engine checks the spec; a name another bar has fails the unique constraint.
-    ///
-    /// # Errors
-    ///
-    /// [`ButtonBarStoreError::NotFound`], [`ButtonBarStoreError::TooMany`] for a new one beyond
-    /// [`MAX_BUTTON_BARS`], a name or spec that does not fit, a taken name, or the write fails;
-    /// nothing is stored.
-    pub async fn save_button_bar(
-        &self,
-        id: Option<i64>,
-        name: &str,
-        spec: &str,
-    ) -> StoreResult<StoredButtonBar> {
-        check_name(name)?;
-        check_spec(spec)?;
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with("BEGIN IMMEDIATE").await?;
-        let id = match id {
-            Some(id) => {
-                fetch(&mut tx, id).await?;
-                sqlx::query(
-                    "UPDATE button_bars SET name = ?, spec = ?, \
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-                )
-                .bind(name)
-                .bind(spec)
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
-                id
-            }
-            None => {
-                let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM button_bars")
-                    .fetch_one(&mut *tx)
-                    .await?;
-                if usize::try_from(count).unwrap_or(usize::MAX) >= MAX_BUTTON_BARS {
-                    return Err(ButtonBarStoreError::TooMany {
-                        max: MAX_BUTTON_BARS,
-                    });
-                }
-                sqlx::query("INSERT INTO button_bars (name, spec) VALUES (?, ?)")
-                    .bind(name)
-                    .bind(spec)
-                    .execute(&mut *tx)
-                    .await?
-                    .last_insert_rowid()
-            }
-        };
-        let stored = fetch(&mut tx, id).await?;
-        tx.commit().await?;
-        Ok(stored)
-    }
-
-    /// Gives the bar `id` the name `name`; the bar as stored.
-    ///
-    /// # Errors
-    ///
-    /// [`ButtonBarStoreError::NotFound`], a name that does not fit or another bar has, or the
-    /// write fails.
-    pub async fn rename_button_bar(&self, id: i64, name: &str) -> StoreResult<StoredButtonBar> {
-        check_name(name)?;
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with("BEGIN IMMEDIATE").await?;
-        fetch(&mut tx, id).await?;
-        sqlx::query(
-            "UPDATE button_bars SET name = ?, \
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-        )
-        .bind(name)
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
-        let stored = fetch(&mut tx, id).await?;
-        tx.commit().await?;
-        Ok(stored)
-    }
-
-    /// Removes the bar `id`; whether there was one. The engine refuses a bar another opens.
-    ///
-    /// # Errors
-    ///
-    /// The write fails.
-    pub async fn delete_button_bar(&self, id: i64) -> StoreResult<bool> {
-        let mut writer = self.writer().await;
-        let deleted = sqlx::query("DELETE FROM button_bars WHERE id = ?")
-            .bind(id)
-            .execute(&mut *writer)
-            .await?
-            .rows_affected();
-        Ok(deleted > 0)
-    }
-}
-
-async fn fetch(connection: &mut SqliteConnection, id: i64) -> StoreResult<StoredButtonBar> {
-    let row = sqlx::query("SELECT id, name, spec FROM button_bars WHERE id = ?")
-        .bind(id)
-        .fetch_optional(&mut *connection)
-        .await?
-        .ok_or(ButtonBarStoreError::NotFound { id })?;
-    Ok(bar_from_row(&row)?)
+    Ok(())
 }
 
 #[cfg(test)]

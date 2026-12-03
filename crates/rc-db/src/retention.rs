@@ -124,7 +124,8 @@ pub const DURABLE_TABLES: &[(&str, &str)] = &[
     ),
     (
         "settings",
-        "one row per setting key; a key is replaced, never appended",
+        "one marker row now: it says an older folder's settings moved to `ecommander.json`, so \
+         the move happens once",
     ),
     (
         "start_menu_items",

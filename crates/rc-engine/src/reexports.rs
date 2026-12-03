@@ -7,8 +7,7 @@ pub use rc_checksum::{
     SplitReport, VerifyEntry, VerifyReport, VerifyStatus, VerifySummary, plain_name,
 };
 pub use rc_db::{
-    BackupError, BackupInfo, BackupReport, ErrorLogEntry, KnownHost, LogLevel, RestoreReport,
-    RetentionLimits, RetentionStatus,
+    DataCopy, ErrorLogEntry, KnownHost, LogLevel, RetentionLimits, RetentionStatus,
 };
 pub use rc_ops::{AT_ONCE, DEFAULT_LIST, QueueEntry, QueueList, QueueListId, Reorder};
 pub use rc_ops::{

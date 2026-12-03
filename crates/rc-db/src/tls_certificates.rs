@@ -1,22 +1,26 @@
-//! The FTPS certificate trust store: the `tls_certificates` table (migration 0013, RC-070-02).
+//! The FTPS certificate trust store: `tls_certificates.json` beside the database, the rows the
+//! `tls_certificates` table held (migration 0013, RC-070-02).
 //!
 //! Like `known_hosts.rs`, this layer stores and never decides: whether a presented certificate
 //! is trusted, unknown, changed or expired is `rc-remote`'s verdict. One host and port keeps at
-//! most one certificate; trusting ([`Db::add_trusted_certificate`]) never overwrites a stored
-//! one, so a changed certificate goes in only after a person removed the old row
+//! most one certificate; trusting ([`Db::add_trusted_certificate`]) never replaces a stored one,
+//! so a changed certificate goes in only after a person removed the old row
 //! ([`Db::remove_trusted_certificate`]).
+//!
+//! The old table's `UNIQUE (host, port)` is a lookup here, since a JSON file has no index, and
+//! [`adopt`] copies the rows out of an older build's database.
 
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
+use serde_json::Value;
+use sqlx::Row as _;
 
-use crate::{Db, Result};
+use crate::{Db, DbError, JsonStore, Result, timestamp};
 
-/// The columns of a row, as a literal for `concat!` (sqlx 0.9 takes `&'static str` SQL).
-macro_rules! columns {
-    () => {
-        "id, host, port, fingerprint_sha256, subject, issuer, not_after, added_at, last_seen_at"
-    };
-}
+/// The table's file.
+const TABLE: &str = "tls_certificates";
+
+/// The length of a SHA-256 fingerprint written in hex with a colon between the bytes.
+const FINGERPRINT_LEN: usize = 95;
 
 /// One trusted certificate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,50 +53,16 @@ pub struct NewTrustedCertificate {
     pub not_after: i64,
 }
 
-#[derive(FromRow)]
-struct Row {
-    id: i64,
-    host: String,
-    port: u16,
-    fingerprint_sha256: String,
-    subject: String,
-    issuer: String,
-    not_after: i64,
-    added_at: String,
-    last_seen_at: Option<String>,
-}
-
-impl From<Row> for TrustedCertificate {
-    fn from(row: Row) -> Self {
-        Self {
-            id: row.id,
-            host: row.host,
-            port: row.port,
-            fingerprint_sha256: row.fingerprint_sha256,
-            subject: row.subject,
-            issuer: row.issuer,
-            not_after: row.not_after,
-            added_at: row.added_at,
-            last_seen_at: row.last_seen_at,
-        }
-    }
-}
-
 impl Db {
     /// Every trusted certificate, by host and port.
     ///
     /// # Errors
     ///
-    /// The query fails.
+    /// The file does not read.
     pub async fn trusted_certificates(&self) -> Result<Vec<TrustedCertificate>> {
-        let rows: Vec<Row> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM tls_certificates ORDER BY host, port"
-        ))
-        .fetch_all(self.readers())
-        .await?;
-        Ok(rows.into_iter().map(TrustedCertificate::from).collect())
+        let mut held = self.certificates()?;
+        held.sort_by(|a, b| (&a.host, a.port, a.id).cmp(&(&b.host, b.port, b.id)));
+        Ok(held)
     }
 
     /// The certificate trusted for `host` on `port`, if any. `host` is compared as given; the
@@ -100,22 +70,16 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// The query fails.
+    /// The file does not read.
     pub async fn trusted_certificate_for(
         &self,
         host: &str,
         port: u16,
     ) -> Result<Option<TrustedCertificate>> {
-        let row: Option<Row> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM tls_certificates WHERE host = ? AND port = ?"
-        ))
-        .bind(host)
-        .bind(i64::from(port))
-        .fetch_optional(self.readers())
-        .await?;
-        Ok(row.map(TrustedCertificate::from))
+        Ok(self
+            .certificates()?
+            .into_iter()
+            .find(|held| held.host == host && held.port == port))
     }
 
     /// Stores a certificate a person trusted. `None` when one is stored for the host and port
@@ -123,26 +87,36 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// The write fails.
+    /// A certificate the table refuses, or the write fails.
     pub async fn add_trusted_certificate(
         &self,
         certificate: &NewTrustedCertificate,
     ) -> Result<Option<TrustedCertificate>> {
-        let mut writer = self.writer().await;
-        let row: Option<Row> = sqlx::query_as(concat!(
-            "INSERT INTO tls_certificates (host, port, fingerprint_sha256, subject, issuer, ",
-            "not_after) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (host, port) DO NOTHING RETURNING ",
-            columns!()
-        ))
-        .bind(&certificate.host)
-        .bind(i64::from(certificate.port))
-        .bind(&certificate.fingerprint_sha256)
-        .bind(&certificate.subject)
-        .bind(&certificate.issuer)
-        .bind(certificate.not_after)
-        .fetch_optional(&mut *writer)
-        .await?;
-        Ok(row.map(TrustedCertificate::from))
+        check(certificate)?;
+        if self
+            .certificates()?
+            .iter()
+            .any(|held| held.host == certificate.host && held.port == certificate.port)
+        {
+            return Ok(None);
+        }
+        let held = TrustedCertificate {
+            // 0 names nothing: the store numbers the row.
+            id: 0,
+            host: certificate.host.clone(),
+            port: certificate.port,
+            fingerprint_sha256: certificate.fingerprint_sha256.clone(),
+            subject: certificate.subject.clone(),
+            issuer: certificate.issuer.clone(),
+            not_after: certificate.not_after,
+            added_at: timestamp::now_iso8601(),
+            last_seen_at: None,
+        };
+        let stored = self
+            .json_store()
+            .put(TABLE, row_value(&held))
+            .and_then(|row| serde_json::from_value(row).map_err(Into::into))?;
+        Ok(Some(stored))
     }
 
     /// Notes that a connection presented the certificate `id` just now.
@@ -151,14 +125,14 @@ impl Db {
     ///
     /// The write fails.
     pub async fn touch_trusted_certificate(&self, id: i64) -> Result<()> {
-        let mut writer = self.writer().await;
-        sqlx::query(
-            "UPDATE tls_certificates SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') \
-             WHERE id = ?",
-        )
-        .bind(id)
-        .execute(&mut *writer)
-        .await?;
+        let Some(current) = self.certificates()?.into_iter().find(|held| held.id == id) else {
+            return Ok(());
+        };
+        let held = TrustedCertificate {
+            last_seen_at: Some(timestamp::now_iso8601()),
+            ..current
+        };
+        self.json_store().put(TABLE, row_value(&held))?;
         Ok(())
     }
 
@@ -168,16 +142,97 @@ impl Db {
     ///
     /// The write fails.
     pub async fn remove_trusted_certificate(&self, id: i64) -> Result<Option<TrustedCertificate>> {
-        let mut writer = self.writer().await;
-        let row: Option<Row> = sqlx::query_as(concat!(
-            "DELETE FROM tls_certificates WHERE id = ? RETURNING ",
-            columns!()
-        ))
-        .bind(id)
-        .fetch_optional(&mut *writer)
-        .await?;
-        Ok(row.map(TrustedCertificate::from))
+        let Some(current) = self.certificates()?.into_iter().find(|held| held.id == id) else {
+            return Ok(None);
+        };
+        self.json_store().remove(TABLE, &Value::from(id))?;
+        Ok(Some(current))
     }
+
+    /// The rows as the file holds them, by id.
+    fn certificates(&self) -> Result<Vec<TrustedCertificate>> {
+        let mut held: Vec<TrustedCertificate> = self
+            .json_store()
+            .read_all(TABLE)?
+            .into_iter()
+            .filter_map(|row| serde_json::from_value(row).ok())
+            .collect();
+        held.sort_by_key(|held| held.id);
+        Ok(held)
+    }
+}
+
+/// The checks the old columns carried: a name that is there, a port a connection can use, and a
+/// fingerprint of the length a SHA-256 has in the form the app shows - a truncated one would be
+/// compared as a match of its own.
+fn check(certificate: &NewTrustedCertificate) -> Result<()> {
+    for (field, value) in [
+        ("host", &certificate.host),
+        ("fingerprint_sha256", &certificate.fingerprint_sha256),
+    ] {
+        if value.is_empty() {
+            return Err(DbError::BadRow {
+                table: TABLE,
+                field,
+                value: value.clone(),
+            });
+        }
+    }
+    if certificate.port == 0 {
+        return Err(DbError::BadRow {
+            table: TABLE,
+            field: "port",
+            value: String::from("0"),
+        });
+    }
+    if certificate.fingerprint_sha256.len() != FINGERPRINT_LEN {
+        return Err(DbError::BadRow {
+            table: TABLE,
+            field: "fingerprint_sha256",
+            value: format!(
+                "a fingerprint of {} characters",
+                certificate.fingerprint_sha256.len()
+            ),
+        });
+    }
+    Ok(())
+}
+
+/// A row as the file's value.
+fn row_value(held: &TrustedCertificate) -> Value {
+    serde_json::to_value(held).unwrap_or(Value::Null)
+}
+
+/// Copies the certificates out of an older build's database, when their file is not there.
+pub(crate) async fn adopt(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABLE) {
+        let rows = sqlx::query(
+            "SELECT id, host, port, fingerprint_sha256, subject, issuer, not_after, added_at, \
+             last_seen_at FROM tls_certificates ORDER BY id",
+        )
+        .fetch_all(&mut *writer)
+        .await?;
+        let held: Vec<Value> = rows
+            .iter()
+            .filter_map(|row| {
+                let port: i64 = row.try_get("port").ok()?;
+                let held = TrustedCertificate {
+                    id: row.try_get("id").ok()?,
+                    host: row.try_get("host").ok()?,
+                    port: u16::try_from(port).unwrap_or(0),
+                    fingerprint_sha256: row.try_get("fingerprint_sha256").ok()?,
+                    subject: row.try_get("subject").ok()?,
+                    issuer: row.try_get("issuer").ok()?,
+                    not_after: row.try_get("not_after").ok()?,
+                    added_at: row.try_get("added_at").ok()?,
+                    last_seen_at: row.try_get("last_seen_at").ok()?,
+                };
+                serde_json::to_value(held).ok()
+            })
+            .collect();
+        store.adopt(TABLE, held)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

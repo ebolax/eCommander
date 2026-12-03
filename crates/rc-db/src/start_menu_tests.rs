@@ -199,3 +199,52 @@ async fn a_title_or_command_too_long_is_refused() {
     wrong.kind = "folder".to_owned();
     assert!(db.add_start_menu_item(None, &wrong).await.is_err());
 }
+
+/// A folder written by a build that kept the Start menu in the database: the rows move into
+/// `start_menu_items.json` with the ids that tie a row to its submenu and the order the person
+/// gave them, and a submenu still takes its rows with it when it is deleted.
+#[tokio::test]
+async fn menu_rows_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-start-menu-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    let mut writer = db.writer().await;
+    sqlx::query(
+        "INSERT INTO start_menu_items (id, parent_id, position, kind, title, command_kind, \
+         command) VALUES (1, NULL, 0, 'submenu', 'Tools', 'program', '')",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed submenu");
+    sqlx::query(
+        "INSERT INTO start_menu_items (id, parent_id, position, kind, title, command_kind, \
+         command, show, elevated) VALUES (2, 1, 0, 'item', 'Sync', 'internal', \
+         'cm_sync_normal', 'normal', 0)",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed entry");
+    std::mem::drop(writer);
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let items = db.start_menu().await.expect("read");
+    assert_eq!(
+        items
+            .iter()
+            .map(|item| (item.id, item.parent_id, item.record.title.as_str()))
+            .collect::<Vec<_>>(),
+        vec![(1, None, "Tools"), (2, Some(1), "Sync")],
+        "the rows are adopted with their place in the tree"
+    );
+    let entry = &items[1];
+    assert_eq!(entry.record.fields.kind, "internal");
+    assert_eq!(entry.record.fields.command, "cm_sync_normal");
+    assert_eq!(db.delete_start_menu_item(1).await.expect("delete"), 2);
+    assert!(db.start_menu().await.expect("read").is_empty());
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}

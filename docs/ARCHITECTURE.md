@@ -43,7 +43,7 @@ command registry.
 | `rc-cert` | X.509 / PEM / DER / OpenSSH key parsing and checks. No I/O, no async. |
 | `rc-vault` | argon2id derivation, per-field XChaCha20-Poly1305, the lock. Depends on `rc-db`: it stores the vault row, rekeys the encrypted columns and enforces the owner-only mode of the database file. |
 | `rc-ops` | Operations queue: copy, move, delete, mkdir, multi-rename over Vfs, with progress, pause, cancel, conflicts. |
-| `rc-db` | SQLite layer: migrations, one serialized writer, backups, retention, the error log, and the settings **file** (see below). |
+| `rc-db` | The data layer: migrations, one serialized SQLite writer, the JSON table files, retention, the error log, and the settings **file** (see below). |
 | `rc-remote` | SSH host-key trust, agents, sessions, FTP/FTPS/SFTP file systems, login-script engine and templates. |
 | `rc-rename` | Multi-rename engine: TC masks, preview, conflicts, order, undo. |
 | `rc-engine` | GUI-free core: panels and state, the command registry, dispatch, the event stream, host-key and certificate questions, sessions, workspaces, tabs. |
@@ -79,7 +79,14 @@ key/click  ->  App::apply(Message)            (crates/rcommander/src/app.rs)
 - A new setting is a row in `rc-engine/src/settings/schema/<area>.rs` and a page in
   `SettingPage`; `repo_lints` require every schema page to be a dialog page.
 
-## Settings storage
+## Data storage
+
+Everything the program keeps lives in the data folder: `ecommander.json`, one JSON file per
+table that changes while the program runs, and `ecommander.db` for the rest. The owner decided the
+split on 2026-12-03, together with dropping backup and restore; `AGENTS.md` holds the rule, this
+section the shape.
+
+### Settings
 
 Settings are **not** in SQLite. They live in a JSON file beside the database, named
 after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.json`
@@ -95,21 +102,58 @@ after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.j
   starts on schema defaults with an error-log line; it never blocks startup.
 - Deleting the file is a reset to defaults, not a rollback: the one-time move from
   the old `settings` table is marked by the internal row `db.settings_migrated`.
-- The SQLite `settings` table still exists and holds only internal rows that must
-  stay inside the database — the staged-restore digest and its settings digest, and
-  the migration marker. The rule: a program that can write files beside the database
-  cannot write a row in it, so digests must not live in a file.
+- The SQLite `settings` table still exists for one marker row, `db.settings_migrated`, which
+  says an older folder's settings moved to the file. The restore digests that also lived there
+  went with the backup and restore feature; no other program's ability to write beside the
+  database matters any more, because nothing in it is kept outside a file a person can read.
 - `Db::get/set/delete/get_json_many/get_json_prefix` are the settings API; the engine's
   typed layer is `rc-engine/src/settings.rs`.
 
-## Backup, export and import
+### One file per table
 
-- `Db::backup_to` / `backup_named` write a checked SQLite copy (`VACUUM INTO` +
-  `PRAGMA integrity_check`) **and** a settings snapshot beside it with the same stem
-  under `.json` (`settings_backup_for`). `prune_backups` removes the pair together.
-- Restoring stages `<db>.restore` and, when the backup has one, `<settings>.restore`;
-  `apply_pending_restore` runs before the database opens and verifies each file's
-  BLAKE3 digest against a row stored inside the database.
+What a person makes and edits, and what the program rewrites while it runs, is its own file, named
+after the table it came from:
+`themes.json`, `button_bars.json`, `column_sets.json`, `workspaces.json`, `tabs.json`,
+`dir_history.json`, `dir_frequent.json`, `hotlist.json`, `known_hosts.json`,
+`revoked_host_keys.json`, `tls_certificates.json`. `ecommander.json` is settings only.
+
+- Format (`rc-db/src/json_store/file.rs`): `{ "version": 1, "rows": [...], "next": n }`. Rows
+  keep the fields the table's module defines, so a person reading the file sees themes, not
+  serialised SQL. `next` is the id counter: an id is never handed out twice, as `AUTOINCREMENT`
+  did; a file written by hand needs no counter, the rows say what the next id is.
+- Store (`rc-db/src/json_store.rs`): rows cached in memory behind one lock, written on every
+  change through `write_private_file` (there is no transaction to defer to). A file that does not
+  parse is moved aside as `<table>.json.rejected` and the table starts empty.
+- A table's module keeps its own rules: uniqueness, name length, the `CHECK` constraints its
+  migration had, and the order it lists rows in. `JsonStore` checks only shape and uniqueness.
+- Move out of the database (`rc-db/src/migrate.rs`): `Tables::ALL` names what crossed over, and
+  each module has an `adopt` that copies the rows out of an older build's table the first time -
+  and only the first time - this build reads it, since after that the file is the person's.
+  `cross_over` then drops the tables it moved, child before parent. The drop is deliberately not a
+  migration: `migrations/` still create and seed these tables, and a `DROP TABLE` migration would
+  run before `adopt` reads them. A folder this build has opened has no such tables any more, and
+  an older build cannot use it afterwards.
+- Retention (`rc-db/src/retention/prune.rs`): the sweep prunes a file-backed table in memory and a
+  table still in the database in SQL batches, in the same order either way.
+- Portable mode's move (`rc-db/src/copy.rs`): `Db::copy_data_to` writes the database, the settings
+  and every table file into another folder; nothing there is overwritten.
+
+### Still SQLite, by decision
+
+`eCommander.db` holds the connections with their folders, port forwards, session preferences and
+credentials, `credentials`, the vault's row, the saved queues with their entries, the transfer
+jobs, the login scripts with their secrets, the rename log and the error log, through 34 migrations
+(`rc-db/migrations/`, pinned by `migrations.sha384`), plus the `settings` table's one marker row.
+They stay there by the owner's decision: a connection's rows only hold together in one database
+with one writer and one transaction, and the logs and the undo log grow to hundreds of thousands of
+rows - a whole-file rewrite per batch is not a store for that. The thirteen tables that crossed
+over are dropped from the database at the open that moves them (see above), so a database this
+build wrote holds only what is listed here. The secrets in them are encrypted
+(`SECRET_COLUMNS`, `rc-vault`); a column that ever moves to a file moves as base64 ciphertext,
+never as plain text.
+
+## Export and import
+
 - `config.export` / `config.import` (RC-080-19) write and read a JSON file with the
   `format` marker `rcommander-export`; the suggested extension is now `.json`. A file
   named `.rcexport` by an older build still imports: what identifies a file is its
@@ -135,8 +179,8 @@ macOS specifics:
 
 Data folder (`rc-db/src/location.rs`): `~/Library/Application Support/com.ebolax.eCommander`
 for a user install, or `data/` beside the program when the `ecommander.portable` marker
-is present. It holds `ecommander.db`, `ecommander.json`, `backups/`, `plugins/`,
-`plugin-cache/`, `shell-integration/`.
+is present. It holds `ecommander.db`, `ecommander.json`, one JSON file per moved table
+(see above), `plugins/`, `plugin-cache/`, `shell-integration/`.
 
 ## Conventions
 

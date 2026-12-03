@@ -245,4 +245,3 @@ impl ExchangeForm {
         self.report = Some(report);
     }
 }
-

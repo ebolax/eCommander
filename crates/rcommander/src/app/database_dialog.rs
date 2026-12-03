@@ -1,21 +1,22 @@
-//! The database dialog (RC-010-12): back the database up to a file a person chooses, or check a
-//! backup and stage it to replace the database at the next start; export settings, connections,
-//! trusted keys and the hotlist to a file and import them from one (RC-080-19, `exchange.rs`).
+//! The database dialog (RC-080-19): export settings, connections, trusted keys and the hotlist
+//! to a file, and import them from one (`exchange.rs`); and make this copy portable
+//! (RC-100-95, `portable.rs`).
 //!
 //! It has no key: the command palette's "database" row opens it, and so does Configuration >
 //! Database... in the menu bar (RC-080-18), which runs that row. A path field with a
-//! suggestion - `Documents\rCommander Backups\rcommander-<stamp>.db`, the folder made on demand -
-//! and "Browse..." beside it, Windows' own save or open dialog (RC-010-18). The work is the
-//! engine's: `db.backup_to` and `db.restore`, both `GuiOnly`; progress and the result (path and
-//! size) show in the dialog and in the status bar. While the dialog is open the keys belong to
-//! it: Enter confirms, Escape closes, everything else goes to the path field.
+//! suggestion - `Documents/eCommander Exports/ecommander-<stamp>.rcexport`, the folder made on
+//! demand - and "Browse..." beside it, the platform's own save or open dialog (RC-010-18). The
+//! work is the engine's: `exchange.export` and `exchange.import`, both `GuiOnly`; progress and
+//! the result (path and size) show in the dialog and in the status bar. While the dialog is
+//! open the keys belong to it: Enter confirms, Escape closes, everything else goes to the path
+//! field.
 
 mod exchange;
 mod exchange_view;
 mod portable;
 mod view;
 
-use std::path::{MAIN_SEPARATOR, Path, PathBuf};
+use std::path::{MAIN_SEPARATOR, PathBuf};
 
 use iced::Task;
 use rc_engine::{
@@ -36,14 +37,12 @@ use crate::{
     i18n::{error_text, t},
 };
 
-/// The folder in the documents the dialog suggests for backups.
-const SUGGESTED_FOLDER: &str = "eCommander Backups";
+/// The folder in the documents the dialog suggests for an export.
+const SUGGESTED_FOLDER: &str = "eCommander Exports";
 
-/// Backing up or restoring the database, exporting or importing settings and connections.
+/// Exporting or importing settings and connections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DialogMode {
-    Backup,
-    Restore,
     Export,
     Import,
 }
@@ -61,16 +60,16 @@ pub enum Phase {
 #[derive(Debug, Clone)]
 pub struct DatabaseDialog {
     pub mode: DialogMode,
-    /// A file, or for a backup also a folder (a generated name goes into it).
+    /// The file the export goes to, or the one an import reads.
     pub path: String,
-    /// Replace an existing backup file.
+    /// Replace an existing file.
     pub overwrite: bool,
     pub phase: Phase,
     /// The export's and the import's fields.
     pub exchange: ExchangeForm,
     /// "Make this copy portable..." (RC-100-95).
     pub portable: PortableStep,
-    /// The suggested folder, made when the backup goes into it.
+    /// The suggested folder, made when the export goes into it.
     folder: Option<PathBuf>,
 }
 
@@ -82,15 +81,11 @@ impl DatabaseDialog {
                 .to_string()
         };
         let path = match (mode, &folder) {
-            (DialogMode::Backup, Some(folder)) => folder
-                .join(rc_db::backup_file_name(&stamp()))
-                .display()
-                .to_string(),
             (DialogMode::Export, Some(folder)) => folder
                 .join(format!("ecommander-{}.{EXTENSION}", stamp()))
                 .display()
                 .to_string(),
-            (DialogMode::Restore | DialogMode::Import, Some(folder)) => {
+            (DialogMode::Import, Some(folder)) => {
                 format!("{}{MAIN_SEPARATOR}", folder.display())
             }
             (_, None) => String::new(),
@@ -110,7 +105,7 @@ impl DatabaseDialog {
 /// What the dialog's controls say.
 #[derive(Debug, Clone)]
 pub enum DatabaseMsg {
-    /// The status bar's entry: the dialog opens on a backup.
+    /// The palette's row: the dialog opens on an export.
     Open,
     /// The palette's, the menu bar's and the settings' entries: the dialog opens on `mode`.
     OpenMode(DialogMode),
@@ -141,7 +136,7 @@ impl DatabaseJob {
         if let Some(folder) = self.make_folder {
             tokio::fs::create_dir_all(&folder)
                 .await
-                .map_err(|_| "backup_target_unwritable")?;
+                .map_err(|_| "exchange_target_unwritable")?;
         }
         let mut last = Err("database_unavailable");
         for command in self.commands {
@@ -154,7 +149,7 @@ impl DatabaseJob {
     }
 }
 
-/// `Documents\eCommander Backups`, where the platform names a documents folder.
+/// `Documents/eCommander Exports`, where the platform names a documents folder.
 fn suggested_folder() -> Option<PathBuf> {
     directories::UserDirs::new()
         .and_then(|dirs| dirs.document_dir().map(|docs| docs.join(SUGGESTED_FOLDER)))
@@ -164,7 +159,7 @@ impl App {
     /// A message of the dialog.
     pub(super) fn on_database(&mut self, message: DatabaseMsg) -> Vec<Effect> {
         match message {
-            DatabaseMsg::Open => return self.open_database(DialogMode::Backup),
+            DatabaseMsg::Open => return self.open_database(DialogMode::Export),
             DatabaseMsg::OpenMode(mode) => return self.open_database(mode),
             DatabaseMsg::Mode(mode) => {
                 if let Some(dialog) = self.database.as_mut()
@@ -261,23 +256,6 @@ impl App {
             return Vec::new();
         }
         let (commands, make_folder, running) = match dialog.mode {
-            DialogMode::Backup => {
-                // Only the suggested folder is made; a typed one has to exist.
-                let make_folder = dialog
-                    .folder
-                    .clone()
-                    .filter(|folder| Path::new(&path).parent() == Some(folder.as_path()));
-                let command = Command::BackupDatabaseTo(rc_engine::BackupToRequest {
-                    path,
-                    overwrite: dialog.overwrite,
-                });
-                (vec![command], make_folder, t!("db.running_backup"))
-            }
-            DialogMode::Restore => (
-                vec![Command::RestoreDatabase { path }],
-                None,
-                t!("db.running_restore"),
-            ),
             DialogMode::Export => match dialog.exchange.export(path, dialog.overwrite) {
                 Ok(commands) => (commands, None, t!("exchange.running_export")),
                 Err(problem) => {
@@ -352,7 +330,7 @@ impl App {
     fn database_finished(&mut self, result: Result<Outcome, &'static str>) {
         // `app.make_portable` answers with the copy's report (RC-100-95).
         let report = match &result {
-            Ok(Outcome::DatabaseBackup(report)) => Some(report),
+            Ok(Outcome::DataCopied(report)) => Some(report),
             _ => None,
         };
         let made = self
@@ -360,17 +338,15 @@ impl App {
             .as_mut()
             .and_then(|dialog| portable::finished(dialog, report));
         let phase = match result {
-            Ok(Outcome::DatabaseBackup(report)) => Phase::Done(made.unwrap_or_else(|| {
-                t!(
-                    "db.backup_done",
-                    path = report.path.display(),
-                    size = format::size(report.size)
-                )
+            // The portable switch is the only command that answers with a copy; the text comes
+            // from the step, which knows the folder it moved into.
+            Ok(Outcome::DataCopied(report)) => Phase::Done(made.unwrap_or_else(|| {
+                let folder = report
+                    .database
+                    .parent()
+                    .unwrap_or(report.database.as_path());
+                t!("db.portable_done", folder = folder.display())
             })),
-            Ok(Outcome::RestoreStaged(report)) => Phase::Done(t!(
-                "db.restore_staged",
-                backup = report.safety_backup.path.display()
-            )),
             Ok(Outcome::ConfigExported(report)) => {
                 self.exchange_answered(None);
                 Phase::Done(t!(
@@ -423,5 +399,3 @@ impl App {
         }
     }
 }
-
-

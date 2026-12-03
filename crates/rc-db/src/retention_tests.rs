@@ -1,6 +1,7 @@
 use super::*;
 
-/// Every table the migrations create, sqlite's own (`sqlite_*`) aside.
+/// Every table the database holds, sqlite's own (`sqlite_*`) aside. The tables that crossed over
+/// to a JSON file are not in it: an open copies them out and drops them (`migrate::cross_over`).
 async fn migrated_tables() -> Vec<String> {
     let db = Db::open_in_memory().await.expect("open");
     sqlx::query_scalar(
@@ -12,8 +13,9 @@ async fn migrated_tables() -> Vec<String> {
     .expect("tables")
 }
 
-/// What is wrong with the two lists against `tables`, one message each.
-fn problems(tables: &[String]) -> Vec<String> {
+/// What is wrong with the two lists against the tables the database has (`moved` are the ones a
+/// JSON file holds instead), one message each.
+fn problems(tables: &[String], moved: &[&str]) -> Vec<String> {
     let retained: Vec<&str> = RETAINED_TABLES.iter().map(|table| table.table).collect();
     let durable: Vec<&str> = DURABLE_TABLES.iter().map(|(table, _)| *table).collect();
     let mut problems = Vec::new();
@@ -32,8 +34,11 @@ fn problems(tables: &[String]) -> Vec<String> {
         }
     }
     for listed in retained.iter().chain(&durable) {
-        if !tables.iter().any(|table| table == listed) {
-            problems.push(format!("{listed} is listed but no migration creates it"));
+        // A table the file store holds is bounded from the file (`Db::prune_file`) or made and
+        // removed by a person; either way its entry is not a lie about the database.
+        let kept = tables.iter().any(|table| table == listed) || moved.contains(listed);
+        if !kept {
+            problems.push(format!("{listed} is listed but nothing keeps it"));
         }
     }
     for (table, reason) in DURABLE_TABLES {
@@ -46,7 +51,7 @@ fn problems(tables: &[String]) -> Vec<String> {
 
 #[tokio::test]
 async fn every_table_is_retained_or_durable() {
-    let problems = problems(&migrated_tables().await);
+    let problems = problems(&migrated_tables().await, &crate::migrate::file_backed());
     assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
 }
 
@@ -55,7 +60,7 @@ async fn every_table_is_retained_or_durable() {
 async fn a_new_table_without_an_entry_fails() {
     let mut tables = migrated_tables().await;
     tables.push("transfer_history".to_owned());
-    let problems = problems(&tables);
+    let problems = problems(&tables, &crate::migrate::file_backed());
     assert_eq!(problems.len(), 1, "{problems:#?}");
     assert!(
         problems[0].starts_with("transfer_history grows without a limit"),

@@ -114,38 +114,6 @@ impl Db {
     pub async fn get_json_prefix(&self, prefix: &str) -> BTreeMap<String, String> {
         self.settings.texts_with_prefix(prefix)
     }
-
-    /// The database's own row of `key` in the table, as the JSON text it holds: the restore's
-    /// digest, which stays inside the database on purpose. What a person edits is never read
-    /// here; it lives in the settings' file.
-    ///
-    /// # Errors
-    ///
-    /// The read fails.
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) async fn internal_row(&self, key: &str) -> Result<Option<String>> {
-        read_row(&mut *self.writer().await, key).await
-    }
-
-    /// Stores `value` as the database's own row of `key`, holding it as JSON: the counterpart of
-    /// [`Db::internal_row`].
-    ///
-    /// # Errors
-    ///
-    /// The write fails.
-    pub(crate) async fn set_internal_row(&self, key: &str, value: &str) -> Result<()> {
-        let text = serde_json::to_string(value).unwrap_or_default();
-        write_row(&mut *self.writer().await, key, &text).await
-    }
-
-    /// Removes the database's own row of `key`.
-    ///
-    /// # Errors
-    ///
-    /// The write fails.
-    pub(crate) async fn forget_internal_row(&self, key: &str) -> Result<()> {
-        forget_row(&mut *self.writer().await, key).await
-    }
 }
 
 /// The settings of one database: the file's keys in memory and the file they came from.
@@ -393,26 +361,10 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     })
 }
 
-/// A row of the database's `settings` table that must stay inside the database, read on
-/// `connection`.
-///
-/// [`RESTORE_DIGEST_KEY`](crate::RESTORE_DIGEST_KEY) is such a row: the point of keeping it in
-/// the database is that a program which can write files beside it cannot write a row in it, so
-/// it cannot forge the digest of a staged restore. What a person may edit does not go here; it
-/// lives in the settings' file, and nothing new is written to this table.
-pub(crate) async fn read_row(
-    connection: &mut sqlx::SqliteConnection,
-    key: &str,
-) -> Result<Option<String>> {
-    Ok(
-        sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
-            .bind(key)
-            .fetch_optional(connection)
-            .await?,
-    )
-}
-
-/// Stores an internal row of the database's `settings` table, on `connection`.
+/// Records that this build moved a database's settings out of its `settings` table, so the move
+/// happens once and a later start reads only the file. This is the last use the table has: the
+/// rows a person may edit live in the file, and the restore digests that once lived here went with
+/// the restore feature (the owner's decision of 2026-12-03).
 pub(crate) async fn write_row(
     connection: &mut sqlx::SqliteConnection,
     key: &str,
@@ -428,47 +380,6 @@ pub(crate) async fn write_row(
     .execute(connection)
     .await?;
     Ok(())
-}
-
-/// Removes an internal row of the database's `settings` table.
-pub(crate) async fn forget_row(connection: &mut sqlx::SqliteConnection, key: &str) -> Result<()> {
-    sqlx::query("DELETE FROM settings WHERE key = ?")
-        .bind(key)
-        .execute(connection)
-        .await?;
-    Ok(())
-}
-
-/// The settings of the database at `database`, read straight from its file before anything has
-/// a [`Db`]: what a restore looks at for the digest of the file it staged.
-///
-/// `None` when there is no file, it does not read, or the key is not in it.
-#[must_use]
-pub fn read_setting_of(database: &Path, key: &str) -> Option<String> {
-    let path = settings_path_for(database);
-    let text = std::fs::read_to_string(&path).ok()?;
-    let values = parse(&path, &text).ok()?;
-    values.get(key).map(Value::to_string)
-}
-
-/// Removes one setting from the file of the database at `database`, leaving the rest as they
-/// are: the digest of a staged restore once its file was swapped in or set aside. Says nothing
-/// when the file does not read, which only ever costs a stale digest that matches no file.
-pub fn forget_setting_of(database: &Path, key: &str) {
-    let path = settings_path_for(database);
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return;
-    };
-    let Ok(mut values) = parse(&path, &text) else {
-        return;
-    };
-    if values.remove(key).is_none() {
-        return;
-    }
-    let Ok(pretty) = serde_json::to_string_pretty(&values) else {
-        return;
-    };
-    let _ = write_private(&path, pretty.as_bytes());
 }
 
 #[cfg(test)]

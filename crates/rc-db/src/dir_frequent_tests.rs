@@ -1,5 +1,5 @@
 use super::*;
-use crate::{DURABLE_TABLES, retained_table};
+use crate::{DURABLE_TABLES, RetentionLimits, RetentionSettings, retained_table};
 
 const DAY: i64 = 24 * 60 * 60;
 const START: i64 = 1_800_000_000;
@@ -83,4 +83,92 @@ fn the_table_is_retained() {
             .iter()
             .any(|(name, _)| *name == "dir_frequent")
     );
+}
+
+/// A folder written by a build that kept the counts in the database: the first read by this one
+/// copies them into `dir_frequent.json`, keeping each row's id so the sweep still knows which
+/// folder was added first.
+#[tokio::test]
+async fn folders_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-frequent-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs() as i64;
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    sqlx::query(
+        "INSERT INTO dir_frequent (id, location, visits, counted_since, last_visit) VALUES \
+         (1, '{\"path\":\"/old\"}', 4, ?, '2020-01-01T00:00:00.000Z')",
+    )
+    .bind(now)
+    .execute(&mut *db.writer().await)
+    .await
+    .expect("seed");
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    assert_eq!(
+        db.frequent_dirs(10, now).await.expect("read"),
+        vec![FrequentDir {
+            location: r#"{"path":"/old"}"#.to_owned(),
+            visits: 4,
+        }],
+        "the row is adopted"
+    );
+    // A visit of the same folder replaces its row rather than adding one: the old table had
+    // `location UNIQUE`, and the module keeps that rule.
+    db.record_frequent(r#"{"path":"/old"}"#, now)
+        .await
+        .expect("visit");
+    assert_eq!(db.json_store().count(TABLE).expect("count"), 1);
+    assert_eq!(db.frequent_dirs(10, now).await.expect("read")[0].visits, 5);
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The sweep keeps the file within the row limit by taking the folders that were added first,
+/// which is what the old table's `id` ordered.
+#[tokio::test]
+async fn the_sweep_takes_the_folders_added_first() {
+    let db = db().await;
+    let table = retained_table("dir_frequent").expect("retained");
+    let keep = usize::try_from(table.floor.max_rows).expect("limit");
+    for n in 0..keep + 3 {
+        db.record_frequent(&format!("dir{n}"), START)
+            .await
+            .expect("visit");
+    }
+    let checked = table
+        .check(RetentionLimits {
+            max_rows: table.floor.max_rows,
+            max_age_days: table.defaults.max_age_days,
+        })
+        .expect("in range");
+    let report = db
+        .prune(&RetentionSettings::defaults().with(checked))
+        .await
+        .expect("prune");
+    assert_eq!(report.deleted, 3, "the three folders added first");
+    let dirs = db.frequent_dirs(keep + 3, START).await.expect("read");
+    let held: Vec<String> = db
+        .json_store()
+        .read_all(TABLE)
+        .expect("rows")
+        .iter()
+        .map(|row| row["location"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(
+        (
+            held.first().map(String::as_str),
+            held.last().map(String::as_str)
+        ),
+        (Some("dir3"), Some("dir52")),
+        "the folders added first are the ones that went"
+    );
+    assert_eq!(db.json_store().count(TABLE).expect("count"), keep);
+    assert_eq!(dirs.len(), keep);
 }

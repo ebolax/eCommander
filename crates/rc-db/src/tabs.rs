@@ -2,15 +2,27 @@
 //! 0008; a tab's name and file filter, migration 0031).
 //!
 //! The tabs are state the window leaves behind: [`Db::save_tabs`] replaces all of them, with
-//! their history, in one transaction when the app ends; [`Db::load_tabs`] reads them at the next
-//! start. Locations, sort and mode are the engine's JSON, opaque here; the engine checks them when
-//! it reads them back. `dir_history` is a retained table (`RETAINED_TABLES`): a save inserts the
-//! farthest steps of every tab first, so the sweep, which deletes by insertion order, takes the
-//! oldest folders first.
+//! their history, when the app ends; [`Db::load_tabs`] reads them at the next start. Locations,
+//! sort and mode are the engine's JSON, opaque here. Both tables live in files beside the
+//! database - `tabs.json` and `dir_history.json` ([`crate::JsonStore`]) - because both are
+//! rewritten while the program runs; [`adopt`] copies them out of an older build's database the
+//! first time this build reads them.
+//!
+//! `dir_history` is a retained table (`RETAINED_TABLES`): a save writes the farthest steps of
+//! every tab first, so the sweep, which deletes the lowest ids, takes the oldest folders first.
+//! That order is the rows' `id`, not their place in the file, and it is the only thing that keeps
+//! the folders next to a tab alive: the ids are assigned in the order the rows are handed over.
 
-use sqlx::{Connection as _, Row as _};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::{Row as _, SqliteConnection};
 
-use crate::{Db, Result};
+use crate::{Db, JsonStore, Result, timestamp};
+
+/// The tabs' file.
+const TABS: &str = "tabs";
+/// The folder history's file, whose rows name the tab they belong to.
+const HISTORY: &str = "dir_history";
 
 /// One tab as stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,38 +57,79 @@ pub struct StoredVisit {
     pub location: String,
 }
 
+/// A tab as the file holds it: the same fields, without the history, which is its own table.
+#[derive(Debug, Serialize, Deserialize)]
+struct TabRow {
+    #[serde(default)]
+    id: i64,
+    panel: String,
+    position: i64,
+    #[serde(default)]
+    active: bool,
+    #[serde(default)]
+    locked: bool,
+    location: String,
+    #[serde(default = "null_json")]
+    sort: String,
+    #[serde(default = "null_json")]
+    mode: String,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default = "null_json")]
+    file_filter: String,
+}
+
+/// A folder of a tab's history as the file holds it.
+#[derive(Debug, Serialize, Deserialize)]
+struct VisitRow {
+    #[serde(default)]
+    id: i64,
+    tab_id: i64,
+    step: i64,
+    location: String,
+    /// When it was written, UTC: the sweep's age limit reads this.
+    saved_at: String,
+}
+
+/// The default of the three columns that hold the engine's JSON and may say nothing.
+fn null_json() -> String {
+    "null".to_owned()
+}
+
 impl Db {
-    /// Replaces every stored tab and its history with `tabs`, in one transaction. Visits with
-    /// step 0 are skipped: the tab's own folder is its location.
+    /// Replaces every stored tab and its history with `tabs`. Visits with step 0 are skipped: the
+    /// tab's own folder is its location.
     ///
     /// # Errors
     ///
-    /// A write fails; nothing is replaced then.
+    /// A write fails; the file a write reached keeps what it was given, so a tab list can be
+    /// stored while its history is not.
     pub async fn save_tabs(&self, tabs: &[StoredTab]) -> Result<()> {
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with("BEGIN IMMEDIATE").await?;
-        sqlx::query("DELETE FROM dir_history")
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM tabs").execute(&mut *tx).await?;
+        let rows: Vec<Value> = tabs
+            .iter()
+            .map(|tab| {
+                row(TabRow {
+                    id: 0,
+                    panel: tab.panel.clone(),
+                    position: tab.position,
+                    active: tab.active,
+                    locked: tab.locked,
+                    location: tab.location.clone(),
+                    sort: tab.sort.clone(),
+                    mode: tab.mode.clone(),
+                    title: tab.title.clone(),
+                    file_filter: tab.file_filter.clone(),
+                })
+            })
+            .collect();
+        // The store numbers them in this order, which is how the history below names them.
+        let stored = self.json_store().replace_numbered(TABS, rows)?;
+        let saved_at = timestamp::now_iso8601();
         let mut visits: Vec<(i64, &StoredVisit)> = Vec::new();
-        for tab in tabs {
-            let id = sqlx::query(
-                "INSERT INTO tabs (panel, position, active, locked, location, sort, mode, title, \
-                 file_filter) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            )
-            .bind(&tab.panel)
-            .bind(tab.position)
-            .bind(i64::from(tab.active))
-            .bind(i64::from(tab.locked))
-            .bind(&tab.location)
-            .bind(&tab.sort)
-            .bind(&tab.mode)
-            .bind(tab.title.as_deref())
-            .bind(&tab.file_filter)
-            .execute(&mut *tx)
-            .await?
-            .last_insert_rowid();
+        for (tab, held) in tabs.iter().zip(&stored) {
+            let Some(id) = held.get("id").and_then(Value::as_i64) else {
+                continue;
+            };
             visits.extend(
                 tab.history
                     .iter()
@@ -84,17 +137,22 @@ impl Db {
                     .map(|visit| (id, visit)),
             );
         }
-        // The farthest steps first: the sweep deletes the lowest ids first.
+        // The farthest steps first, and each tab's in its own order: the ids that follow say which
+        // folders the sweep drops first, and those are every tab's oldest.
         visits.sort_by_key(|(_, visit)| std::cmp::Reverse(visit.step.abs()));
-        for (tab_id, visit) in visits {
-            sqlx::query("INSERT INTO dir_history (tab_id, step, location) VALUES (?, ?, ?)")
-                .bind(tab_id)
-                .bind(visit.step)
-                .bind(&visit.location)
-                .execute(&mut *tx)
-                .await?;
-        }
-        tx.commit().await?;
+        let rows = visits
+            .into_iter()
+            .map(|(tab_id, visit)| {
+                row(VisitRow {
+                    id: 0,
+                    tab_id,
+                    step: visit.step,
+                    location: visit.location.clone(),
+                    saved_at: saved_at.clone(),
+                })
+            })
+            .collect();
+        self.json_store().replace_numbered(HISTORY, rows)?;
         Ok(())
     }
 
@@ -102,47 +160,138 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// A read fails.
+    /// A file does not read.
     pub async fn load_tabs(&self) -> Result<Vec<StoredTab>> {
-        let mut snapshot = self.readers().begin().await?;
+        let store = self.json_store();
+        let mut tabs: Vec<(i64, StoredTab)> =
+            store.read_all(TABS)?.into_iter().map(tab_of).collect();
+        let visits = store.read_all(HISTORY)?;
+        for (id, tab) in &mut tabs {
+            let mut history: Vec<StoredVisit> = visits
+                .iter()
+                .filter(|visit| visit.get("tab_id").and_then(Value::as_i64) == Some(*id))
+                .map(|visit| visit_of(visit.clone()))
+                .collect();
+            history.sort_by_key(|visit| visit.step);
+            tab.history = history;
+        }
+        tabs.sort_by_key(|(id, tab)| (tab.panel.clone(), tab.position, *id));
+        Ok(tabs.into_iter().map(|(_, tab)| tab).collect())
+    }
+}
+
+/// A tab or a visit as a row; a value that cannot be written is refused by the store, not stored.
+fn row<T: Serialize>(value: T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
+
+/// A row as a tab and the id its history names it by; a row whose fields do not fit is read with
+/// the defaults the old table gave, so one hand edit does not hide the other tabs.
+fn tab_of(row: Value) -> (i64, StoredTab) {
+    let held: TabRow = serde_json::from_value(row).unwrap_or(TabRow {
+        id: 0,
+        panel: String::new(),
+        position: 0,
+        active: false,
+        locked: false,
+        location: String::new(),
+        sort: null_json(),
+        mode: null_json(),
+        title: None,
+        file_filter: null_json(),
+    });
+    (
+        held.id,
+        StoredTab {
+            panel: held.panel,
+            position: held.position,
+            active: held.active,
+            locked: held.locked,
+            location: held.location,
+            sort: held.sort,
+            mode: held.mode,
+            title: held.title,
+            file_filter: held.file_filter,
+            history: Vec::new(),
+        },
+    )
+}
+
+/// A row as a folder of a history.
+fn visit_of(row: Value) -> StoredVisit {
+    let held: VisitRow = serde_json::from_value(row).unwrap_or(VisitRow {
+        id: 0,
+        tab_id: 0,
+        step: 0,
+        location: String::new(),
+        saved_at: String::new(),
+    });
+    StoredVisit {
+        step: held.step,
+        location: held.location,
+    }
+}
+
+/// Copies the tabs and their history out of an older build's database, when their files are not
+/// there. Each file is adopted on its own: a folder with one of the two already written keeps it.
+pub(crate) async fn adopt(writer: &mut SqliteConnection, store: &JsonStore) -> Result<()> {
+    adopt_tabs(writer, store).await?;
+    adopt_history(writer, store).await
+}
+
+async fn adopt_tabs(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABS) {
         let rows = sqlx::query(
             "SELECT id, panel, position, active, locked, location, sort, mode, title, file_filter \
-             FROM tabs ORDER BY panel, position, id",
+             FROM tabs ORDER BY id",
         )
-        .fetch_all(&mut *snapshot)
+        .fetch_all(&mut *writer)
         .await?;
-        let visits = sqlx::query("SELECT tab_id, step, location FROM dir_history ORDER BY step")
-            .fetch_all(&mut *snapshot)
-            .await?;
-        snapshot.rollback().await?;
-        let mut tabs = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let id: i64 = row.try_get("id")?;
-            let history = visits
-                .iter()
-                .filter(|visit| visit.try_get::<i64, _>("tab_id").is_ok_and(|tab| tab == id))
-                .map(|visit| {
-                    Ok(StoredVisit {
-                        step: visit.try_get("step")?,
-                        location: visit.try_get("location")?,
-                    })
-                })
-                .collect::<sqlx::Result<Vec<_>>>()?;
-            tabs.push(StoredTab {
-                panel: row.try_get("panel")?,
-                position: row.try_get("position")?,
-                active: row.try_get::<i64, _>("active")? != 0,
-                locked: row.try_get::<i64, _>("locked")? != 0,
-                location: row.try_get("location")?,
-                sort: row.try_get("sort")?,
-                mode: row.try_get("mode")?,
-                title: row.try_get("title")?,
-                file_filter: row.try_get("file_filter")?,
-                history,
-            });
-        }
-        Ok(tabs)
+        let held: Vec<Value> = rows
+            .iter()
+            .filter_map(|row| {
+                let tab = TabRow {
+                    id: row.try_get("id").ok()?,
+                    panel: row.try_get("panel").ok()?,
+                    position: row.try_get("position").ok()?,
+                    active: row.try_get::<i64, _>("active").ok()? != 0,
+                    locked: row.try_get::<i64, _>("locked").ok()? != 0,
+                    location: row.try_get("location").ok()?,
+                    sort: row.try_get("sort").ok()?,
+                    mode: row.try_get("mode").ok()?,
+                    title: row.try_get("title").ok()?,
+                    file_filter: row.try_get("file_filter").ok()?,
+                };
+                serde_json::to_value(tab).ok()
+            })
+            .collect();
+        store.adopt(TABS, held)?;
     }
+    Ok(())
+}
+
+async fn adopt_history(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(HISTORY) {
+        let rows =
+            sqlx::query("SELECT id, tab_id, step, location, saved_at FROM dir_history ORDER BY id")
+                .fetch_all(&mut *writer)
+                .await?;
+        let held: Vec<Value> = rows
+            .iter()
+            .filter_map(|row| {
+                let visit = VisitRow {
+                    id: row.try_get("id").ok()?,
+                    tab_id: row.try_get("tab_id").ok()?,
+                    step: row.try_get("step").ok()?,
+                    location: row.try_get("location").ok()?,
+                    saved_at: row.try_get("saved_at").ok()?,
+                };
+                serde_json::to_value(visit).ok()
+            })
+            .collect();
+        store.adopt(HISTORY, held)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

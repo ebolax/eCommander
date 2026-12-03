@@ -15,7 +15,6 @@ pub(super) mod agent;
 pub(super) mod app;
 pub(super) mod archive;
 pub(super) mod archive_ops;
-pub(super) mod backup;
 pub(super) mod button_bars;
 pub(super) mod certificates;
 pub(super) mod checksum;

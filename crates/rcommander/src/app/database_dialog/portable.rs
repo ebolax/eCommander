@@ -5,7 +5,7 @@
 //! macOS and not in a copy that is portable already (`crate::portable::offered`).
 
 use iced::Element;
-use rc_db::BackupReport;
+use rc_db::DataCopy;
 use rc_engine::Command;
 
 use super::{DatabaseDialog, DatabaseJob, DatabaseMsg, DialogMode, Phase};
@@ -89,10 +89,7 @@ impl App {
 /// The engine answered while the copy ran: with its `report` the copy is made and this is the
 /// text to show; without one it failed and the dialog is back where it was. `None` when the
 /// answer was not the copy's.
-pub(super) fn finished(
-    dialog: &mut DatabaseDialog,
-    report: Option<&BackupReport>,
-) -> Option<String> {
+pub(super) fn finished(dialog: &mut DatabaseDialog, report: Option<&DataCopy>) -> Option<String> {
     if dialog.portable != PortableStep::Copying {
         return None;
     }
@@ -101,13 +98,17 @@ pub(super) fn finished(
         return None;
     };
     dialog.portable = PortableStep::Made;
-    let folder = report.path.parent().unwrap_or(&report.path).display();
+    let folder = report
+        .database
+        .parent()
+        .unwrap_or(&report.database)
+        .display();
     Some(t!("db.portable_done", folder = folder))
 }
 
-/// The button left in the button row of the Backup tab, while it is offered.
+/// The button left in the button row of the Export tab, while it is offered.
 pub(super) fn offer<'a>(dialog: &DatabaseDialog) -> Vec<Element<'a, Message>> {
-    let shown = dialog.mode == DialogMode::Backup
+    let shown = dialog.mode == DialogMode::Export
         && dialog.portable == PortableStep::Idle
         && crate::portable::offered();
     if !shown {
@@ -170,4 +171,3 @@ pub(super) fn body<'a>(
     let buttons = layout::button_row(Some(primary), [secondary], Vec::new());
     Some(iced::widget::column![text, buttons].spacing(10).into())
 }
-

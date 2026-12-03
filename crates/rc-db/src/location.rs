@@ -1,6 +1,6 @@
 //! Where eCommander keeps its data (RC-100-95): one folder, decided once at the start of the
 //! process and read by everything that lives in it - the database ([`crate::DB_FILE`]), its
-//! backups ([`crate::BACKUP_DIR`]), a staged restore, the MCP instance file, the installed
+//! the MCP instance file, the installed
 //! plugins, the update's journal and copies, zsh's shell integration.
 //!
 //! The user's folder is the platform's (`%APPDATA%\ebolax\eCommander\data`,
@@ -14,7 +14,7 @@ use std::{
     sync::OnceLock,
 };
 
-use crate::{BACKUP_DIR, DB_FILE, DbError, Result};
+use crate::{DB_FILE, DbError, Result};
 
 /// The data folder and how it was chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,12 +55,6 @@ impl DataLocation {
     #[must_use]
     pub fn database(&self) -> PathBuf {
         self.dir().join(DB_FILE)
-    }
-
-    /// The backups' folder in it.
-    #[must_use]
-    pub fn backups(&self) -> PathBuf {
-        self.dir().join(BACKUP_DIR)
     }
 
     /// The folder for what belongs to this machine (zsh's shell integration): the portable

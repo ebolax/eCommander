@@ -15,6 +15,8 @@
 
 use sqlx::{AssertSqlSafe, SqliteConnection};
 
+use serde_json::Value;
+
 use super::{RetainedTable, RetentionLimits, RetentionSettings};
 use crate::{Db, Result};
 
@@ -56,6 +58,10 @@ impl Db {
     pub async fn prune(&self, settings: &RetentionSettings) -> Result<PruneReport> {
         let mut deleted = 0;
         for (table, limits) in settings.iter() {
+            if crate::migrate::is_file_backed(table.table) {
+                deleted += self.prune_file(table, limits)?;
+                continue;
+            }
             loop {
                 let step = {
                     let mut writer = self.writer().await;
@@ -75,6 +81,40 @@ impl Db {
             deleted,
             freed_pages,
         })
+    }
+
+    /// A table that lives in a JSON file: the rows older than the age limit, then the lowest ids
+    /// while more than the row limit remain. The same order the SQL sweep keeps, so a folder that
+    /// crossed over from a database loses what it would have lost there - and a table whose rows
+    /// were inserted farthest-first, like the folder history, keeps the folders next to each tab.
+    ///
+    /// No batching: the whole file is in memory, and a file's rows are written in one piece.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read or written.
+    fn prune_file(&self, table: &RetainedTable, limits: RetentionLimits) -> Result<u64> {
+        let store = self.json_store();
+        let held = store.read_all(table.table)?;
+        let cutoff = crate::timestamp::days_ago(limits.max_age_days);
+        let mut kept: Vec<Value> = held
+            .iter()
+            .filter(|row| !older_than(row, table.time_column, &cutoff))
+            .cloned()
+            .collect();
+        if kept.len() as u64 > limits.max_rows {
+            // Oldest first, which is the order the rows were added in.
+            kept.sort_by_key(|row| row.get("id").and_then(Value::as_i64).unwrap_or(i64::MIN));
+            let over = kept
+                .len()
+                .saturating_sub(usize::try_from(limits.max_rows).unwrap_or(usize::MAX));
+            kept.drain(..over);
+        }
+        let deleted = (held.len() - kept.len()) as u64;
+        if deleted > 0 {
+            store.replace_all(table.table, kept)?;
+        }
+        Ok(deleted)
     }
 
     /// Returns the free pages to the file system when there are many, chunk by chunk with the
@@ -112,6 +152,14 @@ async fn freelist_count(connection: &mut SqliteConnection) -> Result<i64> {
     Ok(sqlx::query_scalar("PRAGMA freelist_count")
         .fetch_one(connection)
         .await?)
+}
+
+/// Whether a row's `time` field is an instant before `cutoff`. A row without the field - one a
+/// person wrote by hand - is kept: the sweep never deletes what it cannot place in time.
+fn older_than(row: &Value, time: &str, cutoff: &str) -> bool {
+    row.get(time)
+        .and_then(Value::as_str)
+        .is_some_and(|held| held < cutoff)
 }
 
 /// At most `batch` rows of `table`: those older than the age limit, then the oldest over the

@@ -112,14 +112,6 @@ async fn prepare() -> Result<Setup, EngineError> {
     let mut notice = None;
     let mut info = None;
     let mut workspace = None;
-    // A restore staged in the last run is swapped in before anything opens the file - only the
-    // one whose digest the window's restore stored in the database and that passes its check
-    // again (RC-080-09); another file
-    // of that name is set aside, and the notice says so.
-    let restored = match Db::default_path() {
-        Ok(path) => Some(rc_db::apply_pending_restore(&path).await),
-        Err(_) => None,
-    };
     let db = match open_db().await {
         Ok(db) => Some(db),
         Err(error) => {
@@ -131,11 +123,6 @@ async fn prepare() -> Result<Setup, EngineError> {
     // The language of this run, before the window's first text (RC-100-47).
     if let Some(db) = &db {
         choose_language(db).await;
-    }
-    match restored {
-        Some(Ok(true)) => info = Some(t!("db.restore_applied").to_owned()),
-        Some(Err(error)) => notice = notice.or_else(|| Some(error_text(error.code()))),
-        Some(Ok(false)) | None => {}
     }
     if let Some(db) = &db {
         // Warn and error lines into the error log, the console on stderr; the watch for a lost
@@ -383,9 +370,10 @@ impl App {
             .chain(app.menu_bar_task())
             // The viewer plugins, after the window, so the first F3 waits for nothing (RC-110-48);
             // beside them the terminal shells, whose WSL list may take seconds (RC-110-64).
-            .chain(Task::batch([
-                Task::future(crate::term::load_shells(app.engine.clone())).discard(),
-            ]));
+            .chain(Task::batch([Task::future(crate::term::load_shells(
+                app.engine.clone(),
+            ))
+            .discard()]));
         (
             app,
             Task::batch([
@@ -416,5 +404,3 @@ impl App {
         )
     }
 }
-
-

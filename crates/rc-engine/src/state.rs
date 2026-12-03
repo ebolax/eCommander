@@ -11,12 +11,12 @@ use rc_vfs::{ArchiveItem, Entry, Vfs, VfsPath, WslDistro};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentIdentity, AgentSourceKind, ArchiveInfo, BackupReport, Connection, ConnectionFolder,
-    ConnectionId, ConnectionKind, ConnectionTree, Drive, EngineError, ErrorLogEntry, ExecOutput,
+    AgentIdentity, AgentSourceKind, ArchiveInfo, Connection, ConnectionFolder, ConnectionId,
+    ConnectionKind, ConnectionTree, DataCopy, Drive, EngineError, ErrorLogEntry, ExecOutput,
     HostKeyAnswer, ImportReport, LoginScriptDeletion, LoginScriptId, LoginScriptInfo,
-    OpenConnection, QuickFilter, RestoreReport, RetentionStatus, SearchHit, SearchStats,
-    SessionPrefs, SessionStatus, SessionTestReport, SettingValue, SortOrder, SshConfigReport,
-    TerminalInfo, TreeItem, VaultStatus,
+    OpenConnection, QuickFilter, RetentionStatus, SearchHit, SearchStats, SessionPrefs,
+    SessionStatus, SessionTestReport, SettingValue, SortOrder, SshConfigReport, TerminalInfo,
+    TreeItem, VaultStatus,
     compare::FileComparison,
     flat::FlatView,
     properties::{DirSize, PathUsage, PropertiesReport},
@@ -244,10 +244,9 @@ pub enum Outcome {
     ErrorLogCleared { removed: u64 },
     /// The limits of every retained table.
     Retention { tables: Vec<RetentionStatus> },
-    /// A checked backup of the database: its file and size.
-    DatabaseBackup(BackupReport),
-    /// A checked backup staged to replace the database at the next start; the old one backed up.
-    RestoreStaged(RestoreReport),
+    /// Portable mode moved the data (RC-100-95): the database, its settings and its table
+    /// files, in the folder beside the program.
+    DataCopied(DataCopy),
     /// A job of the operations queue, as accepted or after the command.
     Job(Box<JobSnapshot>),
     /// The jobs of the operations queue.

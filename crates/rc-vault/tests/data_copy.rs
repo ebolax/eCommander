@@ -1,11 +1,14 @@
-//! RC-010-12 end to end: a backup, a change, a restore and a restart give back the connections,
-//! the trusted host keys and the encrypted secrets - readable with the master password they were
-//! stored under, and with nothing else.
+//! The data copy portable mode makes (RC-100-95) keeps everything: the connections, the trusted
+//! host keys - which live in `known_hosts.json` now, not in the database - and the encrypted
+//! secrets, readable with the master password they were stored under and with nothing else.
+//!
+//! This is the test that says a move to a stick carries the whole of a person's data, not only the
+//! database file: the tables that crossed over to JSON are copied beside it.
 
 use std::time::Duration;
 
 use rc_db::{
-    DB_FILE, Db, KnownHostSource, NewKnownHost, SECRETS_TABLE, SecretKind, apply_pending_restore,
+    DB_FILE, Db, KnownHostSource, NewKnownHost, SECRETS_TABLE, SecretKind,
     connections::ConnectionDraft,
 };
 use rc_vault::{
@@ -31,7 +34,7 @@ fn password(text: &str) -> MasterPassword {
 }
 
 #[tokio::test]
-async fn backup_restore_and_restart_keep_connections_host_keys_and_secrets() {
+async fn a_data_copy_keeps_connections_host_keys_and_secrets() {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join(DB_FILE);
     let db = Db::open(&path).await.expect("open");
@@ -67,23 +70,25 @@ async fn backup_restore_and_restart_keep_connections_host_keys_and_secrets() {
         .await
         .expect("store");
 
-    let backup = db
-        .backup_to(dir.path().join("full.db"), false)
+    let copy = db
+        .copy_data_to(&dir.path().join("data"))
         .await
-        .expect("backup");
+        .expect("copy");
+    assert!(
+        copy.database.is_file() && dir.path().join("data").join("known_hosts.json").is_file(),
+        "the database and the JSON tables both move: {copy:?}"
+    );
 
-    // Later: the connection is gone.
+    // Later, in the folder the program was using: the connection is gone.
     db.delete_connection(connection.id).await.expect("delete");
-    let report = db.restore_from(&backup.path).await.expect("restore");
-    assert!(report.checked.has_vault);
     drop(vault);
     db.close().await;
 
-    // The next start.
-    assert!(apply_pending_restore(&path).await.expect("swap"));
-    let db = Db::open(&path).await.expect("reopen");
-    let restored = db.connection(connection.id).await.expect("connection back");
-    assert_eq!(restored.name, "build box");
+    // The portable copy opens on its own, with what it carried.
+    let moved = dir.path().join("data").join(DB_FILE);
+    let db = Db::open(&moved).await.expect("open the copy");
+    let kept = db.connection(connection.id).await.expect("connection back");
+    assert_eq!(kept.name, "build box");
     let keys = db.known_hosts().await.expect("host keys");
     assert_eq!(keys.len(), 1);
     assert_eq!(keys[0].fingerprint_sha256, "SHA256:example");
@@ -95,13 +100,13 @@ async fn backup_restore_and_restart_keep_connections_host_keys_and_secrets() {
         .connection_secret(connection.id, SecretKind::Password)
         .await
         .expect("read")
-        .expect("stored with the restored connection");
+        .expect("stored with the copied connection");
     assert!(
         matches!(
             vault.decrypt_string(&field, &sealed),
             Err(VaultError::Locked)
         ),
-        "a restored vault starts locked"
+        "a copied vault starts locked"
     );
     assert!(matches!(
         vault.unlock(&password("wrong")).await,
@@ -113,5 +118,23 @@ async fn backup_restore_and_restart_keep_connections_host_keys_and_secrets() {
         .expect("unlock");
     let secret = vault.decrypt_string(&field, &sealed).expect("decrypt");
     assert_eq!(secret.expose_secret(), "s3cret");
+    db.close().await;
+}
+
+/// A folder that already holds a database is never written over: a half-copied portable folder is
+/// worse than a refused switch.
+#[tokio::test]
+async fn a_copy_never_overwrites_what_is_there() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(dir.path().join(DB_FILE)).await.expect("open");
+    let target = dir.path().join("data");
+    std::fs::create_dir_all(&target).expect("folder");
+    std::fs::write(target.join(DB_FILE), "keep").expect("existing");
+    let refused = db.copy_data_to(&target).await.expect_err("refused");
+    assert_eq!(
+        std::fs::read_to_string(target.join(DB_FILE)).expect("read"),
+        "keep",
+        "{refused}"
+    );
     db.close().await;
 }

@@ -9,10 +9,7 @@ fn the_portable_location_moves_every_derived_path() {
     assert_eq!(portable.dir(), data.as_path());
     let database = portable.database();
     assert_eq!(database, data.join(crate::DB_FILE));
-    assert_eq!(portable.backups(), data.join("backups"));
     assert_eq!(portable.local_dir(), Some(data.clone()));
-    assert!(crate::staged_restore_path(&database).starts_with(&data));
-    assert!(crate::rejected_restore_path(&database).starts_with(&data));
 
     let cell = LocationCell::new();
     cell.set(portable.clone()).expect("first");

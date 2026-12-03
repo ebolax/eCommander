@@ -1,17 +1,27 @@
-//! Workspaces (RC-100-68, migration 0022): what both panels show, saved under a name that is
-//! unique without regard to case, in the order the person put them.
+//! Workspaces (RC-100-68): what both panels show, saved under a name that is unique without
+//! regard to case, in the order the person put them.
 //!
-//! The spec is a JSON object the engine wrote and checked (`rc_engine::workspaces::WorkspaceSpec`:
-//! folders, connection ids, shell names, never a secret); this module keeps the text and nothing
-//! more, and the engine checks what it reads back like any other input. The table is durable
-//! ([`crate::DURABLE_TABLES`]): a person makes and removes workspaces.
+//! The spec is a JSON object the engine wrote and checked
+//! (`rc_engine::workspaces::WorkspaceSpec`: folders, connection ids, shell names, never a secret);
+//! this module keeps the text and nothing more, and the engine checks what it reads back like any
+//! other input. The table lives in `workspaces.json` beside the database, like every table that
+//! changes while the program runs ([`crate::JsonStore`]); a folder an older build wrote still has
+//! it in the database, and [`adopt`] copies it out the first time this build reads it.
+//!
+//! A workspace keeps the ids of its own colour themes (RC-100-50). A theme that was deleted is not
+//! cleared from here: the themes' own delete takes the id off what names it.
 
-use sqlx::{Connection as _, SqliteConnection};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::Row as _;
 
-use crate::{Db, Result};
+use crate::{Db, DbError, JsonStore, Result};
+
+/// The table's file.
+const TABLE: &str = "workspaces";
 
 /// One workspace as stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredWorkspace {
     pub id: i64,
     pub name: String,
@@ -22,8 +32,9 @@ pub struct StoredWorkspace {
     /// The theme ids of the light and the dark mode; `None` leaves the window's.
     pub theme_light: Option<String>,
     pub theme_dark: Option<String>,
-    /// `strftime('%Y-%m-%dT%H:%M:%fZ')`.
+    /// When it was made, UTC.
     pub created_at: String,
+    /// When it changed last, UTC.
     pub updated_at: String,
 }
 
@@ -37,79 +48,31 @@ pub struct WorkspacePatch {
     pub theme_dark: Option<Option<String>>,
 }
 
-/// `id`, `name`, `sort_order`, `spec`, `theme_light`, `theme_dark`, `created_at`, `updated_at`.
-type Row = (
-    i64,
-    String,
-    i64,
-    String,
-    Option<String>,
-    Option<String>,
-    String,
-    String,
-);
-
-/// The columns of a workspace; literal, so every query stays a literal.
-macro_rules! columns {
-    () => {
-        "id, name, sort_order, spec, theme_light, theme_dark, created_at, updated_at"
-    };
-}
-
-fn from_row(row: Row) -> StoredWorkspace {
-    let (id, name, sort_order, spec, theme_light, theme_dark, created_at, updated_at) = row;
-    StoredWorkspace {
-        id,
-        name,
-        sort_order,
-        spec,
-        theme_light,
-        theme_dark,
-        created_at,
-        updated_at,
-    }
-}
-
 impl Db {
     /// Every workspace in the person's order.
     ///
     /// # Errors
     ///
-    /// The read fails.
+    /// The file does not read.
     pub async fn workspaces(&self) -> Result<Vec<StoredWorkspace>> {
-        let rows: Vec<Row> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM workspaces ORDER BY sort_order, id"
-        ))
-        .fetch_all(self.readers())
-        .await?;
-        Ok(rows.into_iter().map(from_row).collect())
+        self.all()
     }
 
     /// The workspace `id`; `None` when there is none.
     ///
     /// # Errors
     ///
-    /// The read fails.
+    /// The file does not read.
     pub async fn workspace(&self, id: i64) -> Result<Option<StoredWorkspace>> {
-        let row: Option<Row> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM workspaces WHERE id = ?"
-        ))
-        .bind(id)
-        .fetch_optional(self.readers())
-        .await?;
-        Ok(row.map(from_row))
+        self.one(id)
     }
 
-    /// Stores a new workspace after the last one; the workspace as stored. The caller checks
-    /// the name: one another workspace has (case does not count) fails the unique constraint.
+    /// Stores a new workspace after the last one; the workspace as stored. A name another
+    /// workspace has is refused here, since a JSON file has no unique index to fail on.
     ///
     /// # Errors
     ///
-    /// A blank or taken name, a spec that is not JSON, or the write fails; nothing is stored.
+    /// A taken name ([`DbError::NameTaken`]) or a write that fails; nothing is stored.
     pub async fn create_workspace(
         &self,
         name: &str,
@@ -117,19 +80,34 @@ impl Db {
         theme_light: Option<&str>,
         theme_dark: Option<&str>,
     ) -> Result<StoredWorkspace> {
-        let mut writer = self.writer().await;
-        let row: Row = sqlx::query_as(concat!(
-            "INSERT INTO workspaces (name, sort_order, spec, theme_light, theme_dark) VALUES \
-             (?, (SELECT ifnull(max(sort_order) + 1, 0) FROM workspaces), ?, ?, ?) RETURNING ",
-            columns!()
-        ))
-        .bind(name)
-        .bind(spec)
-        .bind(theme_light)
-        .bind(theme_dark)
-        .fetch_one(&mut *writer)
-        .await?;
-        Ok(from_row(row))
+        check_name(name)?;
+        check_spec(spec)?;
+        let held = self.all()?;
+        if held.iter().any(|held| held.name.eq_ignore_ascii_case(name)) {
+            return Err(DbError::NameTaken {
+                name: name.to_owned(),
+            });
+        }
+        let now = crate::timestamp::now_iso8601();
+        let sort_order = held
+            .iter()
+            .map(|held| held.sort_order + 1)
+            .max()
+            .unwrap_or(0);
+        let row = self.json_store().put(
+            TABLE,
+            value(&StoredWorkspace {
+                id: 0,
+                name: name.to_owned(),
+                sort_order,
+                spec: spec.to_owned(),
+                theme_light: theme(themed(theme_light)),
+                theme_dark: theme(themed(theme_dark)),
+                created_at: now.clone(),
+                updated_at: now,
+            }),
+        )?;
+        Ok(held_of(row))
     }
 
     /// Changes what `patch` names of the workspace `id`; the workspace as stored now, `None`
@@ -137,52 +115,72 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// A blank or taken name, a spec that is not JSON, or the write fails; nothing changes.
+    /// A taken name, or a write that fails; nothing changes.
     pub async fn update_workspace(
         &self,
         id: i64,
         patch: &WorkspacePatch,
     ) -> Result<Option<StoredWorkspace>> {
-        let mut writer = self.writer().await;
-        let row: Option<Row> = sqlx::query_as(concat!(
-            "UPDATE workspaces SET name = coalesce(?, name), spec = coalesce(?, spec), \
-             theme_light = CASE WHEN ? THEN ? ELSE theme_light END, \
-             theme_dark = CASE WHEN ? THEN ? ELSE theme_dark END, \
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? RETURNING ",
-            columns!()
-        ))
-        .bind(patch.name.as_deref())
-        .bind(patch.spec.as_deref())
-        .bind(patch.theme_light.is_some())
-        .bind(patch.theme_light.clone().flatten())
-        .bind(patch.theme_dark.is_some())
-        .bind(patch.theme_dark.clone().flatten())
-        .bind(id)
-        .fetch_optional(&mut *writer)
-        .await?;
-        Ok(row.map(from_row))
+        let Some(current) = self.one(id)? else {
+            return Ok(None);
+        };
+        if let Some(spec) = patch.spec.as_deref() {
+            check_spec(spec)?;
+        }
+        if let Some(name) = patch.name.as_deref() {
+            check_name(name)?;
+            let taken = self
+                .all()?
+                .into_iter()
+                .any(|held| held.id != id && held.name.eq_ignore_ascii_case(name));
+            if taken {
+                return Err(DbError::NameTaken {
+                    name: name.to_owned(),
+                });
+            }
+        }
+        let updated = StoredWorkspace {
+            name: patch.name.clone().unwrap_or(current.name),
+            spec: patch.spec.clone().unwrap_or(current.spec),
+            theme_light: match &patch.theme_light {
+                Some(light) => theme(light.clone()),
+                None => current.theme_light,
+            },
+            theme_dark: match &patch.theme_dark {
+                Some(dark) => theme(dark.clone()),
+                None => current.theme_dark,
+            },
+            updated_at: crate::timestamp::now_iso8601(),
+            ..current
+        };
+        let row = self.json_store().put(TABLE, value(&updated))?;
+        Ok(Some(held_of(row)))
     }
 
     /// Puts the workspace `id` at `position` (from 0, the last place when beyond it) and numbers
-    /// the list anew, in one transaction; whether there was such a workspace.
+    /// the list anew; whether there was such a workspace.
     ///
     /// # Errors
     ///
     /// The write fails; the order stays as it was.
     pub async fn move_workspace(&self, id: i64, position: usize) -> Result<bool> {
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with("BEGIN IMMEDIATE").await?;
-        let mut order: Vec<i64> =
-            sqlx::query_scalar("SELECT id FROM workspaces ORDER BY sort_order, id")
-                .fetch_all(&mut *tx)
-                .await?;
-        let Some(from) = order.iter().position(|&known| known == id) else {
+        let mut held = self.all()?;
+        let Some(from) = held.iter().position(|workspace| workspace.id == id) else {
             return Ok(false);
         };
-        let moved = order.remove(from);
-        order.insert(position.min(order.len()), moved);
-        renumber(&mut tx, &order).await?;
-        tx.commit().await?;
+        let moved = held.remove(from);
+        held.insert(position.min(held.len()), moved);
+        let rows = held
+            .iter()
+            .enumerate()
+            .map(|(place, workspace)| {
+                value(&StoredWorkspace {
+                    sort_order: i64::try_from(place).unwrap_or(i64::MAX),
+                    ..workspace.clone()
+                })
+            })
+            .collect();
+        self.json_store().replace_all(TABLE, rows)?;
         Ok(true)
     }
 
@@ -192,24 +190,107 @@ impl Db {
     ///
     /// The write fails.
     pub async fn delete_workspace(&self, id: i64) -> Result<bool> {
-        let mut writer = self.writer().await;
-        let deleted = sqlx::query("DELETE FROM workspaces WHERE id = ?")
-            .bind(id)
-            .execute(&mut *writer)
-            .await?
-            .rows_affected();
-        Ok(deleted > 0)
+        self.json_store().remove(TABLE, &Value::from(id))
+    }
+
+    /// The workspaces as the file holds them, by place then id.
+    fn all(&self) -> Result<Vec<StoredWorkspace>> {
+        let mut held: Vec<StoredWorkspace> = self
+            .json_store()
+            .read_all(TABLE)?
+            .into_iter()
+            .map(held_of)
+            .collect();
+        held.sort_by_key(|workspace| (workspace.sort_order, workspace.id));
+        Ok(held)
+    }
+
+    /// One workspace by id.
+    fn one(&self, id: i64) -> Result<Option<StoredWorkspace>> {
+        Ok(self.json_store().one(TABLE, &Value::from(id))?.map(held_of))
     }
 }
 
-/// Gives the workspaces of `order` the places 0, 1, 2, ... in that order.
-async fn renumber(connection: &mut SqliteConnection, order: &[i64]) -> Result<()> {
-    for (place, id) in order.iter().enumerate() {
-        sqlx::query("UPDATE workspaces SET sort_order = ? WHERE id = ?")
-            .bind(i64::try_from(place).unwrap_or(i64::MAX))
-            .bind(*id)
-            .execute(&mut *connection)
-            .await?;
+/// The rule the old table wrote as `CHECK (length(trim(name)) > 0)`, which a JSON file has none
+/// of: a name that is not blank. Refused as an identifier, so the engine reports it as it did the
+/// constraint failure.
+fn check_name(name: &str) -> Result<()> {
+    if name.trim().is_empty() {
+        return Err(DbError::BadIdentifier {
+            name: name.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// The rule `CHECK (json_valid(spec))`: the spec is the engine's JSON, and a value that does not
+/// parse is refused before it reaches the file.
+fn check_spec(spec: &str) -> Result<()> {
+    serde_json::from_str::<Value>(spec).map_err(|source| DbError::Json {
+        key: TABLE.to_owned(),
+        source,
+    })?;
+    Ok(())
+}
+
+/// A workspace as a row.
+fn value(workspace: &StoredWorkspace) -> Value {
+    serde_json::to_value(workspace).unwrap_or(Value::Null)
+}
+
+/// A row as a workspace; a row whose fields do not fit reads as an empty one rather than vanish.
+fn held_of(row: Value) -> StoredWorkspace {
+    serde_json::from_value(row).unwrap_or(StoredWorkspace {
+        id: 0,
+        name: String::new(),
+        sort_order: 0,
+        spec: String::new(),
+        theme_light: None,
+        theme_dark: None,
+        created_at: String::new(),
+        updated_at: String::new(),
+    })
+}
+
+/// An empty theme text is no theme: the window's own applies.
+fn themed(text: Option<&str>) -> Option<String> {
+    text.map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+}
+
+/// The same, for a value already owned.
+fn theme(text: Option<String>) -> Option<String> {
+    text.map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+}
+
+/// Copies the workspaces out of an older build's database, when `workspaces.json` is not there.
+pub(crate) async fn adopt(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABLE) {
+        let rows = sqlx::query(
+            "SELECT id, name, sort_order, spec, theme_light, theme_dark, created_at, updated_at \
+             FROM workspaces ORDER BY sort_order, id",
+        )
+        .fetch_all(&mut *writer)
+        .await?;
+        let held: Vec<Value> = rows
+            .iter()
+            .filter_map(|row| {
+                let workspace = StoredWorkspace {
+                    id: row.try_get("id").ok()?,
+                    name: row.try_get("name").ok()?,
+                    sort_order: row.try_get("sort_order").ok()?,
+                    spec: row.try_get("spec").ok()?,
+                    theme_light: row.try_get("theme_light").ok()?,
+                    theme_dark: row.try_get("theme_dark").ok()?,
+                    created_at: row.try_get("created_at").ok()?,
+                    updated_at: row.try_get("updated_at").ok()?,
+                };
+                serde_json::to_value(workspace).ok()
+            })
+            .collect();
+        store.adopt(TABLE, held)?;
     }
     Ok(())
 }

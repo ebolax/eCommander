@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    BackupToRequest, ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest,
+    ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest,
     CombineRequest, ConfigExportRequest, ConfigImportRequest, CursorStep, CursorTarget,
     DeleteRequest, DuplicatesRequest, ErrorLogRequest, ImportKeyRequest, MaskRequest,
     MoveConnectionRequest, MoveFolderRequest, QuickConnectRequest, RdmImportRequest,

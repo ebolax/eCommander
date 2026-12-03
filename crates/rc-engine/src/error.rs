@@ -2,7 +2,7 @@
 //! their own under `error/` (RC-110-35), carried transparently; their codes stay in `codes.rs`.
 
 use rc_checksum::ChecksumError;
-use rc_db::{BackupError, DbError, connections::ConnectionError, login_scripts::LoginScriptError};
+use rc_db::{DbError, connections::ConnectionError, login_scripts::LoginScriptError};
 use rc_ops::OpsError;
 use rc_remote::login_script::ScriptInvalid;
 use rc_remote::{AgentError, FtpError, SftpError, SshError};
@@ -124,9 +124,6 @@ pub enum EngineError {
         #[source]
         source: std::io::Error,
     },
-    /// A backup or a restore failed; keeps the code of its [`BackupError`].
-    #[error(transparent)]
-    Backup(#[from] BackupError),
     /// An export or an import of settings and connections failed (RC-080-19); keeps the code of
     /// its [`crate::exchange::ExchangeError`].
     #[error(transparent)]
@@ -309,10 +306,7 @@ pub enum EngineError {
     /// `app.make_portable` was refused: this copy cannot keep its data beside the program, or a
     /// database is there already. `code` is stable; `detail` says what was found.
     #[error("the copy cannot go portable ({code}): {detail}")]
-    PortableRefused {
-        code: &'static str,
-        detail: String,
-    },
+    PortableRefused { code: &'static str, detail: String },
     /// No colour theme has this id, or none this system offers (RC-100-50).
     #[error("there is no theme {id:?}")]
     ThemeUnknown { id: String },
@@ -362,4 +356,3 @@ pub enum EngineError {
     #[error(transparent)]
     RemoteEdit(crate::RemoteEditError),
 }
-

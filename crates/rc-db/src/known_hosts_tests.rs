@@ -172,3 +172,53 @@ async fn the_table_refuses_a_fingerprint_in_another_form() {
     wrong.fingerprint_sha256 = "MD5:aa:bb".to_owned();
     assert!(db.add_known_host(&wrong).await.is_err());
 }
+
+/// A folder written by a build that kept the host keys in the database: the first read by this one
+/// copies them into `known_hosts.json` with their ids, and a hand edit of the file is not
+/// overwritten by an old row.
+#[tokio::test]
+async fn keys_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-known-hosts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    sqlx::query(
+        "INSERT INTO known_hosts (id, host, port, algorithm, public_key, fingerprint_sha256, \
+         source, last_seen_at) VALUES (5, 'box.example', 22, 'ssh-ed25519', 'OLD', \
+         'SHA256:OLD', 'import', NULL)",
+    )
+    .execute(&mut *db.writer().await)
+    .await
+    .expect("seed");
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let stored = db
+        .known_host(5)
+        .await
+        .expect("read")
+        .expect("the row is adopted with its id");
+    assert_eq!(stored.public_key, "OLD");
+    assert_eq!(stored.source, KnownHostSource::Import);
+    drop(db);
+
+    // A person's edit wins: the old table never comes back over the file.
+    let path = dir.join("known_hosts.json");
+    let mut file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("read")).expect("file");
+    file["rows"][0]["public_key"] = serde_json::json!("EDITED");
+    std::fs::write(&path, serde_json::to_vec_pretty(&file).expect("text")).expect("write");
+    let db = Db::open(&database).await.expect("reopen");
+    assert_eq!(
+        db.known_host(5)
+            .await
+            .expect("read")
+            .expect("there")
+            .public_key,
+        "EDITED"
+    );
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}

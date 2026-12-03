@@ -44,8 +44,6 @@ pub fn overlay<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Eleme
 /// The dialog's title by its mode: in its card's head, or in its window's title bar.
 pub fn title(dialog: &DatabaseDialog) -> &'static str {
     match dialog.mode {
-        DialogMode::Backup => t!("db.title_backup"),
-        DialogMode::Restore => t!("db.title_restore"),
         DialogMode::Export => t!("exchange.title_export"),
         DialogMode::Import => t!("exchange.title_import"),
     }
@@ -59,16 +57,6 @@ pub fn body<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Element<
     }
     let running = dialog.phase == Phase::Running;
     let (label, (icon, confirm), browsed) = match dialog.mode {
-        DialogMode::Backup => (
-            t!("db.path_backup"),
-            (Icon::Save, t!("db.confirm_backup")),
-            PathField::Backup,
-        ),
-        DialogMode::Restore => (
-            t!("db.path_restore"),
-            (Icon::Undo, t!("db.confirm_restore")),
-            PathField::Restore,
-        ),
         DialogMode::Export => (
             t!("exchange.path_export"),
             (Icon::Export, t!("exchange.confirm_export")),
@@ -81,8 +69,6 @@ pub fn body<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Element<
         ),
     };
     let tabs = row![
-        tab(t!("db.tab_backup"), DialogMode::Backup, dialog, tokens),
-        tab(t!("db.tab_restore"), DialogMode::Restore, dialog, tokens),
         tab(
             t!("exchange.tab_export"),
             DialogMode::Export,
@@ -104,12 +90,7 @@ pub fn body<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Element<
         focus::pick(
             tabs,
             "db.tabs",
-            &[
-                DialogMode::Backup,
-                DialogMode::Restore,
-                DialogMode::Export,
-                DialogMode::Import,
-            ],
+            &[DialogMode::Export, DialogMode::Import],
             Some(&dialog.mode),
             |mode| Message::Database(DatabaseMsg::Mode(mode)),
         )
@@ -143,7 +124,7 @@ pub fn body<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Element<
     ]
     .spacing(10);
     match dialog.mode {
-        DialogMode::Backup | DialogMode::Export => {
+        DialogMode::Export => {
             body = body.push(layout::check(
                 t!("db.overwrite"),
                 dialog.overwrite,
@@ -151,15 +132,9 @@ pub fn body<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Element<
                 |on| Message::Database(DatabaseMsg::Overwrite(on)),
             ));
         }
-        DialogMode::Restore => {
-            body = body.push(prose(t!("db.restore_warning")).color(tokens.text));
-        }
         DialogMode::Import => {}
     }
     body = match dialog.mode {
-        DialogMode::Backup | DialogMode::Restore => {
-            body.push(prose(t!("db.note")).color(tokens.text_secondary))
-        }
         DialogMode::Export => exchange_view::export(body, dialog, tokens),
         DialogMode::Import => exchange_view::import(body, dialog, tokens),
     };
@@ -168,8 +143,6 @@ pub fn body<'a>(dialog: &'a DatabaseDialog, tokens: &'static Tokens) -> Element<
         Phase::Editing => {}
         Phase::Running => {
             let running = match dialog.mode {
-                DialogMode::Backup => t!("db.running_backup"),
-                DialogMode::Restore => t!("db.running_restore"),
                 DialogMode::Export => t!("exchange.running_export"),
                 DialogMode::Import => t!("exchange.running_import"),
             };

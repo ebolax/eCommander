@@ -104,3 +104,44 @@ async fn a_malformed_fingerprint_is_refused_by_the_table() {
     bad.fingerprint_sha256 = "SHA256:x".to_owned();
     assert!(db.add_trusted_certificate(&bad).await.is_err());
 }
+
+/// A folder written by a build that kept the certificates in the database: the rows move into
+/// `tls_certificates.json` once, and the port survives as the number it was.
+#[tokio::test]
+async fn certificates_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-tls-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+    let fingerprint = vec!["AB"; 32].join(":");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    sqlx::query(
+        "INSERT INTO tls_certificates (id, host, port, fingerprint_sha256, subject, issuer, \
+         not_after) VALUES (9, 'nas.example', 990, ?, 'CN=old', 'CN=old', 1_900_000_000)",
+    )
+    .bind(&fingerprint)
+    .execute(&mut *db.writer().await)
+    .await
+    .expect("seed");
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let held = db
+        .trusted_certificate_for("nas.example", 990)
+        .await
+        .expect("read")
+        .expect("the row is adopted");
+    assert_eq!(held.id, 9);
+    assert_eq!(held.fingerprint_sha256, fingerprint);
+    // The old table refused a second certificate for the same host and port; the file keeps that
+    // rule, so trusting again answers nothing.
+    assert!(
+        db.add_trusted_certificate(&certificate("nas.example", 990, 0x01))
+            .await
+            .expect("table")
+            .is_none()
+    );
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}

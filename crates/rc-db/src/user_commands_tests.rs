@@ -155,3 +155,44 @@ async fn at_most_512_own_commands_are_kept() {
         .await
         .expect("update");
 }
+
+/// A folder written by a build that kept the own commands in the database: they move into
+/// `user_commands.json` once, keep their ids (another command names one by its `em_` name), and a
+/// hand edit of the file is not overwritten by an old row.
+#[tokio::test]
+async fn own_commands_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-user-commands-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    sqlx::query(
+        "INSERT INTO user_commands (id, name, kind, command, params, folder, show, elevated, \
+         tooltip, icon_path, icon_index) VALUES (3, 'em_build', 'program', 'make', '-j8', '', \
+         'normal', 0, 'Build all', '', 7)",
+    )
+    .execute(&mut *db.writer().await)
+    .await
+    .expect("seed");
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let held = db
+        .user_command_named("EM_BUILD")
+        .await
+        .expect("read")
+        .expect("the row is adopted, the name ignores case");
+    assert_eq!(held.id, 3);
+    assert_eq!(held.record.fields.command, "make");
+    assert_eq!(held.record.fields.params, "-j8");
+    assert_eq!(held.record.icon_index, 7);
+    // The old unique name is still one name: storing a second `em_build` is refused.
+    assert!(
+        db.save_user_command(None, &record("em_build"))
+            .await
+            .is_err_and(|error| error.is_unique_violation())
+    );
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}

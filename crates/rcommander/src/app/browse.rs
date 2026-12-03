@@ -37,9 +37,6 @@ pub enum PathField {
     ConnectionKey,
     /// The quick connection's private key file.
     QuickKey,
-    /// The database dialog: the file a backup goes to, the backup to restore.
-    Backup,
-    Restore,
     /// The database dialog: the file an export goes to, the export to import (RC-080-19).
     ConfigExport,
     ConfigImport,
@@ -93,18 +90,6 @@ impl PathField {
                 ],
                 Fallback::SshFolder,
             ),
-            Self::Backup | Self::Restore => {
-                let kind = if self == Self::Backup {
-                    Kind::Save
-                } else {
-                    Kind::Open
-                };
-                let backups = Filter {
-                    label: t!("browse.filter.database"),
-                    spec: "*.db",
-                };
-                (kind, vec![backups, all], Fallback::Dialog)
-            }
             Self::ConfigExport | Self::ConfigImport => {
                 let kind = if self == Self::ConfigExport {
                     Kind::Save
@@ -256,9 +241,7 @@ impl PathField {
         match self {
             Self::ConnectionKey => Message::Connections(ConnMsg::Edit(Edit::KeyPath(path))),
             Self::QuickKey => Message::QuickConnect(QuickMsg::KeyPath(path)),
-            Self::Backup | Self::Restore | Self::ConfigExport | Self::ConfigImport => {
-                Message::Database(DatabaseMsg::Path(path))
-            }
+            Self::ConfigExport | Self::ConfigImport => Message::Database(DatabaseMsg::Path(path)),
             Self::Setting(spec) => Message::Settings(SettingsMessage::Edit(spec.key, path)),
             Self::SshConfig => Message::Connections(ConnMsg::Import(ImportMsg::Path(path))),
             Self::Wincmd => Message::Connections(ConnMsg::TcImport(TcImportMsg::Wincmd(path))),
@@ -326,4 +309,3 @@ impl App {
         }
     }
 }
-

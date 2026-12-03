@@ -188,14 +188,6 @@ pub(super) fn one_of_each() -> Vec<Command> {
             id: FolderId(2),
             recursive: true,
         },
-        Command::BackupDatabase,
-        Command::BackupDatabaseTo(crate::BackupToRequest {
-            path: "D:\\backups".into(),
-            overwrite: false,
-        }),
-        Command::RestoreDatabase {
-            path: "D:\\backups\\rcommander-20261017-120000.db".into(),
-        },
         Command::ErrorLog(crate::ErrorLogRequest {
             level: Some(LogLevel::Error),
             contains: Some("denied".into()),

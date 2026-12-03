@@ -17,7 +17,6 @@ mod connections_themes;
 mod context_menu;
 mod credentials;
 mod cursor;
-mod database;
 mod denied_link;
 mod devices;
 mod diagnostics;

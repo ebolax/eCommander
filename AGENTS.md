@@ -12,7 +12,8 @@ workspace with an Iced 0.14 GUI. See `docs/ARCHITECTURE.md` for the structure an
   owner, never a side effect of convenience.
 - Never silently remove existing functionality. When code is kept for a disabled
   feature, leave it with `#[allow(dead_code)]` and a comment saying why.
-- Do not replace Iced, and do not introduce a new GUI or database technology.
+- Do not replace Iced, and do not introduce a new GUI or database technology. Plain JSON
+  files beside the database are the storage the owner chose; see "Settings and data".
 - Reuse the existing file-operation infrastructure (`rc-ops`, `rc-vfs`); do not add
   one-off file I/O in the app layer.
 - Keep macOS ARM compatibility; it is the only supported target.
@@ -72,10 +73,52 @@ remain, and rustfmt resolves modules regardless of cfg. Format only the files yo
 
 ## Settings and data
 
-- Settings live in **`ecommander.json`** beside the database, not in SQLite. They are
-  hand-editable; a change takes effect only after a restart, by design (no file watcher).
-- Do not move restore digests into the JSON file: they stay as rows inside the database
-  so a program that can write files beside it cannot forge them.
-- The SQLite `settings` table is retained solely for those internal rows.
-- Connections, secrets, host keys, history, tabs, workspaces and the rest stay in SQLite
-  (`eCommander.db`); do not migrate them to JSON.
+Storage is decided per table, and the owner settled it on 2026-12-03: what a person makes and
+edits lives in one JSON file per table beside the database, what is relational, secret-bearing or
+written in bulk stays in `eCommander.db`. The same decision removed backup and restore.
+
+- **`ecommander.json` holds the person's settings and nothing else.** They stay
+  hand-editable, and a change takes effect only after a restart, by design (no file watcher).
+- **State that changes while the program runs is its own file**, named after the table it came
+  from: `themes.json`, `button_bars.json`, `column_sets.json`, `workspaces.json`, `tabs.json`,
+  `dir_history.json`, `dir_frequent.json`, `hotlist.json`, `known_hosts.json`,
+  `revoked_host_keys.json`, `tls_certificates.json`, `user_commands.json`,
+  `start_menu_items.json`. Such a value never goes into `ecommander.json`: the settings file and
+  the state files must not be edited and rewritten at the same time.
+  `crates/rc-db/src/json_store.rs` is the store, `json_store/file.rs` the format
+  (`{ "version": 1, "rows": [...] }`, written privately and atomically).
+- **These stay in SQLite, by decision, not for later:** `connections` with its folders, port
+  forwards, session preferences and credentials, `credentials`, `vault_meta`, `saved_queues` with
+  its entries, `transfer_jobs`, `login_scripts` with its secrets, `rename_log`, `error_log`, and
+  the `settings` table (one marker row: an old folder's settings moved to the file). Why: rows
+  that only SQL can hold together - a connection with its secrets, a queue with its entries - and
+  tables that grow to hundreds of thousands of rows, which a whole-file rewrite cannot serve.
+  Encrypted columns move as base64 ciphertext, never as plain text (RC-080-11), and new secret
+  columns are listed in `SECRET_COLUMNS` (`tests/secret_columns.rs` holds that against the
+  migrations).
+- **A new table follows the same split.** Person-made state read and rewritten while the program
+  runs gets its own module in the file store with its own `adopt`; bulk or relational data gets a
+  migration. Ask the owner before starting a table that crosses over - the thirteen above are what
+  was agreed, and the rest is settled.
+- **A table that moves out keeps its module's calls**, so nothing above `rc-db` changes with it.
+  `rc-db/src/migrate.rs` lists what crossed over; `cross_over` copies an older folder's rows out of
+  the database and then **drops the tables it moved** - in that order, in one call, because after
+  the drop there is nothing left to copy. The `CHECK` constraints of the table it came from are
+  enforced in that table's module
+  (`DbError::BadRow`, `DbError::NameTaken`, `DbError::BadIdentifier`), never in the store, which
+  knows only shape and uniqueness.
+- **The drop is not a migration, on purpose.** The migrations still create these tables and still
+  seed them (migration 0033's bar "Default"), because a folder an older build wrote has rows in
+  them and `adopt` must see the schema the migrations bring it to. A `DROP TABLE` migration would
+  run before that read and lose an upgrading person's data. Once a folder has been opened by this
+  build the tables are gone for good: `migrations.sha384` and `_sqlx_migrations` stay as they are,
+  so reverting this code does not bring the tables back for that folder.
+- **The retention sweep reads both sides.** `migrate::is_file_backed` says whether a table is
+  pruned from its file or from the database; both keep the same order - rows older than the age
+  limit first, then the lowest ids while more than the row limit remain. `RETAINED_TABLES` and
+  `DURABLE_TABLES` still name the moved tables, and `retention_tests` accepts a listed table that
+  a JSON file holds.
+- **There is no backup and no restore**: no `backups/` folder, no staged restore, no restore
+  digest. The only copy the program makes is portable mode's data move
+  (`rc_db::Db::copy_data_to`), which carries the database, `ecommander.json` and every table
+  file beside them.

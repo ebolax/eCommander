@@ -1,10 +1,11 @@
-//! The tabs of the settings' Plugins, Appearance and Keyboard pages (RC-100-20), drawn with
-//! `theme::page_tabs`. The Plugins page shows its installed plugins under one tab and its schema
-//! rows (`plugins.*`) under the other; the Appearance page groups its schema rows by what they
-//! set ([`APPEARANCE`]); the Keyboard page shows its schema rows under one tab and the table of
-//! keys under the other (RC-100-21, `shortcuts.rs`). The tab each page shows is kept for the session - across pages and after
-//! the window closed - and never stored, so it is the app's ([`Tabs`]), not the dialog's. The
-//! menu's "Plugins..." opens its page on the first tab, a package's preview turns to it.
+//! The tabs of the settings' Plugins, Appearance, Keyboard and Shortcuts pages (RC-100-20),
+//! drawn with `theme::page_tabs`. The Plugins page shows its installed plugins under one tab and
+//! its schema rows (`plugins.*`) under the other; the Appearance page groups its schema rows by
+//! what they set ([`APPEARANCE`]); the Keyboard page shows its schema rows (F10, access keys)
+//! under one tab; the Shortcuts page shows the table of keys (RC-100-21, `shortcuts.rs`). The
+//! tab each page shows is kept for the session - across pages and after the window closed - and
+//! never stored, so it is the app's ([`Tabs`]), not the dialog's. The menu's "Plugins..." opens
+//! its page on the first tab, a package's preview turns to it.
 
 use iced::Element;
 use rc_engine::settings::{MENU_BAR_STYLE_KEY, SettingKind, SettingSpec, THUMBNAIL_EXPLORER_KEY};
@@ -57,7 +58,8 @@ const APPEARANCE_TABS: [Tab; 7] = [
     Tab::Viewer,
     Tab::Thumbnails,
 ];
-const KEYBOARD: [Tab; 2] = [Tab::Keys, Tab::Shortcuts];
+const KEYBOARD: [Tab; 1] = [Tab::Keys];
+const SHORTCUTS: [Tab; 1] = [Tab::Shortcuts];
 
 /// The Appearance page's schema rows by tab; every row of the page is in exactly one
 /// (`tabs_tests.rs` holds them to the schema).
@@ -184,6 +186,7 @@ pub fn of(page: Page) -> &'static [Tab] {
         Page::Plugins => &PLUGINS,
         Page::Appearance => &APPEARANCE_TABS,
         Page::Keyboard => &KEYBOARD,
+        Page::Shortcuts => &SHORTCUTS,
         _ => &[],
     }
 }
@@ -210,6 +213,7 @@ pub struct Tabs {
     plugins: Tab,
     appearance: Tab,
     keyboard: Tab,
+    shortcuts: Tab,
 }
 
 impl Default for Tabs {
@@ -218,6 +222,7 @@ impl Default for Tabs {
             plugins: Tab::Installed,
             appearance: Tab::Window,
             keyboard: Tab::Keys,
+            shortcuts: Tab::Shortcuts,
         }
     }
 }
@@ -229,6 +234,7 @@ impl Tabs {
             Page::Plugins => Some(self.plugins),
             Page::Appearance => Some(self.appearance),
             Page::Keyboard => Some(self.keyboard),
+            Page::Shortcuts => Some(self.shortcuts),
             _ => None,
         }
     }
@@ -239,6 +245,8 @@ impl Tabs {
             self.plugins = tab;
         } else if KEYBOARD.contains(&tab) {
             self.keyboard = tab;
+        } else if SHORTCUTS.contains(&tab) {
+            self.shortcuts = tab;
         } else {
             self.appearance = tab;
         }

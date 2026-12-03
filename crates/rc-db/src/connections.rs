@@ -69,20 +69,13 @@ pub const MAX_DEPTH: usize = 32;
 /// The result of every connection-tree call.
 pub type TreeResult<T> = Result<T, ConnectionError>;
 
-/// A connection's theme column as it is read (RC-100-51): an own theme's id that no row of
-/// `themes` has any more reads as NULL - the theme was deleted, the window's applies.
+/// A connection's theme columns, as read. A theme the person deleted is taken off the
+/// connections when it goes (`themes.rs`), so a stored id always names a theme that exists; the
+/// old build answered `NULL` for a dangling one at read time, which needed the themes in the same
+/// database.
 macro_rules! theme_column {
     ($column:literal) => {
-        concat!(
-            "CASE WHEN ",
-            $column,
-            " LIKE 'own-%' AND NOT EXISTS (SELECT 1 FROM themes WHERE themes.id = connections.",
-            $column,
-            ") THEN NULL ELSE ",
-            $column,
-            " END AS ",
-            $column
-        )
+        $column
     };
 }
 
@@ -91,11 +84,9 @@ macro_rules! select_connections {
     ($tail:literal) => {
         concat!(
             "SELECT id, folder_id, name, kind, host, port, username, auth_method, key_path, \
-             login_script_id, default_view, start_directory, notes, ftp_data_mode, ftp_encoding, ",
-            $crate::connections::theme_column!("theme_light"),
-            ", ",
-            $crate::connections::theme_column!("theme_dark"),
-            ", sort_order, created_at, updated_at, password_enc IS NOT NULL AS has_password, \
+             login_script_id, default_view, start_directory, notes, ftp_data_mode, ftp_encoding, \
+             theme_light, theme_dark, sort_order, created_at, updated_at, \
+             password_enc IS NOT NULL AS has_password, \
              key_enc IS NOT NULL AS has_key, passphrase_enc IS NOT NULL AS has_passphrase, \
              key_type, key_fingerprint, key_comment, key_public, credential_id, jump_id, \
              key_certificate, key_certificate_info, ",

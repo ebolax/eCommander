@@ -4583,8 +4583,8 @@ dependencies = [
 name = "rc-db"
 version = "0.0.3"
 dependencies = [
- "blake3",
  "directories",
+ "jiff",
  "rc-recover",
  "serde",
  "serde_json",

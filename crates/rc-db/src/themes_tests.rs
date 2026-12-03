@@ -74,6 +74,55 @@ async fn names_are_unique_and_tokens_are_json() {
     assert_eq!(db.themes().await.expect("read").len(), 1);
 }
 
+/// A folder written by a build that kept the themes in the database: the first read by this one
+/// copies them into `themes.json`, and the old rows are left alone so going back still works.
+#[tokio::test]
+async fn themes_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-themes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    // What an older build left in its `themes` table.
+    sqlx::query(
+        "INSERT INTO themes (id, name, dark, accent, tokens) VALUES ('own-old', 'Old', 1, '', '{}')",
+    )
+    .execute(&mut *db.writer().await)
+    .await
+    .expect("seed");
+    drop(db);
+
+    // The next start finds the row in the database and moves it out.
+    let db = Db::open(&database).await.expect("reopen");
+    assert_eq!(
+        db.themes().await.expect("read").len(),
+        1,
+        "the row is adopted"
+    );
+    assert!(db.json_store().file(crate::themes::TABLE).is_file());
+    drop(db);
+
+    // A hand edit of the file is the person's: the old row never comes back over it.
+    let path = dir.join("themes.json");
+    let mut file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("read")).expect("file");
+    file["rows"][0]["name"] = serde_json::json!("Renamed");
+    std::fs::write(&path, serde_json::to_vec_pretty(&file).expect("text")).expect("write");
+    let db = Db::open(&database).await.expect("reopen");
+    assert_eq!(
+        db.theme("own-old")
+            .await
+            .expect("read")
+            .expect("there")
+            .name,
+        "Renamed",
+        "the file wins over the old table"
+    );
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_table_is_durable() {
     assert!(DURABLE_TABLES.iter().any(|(name, _)| *name == "themes"));

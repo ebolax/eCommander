@@ -25,7 +25,6 @@ mod agent;
 mod app;
 mod archive;
 mod archive_ops;
-mod backup;
 mod button_bars;
 mod certificates;
 mod checksum;
@@ -67,7 +66,6 @@ mod viewer;
 mod workspaces;
 mod wsl;
 
-pub use backup::BackupToRequest;
 pub use checksum::{ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest};
 pub use command::Command;
 pub use connections::{
@@ -106,7 +104,6 @@ macro_rules! command_groups {
             agent,
             archive,
             archive_ops,
-            backup,
             certificates,
             checksum,
             command_line,

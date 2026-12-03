@@ -62,3 +62,40 @@ async fn a_row_without_a_sha256_fingerprint_is_refused() {
         "one transaction"
     );
 }
+
+/// A folder written by a build that kept the revoked keys in the database: they move into
+/// `revoked_host_keys.json` once, and the unique fingerprint still means one row per key.
+#[tokio::test]
+async fn revoked_keys_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-revoked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    sqlx::query(
+        "INSERT INTO revoked_host_keys (id, algorithm, public_key, fingerprint_sha256, hosts, \
+         source) VALUES (4, 'ssh-rsa', 'BLOB', 'SHA256:OLD', 'box.example', '/home/me/.ssh/known_hosts')",
+    )
+    .execute(&mut *db.writer().await)
+    .await
+    .expect("seed");
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let held = db
+        .revoked_host_key("SHA256:OLD")
+        .await
+        .expect("read")
+        .expect("the row is adopted");
+    assert_eq!(held.id, 4);
+    assert_eq!(
+        db.add_revoked_host_keys(&[key("OLD"), key("NEW")])
+            .await
+            .expect("add"),
+        1,
+        "the key revoked already keeps its row"
+    );
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}

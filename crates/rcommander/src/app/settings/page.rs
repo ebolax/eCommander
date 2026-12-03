@@ -7,6 +7,8 @@ pub enum Page {
     Folders,
     /// What F10 does (RC-080-17).
     Keyboard,
+    /// Every key in a table, to change (RC-100-21).
+    Shortcuts,
     Terminal,
     Vault,
     /// The trusted SSH host keys and FTPS certificates (RC-050-07).
@@ -23,10 +25,11 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Appearance,
         Self::Folders,
         Self::Keyboard,
+        Self::Shortcuts,
         Self::Terminal,
         Self::Vault,
         Self::HostKeys,

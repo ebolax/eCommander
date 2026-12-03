@@ -218,3 +218,46 @@ async fn a_folder_is_deleted_with_everything_in_it() {
     let gone = db.delete_hotlist(group.id).await;
     assert!(matches!(gone, Err(HotlistError::NotFound { .. })));
 }
+
+/// A folder written by a build that kept the hotlist in the database: the first read by this one
+/// copies it into `hotlist.json`, keeping the ids that tie a row to its folder and the order the
+/// person gave the rows.
+#[tokio::test]
+async fn rows_cross_over_from_an_older_builds_database_once() {
+    let dir = std::env::temp_dir().join(format!("rc-db-hotlist-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    let mut writer = db.writer().await;
+    sqlx::query(
+        "INSERT INTO hotlist (id, parent_id, name, location, target, sort_order) VALUES \
+         (1, NULL, 'Work', NULL, NULL, 0)",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed folder");
+    sqlx::query(
+        "INSERT INTO hotlist (id, parent_id, name, location, target, sort_order) VALUES \
+         (2, 1, 'Tickets', '{\"path\":\"/tickets\"}', '{\"path\":\"/other\"}', 0)",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed entry");
+    std::mem::drop(writer);
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let items = db.hotlist().await.expect("read");
+    assert_eq!(names(&items), ["Work", "Tickets"], "the rows are adopted");
+    let entry = db.hotlist_item(2).await.expect("the entry");
+    assert_eq!(entry.parent_id, Some(1), "the row still knows its folder");
+    assert_eq!(entry.target.as_deref(), Some(r#"{"path":"/other"}"#));
+    // The commands name a row by its id, so a deleted row's id is never handed out again.
+    assert_eq!(db.delete_hotlist(1).await.expect("delete"), 2);
+    let added = folder(&db, None, "Again").await;
+    assert!(added.id > 2, "{}", added.id);
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}

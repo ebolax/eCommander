@@ -186,10 +186,18 @@ async fn free_pages_left_behind_go_back_in_chunks() {
 
 /// A batch must not read the whole table: on a flooded `error_log` (41 million rows, 12 GB) a
 /// `SCAN` per batch made the sweep run for hours and hold the writer at every start.
+///
+/// `prune_tests` still needs the file-backed tables covered; the sweep's file half is held by
+/// `dir_frequent_tests` and `tabs_tests`, which prune a store and count the rows left.
 #[tokio::test]
 async fn no_delete_of_a_batch_scans_the_whole_table() {
     let db = Db::open_in_memory().await.expect("open");
     for table in crate::RETAINED_TABLES {
+        // A table that crossed over to a JSON file is swept from the file
+        // (`Db::prune_file`), so it has no delete statement to plan.
+        if crate::migrate::is_file_backed(table.table) {
+            continue;
+        }
         for sql in [aged_sql(table), over_sql(table)] {
             let plan: Vec<(i64, i64, i64, String)> =
                 sqlx::query_as(AssertSqlSafe(format!("EXPLAIN QUERY PLAN {sql}")))

@@ -1,15 +1,11 @@
-//! The `ecommander` binary: the window without a subcommand - two panels over `rc-engine`,
-//! and a backup of the database with `backup <target>`.
+//! The `ecommander` binary: the window - two panels over `rc-engine`.
 
 // A GUI program on Windows: no console window opens behind it. The price is that `--version`
-// and `--help` print nothing when started from a console (it has none attached); `backup`
-// attaches to its caller's console (`console.rs`).
+// and `--help` print nothing when started from a console (it has none attached).
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod app;
-mod backup_cli;
-mod console;
 mod format;
 mod gpu_loss;
 mod i18n;
@@ -23,9 +19,9 @@ mod recover;
 mod term;
 mod theme;
 
-use std::{path::PathBuf, process::ExitCode};
+use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 
 /// The version line of `--version`: the package version, the commit and the build time that
 /// `build.rs` compiled in.
@@ -40,40 +36,20 @@ const LONG_VERSION: &str = concat!(
 
 #[derive(Parser)]
 #[command(name = "ecommander", version, long_version = LONG_VERSION, about)]
-struct Cli {
-    #[command(subcommand)]
-    command: Option<Command>,
-    // The hidden `--screenshots` run (RC-100-45).
-}
-
-#[derive(Subcommand)]
-enum Command {
-    /// Back up the database to a file, or to a folder under a generated name; works while the
-    /// window runs. Exits with 0 only for a backup that passed its integrity check.
-    Backup {
-        /// The backup file, or a folder for ecommander-YYYYMMDD-HHMMSS.db.
-        target: PathBuf,
-        /// Replace the file if it exists.
-        #[arg(long)]
-        overwrite: bool,
-    },
-}
+struct Cli {}
 
 fn main() -> ExitCode {
     // The About page and `app.about` name the build, in the window and over `ecommander mcp`.
     rc_engine::about::stamp_build(env!("RC_BUILD_COMMIT"), env!("RC_BUILD_TIME"));
-    let cli = Cli::parse();
+    Cli::parse();
     // Where this process keeps its data - the profile, or `data` beside a portable copy
     // (RC-100-95) - before the update's recovery and before anything opens the database.
     portable::choose();
-    match cli.command {
-        None => match app::run() {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("ecommander: {error}");
-                ExitCode::FAILURE
-            }
-        },
-        Some(Command::Backup { target, overwrite }) => backup_cli::run(&target, overwrite),
+    match app::run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("ecommander: {error}");
+            ExitCode::FAILURE
+        }
     }
 }

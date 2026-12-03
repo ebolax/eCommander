@@ -165,4 +165,3 @@ impl<'de> Deserialize<'de> for Selection {
         BTreeSet::deserialize(deserializer).map(Self::from)
     }
 }
-

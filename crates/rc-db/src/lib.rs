@@ -23,37 +23,51 @@
 //! `tests/migration_checksums.rs` fails when one changes or arrives without a pin
 //! (`scripts/migration-pin.sh`).
 //!
+//! Two stores, decided per table (the owner's decision of 2026-12-03, in `AGENTS.md`): the tables
+//! a person makes and edits, and the ones the program rewrites while it runs, are JSON files
+//! beside the database ([`JsonStore`], one file each; `json_store/file.rs` is the format);
+//! everything relational, secret-bearing or written in bulk - the connections with their
+//! credentials, the queues, the logs - stays here in SQLite. `migrate::Tables` is that list and
+//! `migrate::is_file_backed` asks it, so no reader guesses which side a table is on.
+//!
 //! The file holds durable state only (RC-010-11). A table that grows with use is listed in
 //! [`RETAINED_TABLES`] and kept within a row and an age limit by [`Db::prune`]; every other
 //! table is in [`DURABLE_TABLES`] with its reason. The file is opened with
-//! `auto_vacuum = INCREMENTAL`, so what the sweep deletes goes back to the file system.
+//! `auto_vacuum = INCREMENTAL`, so what the sweep deletes goes back to the file system. Both
+//! lists still name the tables that crossed over, because the migrations still create them for an
+//! older folder to read back from; `retention_tests` holds the lists against the migrations.
 //!
 //! Every connection runs with `secure_delete`: what a write replaces or deletes is overwritten
 //! with zeros in the file, not only unlinked - above all the ciphertexts, salt and verifier a
 //! change of the master password replaces (RC-080-11), which with the old password would still
 //! open.
 //!
-//! A backup ([`Db::backup_to`], [`backup_file`]) is one consistent SQLite file written with
-//! `VACUUM INTO` while the program runs; a restore ([`Db::restore_from`]) is checked, staged
-//! beside the database and swapped in before the next open ([`apply_pending_restore`]).
+//! The backup and restore feature was removed (the owner's decision of 2026-12-03), so the only
+//! copy this crate makes is [`Db::copy_data_to`]: portable mode moving a person's data beside the
+//! program. What a file is written with - a temporary name beside the target, owner-only, flushed
+//! before it takes its name - is [`write_private_file`], which the settings store, a table's file
+//! and an export use too.
 
-mod backup;
 mod button_bars;
 mod column_sets;
 pub mod connections;
+mod copy;
+mod database_file;
 mod diagnostics;
 mod dir_frequent;
 mod error;
 mod error_log;
 mod hotlist;
+mod json_store;
 mod known_hosts;
 mod location;
 pub mod login_scripts;
+mod migrate;
 mod private_dir;
+mod private_file;
 mod recover;
 pub mod redact;
 mod rename_log;
-mod restore;
 mod retention;
 mod revoked_host_keys;
 mod saved_queues;
@@ -63,6 +77,7 @@ mod settings;
 mod start_menu;
 mod tabs;
 mod themes;
+mod timestamp;
 mod tls_certificates;
 mod transfer_jobs;
 mod user_commands;
@@ -89,14 +104,12 @@ use tokio::sync::{Mutex, MutexGuard};
 
 use private_dir::Modes;
 
-pub use backup::{
-    BACKUP_DIR, BackupError, BackupReport, KEEP_RANGE as BACKUP_KEEP_RANGE, backup_file,
-    backup_file_name, is_database_file_name, prune_backups, write_private_file,
-};
 pub use button_bars::{
     ButtonBarStoreError, MAX_BUTTON_BAR_NAME, MAX_BUTTON_BAR_SPEC, MAX_BUTTON_BARS, StoredButtonBar,
 };
 pub use column_sets::StoredColumnSet;
+pub use copy::DataCopy;
+pub use database_file::looks_like_rcommander_database;
 pub use diagnostics::{SWEEP_INTERVAL, install_diagnostics, install_diagnostics_with};
 pub use dir_frequent::{FREQUENT_HALF_LIFE_SECS, FrequentDir, decayed as frequent_decayed};
 pub use error::{DbError, Result};
@@ -104,13 +117,11 @@ pub use error_log::{ERROR_LOG_MAX_PAGE, ERROR_LOG_PAGE, ErrorLogEntry, ErrorLogQ
 pub use hotlist::{
     HOTLIST_MAX_DEPTH, HOTLIST_MAX_NAME, HotlistError, HotlistItem, HotlistPatch, NewHotlistItem,
 };
+pub use json_store::JsonStore;
 pub use known_hosts::{HASHED_PREFIX, KnownHost, KnownHostSource, KnownHostsImport, NewKnownHost};
 pub use location::{DataLocation, LocationCell, data_dir, is_portable, location, set_location};
+pub use private_file::{PrivateFileError, write_private_file};
 pub use rename_log::{LoggedStep, RenameRun};
-pub use restore::{
-    BackupInfo, RESTORE_DIGEST_KEY, RestoreReport, apply_pending_restore, is_rcommander_database,
-    looks_like_rcommander_database, rejected_restore_path, staged_restore_path,
-};
 pub use retention::{
     CheckedLimits, DURABLE_TABLES, PRUNE_BATCH, PruneReport, RETAINED_TABLES, RetainedTable,
     RetentionError, RetentionLimits, RetentionSettings, RetentionStatus, retained_table,
@@ -122,10 +133,7 @@ pub use secrets::{
     SecretFlags, SecretKind, SecretOwner, StoredKey,
 };
 pub use session_prefs::StoredSessionPrefs;
-pub use settings::{
-    SETTINGS_FILE, SharedStore, Store, forget_setting_of, read_setting_of, settings_path_for,
-};
-pub(crate) use settings::{forget_row, read_row};
+pub use settings::{SETTINGS_FILE, SharedStore, Store, settings_path_for};
 pub use start_menu::{
     MAX_START_MENU_ITEMS, START_MENU_MAX_DEPTH, StartMenuRecord, StoredStartMenuItem,
 };
@@ -165,6 +173,9 @@ pub struct Db {
     /// The settings, in `ecommander.json` beside the database file: one store, shared by every
     /// clone.
     settings: SharedStore,
+    /// The tables that change while the program runs, one JSON file each, in the folder beside
+    /// the database file: one store, shared by every clone (RC-100-25).
+    json_store: Arc<JsonStore>,
     /// The salt of the vault key this process holds, while it holds one: every write of a
     /// secret column checks it against `vault_meta` in its transaction (`vault.rs`).
     vault_key: Arc<SyncMutex<Option<Vec<u8>>>>,
@@ -216,7 +227,7 @@ impl Db {
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Normal);
-        let db = Self::connect(options, Some(path.into())).await?;
+        let db = Self::connect(options, Some(path.into()), true).await?;
         if !kept {
             db.warn_modes_not_kept().await;
         }
@@ -232,7 +243,31 @@ impl Db {
     pub async fn open_in_memory() -> Result<Self> {
         // Every `:memory:` parse names a new shared-cache database, so the writer and the
         // readers see the same one; it lives as long as the writer connection.
-        Self::connect(SqliteConnectOptions::from_str("sqlite::memory:")?, None).await
+        Self::connect(
+            SqliteConnectOptions::from_str("sqlite::memory:")?,
+            None,
+            true,
+        )
+        .await
+    }
+
+    /// A folder as an older build left it: the migrations applied, the moved tables still in the
+    /// database and their rows not copied out yet. Only a test makes one - every real open moves
+    /// them out and drops the tables ([`migrate::cross_over`]) - so an adoption test can seed a
+    /// table the way the build before the move wrote it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Db::open`].
+    #[cfg(test)]
+    pub(crate) async fn open_an_older_folder(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let options = SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Normal);
+        Self::connect(options, Some(path.to_path_buf().into()), false).await
     }
 
     /// `ecommander.db` in the process's data folder ([`location`]): the platform's (on Windows
@@ -251,7 +286,11 @@ impl Db {
         self.path.as_deref()
     }
 
-    async fn connect(options: SqliteConnectOptions, path: Option<Arc<Path>>) -> Result<Self> {
+    async fn connect(
+        options: SqliteConnectOptions,
+        path: Option<Arc<Path>>,
+        move_out: bool,
+    ) -> Result<Self> {
         // `auto_vacuum` decides the layout of a new file; on an existing one it only names the
         // mode the next `VACUUM` switches to.
         let options = options
@@ -288,11 +327,28 @@ impl Db {
                 let _ = settings::write_row(&mut writer, settings::MIGRATED_KEY, "true").await;
             }
         }
+        // The tables move to their files one at a time: `migrate` copies a table's rows out of
+        // the database the first time this build reads it, and a database in memory keeps them
+        // in memory and writes nothing.
+        let json_store = Arc::new(
+            match path
+                .as_ref()
+                .and_then(|p| p.parent())
+                .filter(|p| !p.as_os_str().is_empty())
+            {
+                Some(dir) => JsonStore::new(dir)?,
+                None => JsonStore::memory(),
+            },
+        );
+        if move_out {
+            migrate::cross_over(&mut writer, &json_store).await?;
+        }
         Ok(Self {
             readers,
             writer: Arc::new(Mutex::new(writer)),
             path,
             settings,
+            json_store,
             vault_key: Arc::new(SyncMutex::new(None)),
         })
     }
@@ -300,6 +356,12 @@ impl Db {
     /// The pool for reads. Never write through it: writes go through [`Db::writer`].
     pub(crate) fn readers(&self) -> &SqlitePool {
         &self.readers
+    }
+
+    /// The store of the tables that live in JSON files beside the database.
+    #[must_use]
+    pub fn json_store(&self) -> &Arc<JsonStore> {
+        &self.json_store
     }
 
     /// The writer connection, held exclusively until the guard drops. A multi-statement write

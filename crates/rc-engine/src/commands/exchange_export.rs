@@ -343,13 +343,11 @@ async fn write_file(
     };
     match written {
         Ok(Ok(())) => Ok(()),
-        Ok(Err(rc_db::BackupError::TargetExists { .. })) => Err(ExchangeError::TargetExists {
+        Ok(Err(rc_db::PrivateFileError::TargetExists { .. })) => Err(ExchangeError::TargetExists {
             path: path.to_owned(),
         }
         .into()),
-        Ok(Err(rc_db::BackupError::Target { source, .. })) => Err(failed(source).into()),
-        Ok(Err(other)) => Err(failed(std::io::Error::other(other.to_string())).into()),
+        Ok(Err(rc_db::PrivateFileError::Target { source, .. })) => Err(failed(source).into()),
         Err(source) => Err(failed(source).into()),
     }
 }
-

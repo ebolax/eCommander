@@ -1,44 +1,24 @@
-//! The SSH host-key trust store: the `known_hosts` table (migration 0004).
+//! The SSH host-key trust store: the `known_hosts` table (migration 0004), kept in
+//! `known_hosts.json` beside the database because it changes while the program runs.
 //!
 //! This layer stores and never decides. Whether an offered key is trusted, unknown or changed
 //! is `rc-remote`'s verdict (it also has to check hashed names by HMAC); what it asks for here
 //! is the rows that may belong to a host ([`Db::known_host_candidates`]). Trusting a first
 //! sighting ([`Db::add_known_host`]) never overwrites a stored key: replacing one is its own
 //! call ([`Db::replace_known_host`]) that names the key it replaces.
+//!
+//! The old table's `UNIQUE (host, port, algorithm)` is kept here as a lookup, since a JSON file
+//! has no index; [`adopt`] copies the rows out of an older build's database the first time this
+//! build reads them.
 
 use serde::{Deserialize, Serialize};
-use sqlx::{Connection, FromRow};
+use serde_json::Value;
+use sqlx::Row as _;
 
-use crate::{Db, Result};
+use crate::{Db, DbError, JsonStore, Result, timestamp};
 
-/// The columns of a row, as a literal: sqlx 0.9 takes `&'static str` SQL, so the statements
-/// are put together with `concat!`.
-macro_rules! columns {
-    () => {
-        "id, host, port, algorithm, public_key, fingerprint_sha256, added_at, last_seen_at, source"
-    };
-}
-
-/// The insert that never overwrites: a stored host, port and key type keeps its row.
-const INSERT_NEW: &str = concat!(
-    "INSERT INTO known_hosts (host, port, algorithm, public_key, fingerprint_sha256, source) ",
-    "VALUES (?, ?, ?, ?, ?, ?) ",
-    "ON CONFLICT (host, port, algorithm) DO NOTHING RETURNING ",
-    columns!()
-);
-
-/// The insert of an explicit replacement, which may overwrite.
-const INSERT_REPLACING: &str = concat!(
-    "INSERT INTO known_hosts (host, port, algorithm, public_key, fingerprint_sha256, source) ",
-    "VALUES (?, ?, ?, ?, ?, ?) ",
-    "ON CONFLICT (host, port, algorithm) DO UPDATE SET public_key = excluded.public_key, ",
-    "fingerprint_sha256 = excluded.fingerprint_sha256, source = excluded.source, ",
-    "added_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), last_seen_at = NULL RETURNING ",
-    columns!()
-);
-
-/// What a multi-statement write begins with: the write lock at once, not at the first write.
-const BEGIN_IMMEDIATE: &str = "BEGIN IMMEDIATE";
+/// The table's file.
+const TABLE: &str = "known_hosts";
 
 /// The prefix of a hashed `known_hosts` name.
 pub const HASHED_PREFIX: &str = "|1|";
@@ -54,7 +34,7 @@ pub enum KnownHostSource {
 }
 
 impl KnownHostSource {
-    /// The value of the `source` column.
+    /// The value of the file's `source` field.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -116,72 +96,29 @@ pub struct KnownHostsImport {
     pub conflicts: Vec<NewKnownHost>,
 }
 
-#[derive(FromRow)]
-struct KnownHostRow {
-    id: i64,
-    host: String,
-    port: u16,
-    algorithm: String,
-    public_key: String,
-    fingerprint_sha256: String,
-    added_at: String,
-    last_seen_at: Option<String>,
-    source: String,
-}
-
-impl From<KnownHostRow> for KnownHost {
-    fn from(row: KnownHostRow) -> Self {
-        Self {
-            id: row.id,
-            host: row.host,
-            port: row.port,
-            algorithm: row.algorithm,
-            public_key: row.public_key,
-            fingerprint_sha256: row.fingerprint_sha256,
-            added_at: row.added_at,
-            last_seen_at: row.last_seen_at,
-            // The table's CHECK constraint allows these two values only.
-            source: if row.source == KnownHostSource::User.as_str() {
-                KnownHostSource::User
-            } else {
-                KnownHostSource::Import
-            },
-        }
-    }
-}
-
 impl Db {
     /// Every stored key, by host, port and key type.
     ///
     /// # Errors
     ///
-    /// The query fails.
+    /// The file does not read.
     pub async fn known_hosts(&self) -> Result<Vec<KnownHost>> {
-        let rows: Vec<KnownHostRow> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM known_hosts ORDER BY host, port, algorithm"
-        ))
-        .fetch_all(self.readers())
-        .await?;
-        Ok(rows.into_iter().map(KnownHost::from).collect())
+        let mut held = self.hosts()?;
+        held.sort_by(|a, b| {
+            (&a.host, a.port, &a.algorithm)
+                .cmp(&(&b.host, b.port, &b.algorithm))
+                .then(a.id.cmp(&b.id))
+        });
+        Ok(held)
     }
 
     /// The stored key with this id.
     ///
     /// # Errors
     ///
-    /// The query fails.
+    /// The file does not read.
     pub async fn known_host(&self, id: i64) -> Result<Option<KnownHost>> {
-        let row: Option<KnownHostRow> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM known_hosts WHERE id = ?"
-        ))
-        .bind(id)
-        .fetch_optional(self.readers())
-        .await?;
-        Ok(row.map(KnownHost::from))
+        Ok(self.hosts()?.into_iter().find(|held| held.id == id))
     }
 
     /// The rows that may belong to `host` on `port`: its plain rows and every hashed one, which
@@ -190,19 +127,15 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// The query fails.
+    /// The file does not read.
     pub async fn known_host_candidates(&self, host: &str, port: u16) -> Result<Vec<KnownHost>> {
-        let rows: Vec<KnownHostRow> = sqlx::query_as(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM known_hosts WHERE (host = ? AND port = ?) OR substr(host, 1, 3) = ? ORDER BY id"
-        ))
-        .bind(host)
-        .bind(i64::from(port))
-        .bind(HASHED_PREFIX)
-        .fetch_all(self.readers())
-        .await?;
-        Ok(rows.into_iter().map(KnownHost::from).collect())
+        let mut held: Vec<KnownHost> = self
+            .hosts()?
+            .into_iter()
+            .filter(|held| (held.host == host && held.port == port) || held.is_hashed())
+            .collect();
+        held.sort_by_key(|held| held.id);
+        Ok(held)
     }
 
     /// Stores a first sighting. `None` when the host, port and key type are stored already -
@@ -213,17 +146,12 @@ impl Db {
     ///
     /// The write fails.
     pub async fn add_known_host(&self, key: &NewKnownHost) -> Result<Option<KnownHost>> {
-        let mut writer = self.writer().await;
-        let row: Option<KnownHostRow> = sqlx::query_as(INSERT_NEW)
-            .bind(&key.host)
-            .bind(i64::from(key.port))
-            .bind(&key.algorithm)
-            .bind(&key.public_key)
-            .bind(&key.fingerprint_sha256)
-            .bind(key.source.as_str())
-            .fetch_optional(&mut *writer)
-            .await?;
-        Ok(row.map(KnownHost::from))
+        check(key)?;
+        let held = self.hosts()?;
+        if held.iter().any(|held| same_host(held, key)) {
+            return Ok(None);
+        }
+        Ok(Some(self.store(new_row(key))?))
     }
 
     /// Replaces the stored key `id` with `key`, but only while `id` still carries
@@ -232,36 +160,30 @@ impl Db {
     ///
     /// # Errors
     ///
-    /// The write fails.
+    /// The write fails; a row removed before a write that failed is not put back.
     pub async fn replace_known_host(
         &self,
         id: i64,
         expected_fingerprint: &str,
         key: &NewKnownHost,
     ) -> Result<Option<KnownHost>> {
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with(BEGIN_IMMEDIATE).await?;
-        let removed =
-            sqlx::query("DELETE FROM known_hosts WHERE id = ? AND fingerprint_sha256 = ?")
-                .bind(id)
-                .bind(expected_fingerprint)
-                .execute(&mut *tx)
-                .await?;
-        if removed.rows_affected() == 0 {
-            tx.rollback().await?;
+        check(key)?;
+        let store = self.json_store();
+        let Some(current) = self.hosts()?.into_iter().find(|held| held.id == id) else {
+            return Ok(None);
+        };
+        if current.fingerprint_sha256 != expected_fingerprint {
             return Ok(None);
         }
-        let row: KnownHostRow = sqlx::query_as(INSERT_REPLACING)
-            .bind(&key.host)
-            .bind(i64::from(key.port))
-            .bind(&key.algorithm)
-            .bind(&key.public_key)
-            .bind(&key.fingerprint_sha256)
-            .bind(key.source.as_str())
-            .fetch_one(&mut *tx)
-            .await?;
-        tx.commit().await?;
-        Ok(Some(row.into()))
+        store.remove(TABLE, &Value::from(id))?;
+        // The old table's `ON CONFLICT DO UPDATE` kept the id of the row the new key collided
+        // with. The row this call removed is normally that one; a hand-edited file can leave
+        // another, and its id stays its own there too.
+        let mut held = new_row(key);
+        if let Some(colliding) = self.hosts()?.into_iter().find(|held| same_host(held, key)) {
+            held["id"] = Value::from(colliding.id);
+        }
+        Ok(Some(self.store(held)?))
     }
 
     /// Notes that a connection presented the key `id` just now.
@@ -270,14 +192,14 @@ impl Db {
     ///
     /// The write fails.
     pub async fn touch_known_host(&self, id: i64) -> Result<()> {
-        let mut writer = self.writer().await;
-        sqlx::query(
-            "UPDATE known_hosts SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') \
-             WHERE id = ?",
-        )
-        .bind(id)
-        .execute(&mut *writer)
-        .await?;
+        let Some(current) = self.hosts()?.into_iter().find(|held| held.id == id) else {
+            return Ok(());
+        };
+        let held = KnownHost {
+            last_seen_at: Some(timestamp::now_iso8601()),
+            ..current
+        };
+        self.store(row_value(&held))?;
         Ok(())
     }
 
@@ -287,58 +209,169 @@ impl Db {
     ///
     /// The write fails.
     pub async fn remove_known_host(&self, id: i64) -> Result<Option<KnownHost>> {
-        let mut writer = self.writer().await;
-        let row: Option<KnownHostRow> = sqlx::query_as(concat!(
-            "DELETE FROM known_hosts WHERE id = ? RETURNING ",
-            columns!()
-        ))
-        .bind(id)
-        .fetch_optional(&mut *writer)
-        .await?;
-        Ok(row.map(KnownHost::from))
+        let Some(current) = self.hosts()?.into_iter().find(|held| held.id == id) else {
+            return Ok(None);
+        };
+        self.json_store().remove(TABLE, &Value::from(id))?;
+        Ok(Some(current))
     }
 
-    /// Stores imported keys in one transaction. A key already stored is counted, one stored
+    /// Stores imported keys in one write of the file. A key already stored is counted, one stored
     /// with another key is reported and left alone.
     ///
     /// # Errors
     ///
-    /// A write fails; nothing is stored then.
+    /// The write fails; nothing is stored then.
     pub async fn import_known_hosts(&self, keys: &[NewKnownHost]) -> Result<KnownHostsImport> {
-        let mut summary = KnownHostsImport::default();
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with(BEGIN_IMMEDIATE).await?;
+        // Refused before anything is written, as one transaction that failed wrote nothing.
         for key in keys {
-            let added: Option<KnownHostRow> = sqlx::query_as(INSERT_NEW)
-                .bind(&key.host)
-                .bind(i64::from(key.port))
-                .bind(&key.algorithm)
-                .bind(&key.public_key)
-                .bind(&key.fingerprint_sha256)
-                .bind(key.source.as_str())
-                .fetch_optional(&mut *tx)
-                .await?;
-            if added.is_some() {
-                summary.added += 1;
+            check(key)?;
+        }
+        let mut summary = KnownHostsImport::default();
+        let mut held = self.hosts()?;
+        // One write for the whole import: the old code had one transaction for it.
+        let store = self.json_store();
+        for key in keys {
+            if let Some(existing) = held.iter().position(|held| same_host(held, key)) {
+                if held[existing].public_key == key.public_key {
+                    summary.unchanged += 1;
+                } else {
+                    summary.conflicts.push(key.clone());
+                }
                 continue;
             }
-            let stored: Option<String> = sqlx::query_scalar(
-                "SELECT public_key FROM known_hosts WHERE host = ? AND port = ? AND algorithm = ?",
-            )
-            .bind(&key.host)
-            .bind(i64::from(key.port))
-            .bind(&key.algorithm)
-            .fetch_optional(&mut *tx)
-            .await?;
-            if stored.as_deref() == Some(key.public_key.as_str()) {
-                summary.unchanged += 1;
-            } else {
-                summary.conflicts.push(key.clone());
-            }
+            let added = KnownHost {
+                // 0 names nothing: the write below gives it the id after the last row it holds.
+                id: 0,
+                host: key.host.clone(),
+                port: key.port,
+                algorithm: key.algorithm.clone(),
+                public_key: key.public_key.clone(),
+                fingerprint_sha256: key.fingerprint_sha256.clone(),
+                added_at: timestamp::now_iso8601(),
+                last_seen_at: None,
+                source: key.source,
+            };
+            held.push(added);
+            summary.added += 1;
         }
-        tx.commit().await?;
+        if summary.added > 0 {
+            let rows = held.iter().map(row_value).collect();
+            store.replace_all(TABLE, rows)?;
+        }
         Ok(summary)
     }
+
+    /// The rows as the file holds them, by id.
+    fn hosts(&self) -> Result<Vec<KnownHost>> {
+        let mut held: Vec<KnownHost> = self
+            .json_store()
+            .read_all(TABLE)?
+            .into_iter()
+            .filter_map(|row| serde_json::from_value(row).ok())
+            .collect();
+        held.sort_by_key(|held| held.id);
+        Ok(held)
+    }
+
+    /// One row: added when its id is 0, replacing the row of the same id otherwise.
+    fn store(&self, held: Value) -> Result<KnownHost> {
+        let stored = self.json_store().put(TABLE, held)?;
+        serde_json::from_value(stored).map_err(Into::into)
+    }
+}
+
+/// The checks the old columns carried: a name, a key type and a key that are there, and a
+/// fingerprint in the one form `ssh-keygen` prints (`SHA256:...`), so a row written by hand or by
+/// a caller that mixed up two digest forms cannot be trusted as a match.
+fn check(key: &NewKnownHost) -> Result<()> {
+    for (field, value) in [
+        ("host", &key.host),
+        ("algorithm", &key.algorithm),
+        ("public_key", &key.public_key),
+    ] {
+        if value.is_empty() {
+            return Err(DbError::BadRow {
+                table: TABLE,
+                field,
+                value: value.clone(),
+            });
+        }
+    }
+    if !key.fingerprint_sha256.starts_with("SHA256:") {
+        return Err(DbError::BadRow {
+            table: TABLE,
+            field: "fingerprint_sha256",
+            value: key.fingerprint_sha256.clone(),
+        });
+    }
+    Ok(())
+}
+
+/// Whether a stored row and a key to store name the same host, port and key type - what the old
+/// table's unique index counted as one row.
+fn same_host(held: &KnownHost, key: &NewKnownHost) -> bool {
+    held.host == key.host && held.port == key.port && held.algorithm == key.algorithm
+}
+
+/// A key to store as a new row, stamped now: the old insert's defaults.
+fn new_row(key: &NewKnownHost) -> Value {
+    row_value(&KnownHost {
+        id: 0,
+        host: key.host.clone(),
+        port: key.port,
+        algorithm: key.algorithm.clone(),
+        public_key: key.public_key.clone(),
+        fingerprint_sha256: key.fingerprint_sha256.clone(),
+        added_at: timestamp::now_iso8601(),
+        // A replaced key has not been presented since it was stored.
+        last_seen_at: None,
+        source: key.source,
+    })
+}
+
+/// A row as the file's value.
+fn row_value(held: &KnownHost) -> Value {
+    serde_json::to_value(held).unwrap_or(Value::Null)
+}
+
+/// Copies the host keys out of an older build's database, when `known_hosts.json` is not there.
+pub(crate) async fn adopt(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABLE) {
+        let rows = sqlx::query(
+            "SELECT id, host, port, algorithm, public_key, fingerprint_sha256, added_at, \
+             last_seen_at, source FROM known_hosts ORDER BY id",
+        )
+        .fetch_all(&mut *writer)
+        .await?;
+        let held: Vec<Value> = rows
+            .iter()
+            .filter_map(|row| {
+                let port: i64 = row.try_get("port").ok()?;
+                let held = KnownHost {
+                    id: row.try_get("id").ok()?,
+                    host: row.try_get("host").ok()?,
+                    port: u16::try_from(port).unwrap_or(0),
+                    algorithm: row.try_get("algorithm").ok()?,
+                    public_key: row.try_get("public_key").ok()?,
+                    fingerprint_sha256: row.try_get("fingerprint_sha256").ok()?,
+                    added_at: row.try_get("added_at").ok()?,
+                    last_seen_at: row.try_get("last_seen_at").ok()?,
+                    source: if row
+                        .try_get::<String, _>("source")
+                        .is_ok_and(|source| source == KnownHostSource::User.as_str())
+                    {
+                        KnownHostSource::User
+                    } else {
+                        KnownHostSource::Import
+                    },
+                };
+                serde_json::to_value(held).ok()
+            })
+            .collect();
+        store.adopt(TABLE, held)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

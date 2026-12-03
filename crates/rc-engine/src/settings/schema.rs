@@ -8,7 +8,6 @@
 
 pub(super) mod archive;
 pub(super) mod associations;
-pub(super) mod backup;
 pub(super) mod button_bar;
 mod check;
 pub(super) mod checksum;
@@ -417,7 +416,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     ssh_forwards::FORWARDS_LAN,
     ssh_forwards::FORWARD_RECONNECT,
     ssh_forwards::FORWARDS_IN_STATUS_BAR,
-    backup::KEEP,
     ftp::RESOLVE_LINKS,
     ftp::ASK_PLAINTEXT,
     sftp::CASE,

@@ -58,10 +58,7 @@ async fn a_save_replaces_every_tab_and_its_history() {
     let now = vec![tab("right", 0, "new", &[])];
     db.save_tabs(&now).await.expect("second");
     assert_eq!(db.load_tabs().await.expect("load"), now);
-    let visits: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dir_history")
-        .fetch_one(db.readers())
-        .await
-        .expect("count");
+    let visits = db.json_store().count(HISTORY).expect("count");
     assert_eq!(visits, 0);
 }
 
@@ -119,4 +116,78 @@ async fn a_tab_name_and_file_filter_come_back() {
         .await
         .expect("save");
     assert_eq!(db.load_tabs().await.expect("load"), vec![named]);
+}
+
+/// The history is a file of its own now: a save that leaves a tab without folders leaves the file
+/// without rows, so the sweep has nothing to take.
+#[tokio::test]
+async fn a_save_leaves_no_history_row() {
+    let db = db().await;
+    db.save_tabs(&[tab("left", 0, "old", &[(-1, "older")])])
+        .await
+        .expect("first");
+    assert_eq!(
+        db.json_store().count(HISTORY).expect("count"),
+        1,
+        "the visit is stored"
+    );
+    db.save_tabs(&[tab("left", 0, "new", &[])])
+        .await
+        .expect("second");
+    assert_eq!(db.json_store().count(HISTORY).expect("count"), 0);
+}
+
+/// A folder written by a build that kept the tabs in the database: the first read by this one
+/// copies the tabs and their history into `tabs.json` and `dir_history.json`, keeping the ids that
+/// tie a visit to its tab.
+#[tokio::test]
+async fn tabs_and_history_cross_over_from_an_older_builds_database() {
+    let dir = std::env::temp_dir().join(format!("rc-db-tabs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let database = dir.join("ecommander.db");
+
+    let db = Db::open_an_older_folder(&database).await.expect("open");
+    // What an older build left behind: one tab and two folders of its history.
+    let mut writer = db.writer().await;
+    sqlx::query(
+        "INSERT INTO tabs (id, panel, position, active, locked, location, sort, mode, title, \
+         file_filter) VALUES (7, 'left', 0, 1, 0, '{\"path\":\"/old\"}', 'null', 'null', \
+         'Sources', 'null')",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed tab");
+    sqlx::query(
+        "INSERT INTO dir_history (id, tab_id, step, location, saved_at) VALUES (1, 7, -2, \
+         '{\"path\":\"/far\"}', '2020-01-01T00:00:00.000Z')",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed far visit");
+    sqlx::query(
+        "INSERT INTO dir_history (id, tab_id, step, location, saved_at) VALUES (2, 7, -1, \
+         '{\"path\":\"/near\"}', '2020-01-01T00:00:00.000Z')",
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("seed near visit");
+    std::mem::drop(writer);
+    drop(db);
+
+    let db = Db::open(&database).await.expect("reopen");
+    let loaded = db.load_tabs().await.expect("load");
+    assert_eq!(loaded.len(), 1, "the tab is adopted");
+    assert_eq!(loaded[0].title.as_deref(), Some("Sources"));
+    assert_eq!(
+        loaded[0]
+            .history
+            .iter()
+            .map(|visit| (visit.step, visit.location.as_str()))
+            .collect::<Vec<_>>(),
+        vec![(-2, "{\"path\":\"/far\"}"), (-1, "{\"path\":\"/near\"}")],
+        "the visits still name their tab, and come back by step"
+    );
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
 }

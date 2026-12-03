@@ -1,15 +1,25 @@
-//! Own commands (`user_commands`, migration 0027, RC-100-86): Total Commander's `em_<name>`
+//! Own commands (`user_commands.json`, migration 0027, RC-100-86): Total Commander's `em_<name>`
 //! commands, each a program, a list of keymap rows or another own command, with its parameters,
 //! folder, window and whether it starts as administrator.
 //!
 //! The engine checks what goes in (the name, the kind, the rows, the placeholders) and reads what
-//! comes back as untrusted; this module keeps the text, holds the table to
-//! [`MAX_USER_COMMANDS`] rows and every field to [`MAX_USER_COMMAND_FIELD`] characters. The
-//! Start menu's tree is `start_menu.rs`; both tables are durable ([`crate::DURABLE_TABLES`]).
+//! comes back as untrusted; this module keeps the rows, holds the table to [`MAX_USER_COMMANDS`]
+//! rows and every field to [`MAX_USER_COMMAND_FIELD`] characters, and keeps the checks the old
+//! columns carried. The Start menu's tree is `start_menu.rs`; both tables are durable
+//! ([`crate::DURABLE_TABLES`]).
+//!
+//! The table lives in `user_commands.json` beside the database because a person changes it while
+//! the program runs ([`crate::JsonStore`]); [`adopt`] copies an older folder's rows out of the
+//! database once.
 
-use sqlx::{Connection as _, Row as _, SqliteConnection, sqlite::SqliteRow};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::Row as _;
 
-use crate::{Db, DbError};
+use crate::{Db, DbError, JsonStore, Result, timestamp};
+
+/// The table's file.
+const TABLE: &str = "user_commands";
 
 /// The most own commands kept.
 pub const MAX_USER_COMMANDS: usize = 512;
@@ -17,8 +27,11 @@ pub const MAX_USER_COMMANDS: usize = 512;
 /// The most characters of one field (command, parameters, folder, tooltip, title, symbol).
 pub const MAX_USER_COMMAND_FIELD: usize = 4096;
 
+/// The shortest and the longest name the table takes: `em_` and at least one character.
+const NAME_RANGE: std::ops::RangeInclusive<usize> = 4..=43;
+
 /// What a command does, as stored: the fields an own command and a Start menu entry share.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommandFields {
     /// `program`, `internal` or `own`.
     pub kind: String,
@@ -31,6 +44,8 @@ pub struct CommandFields {
     pub elevated: bool,
 }
 
+/// A command that does nothing yet: a program, in its normal window. The old columns carried
+/// these as defaults, and a caller that names no kind means them.
 impl Default for CommandFields {
     fn default() -> Self {
         Self {
@@ -41,6 +56,43 @@ impl Default for CommandFields {
             show: "normal".to_owned(),
             elevated: false,
         }
+    }
+}
+
+/// The kinds a command may have, the words the old column's `CHECK` named.
+pub(crate) const COMMAND_KINDS: [&str; 3] = ["program", "internal", "own"];
+
+/// The windows a command may start in.
+pub(crate) const SHOWS: [&str; 3] = ["normal", "minimized", "maximized"];
+
+impl CommandFields {
+    /// A row's command fields; `kind_column` names the column that holds the kind, which is
+    /// `command_kind` in `start_menu_items`.
+    pub(crate) fn of(row: &Value, kind_column: &str) -> Self {
+        Self {
+            kind: text(row, kind_column),
+            command: text(row, "command"),
+            params: text(row, "params"),
+            folder: text(row, "folder"),
+            show: text_or(row, "show", "normal"),
+            elevated: row
+                .get("elevated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        }
+    }
+
+    /// The fields as the file's fields.
+    pub(crate) fn parts(&self, kind_column: &str) -> Vec<(String, Value)> {
+        let mut parts = vec![(kind_column.to_owned(), Value::from(self.kind.clone()))];
+        parts.extend([
+            ("command".to_owned(), Value::from(self.command.clone())),
+            ("params".to_owned(), Value::from(self.params.clone())),
+            ("folder".to_owned(), Value::from(self.folder.clone())),
+            ("show".to_owned(), Value::from(self.show.clone())),
+            ("elevated".to_owned(), Value::from(self.elevated)),
+        ]);
+        parts
     }
 }
 
@@ -98,14 +150,212 @@ impl From<sqlx::Error> for UserCommandStoreError {
 }
 
 impl UserCommandStoreError {
-    /// Whether a write failed on a unique constraint: a name another row has.
+    /// Whether a write failed on a name another row has: what the old unique index answered with
+    /// a constraint error.
     #[must_use]
     pub fn is_unique_violation(&self) -> bool {
         matches!(self, Self::Db(error) if error.is_unique_violation())
     }
 }
 
-pub(crate) type StoreResult<T> = Result<T, UserCommandStoreError>;
+pub(crate) type StoreResult<T> = std::result::Result<T, UserCommandStoreError>;
+
+impl Db {
+    /// Every own command, by name.
+    ///
+    /// # Errors
+    ///
+    /// The file does not read.
+    pub async fn user_commands(&self) -> StoreResult<Vec<StoredUserCommand>> {
+        let mut held = self.held_commands()?;
+        held.sort_by(|a, b| {
+            (a.record.name.to_lowercase(), a.id).cmp(&(b.record.name.to_lowercase(), b.id))
+        });
+        Ok(held)
+    }
+
+    /// The own command named `name` (case does not count); `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// The file does not read.
+    pub async fn user_command_named(&self, name: &str) -> StoreResult<Option<StoredUserCommand>> {
+        Ok(self
+            .held_commands()?
+            .into_iter()
+            .find(|held| held.record.name.eq_ignore_ascii_case(name)))
+    }
+
+    /// Stores `record` as a new own command (`id` `None`) or over the command `id`; the command
+    /// as stored.
+    ///
+    /// # Errors
+    ///
+    /// [`UserCommandStoreError::NotFound`], [`UserCommandStoreError::TooMany`] for a new one
+    /// beyond [`MAX_USER_COMMANDS`], [`UserCommandStoreError::Field`] for a field too long, a name
+    /// another command has, or a kind the table does not know; nothing is stored.
+    pub async fn save_user_command(
+        &self,
+        id: Option<i64>,
+        record: &UserCommandRecord,
+    ) -> StoreResult<StoredUserCommand> {
+        check_fields(&record.fields)?;
+        check_field("tooltip", &record.tooltip)?;
+        check_field("icon_path", &record.icon_path)?;
+        check_record(record)?;
+        let held = self.held_commands()?;
+        let taken = held.iter().any(|other| {
+            other.id != id.unwrap_or(0) && other.record.name.eq_ignore_ascii_case(&record.name)
+        });
+        if taken {
+            return Err(DbError::NameTaken {
+                name: record.name.clone(),
+            }
+            .into());
+        }
+        let created = match id {
+            Some(id) => {
+                if !held.iter().any(|other| other.id == id) {
+                    return Err(UserCommandStoreError::NotFound { id });
+                }
+                self.json_store()
+                    .one(TABLE, &Value::from(id))
+                    .ok()
+                    .flatten()
+                    .map(|row| text(&row, "created_at"))
+                    .unwrap_or_default()
+            }
+            None => {
+                if held.len() >= MAX_USER_COMMANDS {
+                    return Err(UserCommandStoreError::TooMany {
+                        max: MAX_USER_COMMANDS,
+                    });
+                }
+                // A new row: the store stamps both times.
+                String::new()
+            }
+        };
+        let stored = self
+            .json_store()
+            .put(TABLE, row_of(id.unwrap_or(0), record, &created))?;
+        Ok(held_of(stored))
+    }
+
+    /// Removes the own command `id`; whether there was one.
+    ///
+    /// # Errors
+    ///
+    /// The write fails.
+    pub async fn delete_user_command(&self, id: i64) -> StoreResult<bool> {
+        Ok(self.json_store().remove(TABLE, &Value::from(id))?)
+    }
+
+    /// The commands as the file holds them.
+    fn held_commands(&self) -> StoreResult<Vec<StoredUserCommand>> {
+        Ok(self
+            .json_store()
+            .read_all(TABLE)?
+            .into_iter()
+            .map(held_of)
+            .collect())
+    }
+}
+
+/// A command as the file's row: the fields flat, as the table held them as columns, so the file
+/// reads like the list on screen. `id` 0 asks the store for the next one.
+fn row_of(id: i64, record: &UserCommandRecord, created: &str) -> Value {
+    let mut row = serde_json::Map::new();
+    row.insert("id".to_owned(), Value::from(id));
+    row.insert("name".to_owned(), Value::from(record.name.clone()));
+    for (key, value) in record.fields.parts("kind") {
+        row.insert(key, value);
+    }
+    row.insert("tooltip".to_owned(), Value::from(record.tooltip.clone()));
+    row.insert(
+        "icon_path".to_owned(),
+        Value::from(record.icon_path.clone()),
+    );
+    row.insert("icon_index".to_owned(), Value::from(record.icon_index));
+    let now = timestamp::now_iso8601();
+    row.insert("updated_at".to_owned(), Value::from(now.clone()));
+    row.insert(
+        "created_at".to_owned(),
+        Value::from(if created.is_empty() {
+            now
+        } else {
+            created.to_owned()
+        }),
+    );
+    Value::Object(row)
+}
+
+/// The file's row as a command; a row whose fields do not fit reads with the defaults the table
+/// gave rather than vanish, so one hand edit does not hide the other commands.
+fn held_of(row: Value) -> StoredUserCommand {
+    StoredUserCommand {
+        id: row.get("id").and_then(Value::as_i64).unwrap_or(0),
+        record: UserCommandRecord {
+            name: text(&row, "name"),
+            fields: CommandFields::of(&row, "kind"),
+            tooltip: text(&row, "tooltip"),
+            icon_path: text(&row, "icon_path"),
+            icon_index: row.get("icon_index").and_then(Value::as_i64).unwrap_or(0),
+        },
+    }
+}
+
+/// A row's field as text, empty when it is not there.
+pub(crate) fn text(row: &Value, key: &str) -> String {
+    row.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// A row's field as text, or `fallback` when it is not there.
+pub(crate) fn text_or(row: &Value, key: &str, fallback: &str) -> String {
+    let held = text(row, key);
+    if held.is_empty() {
+        fallback.to_owned()
+    } else {
+        held
+    }
+}
+
+/// The checks the old columns carried, which a JSON file has none of: the name is an `em_` name of
+/// 4 to 43 characters, and the kind and the window are words the table knew.
+fn check_record(record: &UserCommandRecord) -> StoreResult<()> {
+    let length = record.name.chars().count();
+    if !record.name.starts_with("em_") || !NAME_RANGE.contains(&length) {
+        return Err(DbError::BadRow {
+            table: TABLE,
+            field: "name",
+            value: record.name.clone(),
+        }
+        .into());
+    }
+    check_words(TABLE, record.fields.kind.as_str(), &COMMAND_KINDS, "kind")?;
+    check_words(TABLE, record.fields.show.as_str(), &SHOWS, "show")
+}
+
+/// Refuses a word the table's `CHECK` did not list.
+pub(crate) fn check_words(
+    table: &'static str,
+    value: &str,
+    allowed: &[&str],
+    field: &'static str,
+) -> StoreResult<()> {
+    if allowed.contains(&value) {
+        Ok(())
+    } else {
+        Err(DbError::BadRow {
+            table,
+            field,
+            value: value.to_owned(),
+        }
+        .into())
+    }
+}
 
 /// Refuses a field longer than [`MAX_USER_COMMAND_FIELD`] characters.
 pub(crate) fn check_field(field: &'static str, text: &str) -> StoreResult<()> {
@@ -125,179 +375,46 @@ pub(crate) fn check_fields(fields: &CommandFields) -> StoreResult<()> {
     check_field("folder", &fields.folder)
 }
 
-/// The command fields of a row read with the column names of `user_commands`, or with
-/// `command_kind` for the kind (`start_menu_items`).
-pub(crate) fn fields_from_row(row: &SqliteRow, kind_column: &str) -> sqlx::Result<CommandFields> {
-    Ok(CommandFields {
-        kind: row.try_get(kind_column)?,
-        command: row.try_get("command")?,
-        params: row.try_get("params")?,
-        folder: row.try_get("folder")?,
-        show: row.try_get("show")?,
-        elevated: row.try_get("elevated")?,
-    })
-}
-
-/// The columns of an own command; literal, so every query stays a literal.
-macro_rules! columns {
-    () => {
-        "id, name, kind, command, params, folder, show, elevated, tooltip, icon_path, icon_index"
-    };
-}
-
-fn command_from_row(row: &SqliteRow) -> sqlx::Result<StoredUserCommand> {
-    Ok(StoredUserCommand {
-        id: row.try_get("id")?,
-        record: UserCommandRecord {
-            name: row.try_get("name")?,
-            fields: fields_from_row(row, "kind")?,
-            tooltip: row.try_get("tooltip")?,
-            icon_path: row.try_get("icon_path")?,
-            icon_index: row.try_get("icon_index")?,
-        },
-    })
-}
-
-impl Db {
-    /// Every own command, by name.
-    ///
-    /// # Errors
-    ///
-    /// The read fails.
-    pub async fn user_commands(&self) -> StoreResult<Vec<StoredUserCommand>> {
-        let rows = sqlx::query(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM user_commands ORDER BY name, id"
-        ))
-        .fetch_all(self.readers())
+/// Copies the own commands out of an older build's database, when `user_commands.json` is not
+/// there.
+pub(crate) async fn adopt(writer: &mut sqlx::SqliteConnection, store: &JsonStore) -> Result<()> {
+    if !store.has_file(TABLE) {
+        let rows = sqlx::query(
+            "SELECT id, name, kind, command, params, folder, show, elevated, tooltip, icon_path, \
+             icon_index, created_at, updated_at FROM user_commands ORDER BY id",
+        )
+        .fetch_all(&mut *writer)
         .await?;
-        Ok(rows
+        let held: Vec<Value> = rows
             .iter()
-            .map(command_from_row)
-            .collect::<sqlx::Result<Vec<_>>>()?)
-    }
-
-    /// The own command named `name` (case does not count); `None` when there is none.
-    ///
-    /// # Errors
-    ///
-    /// The read fails.
-    pub async fn user_command_named(&self, name: &str) -> StoreResult<Option<StoredUserCommand>> {
-        let row = sqlx::query(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM user_commands WHERE name = ? COLLATE NOCASE"
-        ))
-        .bind(name)
-        .fetch_optional(self.readers())
-        .await?;
-        Ok(row.as_ref().map(command_from_row).transpose()?)
-    }
-
-    /// Stores `record` as a new own command (`id` `None`) or over the command `id`; the command
-    /// as stored. The caller checks the name: one another command has fails the unique
-    /// constraint.
-    ///
-    /// # Errors
-    ///
-    /// [`UserCommandStoreError::NotFound`], [`UserCommandStoreError::TooMany`] for a new one
-    /// beyond [`MAX_USER_COMMANDS`], a field too long, a taken name, or the write fails; nothing
-    /// is stored.
-    pub async fn save_user_command(
-        &self,
-        id: Option<i64>,
-        record: &UserCommandRecord,
-    ) -> StoreResult<StoredUserCommand> {
-        check_fields(&record.fields)?;
-        check_field("tooltip", &record.tooltip)?;
-        check_field("icon_path", &record.icon_path)?;
-        let mut writer = self.writer().await;
-        let mut tx = writer.begin_with("BEGIN IMMEDIATE").await?;
-        let id = match id {
-            Some(id) => {
-                fetch(&mut tx, id).await?;
-                sqlx::query(
-                    "UPDATE user_commands SET name = ?, kind = ?, command = ?, params = ?, \
-                     folder = ?, show = ?, elevated = ?, tooltip = ?, icon_path = ?, \
-                     icon_index = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') \
-                     WHERE id = ?",
-                )
-                .bind(&record.name)
-                .bind(&record.fields.kind)
-                .bind(&record.fields.command)
-                .bind(&record.fields.params)
-                .bind(&record.fields.folder)
-                .bind(&record.fields.show)
-                .bind(record.fields.elevated)
-                .bind(&record.tooltip)
-                .bind(&record.icon_path)
-                .bind(record.icon_index)
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
-                id
-            }
-            None => {
-                let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_commands")
-                    .fetch_one(&mut *tx)
-                    .await?;
-                if usize::try_from(count).unwrap_or(usize::MAX) >= MAX_USER_COMMANDS {
-                    return Err(UserCommandStoreError::TooMany {
-                        max: MAX_USER_COMMANDS,
-                    });
+            .map(|row| {
+                let id: i64 = row.try_get("id").unwrap_or(0);
+                let record = UserCommandRecord {
+                    name: row.try_get("name").unwrap_or_default(),
+                    fields: CommandFields {
+                        kind: row.try_get("kind").unwrap_or_default(),
+                        command: row.try_get("command").unwrap_or_default(),
+                        params: row.try_get("params").unwrap_or_default(),
+                        folder: row.try_get("folder").unwrap_or_default(),
+                        show: row.try_get("show").unwrap_or_else(|_| "normal".to_owned()),
+                        elevated: row.try_get::<i64, _>("elevated").unwrap_or(0) != 0,
+                    },
+                    tooltip: row.try_get("tooltip").unwrap_or_default(),
+                    icon_path: row.try_get("icon_path").unwrap_or_default(),
+                    icon_index: row.try_get("icon_index").unwrap_or(0),
+                };
+                let mut held = row_of(id, &record, "");
+                for key in ["created_at", "updated_at"] {
+                    if let Ok(value) = row.try_get::<String, _>(key) {
+                        held[key] = Value::from(value);
+                    }
                 }
-                sqlx::query(
-                    "INSERT INTO user_commands (name, kind, command, params, folder, show, \
-                     elevated, tooltip, icon_path, icon_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                )
-                .bind(&record.name)
-                .bind(&record.fields.kind)
-                .bind(&record.fields.command)
-                .bind(&record.fields.params)
-                .bind(&record.fields.folder)
-                .bind(&record.fields.show)
-                .bind(record.fields.elevated)
-                .bind(&record.tooltip)
-                .bind(&record.icon_path)
-                .bind(record.icon_index)
-                .execute(&mut *tx)
-                .await?
-                .last_insert_rowid()
-            }
-        };
-        let stored = fetch(&mut tx, id).await?;
-        tx.commit().await?;
-        Ok(stored)
+                held
+            })
+            .collect();
+        store.adopt(TABLE, held)?;
     }
-
-    /// Removes the own command `id`; whether there was one.
-    ///
-    /// # Errors
-    ///
-    /// The write fails.
-    pub async fn delete_user_command(&self, id: i64) -> StoreResult<bool> {
-        let mut writer = self.writer().await;
-        let deleted = sqlx::query("DELETE FROM user_commands WHERE id = ?")
-            .bind(id)
-            .execute(&mut *writer)
-            .await?
-            .rows_affected();
-        Ok(deleted > 0)
-    }
-}
-
-async fn fetch(connection: &mut SqliteConnection, id: i64) -> StoreResult<StoredUserCommand> {
-    let row = sqlx::query(concat!(
-        "SELECT ",
-        columns!(),
-        " FROM user_commands WHERE id = ?"
-    ))
-    .bind(id)
-    .fetch_optional(&mut *connection)
-    .await?
-    .ok_or(UserCommandStoreError::NotFound { id })?;
-    Ok(command_from_row(&row)?)
+    Ok(())
 }
 
 #[cfg(test)]

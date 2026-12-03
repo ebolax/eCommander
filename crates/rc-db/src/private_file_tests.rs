@@ -38,7 +38,10 @@ fn an_existing_target_stays_unless_overwritten() {
     let target = dir.path().join("all.rcexport");
     fs::write(&target, "keep").expect("there");
     let refused = write_private_file(&target, b"new", false);
-    assert!(matches!(refused, Err(BackupError::TargetExists { .. })));
+    assert!(matches!(
+        refused,
+        Err(PrivateFileError::TargetExists { .. })
+    ));
     assert_eq!(fs::read_to_string(&target).expect("read"), "keep");
     assert!(others(dir.path(), &["all.rcexport"]).is_empty());
     write_private_file(&target, b"new", true).expect("replaced");
@@ -56,7 +59,10 @@ fn a_planted_link_is_not_followed() {
     std::os::unix::fs::symlink(&victim, dir.path().join("all.rcexport.part")).expect("link");
     std::os::unix::fs::symlink(&victim, &target).expect("link");
     let refused = write_private_file(&target, b"new", false);
-    assert!(matches!(refused, Err(BackupError::TargetExists { .. })));
+    assert!(matches!(
+        refused,
+        Err(PrivateFileError::TargetExists { .. })
+    ));
     write_private_file(&target, b"new", true).expect("replaced");
     assert_eq!(fs::read_to_string(&victim).expect("read"), "precious");
     assert!(
