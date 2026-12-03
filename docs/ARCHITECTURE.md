@@ -1,0 +1,156 @@
+# eCommander Architecture
+
+Fork of rCommander. Rust workspace, Iced 0.14 GUI, macOS Apple Silicon only.
+Rust 2024 edition, toolchain pinned in `rust-toolchain.toml` (1.100.0).
+Workspace version lives in `[workspace.package] version` (currently 0.0.3) and is
+propagated by `scripts/set-version.sh`.
+
+The program binary is `ecommander`; it is built from the crate directory
+`crates/rcommander` whose package name is `ecommander`. The directory name was
+never renamed.
+
+## Crate layers
+
+```
+rc-recover  rc-process  rc-text  rc-checksum  rc-cert
+        \        |         |         |           |
+         rc-vfs  ──────────┴─────────┴───────────┘
+            |
+         rc-ops ── rc-db ── rc-vault
+                     \        |
+                  rc-remote  rc-rename
+                       \      |
+                        rc-engine
+                 /       |        \
+            rc-term  rc-term-widget
+                   \     |
+                    rcommander (iced app: the `ecommander` binary)
+```
+
+Bottom-up: `rc-recover`, `rc-process`, `rc-text`, `rc-checksum` and `rc-cert` are
+leaves with no dependency on `rc-db` or `rc-engine`. `rc-vault` sits **above**
+`rc-db` (it stores and rekeys the vault row), so the vault is not a leaf. A crate
+never depends on `rc-engine`; only `rcommander` and the engine itself reach the
+command registry.
+
+| Crate | Responsibility |
+|---|---|
+| `rc-recover` | `LogPanic` / `LockOrRecover`: a joined panic or poisoned lock is taken by name and logged. Every crate re-exports it through its own `recover.rs`. |
+| `rc-process` | Spawn helpers; `NoConsoleWindow` trait so a spawn never opens a console. |
+| `rc-text` | Byte-order marks, UTF-8/UTF-16/Windows-1252 streaming decoder (`detect`, `Decoder`). Shared by `rc-rename` name lists and `rc-engine` list files. Replaced the removed `rc-plugin-text`. |
+| `rc-vfs` | Virtual file system every panel and operation works against: local, archive, device; path handling, `Entry`, backends. |
+| `rc-checksum` | Checksum hashing and files (sha256sum, md5sum, SFV), TC split/combine. |
+| `rc-cert` | X.509 / PEM / DER / OpenSSH key parsing and checks. No I/O, no async. |
+| `rc-vault` | argon2id derivation, per-field XChaCha20-Poly1305, the lock. Depends on `rc-db`: it stores the vault row, rekeys the encrypted columns and enforces the owner-only mode of the database file. |
+| `rc-ops` | Operations queue: copy, move, delete, mkdir, multi-rename over Vfs, with progress, pause, cancel, conflicts. |
+| `rc-db` | SQLite layer: migrations, one serialized writer, backups, retention, the error log, and the settings **file** (see below). |
+| `rc-remote` | SSH host-key trust, agents, sessions, FTP/FTPS/SFTP file systems, login-script engine and templates. |
+| `rc-rename` | Multi-rename engine: TC masks, preview, conflicts, order, undo. |
+| `rc-engine` | GUI-free core: panels and state, the command registry, dispatch, the event stream, host-key and certificate questions, sessions, workspaces, tabs. |
+| `rc-term` | Terminal sessions: local PTY / SSH channel back ends feeding `alacritty_terminal`. |
+| `rc-term-widget` | Fork of iced_term 0.8 that renders an `rc-term` session as an iced widget. |
+| `rcommander` | The iced program: `App`, messages, effects, drawing, dialogs, settings, i18n, theme, platform layer. |
+
+## Command and event flow
+
+Every user action, key binding and menu entry becomes one `rc_engine::Command`.
+
+```
+key/click  ->  App::apply(Message)            (crates/rcommander/src/app.rs)
+             ->  intercept chain              (app/intercepts.rs, top layer first)
+             ->  Vec<Effect>                  (app/message.rs)
+             ->  App::update runs effects      (app/effects.rs)
+                  Effect::Dispatch(panel, [Command])
+             ->  Engine::dispatch(command)     (rc-engine/src/dispatch.rs)
+                  group arms from command_groups! (rc-engine/src/registry.rs,
+                  one list builds the enum, GROUPS, the dispatch match)
+             ->  state written, EngineEvent published
+             ->  subscription stream  ->  Message::Engine(event)  ->  App::apply
+```
+
+- `App` holds no panel state of its own: `Pane::show` copies the engine's state,
+  so the screen always reflects the engine.
+- The job queue (`app/message.rs`, `app/subscription.rs`) is one stream: commands
+  reach the engine in key order; piled-up cursor steps coalesce (`app/coalesce.rs`).
+- Command groups are listed once in `command_groups!` in `rc-engine/src/registry.rs`.
+  Adding a command means: a variant in `registry/<group>.rs`'s `commands!`, a row in
+  its `COMMANDS`, and an arm in `dispatch/arms/<group>.rs`. `scripts/update-schema-change.sh`
+  and `repo_lints` hold these against each other.
+- A new setting is a row in `rc-engine/src/settings/schema/<area>.rs` and a page in
+  `SettingPage`; `repo_lints` require every schema page to be a dialog page.
+
+## Settings storage
+
+Settings are **not** in SQLite. They live in a JSON file beside the database, named
+after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.json`
+(`rc-db/src/settings.rs`, `settings_path_for`).
+
+- Written pretty-printed with sorted keys; values are JSON, not JSON-in-a-string,
+  so a person can edit them in a text editor.
+- Written atomically: temporary name beside the target, `0600`, flushed, renamed
+  (`write_private_file`).
+- Read once when the database opens. An edit by hand takes effect at the next
+  start; there is deliberately **no file watcher**.
+- A file that does not parse is moved to `ecommander.json.rejected` and the run
+  starts on schema defaults with an error-log line; it never blocks startup.
+- Deleting the file is a reset to defaults, not a rollback: the one-time move from
+  the old `settings` table is marked by the internal row `db.settings_migrated`.
+- The SQLite `settings` table still exists and holds only internal rows that must
+  stay inside the database — the staged-restore digest and its settings digest, and
+  the migration marker. The rule: a program that can write files beside the database
+  cannot write a row in it, so digests must not live in a file.
+- `Db::get/set/delete/get_json_many/get_json_prefix` are the settings API; the engine's
+  typed layer is `rc-engine/src/settings.rs`.
+
+## Backup, export and import
+
+- `Db::backup_to` / `backup_named` write a checked SQLite copy (`VACUUM INTO` +
+  `PRAGMA integrity_check`) **and** a settings snapshot beside it with the same stem
+  under `.json` (`settings_backup_for`). `prune_backups` removes the pair together.
+- Restoring stages `<db>.restore` and, when the backup has one, `<settings>.restore`;
+  `apply_pending_restore` runs before the database opens and verifies each file's
+  BLAKE3 digest against a row stored inside the database.
+- `config.export` / `config.import` (RC-080-19) write and read a JSON file with the
+  `format` marker `rcommander-export`; the suggested extension is now `.json`. A file
+  named `.rcexport` by an older build still imports: what identifies a file is its
+  `format` field, never its ending.
+
+## Platform layer
+
+`crates/rcommander/src/platform/` holds the OS integration: file and colour dialogs,
+drag/drop, menu bar, taskbar, window class, clipboard. Selection is by
+`cfg(target_os = "macos")` / `cfg(all(unix, not(target_os = "macos")))` /
+`cfg(windows)`; on this target only the macOS and generic-unix paths compile.
+
+macOS specifics:
+- `startup::boot` sets `title_hidden`, `titlebar_transparent`, `fullsize_content_view`
+  when the Mac look is on (`theme::mac_look`), so the content reaches the top edge;
+  `view.rs` leaves 30 px free for the traffic lights and `app/zoom_strip.rs` turns a
+  double click on that band into a window zoom.
+- `appearance.macos_look` and `appearance.macos_cmd_as_ctrl` are the two macOS-only
+  settings; `keymap::set_cmd_as_ctrl` maps Cmd to Ctrl.
+- The bundle id is `com.ebolax.ecommander`; `scripts/package-macos.sh` builds the
+  `.icns` from `crates/rcommander/resources/brand/eCommander-icon.png` with
+  `scripts/lib/icns.py`.
+
+Data folder (`rc-db/src/location.rs`): `~/Library/Application Support/com.ebolax.eCommander`
+for a user install, or `data/` beside the program when the `ecommander.portable` marker
+is present. It holds `ecommander.db`, `ecommander.json`, `backups/`, `plugins/`,
+`plugin-cache/`, `shell-integration/`.
+
+## Conventions
+
+- Comments and doc comments are English only (`repo_lints::no_german`).
+- Every user-visible text is an `i18n` key in `crates/rcommander/locales/{en,de,es,fr}.json`;
+  a count that agrees with a word is the `{count}` of a `key.one`/`key.other` pair
+  (`repo_lints::counted_texts`).
+- Files are kept under 500 lines (`repo_lints::file_length`); a subsystem that outgrows it
+  splits into submodules re-exported where the old path was public.
+- A poisoned lock or a joined panic is never taken silently
+  (`repo_lints::poison`, `rc-recover`).
+- `repo_lints::focus_ring` and `field_labels` require every dialog control to be a focus
+  stop with a visible label.
+- Tests live next to the code as `<module>_tests.rs` and are attached with
+  `#[cfg(test)] #[path = "..."] mod tests;`.
+- `docs/` holds design notes and ADRs; `CHANGELOG.md` and `RELEASE-NOTES.md` are
+  maintained per release.
