@@ -101,7 +101,14 @@ reference for deleted subsystems).
 9. **Stale comments in `Cargo.toml`.** Lines around the dependency list still describe
    `rmcp`, the wasm plugin guest, the SVG viewer plugin and other removed code; the
    dependencies they name are gone but the prose was not updated.
-10. **Atomicity note on settings.** A connection save that also updates a derived setting
+10. **Docs referenced by code are missing.** About forty comments across `rcommander` and
+    `rc-engine` cite `docs/design.md`, `docs/performance.md`, `docs/plugins.md`,
+    `docs/readme.md` and `docs/security/remote.md`; none of those files came from upstream
+    into this fork, so `docs/` holds only `ARCHITECTURE.md` and this file. The `RC-nnn-nn`
+    identifiers the comments carry are still useful; the paths are dead links.
+11. **`CHANGELOG.md` and `RELEASE-NOTES.md` still describe rCommander.** They keep
+    upstream's name and list releases this fork does not ship.
+12. **Atomicity note on settings.** A connection save that also updates a derived setting
    (`rc-db/src/connections/save.rs`) now writes the file after `tx.commit()`, so the
    connection row and that setting are no longer in one transaction.
 
@@ -138,3 +145,9 @@ reference for deleted subsystems).
 6. Fix stale `Cargo.toml` descriptions that still say "rCommander".
 7. Re-run `scripts/package-macos.sh` to refresh `artifacts/macos/`; note it now stages
    `eCommander.app` in a folder and no longer writes a `.zip`.
+8. Decide what to do with the dead `docs/*.md` citations: either restore the upstream
+   design notes from `rCommander-0.28.0.zip`, or rewrite the comments to drop the path and
+   keep only the `RC-nnn-nn` identifier. The repo lints do not check these paths, so it is
+   cosmetic — but a fresh session that follows a citation will find nothing.
+9. Rename the `rcommander` crate directory and the stale `Cargo.toml` descriptions in one
+   pass, if the owner wants the tree to match the product name.

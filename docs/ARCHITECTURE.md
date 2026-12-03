@@ -152,5 +152,9 @@ is present. It holds `ecommander.db`, `ecommander.json`, `backups/`, `plugins/`,
   stop with a visible label.
 - Tests live next to the code as `<module>_tests.rs` and are attached with
   `#[cfg(test)] #[path = "..."] mod tests;`.
-- `docs/` holds design notes and ADRs; `CHANGELOG.md` and `RELEASE-NOTES.md` are
-  maintained per release.
+- `docs/` currently holds `ARCHITECTURE.md` and `PROJECT_STATE.md` only. Upstream's
+  design notes (`docs/design.md`, `docs/performance.md`, `docs/plugins.md`,
+  `docs/readme.md`, `docs/security/`) were not carried into this fork, yet about forty
+  code comments still cite them; treat those citations as historical identifiers rather
+  than links. `CHANGELOG.md` and `RELEASE-NOTES.md` are maintained per release and still
+  carry upstream's wording.
