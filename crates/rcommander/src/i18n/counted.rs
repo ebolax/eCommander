@@ -103,24 +103,7 @@ impl Counted {
         t!(in lang; "ops.progress_counts", files = files, bytes_done = bytes_done, bytes = bytes)
     }
 
-    /// What an inventory's preview or sync did to the connections.
-    pub fn inventory_report(
-        self,
-        created: u64,
-        updated: u64,
-        unchanged: u64,
-        missing: u64,
-        skipped: u64,
-    ) -> String {
-        let lang = self.0;
-        t!(in lang; "inventory.report",
-            created = t!(in lang; "inventory.report.created", count = self.n(created)),
-            updated = t!(in lang; "inventory.report.updated", count = self.n(updated)),
-            unchanged = t!(in lang; "inventory.report.unchanged", count = self.n(unchanged)),
-            missing = t!(in lang; "inventory.report.missing", count = self.n(missing)),
-            skipped = t!(in lang; "inventory.report.skipped", count = self.n(skipped)),
-        )
-    }
+
 
     /// The title of a checksum file's check: its lines by what they found, `[ok, mismatch,
     /// missing, unreadable, invalid]`.

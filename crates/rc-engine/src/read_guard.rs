@@ -46,6 +46,9 @@ pub(crate) struct ReadGuard {
 }
 
 impl ReadGuard {
+    /// The guard of `backend`, judging with `judge`: the read guard the window hands the engine
+    /// (`plugins::open`), which is why a caller outside the core builds one.
+    #[allow(dead_code)]
     pub(crate) fn new(judge: ReadJudge, backend: &BackendId) -> Self {
         Self {
             judge,

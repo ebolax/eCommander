@@ -87,7 +87,6 @@ pub enum Icon {
     /// Find files (`document_search`).
     FindFiles,
     /// Quick View (`eye`).
-    QuickView,
     /// Synchronize folders (`folder_sync`).
     Synchronize,
     /// View a file (`document_text`).
@@ -147,7 +146,7 @@ pub enum Icon {
 impl Icon {
     /// Every icon, in the order of `scripts/icon-font.sh` (the font test holds the two together).
     #[cfg(test)]
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 59] = [
         Self::Add,
         Self::Confirm,
         Self::Copy,
@@ -180,7 +179,6 @@ impl Icon {
         Self::Pack,
         Self::Unpack,
         Self::FindFiles,
-        Self::QuickView,
         Self::Synchronize,
         Self::ViewFile,
         Self::EditFile,
@@ -245,7 +243,6 @@ impl Icon {
             Self::Pack => '\u{F139}',
             Self::Unpack => '\u{E068}',
             Self::FindFiles => '\u{F3AE}',
-            Self::QuickView => '\u{E5F2}',
             Self::Synchronize => '\u{E664}',
             Self::ViewFile => '\u{E557}',
             Self::EditFile => '\u{F386}',

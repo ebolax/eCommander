@@ -46,14 +46,6 @@ pub enum Then {
     RdmPreview(u32),
     /// The import from Remote Desktop Manager itself.
     RdmImported,
-    /// `secrets.sources`: the secret sources, and the shown connection's references.
-    Sources,
-    /// `secrets.source_search`: the entries for the panel's search, by the number of the search.
-    SourceFound(u32),
-    /// `secrets.source_map` or `.source_unmap`: the connection's references now.
-    SourceMapped,
-    /// `secrets.checkout_reason`: whether a reason is held for the next checkout (RC-100-38).
-    SourceReason,
     /// `credentials.save` of the form: the shared credential as saved (RC-050-12).
     CredentialSaved,
     /// `settings.get` of `vault.shared_credentials`: whether credentials are offered.

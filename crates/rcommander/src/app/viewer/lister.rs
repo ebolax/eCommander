@@ -184,7 +184,9 @@ impl Lister {
         }
     }
 
-    /// The flag its plugin's calls stop at.
+    /// The flag its plugin's calls stop at. Nothing opens a plugin's document any more; it stays
+    /// with the Lister, which the dormant pane-internal viewing is written against.
+    #[allow(dead_code)]
     pub fn plugin_stop(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.plugin_stop)
     }

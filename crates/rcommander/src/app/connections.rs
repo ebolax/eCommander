@@ -417,13 +417,6 @@ impl ConnectionManager {
             (Then::RdmPreview(_) | Then::RdmImported, result) => {
                 return self.rdm_import_answer(then, result);
             }
-            (
-                Then::Sources | Then::SourceFound(_) | Then::SourceMapped | Then::SourceReason,
-                result,
-            ) => {
-                let _ = result;
-                return Vec::new();
-            }
             (Then::Forwards | Then::ForwardDone | Then::ForwardsLan, result) => {
                 return self.forward_answer(then, result);
             }

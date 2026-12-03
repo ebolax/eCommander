@@ -9,10 +9,7 @@
 
 use iced::Task;
 use rc_db::Db;
-use rc_engine::{
-    settings::stored_bool,
-    viewer::ViewMode,
-};
+use rc_engine::viewer::ViewMode;
 
 use super::{
     ViewerMessage,

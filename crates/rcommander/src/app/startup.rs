@@ -6,7 +6,7 @@
 //! so the server keeps answering while iced owns the main thread; it stops after the window
 //! closes, and its instance file goes with it. The way out is bounded (`exit.rs`, RC-080-58).
 
-use std::{error::Error, path::Path};
+use std::error::Error;
 
 use iced::{Task, system, window};
 use rc_db::Db;

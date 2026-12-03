@@ -356,35 +356,6 @@ pub async fn picture(
     Ok(ready(pixels, format.label()))
 }
 
-/// A raw RGBA raster of `width` by `height` a viewer plugin wrote (RC-100-29): exactly
-/// `width * height * 4` bytes, within the picture limits, scaled down as a file's picture is.
-pub async fn raster(
-    file: Arc<FileWindow>,
-    width: u32,
-    height: u32,
-    db: Option<Db>,
-) -> Result<Picture, &'static str> {
-    picture::check_size(width, height)?;
-    let length = u64::from(width) * u64::from(height) * 4;
-    if file.size() != length {
-        return Err("image_broken");
-    }
-    if length > picture::MAX_FILE_BYTES {
-        return Err("image_too_large");
-    }
-    let shown_pixels = shown_megapixels(db).await * 1_000_000;
-    let bytes = file
-        .read_uncached(0, to_len(length))
-        .await
-        .map_err(|e| e.code())?;
-    let pixels =
-        tokio::task::spawn_blocking(move || picture::raster(bytes, width, height, shown_pixels))
-            .await
-            .log_panic("app.picture_raster")
-            .map_err(|error| decoder_gone(&error))??;
-    Ok(ready(pixels, "RGBA"))
-}
-
 /// The image widget's picture of `pixels`.
 fn ready(pixels: picture::Pixels, format: &'static str) -> Picture {
     Picture {

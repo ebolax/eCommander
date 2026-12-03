@@ -24,14 +24,10 @@
 //!   `cert.rs` - a certificate or key file as its report and tree, put into words by
 //!   `cert_words.rs` (RC-110-08).
 
-mod cert;
-mod cert_words;
 mod code_lexer;
 mod copy;
-mod credentials;
 pub(in crate::app) mod document;
 mod draw;
-mod exif;
 mod find;
 mod keys;
 mod last_page;
@@ -60,7 +56,7 @@ use iced::{
     widget::{Id, operation, text_editor::Action},
 };
 use rc_engine::{
-    Chord, Command, EngineEvent, ListerFiles, PanelId, VfsPath, settings::stored_bool as _stored_bool,
+    Chord, Command, EngineEvent, ListerFiles, PanelId, VfsPath,
 };
 
 use self::{document::DocumentMessage, find::FindOption, keys::ListerKey, lister::Lister, load::{Found, Opened, Page, Picture},
@@ -324,8 +320,7 @@ impl App {
             | ViewerMessage::QuickRested(_)
             | ViewerMessage::QuickPause(_)
             | ViewerMessage::TextSize(_)
-            | ViewerMessage::TokenColors(_)
-            | ViewerMessage::QuickPause(_) => Vec::new(),
+            | ViewerMessage::TokenColors(_) => Vec::new(),
         };
         self.run(id, requests)
     }

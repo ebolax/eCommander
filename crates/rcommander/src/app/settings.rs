@@ -275,7 +275,7 @@ impl App {
                 dialog.page = page;
                 dialog.themes.close_menu();
             }
-            let mut effects = self.host_keys_shown();
+            let effects = self.host_keys_shown();
             return effects;
         }
         let (Some(dialog), Some(_db)) = (self.settings.as_mut(), self.db.clone()) else {

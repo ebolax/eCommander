@@ -68,6 +68,11 @@ pub struct TreeNode {
 }
 
 /// A view of a document: the WIT `output`s the viewer draws (`pages` comes later).
+///
+/// A document is built by a viewer plugin, and those are gone, so no variant is made any more;
+/// the enum stays because the Lister's view switch, its tree and its Markdown preview are all
+/// written against it, ready for the day pane-internal viewing returns.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocView {
     /// The text without colour.
@@ -145,9 +150,17 @@ pub enum TextFile {
 }
 
 /// The serial of the next document: an answer names the document it was asked for.
+/// Only a document made by a viewer plugin takes one, and those are gone; it stays with the
+/// `Document` below, which the dormant Lister is written against.
+#[allow(dead_code)]
 static NEXT_SERIAL: AtomicU64 = AtomicU64::new(1);
 
 /// A document in a Lister: its views, the one shown, its source and what it has answered.
+///
+/// Nothing builds one any more: a document came from a viewer plugin, and pane-internal viewing
+/// is switched off at the source (`viewer.rs::viewer_intercept`). The type stays because the
+/// Lister, its views, its tree and its answers are all written against it.
+#[allow(dead_code)]
 #[derive(Debug)]
 pub struct Document {
     views: Vec<DocView>,
@@ -164,6 +177,9 @@ pub struct Document {
     pub tree: Tree,
 }
 
+// The ways a document was made all came from a viewer plugin's answer; they stay with the type,
+// which the dormant Lister is written against.
+#[allow(dead_code)]
 impl Document {
     /// A document offering `views`, the first shown; a view named twice counts once. `None`
     /// without any view.
@@ -315,6 +331,7 @@ pub enum DocumentMessage {
 
 impl Lister {
     /// `document` shown in this lister: its first view, the requests that view needs.
+    #[allow(dead_code)]
     pub fn set_document(&mut self, document: Document) -> Vec<Request> {
         let first = document.view();
         self.document = Some(document);

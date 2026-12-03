@@ -83,8 +83,6 @@ pub struct DiffWindow {
     pub saving: Vec<SaveCall>,
     /// What follows once the saves are done: closing, or comparing again.
     pub then: Option<Then>,
-    /// The text view.
-    pub view: (),
 }
 
 impl DiffWindow {
@@ -107,7 +105,6 @@ impl DiffWindow {
             note: None,
             saving: Vec::new(),
             then: None,
-            view: (),
         }
     }
 

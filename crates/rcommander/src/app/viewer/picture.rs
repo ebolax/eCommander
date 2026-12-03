@@ -12,7 +12,7 @@
 
 use std::io::Cursor;
 
-use ::image::{ImageError, ImageFormat as Codec, ImageReader, Limits, RgbaImage, imageops};
+use ::image::{ImageError, ImageFormat as Codec, ImageReader, Limits};
 use rc_engine::viewer::ImageFormat;
 
 /// The largest image file read for the image view.
@@ -88,28 +88,6 @@ pub fn decode(bytes: &[u8], format: ImageFormat, shown: u64) -> Result<Pixels, &
         shown_width: rgba.width(),
         shown_height: rgba.height(),
         rgba: rgba.into_raw(),
-    })
-}
-
-/// `rgba`, a raw raster of `width` by `height`, scaled down to at most `shown` pixels. Blocks: run
-/// it on a blocking thread.
-pub fn raster(rgba: Vec<u8>, width: u32, height: u32, shown: u64) -> Result<Pixels, &'static str> {
-    check_size(width, height)?;
-    let expected = u64::from(width) * u64::from(height) * 4;
-    if u64::try_from(rgba.len()).ok() != Some(expected) {
-        return Err("image_broken");
-    }
-    let mut picture = RgbaImage::from_raw(width, height, rgba).ok_or("image_broken")?;
-    let (shown_width, shown_height) = shown_size(width, height, shown);
-    if (shown_width, shown_height) != (width, height) {
-        picture = imageops::thumbnail(&picture, shown_width, shown_height);
-    }
-    Ok(Pixels {
-        width,
-        height,
-        shown_width: picture.width(),
-        shown_height: picture.height(),
-        rgba: picture.into_raw(),
     })
 }
 

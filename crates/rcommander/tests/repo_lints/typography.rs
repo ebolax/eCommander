@@ -7,7 +7,6 @@
 //! *`, `::`, `(!)` - and takes no space. [`COMMAND_LINES`] are texts that are a command line to
 //! copy, whose `;` stays bare.
 
-use std::path::Path;
 
 use crate::{catalogues, workspace_root};
 
@@ -73,7 +72,7 @@ fn catalogue_faults(name: &str, entries: &[(String, String)]) -> Vec<String> {
 #[test]
 fn french_punctuation_has_its_space() {
     let root = workspace_root();
-    let mut found = catalogue_faults("fr.json", &catalogues::entries(&root, "fr"));
+    let found = catalogue_faults("fr.json", &catalogues::entries(&root, "fr"));
     assert!(
         found.is_empty(),
         "{} French texts lack the no-break space before : or the narrow one before ? ! ; \
