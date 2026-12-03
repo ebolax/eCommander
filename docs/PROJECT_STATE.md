@@ -1,14 +1,20 @@
 # Project State
 
-Snapshot: 2026-12-03. Workspace version 0.0.3. Git history starts at `deb3092`
-(the repository was created mid-refactor; earlier fork changes are in that first
+Snapshot: 2026-12-03, commit `d082357`. Workspace version 0.0.3. Git history starts at
+`deb3092` (the repository was created mid-refactor; earlier fork changes are in that first
 commit, not in individual commits).
+
+Counts, for orientation: 15 crates (`crates/*`, the binary's package is `ecommander`),
+44 command groups with ~300 command ids, 32 migration files (versions up to 0034),
+12 settings pages, 5 retained tables, 3544 locale keys in each of the four catalogues,
+13 JSON table files beside `eCommander.db`, 15 tables in the database.
 
 Verified current state:
 
 ```
 cargo check --workspace --all-targets   → 0 errors, 0 code warnings
 cargo test --workspace                  → 1852 passed, 0 failed
+cargo test -p ecommander --test repo_lints → 42 passed, 0 failed
 cargo build --bin ecommander            → 2 non-code warnings (see Known issues)
 cargo run --bin ecommander              → window opens, no panic/error in the log
 ```
@@ -34,8 +40,8 @@ reference for deleted subsystems).
 | **Plugin system** (commit `535ead9`) | Crates `rc-plugin-api`, `rc-plugin-host`, `rc-plugin-types`, `rc-plugin-text`; the four bundled plugins under `plugins/`; `rc-engine/src/{plugins,plugin_admin}`, `registry/plugins.rs`, `dispatch/arms/plugins.rs`, `settings/schema/plugins.rs`; Settings→Plugins page content; `app/viewer/plugin.rs`. Tables `plugins`, `plugin_keys`, `plugin_executions`, `plugin_digest_revocations` dropped by migration 0034. `rc-text` replaced `rc-plugin-text`'s decoder. |
 | **Self-update** (commit `535ead9`) | Crate `rc-update`; `rc-engine/src/updates*`; `registry/update.rs` and its dispatch arm; `app/update_ui*.rs`; the `update_cli` subcommand; the status-bar notice, the Updates settings page, `SettingPage::Updates`, all `update.*` schema rows; `EngineEvent::Update`/`UpdateProgress`; deps `wasmtime`, `ed25519-dalek`, `semver`, `toml`, `reqwest`, `wit-*` and 15 `[profile.dev.package.*]` overrides. Portable-mode code (`install_kind`, `portable_mode`) was **kept**, moved to `rc-engine/src/installation/`. |
 | **Inventories, secret sources, structure compare** (commit `535ead9`) | `rc-engine/src/{inventory,secret_sources}`, `compare/structure.rs`, `registry/{inventory,secrets-sources}`, their dispatch arms and schema rows; `app/connections/{inventory,sources}.rs`, `app/compare/structure*.rs`; `rc-db/src/{inventory,secret_sources,plugins}.rs`. Tables `inventory_sources`, `inventory_source_secrets`, `secret_sources` dropped by migration 0034. `SettingKind::Source`/`Proxy` removed. |
-| **Settings to JSON** (commit `535ead9` and before) | Settings moved from the SQLite `settings` table to `ecommander.json` beside the database; backup/export/import produce and read JSON; the export extension is `.json`. |
-| **Backup and restore** (owner's decision, 2026-12-03) | `rc-db/src/backup.rs`, `backup/{error,prune}.rs`, `restore.rs`, `restore/{held,schema,settings}.rs` and their tests; `Db::backup_to`, `Db::restore_from`, `apply_pending_restore`, `backup_file`, `prune_backups`, `BACKUP_DIR`, `DataLocation::backups()`, `settings_backup_for`, the internal `settings` rows API (`read_row`, `forget_row`, `Db::internal_row`, `read_setting_of`, `forget_setting_of`); engine `commands/database.rs`, `registry/backup.rs`, `dispatch/arms/backup.rs`, `settings/schema/backup.rs` (`backup.keep`), `Outcome::DatabaseBackup`/`RestoreStaged`, `EngineError::Backup`; app `backup_cli.rs`, `console.rs` (with its dangling `mod windows;`), the `ecommander backup` subcommand, the dialog's Backup and Restore tabs and the start-up restore step; 32 locale keys in all four catalogues. Kept and renamed: `backup/private_file.rs` → `rc-db/src/private_file.rs` (`write_private_file`, `PartFile`, `publish`, `flush`), used by the settings store, the table files and an export. The database migrations still create the tables an older build filled; no new migration drops them. |
+| **Settings to JSON** (commit `535ead9` and before) | Settings moved from the SQLite `settings` table to `ecommander.json` beside the database; export and import produce and read JSON; the export extension is `.json`. |
+| **Backup and restore** (owner's decision, 2026-12-03) | `rc-db/src/backup.rs`, `backup/{error,prune}.rs`, `restore.rs`, `restore/{held,schema,settings}.rs` and their tests; `Db::backup_to`, `Db::restore_from`, `apply_pending_restore`, `backup_file`, `prune_backups`, `BACKUP_DIR`, `DataLocation::backups()`, `settings_backup_for`, the internal `settings` rows API (`read_row`, `forget_row`, `Db::internal_row`, `read_setting_of`, `forget_setting_of`); engine `commands/database.rs`, `registry/backup.rs`, `dispatch/arms/backup.rs`, `settings/schema/backup.rs` (`backup.keep`), `Outcome::DatabaseBackup`/`RestoreStaged`, `EngineError::Backup`; app `backup_cli.rs`, `console.rs` (with its dangling `mod windows;`), the `ecommander backup` subcommand, the dialog's Backup and Restore tabs and the start-up restore step; 32 locale keys in all four catalogues. Kept and renamed: `backup/private_file.rs` → `rc-db/src/private_file.rs` (`write_private_file`, `PartFile`, `publish`, `flush`), used by the settings store, the table files and an export. The database migrations still create and seed the tables an older build filled; `migrate::cross_over` drops them at the open that moves their rows out (see the storage section below). |
 | **UI trims** | Toolbar Quick View button removed from the default button bar, the glyph table and migration 0033's stored bar. The inactive panel's cursor outline removed (`theme::row`). |
 
 ### Storage split: files beside the database, and what stays in SQLite
@@ -49,7 +55,7 @@ stays in SQLite. Thirteen tables crossed over: `themes.json`, `button_bars.json`
 `user_commands.json` and `start_menu_items.json`.
 `ecommander.json` holds user settings and nothing else; a dynamic table never goes into it.
 Each file is `{ "version": 1, "rows": [...] }`, written atomically and privately (0600)
-through `settings::write_private_file`. A table with no rows writes no file, so a fresh folder
+through `private_file::write_private_file`. A table with no rows writes no file, so a fresh folder
 shows only the ones in use.
 
 - `rc-db/src/json_store.rs` — the store: one file per table, an in-memory cache, ids from a
@@ -58,10 +64,11 @@ shows only the ones in use.
   is `rc-db/src/json_store/file.rs` (the 500-line rule).
   `replace_numbered` numbers a whole list in the order it is given, which is what the panels'
   tabs need: the id order says which history folders the sweep drops first.
-- `rc-db/src/migrate.rs` — `Tables::ALL` is the list of tables that crossed over, and
-  `is_file_backed` says whether a name is one of them. On open, a table whose file is absent is
-  copied out of the old database once; after that the file wins, so a hand edit is not
-  overwritten.
+- `rc-db/src/migrate.rs` — `Tables::ALL` is the list of tables that crossed over,
+  `is_file_backed` answers whether a name is one of them, and `cross_over` runs at every open:
+  copy an older folder's rows into the file first (only while the file is absent, so a hand edit
+  wins), then `DROP TABLE` the ones that moved. The drop is deliberately not a migration - see
+  Known issues 14.
 - `rc-db/src/copy.rs` — `Db::copy_data_to`, the data move portable mode asks for: the database
   through `VACUUM INTO`, then `ecommander.json` and every table file beside them.
   `crates/rc-vault/tests/data_copy.rs` proves a copy carries the connections, the host keys that
@@ -103,9 +110,10 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
 
 - `crates/rc-text` — BOM/UTF-8/UTF-16/Windows-1252 streaming decoder (`detect`, `Decoder`).
 - `crates/rc-db/src/settings.rs` — the JSON settings store, atomic private writes,
-  one-time migration, `settings_backup_for`, and the internal `settings` rows API.
+  the one-time move out of the `settings` table, and `settings_path_for`.
 - `crates/rc-db/migrations/0034_drop_plugins_and_updates.sql` — drops the 7 tables of the
-  removed subsystems (33 → 26 created tables; 27 exist in a live database).
+  removed subsystems. A live database holds 15 tables since the moved ones are dropped at open
+  (Known issues 14).
 - `crates/rcommander/src/app/zoom_strip.rs` — double-click on the window's top band zooms
   or restores it, asking the window its own state (`window::is_maximized` → `window::maximize`).
   Only installed when `theme::mac_look()`; it takes the height the view used to pad, so
@@ -117,7 +125,7 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
   `strftime('%Y-%m-%dT%H:%M:%fZ','now')` columns wrote. Tests: `json_store_tests.rs`,
   `timestamp_tests.rs`, and an adoption test in each migrated table's own `*_tests.rs`.
 
-### Completed this session, verified
+### Completed on 2026-12-03, verified
 
 - Settings → Shortcuts is its own page in the left list (`Page::Shortcuts`), no longer a tab
   under Keyboard; `tabs::SHORTCUTS`, and `settings.page.shortcuts` in all four catalogues.
@@ -126,6 +134,8 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
 - Backup and restore removed (see above): 1867 lines of `rc-db`, four engine modules, the
   `ecommander backup` subcommand, two dialog tabs and 32 locale keys in each of the four
   catalogues. `AGENTS.md`, `docs/ARCHITECTURE.md` and this file describe the new storage rules.
+- Workspace total 1852 tests passing, 0 failed; `cargo check --workspace --all-targets` clean of
+  code warnings; the app starts against the real data folder with an empty error log.
 - Inactive-panel cursor frame gone; toolbar Quick View gone; Settings→Updates gone.
 - Icon font families fixed: `theme::icon::FAMILY` / `theme::symbols::FAMILY` must stay
   `rCommander Icons` / `rCommander Symbols` because the embedded `.ttf` name tables were
@@ -183,13 +193,14 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
     upstream's name and list releases this fork does not ship.
 12. **Atomicity note on settings.** A connection save that also updates a derived setting
    (`rc-db/src/connections/save.rs`) now writes the file after `tx.commit()`, so the
-   connection row and that setting are no longer in one transaction. The four JSON table
+   connection row and that setting are no longer in one transaction. The thirteen JSON table
    files have the same property: a save that touches two tables is two writes, not one
-   transaction, so a crash between them can leave a row in the old shape.
-13. **No way to take a copy of a person's data any more.** Backup and restore were removed on
-    2026-12-03, so nothing in the program writes a copy the user can carry away, and the
-    documents still describe `ecommander backup`. If a copy is wanted later, it is a folder copy
-    (`Db::copy_data_to` already does one), not a rebuild of the old staging and digest machinery.
+   transaction, so a crash between them can leave a row in the old shape. One file is always
+   whole, though - `write_private_file` never leaves half a file at the target name.
+13. **Nothing in the program takes a copy of a person's data any more.** Backup and restore were
+    removed on 2026-12-03, so there is no archive, no digest and no `backups/` folder; `CHANGELOG.md`
+    and `RELEASE-NOTES.md` still name the old subcommand. If a copy is wanted later, it is a folder
+    copy (`Db::copy_data_to` already does one), not a rebuild of the staging and digest machinery.
 14. **The moved tables are dropped at open, and that is a one-way door for the folder.**
     `migrate::cross_over` copies the rows out and then runs `DROP TABLE IF EXISTS` for the thirteen
     tables, so nothing writes to them and no stale copy of a person's themes or host keys is left
@@ -201,6 +212,10 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
 15. **The `settings` table now holds one marker row.** `MIGRATED_KEY` records that an old
     folder's settings moved to `ecommander.json`; the restore digests that also lived there went
     with the restore feature.
+16. **`scripts/migration-pin.sh` does not exist.** `tests/migration_checksums.rs` and
+    `rc-db/src/lib.rs` name it as the only writer of `migrations.sha384`; the file was never
+    carried into this fork, so a new migration has to be pinned by hand (`shasum -a 384`, one
+    line `<hash>  <NNNN_name.sql>`) or the test fails with a command that cannot be run.
 
 ## Architectural decisions taken
 
@@ -211,13 +226,13 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
   caller at all were deleted (`viewer/{cert,cert_words,credentials,exif}.rs`).
 - **`Db`'s settings API was kept unchanged** (`get`/`set`/`delete`/`get_json_many`) and
   only its implementation moved to the file, so no engine or app call site changed.
-- **Restore digests stay inside the database** even though settings moved out, to keep
-  the invariant that a program able to write files beside the database cannot forge a
-  staged restore. The four moved tables are ordinary user data and do not carry that
-  requirement; the digests remain rows of the internal `settings` table.
 - **`ecommander.json` is settings only.** The owner's rule: the file stays hand-editable and
-  holds nothing that the program rewrites while it runs. Every dynamic table gets its own
-  file, so editing a setting cannot race a state write and vice versa.
+  holds nothing that the program rewrites while it runs. Every table that changes at run time
+  gets its own file, so editing a setting cannot race a state write and vice versa.
+- **The file store keeps no transactions.** A call answers what is on disk by then, and a change
+  that touches two tables is two writes. That was accepted with the split: none of the thirteen
+  tables needs a multi-row all-or-nothing change, and the ones that do (the connections cluster,
+  the queues, the logs) stayed in SQLite.
 - **Step 2 of the cleanup was declined by the owner.** Login scripts, port forwarding,
   the queue window, saved selections, the error log, retention and multi-rename undo
   all stay. Do not remove them.
@@ -245,3 +260,9 @@ Encrypted columns keep their form wherever they are read (RC-080-11): base64 cip
    cosmetic — but a fresh session that follows a citation will find nothing.
 9. Rename the `rcommander` crate directory and the stale `Cargo.toml` descriptions in one
    pass, if the owner wants the tree to match the product name.
+10. Add `scripts/migration-pin.sh` (or drop the name from the test and the crate docs) so a
+   new migration can be pinned the way the error message says. See Known issues 16.
+11. Only if the owner accepts that folders already moved can never be read by an older build
+   again: replace the programmatic drop with migration 0035 and delete the thirteen tables from
+   `RETAINED_TABLES` / `DURABLE_TABLES`. This loses the upgrade path for a folder that has not
+   opened yet, which is why it is not done now (Known issues 14).

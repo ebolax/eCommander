@@ -65,11 +65,43 @@ cargo run --bin ecommander              # GUI testing
 
 ## Known trap
 
-`cargo fmt --all` currently fails: files behind `cfg(windows)` and
-`cfg(all(unix, not(target_os = "macos")))` were deleted while their `mod` declarations
-remain, and rustfmt resolves modules regardless of cfg. Format only the files you touched
-(`rustfmt <file>`) and treat fixing the declarations as separate work. See
-`docs/PROJECT_STATE.md`, Known issues.
+`cargo fmt --all` fails: 24 `mod windows;` / `mod x11_dialog;` declarations remain from
+the deleted platform files (see `docs/PROJECT_STATE.md`, Known issues 1), and rustfmt
+resolves modules regardless of cfg. Format only the files you touched, and name the
+edition, which a bare `rustfmt <file>` does not read from the manifest:
+
+```sh
+rustfmt --edition 2024 <file> [<file> ...]
+```
+
+rustfmt still walks a file's `mod` children, so formatting one module can rewrite
+neighbouring files you did not touch; run `git status` afterwards and revert anything
+unrelated. Treat fixing the stale declarations as separate work.
+
+## Tests
+
+- One test file per module, `#[cfg(test)] #[path = "<name>_tests.rs"] mod tests;`.
+- `repo_lints` (`crates/rcommander/tests/repo_lints/`) is the ruleset: file length, i18n
+  keys, focus ring, field labels, counted texts, poison, command ids and so on. Run it
+  with `cargo test -p ecommander --test repo_lints`.
+- A test that needs a folder as an older build left it - the moved tables still in the
+  database - uses `Db::open_an_older_folder(path)`; every real `Db::open` finishes the
+  move and drops those tables.
+- A table that crossed over keeps an adoption test in its own `*_tests.rs`: seed the old
+  table, reopen with `Db::open`, assert the row reads back and that a hand edit of the
+  file survives. `migrate_tests.rs` holds the drop itself.
+
+## Migrations
+
+- An applied migration never changes, not by one comment byte:
+  `crates/rc-db/tests/migration_checksums.rs` fails when a file's SHA-384 no longer
+  matches `crates/rc-db/migrations.sha384` or when a new file has no pin. The pin file is
+  one line per migration, `<96 hex>  <NNNN_name.sql>`, and the script its error message
+  names (`scripts/migration-pin.sh`) does not exist in this fork - append the line
+  yourself with `shasum -a 384` and commit it with the migration.
+- `RETAINED_TABLES` and `DURABLE_TABLES` (`rc-db/src/retention.rs`) must name every table
+  the migrations create - including the ones that live in a JSON file now, whose limits the
+  sweep enforces from the file. `retention_tests` holds both lists against the schema.
 
 ## Settings and data
 
@@ -100,6 +132,9 @@ written in bulk stays in `eCommander.db`. The same decision removed backup and r
   runs gets its own module in the file store with its own `adopt`; bulk or relational data gets a
   migration. Ask the owner before starting a table that crosses over - the thirteen above are what
   was agreed, and the rest is settled.
+- **Only `rc-db` touches the table files.** Read and write them through `JsonStore` (`Db::json_store()`);
+  never open a JSON file beside the database from `rc-engine` or `rcommander`, and never add a
+  second store, a watcher or a cache in front of it.
 - **A table that moves out keeps its module's calls**, so nothing above `rc-db` changes with it.
   `rc-db/src/migrate.rs` lists what crossed over; `cross_over` copies an older folder's rows out of
   the database and then **drops the tables it moved** - in that order, in one call, because after

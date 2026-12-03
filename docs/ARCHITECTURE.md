@@ -95,17 +95,16 @@ after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.j
 - Written pretty-printed with sorted keys; values are JSON, not JSON-in-a-string,
   so a person can edit them in a text editor.
 - Written atomically: temporary name beside the target, `0600`, flushed, renamed
-  (`write_private_file`).
+  (`write_private_file`, `rc-db/src/private_file.rs` - the same helper a table's file and an
+  export use).
 - Read once when the database opens. An edit by hand takes effect at the next
   start; there is deliberately **no file watcher**.
 - A file that does not parse is moved to `ecommander.json.rejected` and the run
   starts on schema defaults with an error-log line; it never blocks startup.
 - Deleting the file is a reset to defaults, not a rollback: the one-time move from
-  the old `settings` table is marked by the internal row `db.settings_migrated`.
-- The SQLite `settings` table still exists for one marker row, `db.settings_migrated`, which
-  says an older folder's settings moved to the file. The restore digests that also lived there
-  went with the backup and restore feature; no other program's ability to write beside the
-  database matters any more, because nothing in it is kept outside a file a person can read.
+  the old `settings` table is marked by the row `db.settings_migrated`, which is all the
+  SQLite `settings` table holds now. The restore digests that also lived there went with
+  the backup and restore feature.
 - `Db::get/set/delete/get_json_many/get_json_prefix` are the settings API; the engine's
   typed layer is `rc-engine/src/settings.rs`.
 
@@ -115,7 +114,8 @@ What a person makes and edits, and what the program rewrites while it runs, is i
 after the table it came from:
 `themes.json`, `button_bars.json`, `column_sets.json`, `workspaces.json`, `tabs.json`,
 `dir_history.json`, `dir_frequent.json`, `hotlist.json`, `known_hosts.json`,
-`revoked_host_keys.json`, `tls_certificates.json`. `ecommander.json` is settings only.
+`revoked_host_keys.json`, `tls_certificates.json`, `user_commands.json`,
+`start_menu_items.json`. `ecommander.json` is settings only. A table with no rows writes no file.
 
 - Format (`rc-db/src/json_store/file.rs`): `{ "version": 1, "rows": [...], "next": n }`. Rows
   keep the fields the table's module defines, so a person reading the file sees themes, not
@@ -142,8 +142,9 @@ after the table it came from:
 
 `eCommander.db` holds the connections with their folders, port forwards, session preferences and
 credentials, `credentials`, the vault's row, the saved queues with their entries, the transfer
-jobs, the login scripts with their secrets, the rename log and the error log, through 34 migrations
-(`rc-db/migrations/`, pinned by `migrations.sha384`), plus the `settings` table's one marker row.
+jobs, the login scripts with their secrets, the rename log and the error log, created by 32
+migration files (versions up to 0034, `rc-db/migrations/`, pinned by `migrations.sha384`), plus the
+`settings` table's one marker row. A database this build wrote holds 15 tables.
 They stay there by the owner's decision: a connection's rows only hold together in one database
 with one writer and one transaction, and the logs and the undo log grow to hundreds of thousands of
 rows - a whole-file rewrite per batch is not a store for that. The thirteen tables that crossed
@@ -158,6 +159,26 @@ never as plain text.
   `format` marker `rcommander-export`; the suggested extension is now `.json`. A file
   named `.rcexport` by an older build still imports: what identifies a file is its
   `format` field, never its ending.
+- Both are offered by the database dialog (`rcommander/src/app/database_dialog*`), which
+  since the backup removal holds the two exchange tabs and the portable-mode offer
+  (`app/database_dialog/portable.rs`, `app.make_portable`); the export's parts and
+  encryption are remembered in settings (`EXPORT_*_KEY`).
+
+## Key files
+
+- `crates/rcommander/src/main.rs` → `app.rs` → `app/startup.rs`: the binary, the iced
+  program, what is opened and ordered before the first frame.
+- `crates/rcommander/src/app.rs`, `app/message.rs`, `app/effects.rs`,
+  `app/subscription.rs`, `app/intercepts.rs`: messages, effects, the engine stream, keys.
+- `crates/rc-engine/src/registry.rs` (`command_groups!`) and `registry/<group>.rs`: every
+  command id, class and variant; `dispatch.rs` + `dispatch/arms/<group>.rs` run them.
+- `crates/rc-engine/src/state.rs`: `Outcome`, `EngineEvent`, the panel and session types the
+  app copies.
+- `crates/rc-db/src/lib.rs`: `Db` - one writer connection behind a lock, a reader pool, the
+  settings store, the table store (`json_store.rs`), migrations.
+- `crates/rc-db/src/migrate.rs`: the tables that crossed over and the drop that finishes it.
+- `crates/rc-db/src/settings.rs`, `private_file.rs`, `location.rs`, `private_dir.rs`: the
+  settings file, private writes, the data folder and its owner-only modes.
 
 ## Platform layer
 
@@ -180,7 +201,8 @@ macOS specifics:
 Data folder (`rc-db/src/location.rs`): `~/Library/Application Support/com.ebolax.eCommander`
 for a user install, or `data/` beside the program when the `ecommander.portable` marker
 is present. It holds `ecommander.db`, `ecommander.json`, one JSON file per moved table
-(see above), `plugins/`, `plugin-cache/`, `shell-integration/`.
+(see above), and `shell-integration/`. `plugins/` and `plugin-cache/` may still be there from
+before the plugin removal; nothing reads them.
 
 ## Conventions
 
