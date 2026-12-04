@@ -20,6 +20,7 @@ workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for th
 - Bump the workspace version only when the owner asks; use `scripts/set-version.sh`, which
   brings `Cargo.lock` along, and check it with `scripts/set-version.sh --check`.
 - Explain your changes and any remaining limitation when you finish.
+- **Never delete `YAPILACAK.md`** — it is the owner's personal task list (Turkish for "TODO"). It lives in the repo root and is not part of the build.
 
 ## Comments and docs
 

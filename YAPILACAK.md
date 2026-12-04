@@ -1,0 +1,4 @@
+- Oturum 1: macOS native drag & drop.
+- Oturum 2: Clipboard ve Cmd+C / Cmd+V.
+- Oturum 3: Finder Get Info ve Open With.
+- Oturum 4: Terminal iyileştirmeleri.
