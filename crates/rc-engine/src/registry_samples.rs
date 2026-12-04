@@ -112,8 +112,7 @@ pub(super) fn one_of_each() -> Vec<Command> {
         Command::ListTerminals {},
         Command::OpenTerminal {
             panel: Some(PanelId::Right),
-            shell: Some("pwsh".into()),
-            distro: None,
+            shell: Some("zsh".into()),
             cwd: Some("..".into()),
             size: Some(TermSize {
                 rows: 30,
@@ -128,8 +127,6 @@ pub(super) fn one_of_each() -> Vec<Command> {
             terminal: TermId(1),
             text: "dir\r".into(),
         },
-        Command::ListWslDistros,
-        Command::RefreshWslDistros,
         Command::GetVaultStatus,
         Command::LockVault,
         Command::ListConnections,

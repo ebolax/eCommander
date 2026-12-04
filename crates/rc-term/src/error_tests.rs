@@ -10,8 +10,6 @@ fn one_of_each() -> Vec<TermError> {
         TermError::UnknownShell("x".to_owned()),
         TermError::InvalidSize,
         TermError::Pty("x".to_owned()),
-        TermError::WslUnavailable,
-        TermError::UnknownDistro("x".to_owned()),
         TermError::Busy,
         TermError::InputFull,
     ];
@@ -22,8 +20,6 @@ fn one_of_each() -> Vec<TermError> {
             | TermError::UnknownShell(_)
             | TermError::InvalidSize
             | TermError::Pty(_)
-            | TermError::WslUnavailable
-            | TermError::UnknownDistro(_)
             | TermError::Busy
             | TermError::InputFull => {}
         }

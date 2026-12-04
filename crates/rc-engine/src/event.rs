@@ -15,47 +15,30 @@ use crate::{
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum EngineEvent {
     /// A panel changed.
-    Panel {
-        panel: PanelId,
-        change: PanelChange,
-    },
+    Panel { panel: PanelId, change: PanelChange },
     /// Another panel became the active one.
-    ActivePanel {
-        panel: PanelId,
-    },
+    ActivePanel { panel: PanelId },
     /// A terminal session changed; its screen changes are on the session's own stream
     /// (`TermSession::subscribe`), not here.
     Terminal {
         terminal: TermId,
         change: TerminalChange,
     },
-    /// The WSL distributions were read again (`wsl.refresh`); the list may have changed.
-    WslDistros,
     /// The vault was locked: by `vault.lock` or by the idle lock. Its key is gone from memory.
     VaultLocked,
     /// A connection or folder of the connection tree changed; the connection manager and the
     /// drive bar read the tree again.
-    ConnectionTree {
-        item: TreeItem,
-        change: TreeChange,
-    },
+    ConnectionTree { item: TreeItem, change: TreeChange },
     /// An SSH host key waits for a person: the TOFU dialog for an unknown key, the hard stop
     /// for a changed one. Answered with `hostkeys.answer` or `hostkeys.replace`.
     /// Boxed: the question is far larger than every other event.
-    HostKeyQuestion {
-        question: Box<HostKeyQuestion>,
-    },
+    HostKeyQuestion { question: Box<HostKeyQuestion> },
     /// A host-key question was answered or replaced; a dialog showing it closes.
-    HostKeyQuestionClosed {
-        question: u64,
-    },
+    HostKeyQuestionClosed { question: u64 },
     /// The stored host keys changed (trusted, replaced, removed, imported).
     KnownHostsChanged,
     /// A job of the operations queue changed: progress, a question, its end.
-    Job {
-        job: JobId,
-        change: JobChange,
-    },
+    Job { job: JobId, change: JobChange },
     /// The vault was created or unlocked (`vault.create`, `vault.unlock`): stored secrets can be
     /// read; a connection that waited for the master password is tried again.
     VaultUnlocked,
@@ -68,27 +51,19 @@ pub enum EngineEvent {
     /// A connection needs a stored secret and the vault is locked: the GUI asks for the master
     /// password (`vault.unlock`) and tries the connection again; without an answer only that
     /// connection fails, with `vault_locked`. Never sent while nothing is stored.
-    SecretNeeded {
-        secret: SecretRef,
-    },
+    SecretNeeded { secret: SecretRef },
     /// A PAM system lends a connection's secret only with a reason, and none is held: the GUI
     /// asks for one (`secrets.checkout_reason`) and the person connects again (RC-100-38). Never
     /// sent for an agent's call.
-    CheckoutReasonNeeded {
-        connection: ConnectionId,
-    },
+    CheckoutReasonNeeded { connection: ConnectionId },
     /// The drives were read again, or a drive answered late; the drive bar reads them again
     /// (`drives.list`).
     Drives,
     /// The drive menu of a panel is wanted (`panel.drive_menu`, Alt+F1 and Alt+F2); the window
     /// opens it.
-    DriveMenu {
-        panel: PanelId,
-    },
+    DriveMenu { panel: PanelId },
     /// A setting was stored (`settings.set` or the settings dialog); the window applies it.
-    SettingChanged {
-        key: String,
-    },
+    SettingChanged { key: String },
     /// A login script was created, changed (its steps, a secret, a connection that runs it) or
     /// deleted; the editor reads it again.
     LoginScript {
@@ -112,20 +87,13 @@ pub enum EngineEvent {
     /// The directory hotlist changed; an open hotlist reads it again (`hotlist.list`).
     HotlistChanged,
     /// A dialog of the file operations is wanted (`ops.dialog`, F5 to F8); the window opens it.
-    FileDialog {
-        panel: PanelId,
-        dialog: FileDialog,
-    },
+    FileDialog { panel: PanelId, dialog: FileDialog },
     /// The find-files dialog is wanted for a panel (`files.find_dialog`, Alt+F7); the window
     /// opens it.
-    FindFiles {
-        panel: PanelId,
-    },
+    FindFiles { panel: PanelId },
     /// The disk-usage window is wanted for a panel's folder (`files.disk_usage_dialog`,
     /// Ctrl+Shift+L, RC-100-98); the window opens it.
-    DiskUsage {
-        panel: PanelId,
-    },
+    DiskUsage { panel: PanelId },
     /// A file is to be shown in the window's viewer (`view.open`, F3); `panel` is the one it
     /// was opened from, whose next and previous files the viewer can step to - all, the marked
     /// ones or none (`files`, RC-100-91).
@@ -137,28 +105,20 @@ pub enum EngineEvent {
     },
     /// The Quick View of a panel is to be switched (`panel.toggle_quick_view`, Ctrl+Q): the
     /// other panel shows the file under this panel's cursor, or its own view again.
-    QuickView {
-        panel: PanelId,
-    },
+    QuickView { panel: PanelId },
     /// The terminal of a panel is to be laid over both panels, or the two panels shown again
     /// (`terminal.maximize`, Ctrl+A-umlaut, RC-040-05); the panel shows its terminal already.
     /// Which panel is maximized is the window's state.
-    MaximizeTerminal {
-        panel: PanelId,
-    },
+    MaximizeTerminal { panel: PanelId },
     /// The clipboard's image is to be pasted into `terminal` as a file path
     /// (`terminal.paste_image`, Ctrl+Alt+V, RC-040-08): the window reads the clipboard and calls
     /// [`crate::Engine::place_terminal_image`].
-    PasteImage {
-        terminal: TermId,
-    },
+    PasteImage { terminal: TermId },
     /// The connection manager is wanted (`connections.manager`, Ctrl+F); the window opens it.
     ConnectionManager,
     /// The context menu of a panel's selection is wanted (`panel.context_menu`, Shift+F10 and
     /// the context-menu key); the window opens it at the cursor's row.
-    ContextMenu {
-        panel: PanelId,
-    },
+    ContextMenu { panel: PanelId },
     /// An FTPS certificate waits for a person (RC-070-02): the first-contact dialog, the hard
     /// stop for a changed one, the warning for an expired one. Answered with
     /// `certificates.answer`. Boxed like the host-key question.
@@ -166,9 +126,7 @@ pub enum EngineEvent {
         question: Box<crate::CertificateQuestion>,
     },
     /// A certificate question was answered; a dialog showing it closes.
-    CertificateQuestionClosed {
-        question: u64,
-    },
+    CertificateQuestionClosed { question: u64 },
     /// The trusted certificates changed (trusted, removed).
     TrustedCertificatesChanged,
     /// The installed plugins changed (RC-100-09): one was installed, switched on or off, rolled
@@ -190,43 +148,28 @@ pub enum EngineEvent {
     },
     /// The multi-rename dialog is wanted for a panel (`multi_rename.open_dialog`, Ctrl+M); the
     /// window opens it on the panel's selection.
-    MultiRenameDialog {
-        panel: PanelId,
-    },
+    MultiRenameDialog { panel: PanelId },
     /// The diff window is wanted for two files (`compare.open_diff`, `compare.by_content`
     /// without an external tool); the window opens it and compares them.
-    CompareFiles {
-        left: VfsPath,
-        right: VfsPath,
-    },
+    CompareFiles { left: VfsPath, right: VfsPath },
     /// `compare.by_content` started the external compare tool (RC-100-94); with `copies` a file
     /// went as a read-only copy, and the window says changes there are not written back.
-    CompareToolStarted {
-        copies: bool,
-    },
+    CompareToolStarted { copies: bool },
     /// The synchronize-dirs dialog is wanted (`sync.open_dialog`) for the two panels' folders;
     /// the window opens it.
-    SyncDirs {
-        left: VfsPath,
-        right: VfsPath,
-    },
+    SyncDirs { left: VfsPath, right: VfsPath },
     /// The queue window is wanted (`queue.window`); the window opens it.
     QueueWindow,
     /// The app is to end (`app.quit`, F10, RC-080-17). `unfinished` is the number of jobs that
     /// run or wait, which the window asks about first; 0 when there are none or the person
     /// switched the question off (`app.confirm_quit_with_transfers`).
-    Quit {
-        unfinished: usize,
-    },
+    Quit { unfinished: usize },
     /// The queue's order or list changed without a job event (`queue.move`, `queue.remove`,
     /// `queue.clear_finished`); an open queue window reads it again.
     QueueChanged,
     /// A listing shown before its end broke off (RC-060-02): the panel keeps what arrived, the
     /// window says why. `code` is the error's code, as a failed command answers it.
-    ListingFailed {
-        panel: PanelId,
-        code: String,
-    },
+    ListingFailed { panel: PanelId, code: String },
     /// A selection was read from a file or a text (RC-100-92): how many names it selected and
     /// how many named entries the panel does not list, for the status line.
     SelectionLoaded {
@@ -238,10 +181,7 @@ pub enum EngineEvent {
     /// the update was handed to the updater, a notice was put away; `update.status` has it.
     Update,
     /// A download of an update came this far.
-    UpdateProgress {
-        received: u64,
-        total: u64,
-    },
+    UpdateProgress { received: u64, total: u64 },
     /// The workspaces changed (RC-100-68): one was saved, renamed, moved or deleted, or another
     /// became the active one (`workspaces.apply`); `workspaces.list` has them.
     WorkspacesChanged,
@@ -256,9 +196,7 @@ pub enum EngineEvent {
     StartMenuChanged,
     /// The own commands' window is wanted (`usercmd.manager`), at its Start menu tab with
     /// `start_menu` (`start_menu.manager`, Start > Change Start menu...).
-    UserCommandsWindow {
-        start_menu: bool,
-    },
+    UserCommandsWindow { start_menu: bool },
     /// The internal associations' window is wanted (`file.associations`, RC-100-91).
     AssociationsWindow,
     /// A program whose parameters begin with `?` waits for the person: the window shows them to
@@ -266,9 +204,7 @@ pub enum EngineEvent {
     UserCommandAsk(Box<crate::AskRequest>),
     /// A row of an own command that only the window runs (a `"window"` row of the keymap, such
     /// as the command line's); the window runs it as if its key was pressed.
-    WindowRow {
-        name: String,
-    },
+    WindowRow { name: String },
     /// The person said no to Windows' question for a start as administrator: nothing started,
     /// which the status line says - no error.
     RunAsAdminCancelled,
@@ -288,9 +224,7 @@ pub enum EngineEvent {
     ButtonBarWindow,
     /// The keyboard goes to the bar at `bar` (`button_bar.focus`, Alt+Shift+F11 and
     /// Alt+Shift+F12), when it shows.
-    ButtonBarFocus {
-        bar: crate::BarPlace,
-    },
+    ButtonBarFocus { bar: crate::BarPlace },
 }
 
 /// What about a panel changed.

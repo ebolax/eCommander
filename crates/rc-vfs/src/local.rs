@@ -1,27 +1,16 @@
-//! The local backend: the machine's own drives, network shares and - on Windows - WSL
-//! distributions, which are UNC shares (`\\wsl.localhost\<distro>\...`).
+//! The local backend: the machine's own volumes and the network shares mounted on them.
 //!
-//! Every path goes through [`long_path`] before it reaches the file system, so Windows does not
-//! stop at 260 characters; errors carry the path as the caller gave it. Listing and `stat` run
-//! as one blocking task each: a directory of 100 000 entries is one task, not one per entry.
+//! Listing and `stat` run as one blocking task each: a directory of 100 000 entries is one task,
+//! not one per entry. Errors carry the path as the caller gave it.
 
 mod batches;
 mod describe;
-mod link_target;
 mod links;
-#[cfg(any(windows, test))]
-mod reparse;
 pub(crate) mod space;
 mod system_copy;
-#[cfg(not(windows))]
 mod unix;
-#[cfg(windows)]
-mod windows;
 
-#[cfg(not(windows))]
 use unix as platform;
-#[cfg(windows)]
-use windows as platform;
 
 use std::{
     io,
@@ -36,7 +25,7 @@ use tokio::{io::AsyncSeekExt, sync::mpsc::Sender};
 use crate::{
     Capabilities, CopyWatch, Details, Entry, LinkKind, PropertyCapabilities, PropertyChange,
     ReadStream, Result, SeekStream, SetAttributes, Vfs, VfsError, WriteMode, WriteStream,
-    copy_watch::StopOnDrop, long_path, work::blocking,
+    copy_watch::StopOnDrop, work::blocking,
 };
 
 /// The local file system.
@@ -51,18 +40,10 @@ impl LocalFs {
 }
 
 /// The process's umask, the permission bits a new file of this process does not get: what a file
-/// from a server or an archive is held to as well (`rc-ops`, RC-080-70). 0 where there is none
-/// (Windows).
+/// from a server or an archive is held to as well (`rc-ops`, RC-080-70).
 #[must_use]
 pub fn umask() -> u32 {
-    #[cfg(unix)]
-    {
-        unix::umask()
-    }
-    #[cfg(not(unix))]
-    {
-        0
-    }
+    unix::umask()
 }
 
 /// The name blocking work of this backend is logged under when it panics.
@@ -75,14 +56,14 @@ fn io_err(path: &Path) -> impl FnOnce(io::Error) -> VfsError + '_ {
 
 /// Opens a file for reading; a directory is `IsADirectory`.
 async fn open_file(path: &Path) -> Result<tokio::fs::File> {
-    let real = long_path(path);
+    let real = path.to_path_buf();
     let is_a_directory = || VfsError::IsADirectory {
         path: path.to_path_buf(),
     };
     let file = match tokio::fs::File::open(&real).await {
         Ok(file) => file,
-        // Windows opens no directory as a file and says "access denied" (code 5), not what it
-        // is: the kind decides, so a directory is `IsADirectory` here as everywhere.
+        // A directory opened as a file says "permission denied" rather than what it is: the kind
+        // decides, so a directory is `IsADirectory` here as everywhere.
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
             let is_dir = tokio::fs::metadata(&real)
                 .await
@@ -108,8 +89,9 @@ impl Vfs for LocalFs {
         Capabilities {
             rename_across_dirs: true,
             symlinks: true,
-            case_sensitive: cfg!(not(any(windows, target_os = "macos"))),
-            unix_mode: cfg!(unix),
+            // APFS is mounted case-insensitive, so a name differing only in case is one entry.
+            case_sensitive: false,
+            unix_mode: true,
             set_mtime: true,
             free_space: true,
         }
@@ -157,18 +139,17 @@ impl Vfs for LocalFs {
         };
         // A part file continued is never a link put in its place: appending does not follow
         // one (RC-080-70), the resume starts the file over instead.
-        #[cfg(unix)]
         if mode == WriteMode::Append {
             options.custom_flags(nix::libc::O_NOFOLLOW);
         }
-        let file = options.open(long_path(path)).await.map_err(io_err(path))?;
+        let file = options.open(path).await.map_err(io_err(path))?;
         Ok(Box::new(file))
     }
 
     /// The system's own copy on a blocking thread (`local/system_copy.rs`, RC-110-65). Dropped
     /// before its end, the call stops the copy, which removes what it wrote.
     async fn copy_file(&self, from: &Path, to: &Path, watch: Arc<CopyWatch>) -> Result<u64> {
-        let (real_from, real_to) = (long_path(from), long_path(to));
+        let (real_from, real_to) = (from.to_path_buf(), to.to_path_buf());
         let stop = StopOnDrop::new(&watch);
         let ended = Arc::clone(&watch);
         let copied = blocking(WORK, from, move || {
@@ -190,7 +171,7 @@ impl Vfs for LocalFs {
     }
 
     async fn mkdir(&self, path: &Path, recursive: bool) -> Result<()> {
-        let real = long_path(path);
+        let real = path.to_path_buf();
         let made = if recursive {
             tokio::fs::create_dir_all(real).await
         } else {
@@ -200,36 +181,19 @@ impl Vfs for LocalFs {
     }
 
     async fn rename(&self, from: &Path, to: &Path) -> Result<()> {
-        tokio::fs::rename(long_path(from), long_path(to))
+        tokio::fs::rename(from, to)
             .await
             .map_err(io_err(from))
     }
 
-    /// `fsync` of the file and, on Unix, of its folder, which makes a rename into it durable;
-    /// Windows flushes the file (`FlushFileBuffers`) and journals the rename itself.
+    /// `fsync` of the file and of its folder, which makes a rename into it durable.
     async fn sync(&self, path: &Path) -> Result<()> {
-        let real = long_path(path);
+        let real = path.to_path_buf();
         let shown = path.to_path_buf();
         blocking(WORK, path, move || {
             let synced = (|| -> io::Result<()> {
-                // Unix syncs through any descriptor of the file; Windows' flush needs write
-                // access.
-                let file = match std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(cfg!(windows))
-                    .open(&real)
-                {
-                    Ok(file) => file,
-                    // A copy that kept its source's read-only attribute opens for reading only
-                    // on Windows: it is left to the system's lazy writer, as before the flush
-                    // existed, rather than failing the move.
-                    Err(error) if left_unflushed(&error, cfg!(windows), || read_only(&real)) => {
-                        return Ok(());
-                    }
-                    Err(error) => return Err(error),
-                };
+                let file = std::fs::OpenOptions::new().read(true).open(&real)?;
                 file.sync_all()?;
-                #[cfg(unix)]
                 if let Some(folder) = real
                     .parent()
                     .filter(|folder| !folder.as_os_str().is_empty())
@@ -243,37 +207,22 @@ impl Vfs for LocalFs {
         .await
     }
 
-    /// One call that refuses an existing `to` (Linux `renameat2` with `RENAME_NOREPLACE`,
-    /// Windows `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`); a file system without it
-    /// (drvfs, 9p, an older kernel) gets the look first.
+    /// macOS has no rename that refuses an existing target in one call, so the caller looks
+    /// first (`vfs::rename_after_look`).
     async fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<()> {
-        let (real_from, real_to) = (long_path(from), long_path(to));
-        let renamed = blocking(WORK, from, move || {
-            Ok(platform::rename_no_replace(&real_from, &real_to))
-        })
-        .await?;
-        match renamed {
-            Some(Ok(())) => Ok(()),
-            Some(Err(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
-                Err(VfsError::AlreadyExists {
-                    path: to.to_path_buf(),
-                })
-            }
-            Some(Err(error)) => Err(VfsError::from_io(error, from)),
-            None => crate::vfs::rename_after_look(self, from, to).await,
-        }
+        crate::vfs::rename_after_look(self, from, to).await
     }
 
     async fn remove_file(&self, path: &Path) -> Result<()> {
         let shown = path.to_path_buf();
         blocking(WORK, path, move || {
-            platform::remove_file(&long_path(&shown)).map_err(io_err(&shown))
+            platform::remove_file(&shown).map_err(io_err(&shown))
         })
         .await
     }
 
     async fn remove_dir(&self, path: &Path, recursive: bool) -> Result<()> {
-        let real = long_path(path);
+        let real = path.to_path_buf();
         let removed = if recursive {
             tokio::fs::remove_dir_all(real).await
         } else {
@@ -285,10 +234,9 @@ impl Vfs for LocalFs {
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         let shown = path.to_path_buf();
         blocking(WORK, path, move || {
-            // Follows a link, as before; the access time stays. On Windows std opens with
-            // backup semantics, so a folder's time is set too.
+            // Follows a link, as before; the access time stays.
             std::fs::set_times(
-                long_path(&shown),
+                &shown,
                 std::fs::FileTimes::new().set_modified(modified),
             )
             .map_err(io_err(&shown))
@@ -304,7 +252,7 @@ impl Vfs for LocalFs {
     async fn free_space(&self, path: &Path) -> Result<Option<u64>> {
         let shown = path.to_path_buf();
         blocking(WORK, path, move || {
-            space::disk_space(&long_path(&shown))
+            space::disk_space(&shown)
                 .map(|(available, _total)| Some(available))
                 .map_err(io_err(&shown))
         })
@@ -337,18 +285,6 @@ impl Vfs for LocalFs {
         })
         .await
     }
-}
-
-/// Whether a file that could not be opened for its flush goes without one: on Windows, where
-/// the flush needs write access, a file whose read-only attribute refuses it. Any other refusal
-/// is the caller's error - a move must not go on and remove its source (RC-110-26).
-fn left_unflushed(error: &io::Error, windows: bool, read_only: impl FnOnce() -> bool) -> bool {
-    windows && error.kind() == io::ErrorKind::PermissionDenied && read_only()
-}
-
-/// Whether the file at `real` carries the read-only attribute; `false` when that cannot be read.
-fn read_only(real: &Path) -> bool {
-    std::fs::metadata(real).is_ok_and(|found| found.permissions().readonly())
 }
 
 #[cfg(test)]

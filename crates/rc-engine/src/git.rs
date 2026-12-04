@@ -7,7 +7,7 @@
 //! again with F2, after an operation, on the window's return - asks for its marks after a short
 //! pause (`follow.rs`). rCommander finds the repository itself by looking for `.git` from the
 //! folder up (`discover.rs`, `stat` calls only): outside a repository no process starts; servers,
-//! archives and devices never run one. `run.rs` runs the system's `git` (or a WSL distribution's
+//! archives and devices never run one. `run.rs` runs the system's `git` (or a mounted Linux volume's
 //! own, only while that distribution runs) with a time limit, an output limit and a hardening
 //! against the repository's configuration: no fsmonitor, every filter driver emptied, no
 //! optional locks. `porcelain.rs` reads its answer, `marks.rs` turns the paths into marks of the
@@ -109,7 +109,7 @@ pub enum GitScope {
     /// Nowhere.
     #[default]
     Off,
-    /// Fixed and removable drives and WSL distributions.
+    /// Fixed and removable drives and mounted Linux volumes.
     Local,
     /// Network drives and shares too.
     LocalNetwork,

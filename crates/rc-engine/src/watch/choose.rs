@@ -2,12 +2,12 @@
 //! shows a plain file list on this machine's file system - no flat view (Ctrl+B, find results),
 //! no archive, server or portable device, not while it shows its terminal (the other panel
 //! still is). Folders on network drives and shares only with `panels.watch_network`, never a
-//! drive `panels.watch_exclude` names. A WSL distribution's share is polled (`poll.rs`): Windows
+//! drive `panels.watch_exclude` names. A share Windows kept polling for goes with the platform:
 //! may never report changes made inside Linux there.
 
 use std::path::Path;
 
-use rc_vfs::{BackendId, VfsPath, network_path, parse_wsl_unc};
+use rc_vfs::{BackendId, VfsPath, network_path};
 
 use crate::{DriveKind, PanelState, PanelView};
 
@@ -81,17 +81,11 @@ pub(crate) fn mode(shown: Shown<'_>, network: bool, settings: &WatchSettings) ->
         && local_list(shown)
         && (settings.network || !network)
         && !excluded(&shown.path.path, &settings.exclude);
-    watched.then(|| {
-        if parse_wsl_unc(&shown.path.path).is_some() {
-            Mode::Poll
-        } else {
-            Mode::Native
-        }
-    })
+    watched.then_some(Mode::Native)
 }
 
-/// Whether `path` lies on a drive `exclude` names: its letter, or `\` for a UNC path (a WSL
-/// share included), as Total Commander's `WatchDirsExclude` reads.
+/// Whether `path` lies on a volume `exclude` names, as Total Commander's `WatchDirsExclude`
+/// reads its list of drive prefixes.
 pub(crate) fn excluded(path: &Path, exclude: &str) -> bool {
     let text = path.to_string_lossy().replace('/', "\\");
     // `\\?\C:\...` is the drive's path written long.
@@ -107,11 +101,10 @@ pub(crate) fn excluded(path: &Path, exclude: &str) -> bool {
     }
 }
 
-/// Whether `path` lies on another machine: a share by its form (a WSL distribution's is this
+/// Whether `path` lies on another machine: a share by its form (a mounted Linux volume's is this
 /// machine's) or a network drive of the drive bar, `drive` being its drive's kind.
 pub(crate) fn on_network(path: &VfsPath, drive: Option<DriveKind>) -> bool {
     path.backend == BackendId::Local
         && (network_path(&path.path.to_string_lossy()).is_some()
             || drive == Some(DriveKind::Network))
 }
-

@@ -21,7 +21,7 @@ use crate::{
     import::{
         ssh_config::{self, LoadError, McpScope, SshConfigImport},
         ssh_config_apply::{self, DEFAULT_FOLDER},
-        ssh_config_path::{config_home, context_for, plain_wsl},
+        ssh_config_path::{config_home, context_for},
     },
     read_guard::{self, ReadGuard},
 };
@@ -207,10 +207,10 @@ fn read_config(
     let config_of = config_home(&canonical, home.as_deref())
         .ok_or_else(|| EngineError::Import(ImportError::SshConfigPathRefused { path: shown() }))?;
     // `~` and `%d` stand for the home as the person spells it, the canonical one only when the
-    // given path does not name it (a link into `~/.ssh`) - a WSL share's without its verbatim
+    // given path does not name it (a link into `~/.ssh`) - a mounted Linux volume's without its verbatim
     // prefix, so its keys can be taken into the vault.
     let context_home = config_home(path, user.home.as_deref()).unwrap_or(config_of);
-    let context = context_for(&plain_wsl(&context_home), user.home.as_deref(), &user.name);
+    let context = context_for(&context_home, user.home.as_deref(), &user.name);
     // Under MCP an include stays inside `.ssh` and passes the read guard (RC-080-12).
     let scope = mcp.map(|guard| McpScope::new(&context.ssh_dir, guard));
     let found =
@@ -227,4 +227,3 @@ fn read_config(
         })?;
     Ok((found, canonical))
 }
-

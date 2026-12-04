@@ -1,5 +1,5 @@
 //! Workspaces (RC-100-68): what both panels show, saved under a name and called up at once - each
-//! panel's tabs with their folders, sort and view, the file list or a terminal (local, WSL, or SSH
+//! panel's tabs with their folders, sort and view, the file list or a terminal (local or SSH
 //! on a connection), the active panel and the divider, and a colour theme for each mode.
 //!
 //! The spec is versioned JSON ([`WorkspaceSpec`], `spec.rs`), checked at every boundary: 32 tabs

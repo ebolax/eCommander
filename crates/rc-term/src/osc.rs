@@ -6,7 +6,7 @@
 //! from the program and so untrusted: a payload is bounded ([`MAX_PAYLOAD`]), a folder must be
 //! UTF-8 without control characters, an OSC 7 URL naming another host (an SSH session
 //! started inside the shell) is ignored, and so is a folder on a network share, however it is
-//! spelled - only a WSL distribution's share passes (RC-080-10).
+//! spelled (RC-080-10).
 //!
 //! The scanner is also the terminal parser's gate (RC-080-65): `alacritty_terminal`'s parser
 //! (`vte` with `std`) keeps an OSC sequence in a buffer without a limit, so the scanner holds an
@@ -305,8 +305,8 @@ fn percent_decode(text: &str) -> Option<String> {
 }
 
 /// `path` when it is a usable folder name: not empty, no control characters, and no share on
-/// another machine ([`network_path`]; a WSL distribution's share is none). A panel that followed
-/// `\\server\share` would make Windows sign in there with the person's NTLM hash (RC-080-10).
+/// another machine ([`network_path`]). A panel that followed a share's path would make the system
+/// sign in there with the person's credentials (RC-080-10).
 fn plain(path: &str) -> Option<&str> {
     (!path.is_empty() && !path.chars().any(char::is_control) && network_path(path).is_none())
         .then_some(path)
@@ -329,18 +329,17 @@ pub fn clean_title(title: &str) -> String {
         .collect()
 }
 
-/// The names this machine goes by, for [`parse_osc`]: `COMPUTERNAME` (Windows, also the name a
-/// WSL distribution takes by default), `HOSTNAME`, and the kernel's host name on Linux. Read once.
+/// The names this machine goes by, for [`parse_osc`]: `HOSTNAME` of the environment and the
+/// name the system answers with (`gethostname(2)`, which a shell's `$HOSTNAME` comes from). The
+/// app started from a bundle has no `HOSTNAME` of its own, so the second one is what makes a
+/// shell's OSC 7 URL pass for this machine. Read once.
 #[must_use]
 pub fn local_host_names() -> &'static [String] {
     static NAMES: OnceLock<Vec<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        let mut names: Vec<String> = ["COMPUTERNAME", "HOSTNAME"]
-            .into_iter()
-            .filter_map(|name| std::env::var(name).ok())
-            .collect();
-        if let Ok(name) = std::fs::read_to_string("/proc/sys/kernel/hostname") {
-            names.push(name.trim().to_owned());
+        let mut names: Vec<String> = std::env::var("HOSTNAME").ok().into_iter().collect();
+        if let Ok(name) = nix::unistd::gethostname() {
+            names.push(name.to_string_lossy().into_owned());
         }
         names.retain(|name| !name.is_empty());
         names

@@ -1,17 +1,17 @@
-//! The Fluent-like look: Windows 11's colour tokens for light and dark, its fonts, and the style
+//! The Fluent-like look: the colour tokens of Windows 11 for light and dark, and the style
 //! functions the views use.
 //!
 //! The colours follow WinUI's theme resources (`SolidBackgroundFillColorBase`, the card and
 //! stroke fills, `TextFillColorPrimary/Secondary`, the default accent). iced reports the system's
-//! light or dark mode ([`iced::system::theme`]); the user's accent colour comes from the registry
-//! on Windows (`system.rs`), Windows' default blue elsewhere. The setting `appearance.theme`
+//! light or dark mode ([`iced::system::theme`]); the user's accent colour comes from the system
+//! (`system.rs`), the default blue where the system names none. The setting `appearance.theme`
 //! chooses light, dark or the system's look ([`ThemeChoice`]). The colours of each mode are its
 //! colour theme's (RC-100-50, `themes.rs`): a built-in one (`builtin.rs`) or the person's own,
 //! the terminal's colours with them (`terminal.rs`); Fluent (the sets of `light.rs` and `dark.rs`)
-//! until the themes are read. On macOS `appearance.macos_look` (RC-100-49, on) draws with the
-//! Mac's accent and fonts ([`mac_look`]) and starts with the Mac theme. While Windows' high
-//! contrast is on, every look is the High contrast theme in the system's colours, and Windows'
-//! text size scales the interface (`access.rs`, RC-110-79).
+//! until the themes are read. `appearance.macos_look` (RC-100-49, on by default here) draws with
+//! the Mac's accent and fonts ([`mac_look`]) and starts with the Mac theme. While the system's
+//! high contrast is on, every look is the High contrast theme in the system's colours
+//! (`access.rs`, RC-110-79).
 
 pub mod access;
 pub mod builtin;
@@ -137,9 +137,6 @@ pub fn init(mac_look: bool) {
     if mac_look {
         mac::fonts();
     }
-    // The system's families instead of cosmic-text's Open Sans (RC-100-71).
-    #[cfg(all(unix, not(target_os = "macos")))]
-    system_fonts::apply();
     tokens(false);
     access::apply(access::read());
 }
@@ -152,7 +149,7 @@ pub fn mac_look() -> bool {
 
 /// The tokens of the light or the dark look: its colour theme's ([`themes::current`]), the
 /// editor's preview while it edits one of that mode, Fluent's before the themes are read; while
-/// Windows' high contrast is on, the High contrast theme in its colours for both
+/// the system's high contrast is on, the High contrast theme in its colours for both
 /// ([`access::contrast_look`], RC-110-79).
 pub fn tokens(dark: bool) -> &'static Tokens {
     if let Some(contrast) = access::contrast_look() {
@@ -173,7 +170,7 @@ pub(crate) fn fixed(dark: bool) -> &'static Tokens {
 /// The look the setting `appearance.theme` chooses.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ThemeChoice {
-    /// Light or dark as Windows is, following a change while the app runs.
+    /// Light or dark as the system is, following a change while the app runs.
     #[default]
     System,
     Light,
@@ -267,15 +264,9 @@ pub fn text_field(theme: &Theme, state: text_input::Status) -> text_input::Style
     style
 }
 
-/// The interface font: Segoe UI Variable on Windows 11, the system's sans-serif elsewhere (and
-/// on Windows 10, where the name does not resolve and cosmic-text falls back to Segoe UI) - San
-/// Francisco on macOS with the Mac's look ([`mac_look`]), fontconfig's choice on Linux
-/// (`system_fonts.rs`).
-pub const UI_FONT: Font = if cfg!(windows) {
-    Font::with_name("Segoe UI Variable")
-} else {
-    Font::DEFAULT
-};
+/// The interface font: iced's default, which cosmic-text resolves from the system. With the
+/// Mac's look the system's sans-serif is put in front of it ([`mac_look`], `mac.rs`).
+pub const UI_FONT: Font = Font::DEFAULT;
 
 /// The interface font, semibold.
 pub const UI_FONT_STRONG: Font = Font {
@@ -283,14 +274,9 @@ pub const UI_FONT_STRONG: Font = Font {
     ..UI_FONT
 };
 
-/// The monospace font: Cascadia Mono (Windows 11, Windows Terminal) where present, Menlo on
-/// macOS with the Mac's look; the terminal's and the viewer's until another is chosen
-/// ([`fonts`]).
-pub const MONO_FONT: Font = if cfg!(windows) {
-    Font::with_name("Cascadia Mono")
-} else {
-    Font::MONOSPACE
-};
+/// The monospace font: the system's, Menlo with the Mac's look; the terminal's and the viewer's
+/// until another is chosen ([`fonts`]).
+pub const MONO_FONT: Font = Font::MONOSPACE;
 
 pub const TEXT_SIZE: f32 = 13.0;
 /// The status lines' text, a size under [`TEXT_SIZE`]: a panel's, the window's and what they

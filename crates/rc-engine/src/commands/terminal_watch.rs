@@ -1,9 +1,9 @@
 //! A terminal session's events as the engine's, and the prompt as a reason to read the panels
 //! again (RC-110-02): a file made in the embedded terminal (`touch x`, `git checkout`, a build)
 //! shows without the focus ever leaving the window, so coming back to it (RC-100-69) never
-//! reads it. When a local or WSL shell is back at its prompt after a line the person entered
+//! reads it. When a shell of this machine is back at its prompt after a line the person entered
 //! (`TermEvent::Returned`, OSC 133), the shown local file lists are read again through the
-//! watcher's bundling - also where no watcher runs (`panels.watch` off, a WSL share, an
+//! watcher's bundling - also where no watcher runs (`panels.watch` off, a mounted Linux volume, an
 //! excluded drive). `terminal.refresh_panels_on_prompt` switches it off. An SSH terminal reads
 //! nothing: its prompt says nothing about this machine's folders. A forged prompt mark costs one
 //! bundled reading, no more.

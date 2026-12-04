@@ -6,7 +6,8 @@
 //! nothing, ever; while a command runs, or while something is typed on the command line, the
 //! `cd` waits and is typed at the next prompt. The prompt counts as left as soon as a line is
 //! entered (Enter in the session's input), so even a shell that marks only the prompt's start
-//! (`cmd`) never gets the `cd` into a program it started.
+//! a shell that marks only the start of its prompt) never gets the `cd` into a program it
+//! started.
 //!
 //! [`CwdSync`] is the state alone, without a terminal, so the rules are tested directly; the
 //! session ([`TermSession::follow`]) feeds it the program's OSC payloads and its input, and
@@ -18,9 +19,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Platform, ShellPaths, ShellSyntax, TermError, TermSession, cd_line,
+    ShellSyntax, TermError, TermSession, cd_line,
     osc::{OscEvent, PromptMark, parse_osc},
-    panel_to_shell_path, shell_fits, shell_to_panel_path,
+    panel_to_shell_path, shell_to_panel_path,
 };
 
 /// Where a shell's prompt stands, from its OSC 133 marks and the input it got.
@@ -46,13 +47,9 @@ pub enum FollowStatus {
     Running,
     /// Something is typed on the command line; the `cd` follows at the prompt after it.
     LineNotEmpty,
-    /// The shell cannot be sent there: no path for the folder in a WSL distribution, a name the
-    /// shell cannot be given safely, or a shell the app does not type into.
+    /// The shell cannot be sent there: a name the shell cannot be given safely, or a shell the
+    /// app does not type into.
     Unreachable,
-    /// The folder is on another system than the shell: a WSL distribution's share for a shell of
-    /// this machine, Windows or another distribution for a WSL shell. The shell stays where it
-    /// is; the terminal toggle opens a shell of the folder's system.
-    OtherSystem,
 }
 
 /// What a request to follow a folder came to.
@@ -86,7 +83,6 @@ pub(crate) struct Changes {
 #[derive(Debug)]
 pub(crate) struct CwdSync {
     syntax: Option<ShellSyntax>,
-    paths: ShellPaths,
     hosts: Vec<String>,
     /// The nonce of the integration the app started the shell with: only a payload ending in
     /// `;rc=<nonce>` counts then, so a mark in a program's output - a server's, a file's -
@@ -113,7 +109,6 @@ impl CwdSync {
     pub fn new(folder: PathBuf, hosts: Vec<String>) -> Self {
         Self {
             syntax: None,
-            paths: ShellPaths::Native(Platform::CURRENT),
             hosts,
             nonce: None,
             folder,
@@ -126,10 +121,9 @@ impl CwdSync {
         }
     }
 
-    /// The shell's syntax (`None`: never typed into) and how it names folders.
-    pub fn configure(&mut self, syntax: Option<ShellSyntax>, paths: ShellPaths) {
+    /// The shell's syntax; `None` for a shell the app never types into.
+    pub fn configure(&mut self, syntax: Option<ShellSyntax>) {
         self.syntax = syntax;
-        self.paths = paths;
     }
 
     /// Requires every payload to carry `nonce` (the integration's), or - `None` - none.
@@ -146,19 +140,11 @@ impl CwdSync {
         payload.strip_suffix(suffix.as_bytes())
     }
 
-    /// The WSL distribution of a WSL shell, when its name is known.
-    pub fn wsl_distro(&self) -> Option<&str> {
-        match &self.paths {
-            ShellPaths::Wsl(distro) => distro.as_deref(),
-            ShellPaths::Native(_) => None,
-        }
-    }
-
     /// The folder the shell last reported, as a panel's folder.
     pub fn reported(&self) -> Option<PathBuf> {
         self.reported
             .as_deref()
-            .and_then(|reported| shell_to_panel_path(reported, &self.paths))
+            .and_then(shell_to_panel_path)
     }
 
     /// The best known folder: the reported one, else where it started or was sent.
@@ -166,11 +152,9 @@ impl CwdSync {
         self.reported().unwrap_or_else(|| self.folder.clone())
     }
 
-    /// Whether the shell belongs in the panel folder `target`: it is there already, or it is a
-    /// shell of the folder's system ([`shell_fits`]).
+    /// Whether the shell may stay where it is for the panel folder `target`: it is there already.
     pub fn fits(&self, target: &Path) -> bool {
-        let windows = !matches!(self.paths, ShellPaths::Native(Platform::Unix));
-        same_folder(&self.current(), target, windows) || shell_fits(&self.paths, target)
+        same_folder(&self.current(), target)
     }
 
     /// Records the folder without telling the shell.
@@ -243,18 +227,12 @@ impl CwdSync {
     }
 
     fn attempt(&mut self, target: PathBuf) -> (FollowOutcome, Option<Vec<u8>>) {
-        let windows = !matches!(self.paths, ShellPaths::Native(Platform::Unix));
-        if same_folder(&self.current(), &target, windows) {
+        if same_folder(&self.current(), &target) {
             self.status = None;
             return (FollowOutcome::Already, None);
         }
-        if !shell_fits(&self.paths, &target) {
-            // Never a local shell into a WSL share, never a WSL shell out of its own.
-            self.status = Some(FollowStatus::OtherSystem);
-            return (FollowOutcome::Unreachable, None);
-        }
         let line = self.syntax.and_then(|syntax| {
-            panel_to_shell_path(&target, &self.paths).and_then(|path| cd_line(syntax, &path))
+            panel_to_shell_path(&target).and_then(|path| cd_line(syntax, &path))
         });
         let Some(line) = line else {
             self.status = Some(FollowStatus::Unreachable);
@@ -286,25 +264,20 @@ impl CwdSync {
     }
 }
 
-/// Whether two panel folders are the same, ignoring a trailing separator and, for Windows
-/// paths, ASCII case.
-fn same_folder(a: &Path, b: &Path, windows: bool) -> bool {
+/// Whether two panel folders are the same, ignoring a trailing separator. A root keeps its one
+/// slash, so `/` and `//` name one folder while `/Volumes` and `/Volumes/` do too.
+fn same_folder(a: &Path, b: &Path) -> bool {
     match (a.to_str(), b.to_str()) {
         (Some(a), Some(b)) => {
             let trim = |text: &str| -> String {
-                let trimmed = text.trim_end_matches(['/', '\\']);
-                if trimmed.is_empty() || trimmed.ends_with(':') {
+                let trimmed = text.trim_end_matches('/');
+                if trimmed.is_empty() {
                     text.to_owned()
                 } else {
                     trimmed.to_owned()
                 }
             };
-            let (a, b) = (trim(a), trim(b));
-            if windows {
-                a.eq_ignore_ascii_case(&b)
-            } else {
-                a == b
-            }
+            trim(a) == trim(b)
         }
         _ => a == b,
     }
@@ -331,18 +304,10 @@ impl TermSession {
         Ok(outcome)
     }
 
-    /// Whether the shell belongs in the panel folder `folder`: it is there, or it is a shell of
-    /// the folder's system - not a local shell in a WSL share, not a WSL shell outside its own.
+    /// Whether the shell is already in the panel folder `folder`.
     #[must_use]
     pub fn fits_folder(&self, folder: &Path) -> bool {
         self.sync().fits(folder)
-    }
-
-    /// The WSL distribution a WSL shell runs in; `None` for any other shell and when WSL's
-    /// default was not known by name (RC-100-56: its colours are the distribution's theme's).
-    #[must_use]
-    pub fn wsl_distro(&self) -> Option<String> {
-        self.sync().wsl_distro().map(str::to_owned)
     }
 
     /// The folder the shell last reported (OSC 7 or OSC 9;9), as a panel's folder.

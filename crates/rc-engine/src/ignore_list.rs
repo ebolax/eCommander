@@ -8,7 +8,7 @@
 //! drive or a share (`C:\Windows\Installer`, `\\nas\share\tmp`) is that path, `%VAR%` expanded
 //! (`%USERPROFILE%\AppData`, as the Total Commander import expands it); one starting with `\`
 //! without a drive (`\$RECYCLE.BIN`) is that path on every drive; another one with a separator
-//! (`node_modules\.cache`) ends a path. Paths count on this machine only (WSL's shares included),
+//! (`node_modules\.cache`) ends a path. Paths count on this machine only,
 //! never on a server. A `\` at the end limits an entry to folders. Case is ignored.
 //!
 //! What it hides is left out of the file lists, the flat views, the search (Alt+F7) and the
@@ -140,7 +140,7 @@ fn rule(line: &str) -> Option<Rule> {
         return None;
     }
     let drive = rc_vfs::drive_letter(&text).is_some() || text.starts_with("//");
-    let (scope, pattern) = if drive || (!cfg!(windows) && text.starts_with('/')) {
+    let (scope, pattern) = if drive || text.starts_with('/') {
         (Scope::Path, text)
     } else if text.starts_with('/') {
         (Scope::Rooted, text)

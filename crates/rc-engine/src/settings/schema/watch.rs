@@ -5,7 +5,7 @@
 //! `panels.watch_network` (off); `panels.watch_exclude` names drives that are never watched in
 //! TC's syntax of `WatchDirsExclude` (letters, `\` for every UNC path); `panels.watch_background`
 //! (on, TC's bit 8 cleared) reads while another program has the focus. Apart from the watcher,
-//! `terminal.refresh_panels_on_prompt` (on) reads the shown local folders when a local or WSL
+//! `terminal.refresh_panels_on_prompt` (on) reads the shown local folders when a local
 //! shell is back at its prompt after a command. None is protected.
 
 use super::{SettingKind, SettingPage, SettingSpec};

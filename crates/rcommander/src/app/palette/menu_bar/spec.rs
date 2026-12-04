@@ -118,7 +118,6 @@ pub const MENUS: &[Menu] = &[
             Entry("map_network_drive"),
             Entry("unmap_network_drive"),
             Separator,
-            Entry("wsl.refresh"),
         ],
     },
     Menu {

@@ -3,7 +3,7 @@
 //!
 //! Watched are the folders of the two shown panels while they list a plain folder of this
 //! machine (`choose.rs`), each alone, never its sub-folders: by the system's notices
-//! (`native.rs`, the crate `notify`), a WSL share and a folder the system refuses by its time
+//! (`native.rs`, the crate `notify`), a mounted Linux volume and a folder the system refuses by its time
 //! once a second (`poll.rs`). A panel is read with [`Engine::refresh`], so its cursor and
 //! selection stay; the readings are bundled (`coalesce.rs`), and a listing still arriving is
 //! never cut short. The loop (`run.rs`) follows the panels through the engine's events and the

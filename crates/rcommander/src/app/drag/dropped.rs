@@ -20,9 +20,9 @@ pub const MAX_PATHS: usize = 10_000;
 /// The longest path taken, in characters: the longest path Windows has.
 const MAX_PATH_CHARS: usize = 32_767;
 
-/// The paths taken from `paths`, in their order, and how many were refused. `windows` applies
-/// Windows' rules for prefixes and streams (the window passes `cfg!(windows)`).
-pub fn accept(paths: Vec<PathBuf>, windows: bool) -> (Vec<PathBuf>, usize) {
+/// The paths taken from `paths`, in their order, and how many were refused: an absolute path
+/// without `.` or `..`, no longer than the system's own limit, named once.
+pub fn accept(paths: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
     let offered = paths.len();
     let mut taken: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
@@ -30,7 +30,7 @@ pub fn accept(paths: Vec<PathBuf>, windows: bool) -> (Vec<PathBuf>, usize) {
         if taken.len() == MAX_PATHS {
             break;
         }
-        if plain(&path, windows) && seen.insert(path.clone()) {
+        if plain(&path) && seen.insert(path.clone()) {
             taken.push(path);
         }
     }
@@ -39,7 +39,7 @@ pub fn accept(paths: Vec<PathBuf>, windows: bool) -> (Vec<PathBuf>, usize) {
 }
 
 /// Whether `path` is a plain absolute path of a file system.
-fn plain(path: &Path, windows: bool) -> bool {
+fn plain(path: &Path) -> bool {
     let Some(text) = path.to_str() else {
         // Not Unicode: no path the Explorer hands out, and nothing a job could name in a dialog.
         return false;
@@ -58,34 +58,7 @@ fn plain(path: &Path, windows: bool) -> bool {
     {
         return false;
     }
-    !windows || plain_on_windows(text)
-}
-
-/// Windows' rules: a drive (`C:\`) or a share (`\\server\share`), also behind `\\?\`; no device
-/// namespace (`\\.\`, `\\?\GLOBALROOT`) and no `:` after the drive (an alternate data stream).
-fn plain_on_windows(text: &str) -> bool {
-    let rest = match text.strip_prefix(r"\\?\") {
-        Some(verbatim) => match verbatim.strip_prefix(r"UNC\") {
-            Some(share) => return share_path(share),
-            None => verbatim,
-        },
-        None if text.starts_with(r"\\.\") || text.starts_with(r"//./") => return false,
-        None => match text.strip_prefix(r"\\").or_else(|| text.strip_prefix("//")) {
-            Some(share) => return share_path(share),
-            None => text,
-        },
-    };
-    let drive = rc_vfs::drive_letter(rest).is_some()
-        && matches!(rest.as_bytes().get(2), Some(b'\\' | b'/'));
-    drive && !rest[2..].contains(':')
-}
-
-/// `server\share\...` after the leading `\\`: a server and a share, and no stream.
-fn share_path(text: &str) -> bool {
-    let mut parts = text.split(['\\', '/']);
-    let server = parts.next().unwrap_or_default();
-    let share = parts.next().unwrap_or_default();
-    !server.is_empty() && !share.is_empty() && !text.contains(':')
+    true
 }
 
 /// Why dropped or pasted files go nowhere.

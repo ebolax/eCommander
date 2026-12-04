@@ -198,8 +198,8 @@ pub(crate) fn bound_name(code: &str, at: usize) -> Option<&str> {
 }
 
 /// Whether the expression at `at` - its own statement, or a later statement of the name it is
-/// bound to, before `end` - contains one of `needles`: `Command::new(x).no_console_window()`
-/// and `let mut c = Command::new(x); c.arg(y).no_console_window();` both do.
+/// bound to, before `end` - contains one of `needles`: `Command::new(x).kill_on_drop()`
+/// and `let mut c = Command::new(x); c.arg(y).kill_on_drop();` both do.
 pub(crate) fn chain_has(code: &str, at: usize, end: usize, needles: &[&str]) -> bool {
     let has = |statement: &str| needles.iter().any(|needle| statement.contains(needle));
     let own = statement_from(code, at);
@@ -245,11 +245,11 @@ fn comments_and_literals_are_blanked_and_lines_kept() {
 
 #[test]
 fn a_statement_ends_at_its_own_depth() {
-    let code = "run(Command::new(x)\n    .no_console_window()), other";
+    let code = "run(Command::new(x)\n    .kill_on_drop()), other";
     let at = code.find("Command").expect("there");
     assert_eq!(
         statement_from(code, at),
-        "Command::new(x)\n    .no_console_window()"
+        "Command::new(x)\n    .kill_on_drop()"
     );
     let code = "let c = Command::new(x).output() { body(); }";
     let at = code.find("Command").expect("there");
@@ -259,13 +259,13 @@ fn a_statement_ends_at_its_own_depth() {
 
 #[test]
 fn a_binding_is_followed_to_its_later_statements() {
-    let code = "let mut command = Command::new(x);\ncommand.arg(y).no_console_window();\n";
+    let code = "let mut command = Command::new(x);\ncommand.arg(y).kill_on_drop();\n";
     let at = code.find("Command").expect("there");
     assert_eq!(bound_name(code, at), Some("command"));
-    assert!(chain_has(code, at, code.len(), &[".no_console_window("]));
-    let other = "let mut command = Command::new(x);\nother.no_console_window();\n";
+    assert!(chain_has(code, at, code.len(), &[".kill_on_drop("]));
+    let other = "let mut command = Command::new(x);\nother.kill_on_drop();\n";
     let at = other.find("Command").expect("there");
-    assert!(!chain_has(other, at, other.len(), &[".no_console_window("]));
+    assert!(!chain_has(other, at, other.len(), &[".kill_on_drop("]));
     let typed = "let sort: Element = mouse_area(x);";
     assert_eq!(
         bound_name(typed, typed.find("mouse").expect("there")),

@@ -64,7 +64,6 @@ mod user_commands;
 mod vault;
 mod viewer;
 mod workspaces;
-mod wsl;
 
 pub use checksum::{ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest};
 pub use command::Command;
@@ -128,7 +127,6 @@ macro_rules! command_groups {
             terminal,
             vault,
             viewer,
-            wsl,
             tabs,
             history,
             hotlist,

@@ -3,12 +3,9 @@
 //! folder - `cmd /s /c` on Windows (`/k` with Shift+Enter, so the window stays open), `sh -c`
 //! elsewhere - in a console window of its own, as Total Commander does; nothing waits for it.
 //! Only a local folder runs a command: inside an archive or on a server there is no folder for
-//! the shell (the terminal panel and `ssh_exec` do that). `*` in front runs the line as
-//! administrator through `commands/elevate.rs` (RC-100-86): Windows' question is the
-//! confirmation, and outside Windows nothing starts (`run_as_admin_unsupported`).
-
-#[cfg(windows)]
-mod windows;
+//! the shell (the terminal panel and `ssh_exec` do that). `*` in front asks for a run as
+//! administrator (RC-100-86), which macOS has no prompt for: nothing starts
+//! (`run_as_admin_unsupported`).
 
 use std::path::Path;
 
@@ -58,23 +55,7 @@ impl Engine {
     }
 }
 
-/// The arguments of `cmd.exe` for `line`: `/s` takes the outer quotes off exactly, so the line
-/// reaches cmd as typed, quotes and all; `/k` keeps the window open after it.
-#[cfg(any(windows, test))]
-pub(crate) fn cmd_arguments(line: &str, keep_open: bool) -> String {
-    let after = if keep_open { 'k' } else { 'c' };
-    format!("/s /{after} \"{line}\"")
-}
-
-/// The shell started for `line`, not yet in any folder.
-#[cfg(windows)]
-fn shell_command(line: &str, keep_open: bool) -> std::process::Command {
-    windows::shell_command(line, keep_open)
-}
-
-/// The shell started for `line`; a window that stays open needs a terminal of the desktop, which
-/// comes with the Linux and macOS builds.
-#[cfg(not(windows))]
+/// The shell started for `line`; a window that stays open needs a terminal of the desktop.
 fn shell_command(line: &str, _keep_open: bool) -> std::process::Command {
     let mut command = std::process::Command::new("/bin/sh");
     command.arg("-c").arg(line);
@@ -98,6 +79,3 @@ fn start(line: &str, folder: &Path, keep_open: bool) -> std::io::Result<()> {
 fn start(_line: &str, _folder: &Path, _keep_open: bool) -> std::io::Result<()> {
     Ok(())
 }
-
-
-

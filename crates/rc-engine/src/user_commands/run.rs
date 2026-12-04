@@ -18,15 +18,12 @@ use super::{
     UserCommandError, UserCommandsOutcome, answer,
     launch::{Launch, Started, start},
     list_files::write_lists,
-    params::{
-        Expanded, PanelSide, ParamContext, expand_posix, expand_windows, lists_in, marks_only,
-    },
+    params::{Expanded, PanelSide, ParamContext, expand_posix, lists_in, marks_only},
     tc_names,
 };
 use crate::{
     Command, Engine, EngineError, EngineEvent, Keymap, Outcome, PanelId, PanelState,
-    associations::file_params, commands::elevate::unc_folder, dispatch::call_token,
-    import::total_commander_path,
+    associations::file_params, dispatch::call_token, import::total_commander_path,
 };
 
 /// One run: the panel it is for, the command that started it and what it did.
@@ -195,9 +192,7 @@ impl Engine {
             row
         };
         match row_command(name) {
-            Some(RowCommand::Binding(command)) => {
-                self.dispatch_row(*command).await
-            }
+            Some(RowCommand::Binding(command)) => self.dispatch_row(*command).await,
             Some(RowCommand::Window(name)) => {
                 self.publish(EngineEvent::WindowRow { name });
                 Ok(())
@@ -216,11 +211,11 @@ impl Engine {
         let engine = self.clone();
         let cancel = call_token();
         tokio::spawn(async move { engine.dispatch_cancellable(command, cancel).await })
-        .await
-        .log_panic("user_commands.row")
-        .map_err(|error| UserCommandError::Failed {
-            source: std::io::Error::other(error),
-        })??;
+            .await
+            .log_panic("user_commands.row")
+            .map_err(|error| UserCommandError::Failed {
+                source: std::io::Error::other(error),
+            })??;
         Ok(())
     }
 
@@ -261,26 +256,14 @@ impl Engine {
             let names = context.names(PanelSide::Source, marks_only(&template));
             context.lists = write_lists(&kinds, &folder, &names).await?;
         }
-        let mut expanded = if cfg!(windows) {
-            expand_windows(&template, &context)?
-        } else {
-            expand_posix(&template, &context)?
-        };
+        let mut expanded = expand_posix(&template, &context)?;
         add_files(&mut expanded, std::mem::take(&mut run.files));
         // The batch-file check reads the program as found (`launch::resolve_checked`).
         let program = expand_variables(&action.command);
-        let mut folder = match expand_variables(&action.folder).trim() {
+        let folder = match expand_variables(&action.folder).trim() {
             "" => context.source_dir,
             folder => Some(folder.to_owned()),
         };
-        if action.elevated
-            && cfg!(windows)
-            && let Some(local) = &folder
-        {
-            // The elevated program does not see the session's drive letters.
-            let drives = self.inner.drives.list(false).await;
-            folder = Some(unc_folder(local, &drives));
-        }
         let folder = folder.map(PathBuf::from);
         let started = start(Launch {
             program,
@@ -293,7 +276,6 @@ impl Engine {
         .await?;
         match started {
             Started::Started => run.started += 1,
-            Started::Cancelled => self.publish(EngineEvent::RunAsAdminCancelled),
         }
         Ok(())
     }
@@ -342,25 +324,13 @@ fn side_of(panel: &PanelState) -> (Option<String>, Option<String>, Vec<String>) 
     (dir, cursor, marked)
 }
 
-/// `files` after the parameters of `expanded`: on Windows each quoted at the end of the one text
-/// (a path holds no `"`), elsewhere one argument each; every one a value for the batch-file check.
+/// `files` after the parameters of `expanded`, one argument each; every one a value for the
+/// batch-file check.
 fn add_files(expanded: &mut Expanded, files: Vec<String>) {
     if files.is_empty() {
         return;
     }
-    if cfg!(windows) {
-        let quoted: Vec<String> = files.iter().map(|file| format!("\"{file}\"")).collect();
-        let mut text = expanded.args.join(" ");
-        for file in quoted {
-            if !text.is_empty() {
-                text.push(' ');
-            }
-            text.push_str(&file);
-        }
-        expanded.args = vec![text];
-    } else {
-        expanded.args.extend(files.iter().cloned());
-    }
+    expanded.args.extend(files.iter().cloned());
     expanded.values.extend(files);
 }
 
@@ -434,5 +404,3 @@ fn ran(run: &Run) -> Outcome {
 
 #[path = "run_entries.rs"]
 mod entries;
-
-

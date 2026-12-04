@@ -212,11 +212,10 @@ impl App {
                 Vec::new()
             }
             ConnMsg::Import(ImportMsg::Open) => {
-                let wsl = import::wsl_roots(&self.drive_bar.drives);
                 let Some(manager) = self.connections.as_mut() else {
                     return Vec::new();
                 };
-                manager.open_import(wsl)
+                manager.open_import()
             }
             message => {
                 let Some(manager) = self.connections.as_mut() else {

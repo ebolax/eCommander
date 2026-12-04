@@ -91,11 +91,4 @@ fn another_case_is_the_same_entry_only_where_case_does_not_count() {
         "the same path is no rename"
     );
     assert!(!only_case(false, lower, Path::new("/data/other")));
-    // A WSL folder is a Linux file system behind a backend that says case does not count.
-    let wsl = |name: &str| format!(r"\\wsl.localhost\Ubuntu\home\me\{name}");
-    assert!(!only_case(
-        false,
-        Path::new(&wsl("makefile")),
-        Path::new(&wsl("Makefile"))
-    ));
 }

@@ -1,4 +1,4 @@
-//! The drive bar's entries: drives, portable devices (RC-100-61), WSL distributions, servers
+//! The drive bar's entries: drives, portable devices (RC-100-61), servers
 //! (RC-010-05); network drives mapped and disconnected (RC-010-16); the open connections
 //! (RC-110-38).
 
@@ -14,7 +14,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "drives.list",
         class: CommandClass::Read,
-        summary: "The drive bar: drives with kind, volume and free space, portable devices, WSL distributions, servers",
+        summary: "The drive bar: drives with kind, volume and free space, portable devices, mounted Linux volumes, servers",
     },
     CommandSpec {
         id: "drives.map_network",
@@ -36,7 +36,7 @@ macro_rules! commands {
             /// The window's quick connections are left out for MCP (RC-110-38).
             "drives.connections" => ListOpenConnections,
             /// Network drives are asked for their space only with `refresh`, which also reads the
-            /// WSL distributions again and is announced as [`crate::EngineEvent::Drives`].
+            /// mounted Linux volumes again and is announced as [`crate::EngineEvent::Drives`].
             "drives.list" => ListDrives {
                 #[serde(default)]
                 refresh: bool,

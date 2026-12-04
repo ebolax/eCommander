@@ -1515,7 +1515,6 @@ dependencies = [
  "rc-db",
  "rc-engine",
  "rc-ops",
- "rc-process",
  "rc-recover",
  "rc-remote",
  "rc-rename",
@@ -1842,7 +1841,7 @@ version = "0.5.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbc773e24e02d4ddd8395fd30dc147524273a83e54e0f312d986ea30de5f5646"
 dependencies = [
- "roxmltree 0.20.0",
+ "roxmltree",
 ]
 
 [[package]]
@@ -4645,7 +4644,6 @@ dependencies = [
  "rc-checksum",
  "rc-db",
  "rc-ops",
- "rc-process",
  "rc-recover",
  "rc-remote",
  "rc-rename",
@@ -4654,7 +4652,6 @@ dependencies = [
  "rc-vault",
  "rc-vfs",
  "regex",
- "roxmltree 0.21.2",
  "serde",
  "serde_json",
  "similar",
@@ -4697,13 +4694,6 @@ dependencies = [
  "tracing",
  "trash",
  "zip",
-]
-
-[[package]]
-name = "rc-process"
-version = "0.0.7"
-dependencies = [
- "tokio",
 ]
 
 [[package]]
@@ -4768,11 +4758,9 @@ name = "rc-term"
 version = "0.0.7"
 dependencies = [
  "alacritty_terminal",
- "base64 0.23.1",
  "nix 0.32.0",
  "portable-pty",
  "rand",
- "rc-process",
  "rc-recover",
  "rc-remote",
  "rc-vfs",
@@ -4835,7 +4823,6 @@ dependencies = [
  "lzma-rust2",
  "nix 0.32.0",
  "proptest",
- "rc-process",
  "rc-recover",
  "ruzstd",
  "secrecy",
@@ -4986,15 +4973,6 @@ name = "roxmltree"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
-
-[[package]]
-name = "roxmltree"
-version = "0.21.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
-dependencies = [
- "memchr",
-]
 
 [[package]]
 name = "rsa"

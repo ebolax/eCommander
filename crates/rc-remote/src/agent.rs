@@ -22,14 +22,8 @@ use russh::keys::{
 use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, timeout, timeout_at};
 
-#[cfg(unix)]
 mod unix;
-#[cfg(unix)]
 use self::unix as platform;
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use self::windows as platform;
 
 /// No SSH agent answers.
 pub const AGENT_NOT_FOUND: &str = "agent_not_found";
@@ -41,21 +35,11 @@ pub const AGENT_FAILED: &str = "agent_failed";
 /// The longest a listing or a [`connect`] waits for the agents, all of them together.
 pub const AGENT_WAIT: Duration = Duration::from_secs(1);
 
-/// The named pipe of the Windows OpenSSH agent service (`ssh-agent`).
-pub const OPENSSH_PIPE: &str = r"\\.\pipe\openssh-ssh-agent";
-
-/// The setting that picks the agents on Windows, a [`WindowsAgents`].
-pub const AGENT_SOURCES_KEY: &str = "ssh.agent_sources";
-
 /// Where an agent listens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentSource {
     /// A Unix socket, the path in `SSH_AUTH_SOCK`.
     UnixSocket(PathBuf),
-    /// The Windows OpenSSH agent service, [`OPENSSH_PIPE`].
-    OpenSshPipe,
-    /// Pageant (PuTTY), over its named pipe or its window.
-    Pageant,
 }
 
 impl AgentSource {
@@ -64,8 +48,6 @@ impl AgentSource {
     pub fn kind(&self) -> AgentSourceKind {
         match self {
             Self::UnixSocket(_) => AgentSourceKind::SshAuthSock,
-            Self::OpenSshPipe => AgentSourceKind::OpensshPipe,
-            Self::Pageant => AgentSourceKind::Pageant,
         }
     }
 
@@ -73,8 +55,6 @@ impl AgentSource {
     fn describe(&self) -> String {
         match self {
             Self::UnixSocket(path) => format!("{} at {}", self.kind(), path.display()),
-            Self::OpenSshPipe => format!("{} at {OPENSSH_PIPE}", self.kind()),
-            Self::Pageant => self.kind().to_string(),
         }
     }
 }
@@ -84,29 +64,14 @@ impl AgentSource {
 #[serde(rename_all = "snake_case")]
 pub enum AgentSourceKind {
     SshAuthSock,
-    OpensshPipe,
-    Pageant,
 }
 
 impl fmt::Display for AgentSourceKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::SshAuthSock => "SSH agent (SSH_AUTH_SOCK)",
-            Self::OpensshPipe => "OpenSSH agent service",
-            Self::Pageant => "Pageant",
-        })
+        match self {
+            Self::SshAuthSock => f.write_str("SSH agent (SSH_AUTH_SOCK)"),
+        }
     }
-}
-
-/// Which agents rCommander asks on Windows, in this order; the setting [`AGENT_SOURCES_KEY`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WindowsAgents {
-    /// The OpenSSH agent service first, then Pageant.
-    #[default]
-    Both,
-    Openssh,
-    Pageant,
 }
 
 /// A key an agent holds, as far as anyone outside the SSH login sees it: never the key itself.
@@ -184,25 +149,13 @@ impl AgentError {
 /// An open agent. It signs the SSH login through russh's `Signer`, so its keys never leave it.
 pub type AgentConnection = AgentClient<Box<dyn AgentStream + Send + Unpin + 'static>>;
 
-/// The agents to ask on this machine: on Windows those `wanted` names, elsewhere the socket in
-/// `SSH_AUTH_SOCK` (none when it is not set).
+/// The agents to ask on this machine: the socket in `SSH_AUTH_SOCK` (none when it is not set).
 #[must_use]
-pub fn sources(wanted: WindowsAgents) -> Vec<AgentSource> {
-    sources_for(cfg!(windows), wanted, std::env::var_os("SSH_AUTH_SOCK"))
+pub fn sources() -> Vec<AgentSource> {
+    sources_for(std::env::var_os("SSH_AUTH_SOCK"))
 }
 
-fn sources_for(
-    on_windows: bool,
-    wanted: WindowsAgents,
-    auth_sock: Option<OsString>,
-) -> Vec<AgentSource> {
-    if on_windows {
-        return match wanted {
-            WindowsAgents::Both => vec![AgentSource::OpenSshPipe, AgentSource::Pageant],
-            WindowsAgents::Openssh => vec![AgentSource::OpenSshPipe],
-            WindowsAgents::Pageant => vec![AgentSource::Pageant],
-        };
-    }
+fn sources_for(auth_sock: Option<OsString>) -> Vec<AgentSource> {
     auth_sock
         .filter(|path| !path.is_empty())
         .map(|path| vec![AgentSource::UnixSocket(PathBuf::from(path))])
@@ -313,8 +266,6 @@ pub async fn connect(source: &AgentSource) -> Result<AgentConnection, AgentError
 async fn open(source: &AgentSource) -> Result<AgentConnection, russh::keys::Error> {
     match source {
         AgentSource::UnixSocket(path) => platform::connect_socket(path).await,
-        AgentSource::OpenSshPipe => platform::connect_pipe(OPENSSH_PIPE).await,
-        AgentSource::Pageant => platform::connect_pageant().await,
     }
 }
 

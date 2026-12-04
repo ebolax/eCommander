@@ -7,7 +7,7 @@
 #[non_exhaustive]
 pub enum ImportError {
     /// A file to import is not `~/.ssh/config` or below `~/.ssh/config.d/` (the user's or a
-    /// WSL distribution's), by its canonical path.
+    /// by its canonical path.
     #[error("{path} is not ~/.ssh/config or a file in ~/.ssh/config.d; only those are imported")]
     SshConfigPathRefused { path: String },
     /// The ssh_config, or a file it includes, is or holds a key: nothing was imported.

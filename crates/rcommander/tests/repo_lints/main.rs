@@ -2,7 +2,6 @@
 //!
 //! * `file_length` - at most 500 lines per Rust source and per script.
 //! * `no_german` - Rust sources are English-only.
-//! * `no_console_window` - every spawn asks for no console window on Windows.
 //! * `i18n_keys` - every `t!` key is in `locales/en.json`, every key there is used, none twice;
 //!   a plural pair is named with its `count`.
 //! * `catalogues` - the English catalogue is well formed and `locales/` holds no other; every
@@ -19,6 +18,10 @@
 //! this fork, so the lint went with it rather than claim a rule the remaining JSON readers -
 //! a plugin's ABI and an export's header, each lenient on purpose - do not keep.
 //!
+//! `no_console_window` held that every spawn passes `CREATE_NO_WINDOW` (`rc-process`), which only
+//! matters where a console program opens a window of its own - Windows. macOS runs no console
+//! window for a spawned program, `rc-process` is gone, and so is the rule.
+//!
 //! `scan` is what they read of a source: the code without comments and texts, calls and the
 //! statements they stand in.
 
@@ -30,7 +33,6 @@ mod field_labels;
 mod file_length;
 mod focus_ring;
 mod i18n_keys;
-mod no_console_window;
 mod no_german;
 mod poison;
 mod scan;

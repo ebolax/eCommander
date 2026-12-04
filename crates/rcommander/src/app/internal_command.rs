@@ -131,7 +131,6 @@ fn describe_row(row: &str) -> String {
         "cmdline_history" => t!("internal_cmd.desc.cmdline_history").to_owned(),
         "map_network_drive" => t!("internal_cmd.desc.map_network").to_owned(),
         "unmap_network_drive" => t!("internal_cmd.desc.unmap_network").to_owned(),
-        "wsl.refresh" => t!("internal_cmd.desc.wsl_refresh").to_owned(),
         "toggle_bar.button_bar" => t!("internal_cmd.desc.toggle_bar").to_owned(),
         "toggle_bar.vertical_button_bar" => t!("internal_cmd.desc.toggle_vbar").to_owned(),
         "panel.show_tree" => t!("internal_cmd.desc.show_tree").to_owned(),

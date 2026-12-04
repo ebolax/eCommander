@@ -20,7 +20,6 @@ use std::{
 };
 
 use iced::advanced::graphics::text::font_system;
-use rc_process::NoConsoleWindow;
 
 use super::fonts::{self, Family};
 
@@ -120,7 +119,6 @@ fn fc_match(pattern: &str) -> Option<Child> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .no_console_window()
         .spawn()
         .ok()
 }

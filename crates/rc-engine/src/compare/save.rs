@@ -4,7 +4,7 @@
 //! archive, past [`EDIT_LIMIT`] or not written back to the same bytes it stays read-only.
 //! [`save`] writes one side: first it looks whether the file is still as it was read (size and
 //! time) and refuses with `compare_changed` when not, unless told to overwrite. On the local
-//! backend (and WSL through it) the bytes go into a temporary file beside it that then takes the
+//! backend the bytes go into a temporary file beside it that then takes the
 //! file's place, so a failed write leaves the old file whole; a link is written through, as is a
 //! file on a server (SFTP, FTP), which has no such rename.
 
@@ -160,4 +160,3 @@ fn nanos() -> u32 {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.subsec_nanos())
 }
-

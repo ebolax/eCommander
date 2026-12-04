@@ -1,36 +1,29 @@
-//! File icons in the list (RC-010-10): off, generic, or native - Explorer's icons on Windows.
+//! File icons in the list (RC-010-10): off, generic, or native.
 //!
 //! A row shows the generic icon at once and the native one as soon as it has loaded. After every
 //! message [`App::request_icons`] collects the keys of the rows on screen - one screen, whatever
 //! the folder's length - and sends those not yet known to the loader thread (`loader.rs`); its
 //! answer comes back as [`IconsMsg::Loaded`]. Icons are cached by extension, per file only for
 //! the kinds with their own (`key.rs`), in a bounded LRU (`cache.rs`). The generic icons are
-//! drawn in code (`fallback.rs`); Windows' shell is `windows.rs`, the one module with `unsafe`.
-//! Off Windows there is no native provider: "native" shows the generic icons.
+//! drawn in code (`fallback.rs`).
+//!
+//! Windows had a native provider - Explorer's shell icons, extracted by
+//! `SHGetImageList`/`GetIconIndex` in `windows.rs`. macOS keeps the same icons behind
+//! `NSWorkspace`, which this app does not call, so there is no native provider: "native" shows
+//! the generic icons and no loader thread starts.
 
 mod cache;
 mod fallback;
 mod key;
+// The loader reads a platform's own icons. Its only provider was Windows' Explorer shell
+// (`windows.rs`, deleted with the platform support), so nothing starts it here; it stays for the
+// macOS `NSWorkspace` provider that has not been written (owner's open list).
+#[allow(dead_code, reason = "no native icon provider on macOS yet")]
 mod loader;
+#[allow(dead_code, reason = "the pixels a native provider hands back")]
 mod pixels;
-#[cfg(windows)]
-mod windows;
 
 pub(super) use self::pixels::Rgba;
-
-/// The pixels of a button's symbol (RC-100-87) on Windows: the icon at `index` of an `.exe`, a
-/// `.dll` or an `.ico` at `side` pixels, scaled from the file's next larger image (RC-110-15) -
-/// else its large one (32 px at 100 %) above 16 pixels, its small one up to 16 -, else the file's
-/// own icon as Explorer shows it; read on the caller's thread with COM set up for it. `None`
-/// where there is none.
-#[cfg(windows)]
-pub(super) fn symbol(path: &std::path::Path, index: i64, side: u16) -> Option<Rgba> {
-    let _shell = windows::ShellIcons::start();
-    let index = i32::try_from(index).ok()?;
-    windows::extracted_at(path, index, u32::from(side))
-        .or_else(|| windows::extracted(path, index, side > 16))
-        .or_else(|| windows::file_icon(path))
-}
 
 use std::{iter, ops::Range, sync::Arc};
 
@@ -51,7 +44,7 @@ use self::{
     cache::IconCache,
     fallback::Glyph,
     key::IconKey,
-    loader::{Answers, IconProvider, Loaded, Loader},
+    loader::{Answers, Loaded, Loader},
 };
 use super::{App, Effect, Message, panel::Pane};
 
@@ -87,7 +80,8 @@ impl IconMode {
 pub enum IconsMsg {
     /// The setting, read at the start and after every change.
     Mode(IconMode),
-    /// The loader's answers to one batch.
+    /// The loader's answers to one batch; no loader runs until macOS has a provider.
+    #[allow(dead_code, reason = "answered only by the native icon loader")]
     Loaded(Answers),
 }
 
@@ -150,7 +144,8 @@ impl Default for Icons {
             folder: generic(Glyph::Folder, false),
             cache: IconCache::new(CAPACITY),
             loader: None,
-            unavailable: !cfg!(windows),
+            // macOS has no native icon provider yet, so "native" draws the generic icons.
+    unavailable: true,
             asked: None,
         }
     }
@@ -250,26 +245,9 @@ fn generic(glyph: Glyph, dark: bool) -> Handle {
     Handle::from_rgba(icon.width, icon.height, icon.pixels)
 }
 
-/// The loader thread with the platform's provider.
+/// No loader starts, since there is nothing to read a native icon from (`Icons::unavailable`).
 fn native_loader() -> Option<Loader> {
-    Loader::spawn(provider)
-}
-
-#[cfg(windows)]
-fn provider() -> Box<dyn IconProvider> {
-    Box::new(windows::ShellIcons::start())
-}
-
-/// Off Windows no loader starts (`Icons::unavailable`); were one asked for, it has no icons.
-#[cfg(not(windows))]
-fn provider() -> Box<dyn IconProvider> {
-    struct NoIcons;
-    impl IconProvider for NoIcons {
-        fn load(&self, _key: &IconKey) -> Option<pixels::Rgba> {
-            None
-        }
-    }
-    Box::new(NoIcons)
+    None
 }
 
 /// A row's icon cell; a hidden or system entry's icon faded with a `!` over it, as Total

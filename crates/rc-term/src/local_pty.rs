@@ -1,22 +1,19 @@
 //! The local back end: a program in a pseudo-terminal of this machine, through `portable-pty`
-//! (ConPTY on Windows, openpty elsewhere).
+//! (openpty on macOS).
 //!
 //! Three threads per program, because a PTY is blocking IO: one reads the output into the event
 //! channel, one writes queued input, one waits for the process. The waiter reaps the process (no
-//! zombie), then drops the PTY's master side - on Windows that closes the pseudo console, which
-//! is what ends the reader there - and gives the reader [`DRAIN_GRACE`] to hand over the last
+//! zombie), then drops the PTY's master side, which is what ends the reader, and gives the reader
+//! [`DRAIN_GRACE`] to hand over the last
 //! output before it reports [`BackendEvent::Exited`]. A reader still blocked after that (a
 //! background job holds the PTY open) ends with that job or when the session drops the channel.
 //!
-//! Ending: on Windows the program is in a job object of its own (`job.rs`, RC-040-06), so a
-//! closed terminal ends it and what it started, and rCommander's end - however it comes - ends
-//! them too; [`LocalCommand::end_programs_on_close`] says whether what it started is in the job.
-//! Elsewhere the close hangs the program up (`SIGHUP`); one that ignores it gets `SIGTERM` and
+//! Ending: the close hangs the program up (`SIGHUP`); one that ignores it gets `SIGTERM` and
 //! then `SIGKILL`, each after [`ending::END_GRACE`] (`ending.rs`, `hangup.rs`, RC-080-62).
+//! [`LocalCommand::end_programs_on_close`] says whether what the shell started is ended with it.
 //!
-//! Console window: a program started into a pseudo console never gets a window of its own, so
-//! the `NoConsoleWindow` flag of `rc-process` (which only applies to `std`/`tokio` `Command`) is
-//! not needed; `portable-pty` starts it with `CreateProcessW` and the ConPTY attribute.
+//! A macOS program started from a GUI bundle opens no console window of its own, so a spawn needs
+//! no flag for it (what `rc-process` did for Windows).
 
 use std::{
     io::{Read, Write},
@@ -37,13 +34,11 @@ use crate::recover::LockOrRecover as _;
 use crate::{BackendEvent, INPUT_QUEUE, Spawned, TermBackend, TermError, TermSize};
 
 mod ending;
-#[cfg(unix)]
 mod hangup;
-#[cfg(windows)]
-mod job;
-#[cfg(not(windows))]
 mod job {
-    //! Elsewhere no job: the PTY's end hangs the program up, and what it started with it.
+    //! macOS has no job object: the PTY's end hangs the program up, and what it started with it
+    //! (`hangup.rs`, RC-080-62). The type is what Windows' job object was, so the calls above it
+    //! read the same.
 
     pub(super) struct Job;
 
@@ -84,17 +79,13 @@ pub struct LocalCommand {
     pub end_programs_on_close: bool,
 }
 
-/// The variables every local terminal sets: a terminal type the emulation answers to, on Unix.
+/// The variables every local terminal sets: a terminal type the emulation answers to.
 #[must_use]
 pub fn default_env() -> Vec<(String, String)> {
-    if cfg!(windows) {
-        Vec::new()
-    } else {
-        vec![
-            ("TERM".to_owned(), "xterm-256color".to_owned()),
-            ("COLORTERM".to_owned(), "truecolor".to_owned()),
-        ]
-    }
+    vec![
+        ("TERM".to_owned(), "xterm-256color".to_owned()),
+        ("COLORTERM".to_owned(), "truecolor".to_owned()),
+    ]
 }
 
 /// Starts `command` in a new PTY of `size`.
@@ -318,9 +309,8 @@ impl TermBackend for LocalPty {
 }
 
 impl LocalPty {
-    /// Unix: lets the master go now rather than with the waiter, and starts the escalation for
+    /// Lets the master go now rather than with the waiter, and starts the escalation for
     /// a program that still runs (RC-080-62).
-    #[cfg(unix)]
     fn after_hangup(&self) {
         let master = lock(&self.master).take();
         // Read before the master goes: the group an interactive shell runs its program in.
@@ -339,10 +329,6 @@ impl LocalPty {
             });
         }
     }
-
-    /// Windows: the job object has ended the program and what it started.
-    #[cfg(not(unix))]
-    fn after_hangup(&self) {}
 }
 
 impl Drop for LocalPty {

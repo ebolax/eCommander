@@ -8,8 +8,9 @@ use std::path::PathBuf;
 
 use iced::Task;
 
-/// Whether this system lets files be dragged out of the window.
-pub const AVAILABLE: bool = cfg!(windows);
+/// Whether this system lets files be dragged out of the window: not yet, until a macOS drag is
+/// started (the owner's open list).
+pub const AVAILABLE: bool = false;
 
 /// How a drag out of the window ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,27 +45,12 @@ pub struct Pointer {
 }
 
 /// Drags `paths` (absolute, local) out of the window while the mouse button stays down; `None`
-/// where the system cannot.
-#[cfg(windows)]
-pub fn start(paths: Vec<PathBuf>) -> Option<Task<DragOutcome>> {
-    Some(super::windows::drag_out::task(paths))
-}
-
-/// Drags `paths` (absolute, local) out of the window while the mouse button stays down; `None`
-/// where the system cannot.
-#[cfg(not(windows))]
+/// here, until a macOS drag is started.
 pub fn start(_paths: Vec<PathBuf>) -> Option<Task<DragOutcome>> {
     None
 }
 
 /// The pointer over the window and the Shift key, now; `None` where the system does not say.
-#[cfg(windows)]
-pub fn pointer() -> Task<Option<Pointer>> {
-    super::windows::drag_out::pointer()
-}
-
-/// The pointer over the window and the Shift key, now; `None` where the system does not say.
-#[cfg(not(windows))]
 pub fn pointer() -> Task<Option<Pointer>> {
     Task::done(None)
 }

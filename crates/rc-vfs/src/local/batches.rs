@@ -1,5 +1,5 @@
 //! A local listing sent in parts (RC-110-66), as SFTP sends one per `READDIR` answer
-//! (RC-060-02): a folder of 100 000 entries - on a share or `\\wsl$` far slower than on a disk -
+//! (RC-060-02): a folder of 100 000 entries - on a share far slower than on a disk -
 //! shows its first ones while the rest is still being read.
 //!
 //! The folder is read on one blocking thread, as [`super::LocalFs::list`] reads it; every

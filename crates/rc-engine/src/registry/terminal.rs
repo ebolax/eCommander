@@ -67,14 +67,10 @@ macro_rules! commands {
                 /// by default.
                 #[serde(default)]
                 panel: Option<PanelId>,
-                /// A shell id from `terminal.list`; when `None`, a WSL shell if `distro` is given,
-                /// else the setting `terminal.default_shell`, or the first shell found.
+                /// A shell id from `terminal.list`; when `None`, the setting
+                /// `terminal.default_shell`, or the first shell found.
                 #[serde(default)]
                 shell: Option<String>,
-                /// The WSL distribution of shell `wsl` (`wsl.list_distros`); WSL's default when
-                /// `None`. Ignored for every other shell.
-                #[serde(default)]
-                distro: Option<String>,
                 /// The folder: absolute, or relative to the panel's; the panel's folder when
                 /// `None`.
                 #[serde(default)]
@@ -108,4 +104,3 @@ macro_rules! commands {
     };
 }
 pub(super) use commands;
-

@@ -40,7 +40,7 @@ hmac = "0.13"
 # (RC-020-07), fed decoded pixels, so iced brings no decoder of its own. `markdown`: the viewer's
 # Markdown preview (RC-020-09), iced's own parser and widgets over pulldown-cmark.
 iced = { version = "0.14", features = ["advanced", "canvas", "image-without-codecs", "markdown", "tokio"] }
-# `file.open` (rc-engine): `open` on macOS, `xdg-open` on Linux.
+# `file.open` (rc-engine): `open` on macOS, which is the only platform.
 open = { version = "5.4", default-features = false }
 iced_core = "0.14"
 iced_graphics = { version = "0.14", default-features = false }
@@ -51,7 +51,7 @@ image = { version = "0.25", default-features = false, features = ["bmp", "gif", 
 # image's own JPEG decoder before 0.25; no `rayon`, one tile is one thread.
 jpeg-decoder = { version = "0.3", default-features = false }
 # Dates and times (RC-110-36, in place of chrono): instants, civil times, the system's time zone
-# (the bundled tzdb on Windows, the system's elsewhere) and `strftime`. Unlicense OR MIT. No
+# (`tz-system`, the zoneinfo the Mac keeps) and `strftime`. Unlicense OR MIT. No
 # `serde` feature: the stored formats are written by the crates' own `time` modules.
 jiff = { version = "1.0.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 # The native menu bar (rcommander, RC-080-18): NSMenu on macOS; MIT or Apache-2.0, from Tauri.
@@ -67,7 +67,7 @@ nix = { version = "0.32", default-features = false, features = ["fs", "user"] }
 # The Markdown preview (rcommander, RC-020-09): the parser iced's `markdown` feature brings, at
 # its version, read directly only to find raw HTML and show it as text; no second parser.
 pulldown-cmark = { version = "0.12", default-features = false }
-# The local pseudo-terminal of rc-term: ConPTY on Windows, openpty elsewhere.
+# The local pseudo-terminal of rc-term: openpty on macOS.
 portable-pty = "0.9"
 # Property tests only (dev-dependency); without the fork and timeout runners.
 proptest = { version = "1", default-features = false, features = ["std"] }
@@ -78,15 +78,11 @@ rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 # (rc-engine, RC-020-03): linear time, so a pattern from MCP cannot stall the engine; look-around
 # is not needed.
 regex = "1"
-# The SVG viewer plugin's renderer (RC-100-28); it re-exports usvg, tiny-skia and fontdb (0.12 and
-# 0.24 since RC-100-60, beside iced's 0.11 and 0.23, in the wasm guest only). Without system fonts
-# and memory-mapped font files: `text` with the font the plugin brings, `raster-images` for
-# `data:` PNG, JPEG, GIF, WebP.
+# The viewer's SVG renderer; it re-exports usvg, tiny-skia and fontdb (0.12 and
+# 0.24 since RC-100-60, beside iced's 0.11). Without system fonts
+# and memory-mapped font files: `text` with the font the file brings, `raster-images` for
+# `data:` PNG, JPEG, GIF, WebP. (The plugin host this came in with is gone; see PROJECT_STATE.md.)
 # rmcp 3.2+: the server macros, stdio, Streamable HTTP server and (for the stdio proxy) client.
-# The import from Remote Desktop Manager (rc-engine, RC-050-11) and the SVG viewer plugin, at
-# usvg's version: a read-only XML tree (one dependency, memchr) that refuses DTDs by
-# default, so no entity is ever expanded or fetched (0.20 stays in the tree through fontdb).
-roxmltree = "0.21"
 # SSH (rc-remote, rc-term): 0.65 since RC-100-58 (client API unchanged; the testkit server
 # takes `PublicKeyOffer`/`VerifiedPublicKey`); its `keys` re-export ssh-key (fingerprints,
 # randomart, OpenSSH public key parsing).
@@ -94,7 +90,7 @@ russh = "0.65"
 # SFTP (rc-remote) over a russh channel; version 3 as in rDownloader.
 russh-sftp = "4"
 # TLS for FTPS (rc-remote) on aws-lc-rs, which russh already links; the platform verifier
-# checks against the system roots (CryptoAPI on Windows).
+# checks against the system's trust store (Keychain on macOS).
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 secrecy = "0.10"
@@ -109,9 +105,9 @@ similar = { version = "3", default-features = false, features = ["std"] }
 sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
 # FTP and FTPS (rc-remote); `deprecated` enables implicit FTPS (port 990).
 suppaftp = { version = "13.0", default-features = false, features = ["deprecated", "tokio", "tokio-rustls-aws-lc-rs"] }
-# The interface language: the system's preferred languages (Windows, macOS), safe bindings.
+# The system's region, for the date formats (`platform/locale_format.rs`), safe bindings.
 sys-locale = "0.3"
-# Cross-platform clipboard with file support (RC-080-01, macOS).
+# The file pasteboard (RC-080-01), the only place `NSPasteboard` is touched.
 arboard = { version = "3.7", features = ["image"] }
 tempfile = "3"
 thiserror = "2"
@@ -124,8 +120,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 # panels' name order (RC-110-84).
 unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }
 url = "2"
-# The archive backend (RC-030-01) and packing (RC-030-04), pure Rust, so the Windows cross-build
-# links no further C code: bzip2 0.6 defaults to libbz2-rs-sys, flate2 to miniz_oxide, zstd is
+# The archive backend (RC-030-01) and packing (RC-030-04), pure Rust, so no build needs a C
+# toolchain: bzip2 0.6 defaults to libbz2-rs-sys, flate2 to miniz_oxide, zstd is
 # ruzstd (its encoder too). sevenz's `aes256` makes an encrypted 7z header say `password_required`
 # instead of an unknown method; `compress` (and lzma-rust2's `encoder`) write 7z and tar.xz; zip's
 # `aes-crypto` reads AES-encrypted zips with a password (RC-030-03).
@@ -163,8 +159,8 @@ strip = "symbols"
 
 # Test packages: optimised like a release, but in parallel code units and without LTO, which is
 # what makes a release build wait on one core. Line tables stay, unstripped, so a panic in a test
-# package names its files and lines (on Windows from rcommander.pdb, which the test package
-# carries beside the exe). Published releases keep `release`.
+# package names its files and lines from the binary's own debug info. Published releases keep
+# `release`.
 [profile.release-test]
 inherits = "release"
 codegen-units = 16

@@ -1,6 +1,6 @@
 //! `workspaces.capture` (RC-100-68): what both panels show now, as a workspace - each panel's
 //! tabs with folder, sort, view and lock, the tab it shows, the file list or the terminal it shows
-//! (a local shell, a WSL distribution's or an SSH connection's, with its folder), the active panel
+//! (a shell of this machine or an SSH connection's, with its folder), the active panel
 //! and the divider. Saved as a new workspace, or over the spec of a stored one.
 //!
 //! A tab inside an archive becomes the folder that holds the archive file: a workspace names
@@ -165,15 +165,12 @@ impl Engine {
         })
     }
 
-    /// The terminal spec of a running session: its connection's, its distribution's, or its
-    /// local shell's, with the folder it is in.
+    /// The terminal spec of a running session: an SSH connection's or this machine's shell,
+    /// with the folder it is in.
     fn term_spec(&self, info: &TerminalInfo) -> TermSpec {
         let cwd = Some(info.cwd.display().to_string()).filter(|cwd| is_text(cwd) && cwd != "~");
         if let Some(connection_id) = info.connection_id {
             return TermSpec::Ssh { connection_id, cwd };
-        }
-        if let Some(distro) = self.terminal_distro(info.terminal).filter(|d| is_plain(d)) {
-            return TermSpec::Wsl { distro, cwd };
         }
         TermSpec::Local {
             shell: Some(info.shell.clone()).filter(|shell| is_plain(shell)),

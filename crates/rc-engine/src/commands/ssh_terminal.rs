@@ -1,5 +1,5 @@
 //! `terminal.open_ssh` (RC-060-03): a shell on an SSH server in a panel's terminal, beside the
-//! local and WSL shells of `terminal.rs`.
+//! local shells of `terminal.rs`.
 //!
 //! The terminal is a channel of the connection's pooled session ([`Engine::ssh_channel`]), so an
 //! SFTP panel and a terminal on one server share a TCP connection; the channel gets a PTY of the
@@ -185,8 +185,3 @@ const CMD_SPECIAL: &str = "&|<>^%";
 pub fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
-
-
-
-
-

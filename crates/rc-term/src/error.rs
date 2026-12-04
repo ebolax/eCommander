@@ -24,12 +24,6 @@ pub enum TermError {
     /// The pseudo-terminal could not be opened, or the program not started in it.
     #[error("the terminal could not be started: {0}")]
     Pty(String),
-    /// WSL is not installed, switched off or has no distribution (and never outside Windows).
-    #[error("WSL is not available on this machine")]
-    WslUnavailable,
-    /// No installed WSL distribution has this name.
-    #[error("no WSL distribution named {0:?} is installed")]
-    UnknownDistro(String),
     /// Typed input is held: a login script talks to the program until it ends.
     #[error("a login script is running; the terminal takes input when it ends (Ctrl+C stops it)")]
     Busy,
@@ -47,8 +41,6 @@ impl TermError {
         "shell_not_found",
         "terminal_invalid_size",
         "terminal_start_failed",
-        "wsl_unavailable",
-        "wsl_distro_not_found",
         "terminal_busy",
         "terminal_input_full",
     ];
@@ -62,8 +54,6 @@ impl TermError {
             Self::UnknownShell(_) => "shell_not_found",
             Self::InvalidSize => "terminal_invalid_size",
             Self::Pty(_) => "terminal_start_failed",
-            Self::WslUnavailable => "wsl_unavailable",
-            Self::UnknownDistro(_) => "wsl_distro_not_found",
             Self::Busy => "terminal_busy",
             Self::InputFull => "terminal_input_full",
         }

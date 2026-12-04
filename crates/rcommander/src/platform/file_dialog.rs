@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 
 use iced::Task;
 
-/// Whether this system has a file dialog at all.
-pub const AVAILABLE: bool = cfg!(windows);
+/// Whether this system has a file dialog at all: macOS' `NSOpenPanel` is not opened here, so the
+/// "Browse..." button is not drawn and a path is typed or recalled.
+pub const AVAILABLE: bool = false;
 
 /// What the dialog chooses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,15 +128,7 @@ pub fn start(
     Start { folder, name }
 }
 
-/// The dialog for `request`, modal to the app's window but on a thread of its own, so the window
-/// keeps drawing; the path chosen, `None` when it was cancelled.
-#[cfg(windows)]
-pub fn pick(request: Request) -> Task<Option<PathBuf>> {
-    super::windows::file_dialog::task(request)
-}
-
 /// The dialog for `request`; none on this system, so nothing is chosen.
-#[cfg(not(windows))]
 pub fn pick(_request: Request) -> Task<Option<PathBuf>> {
     Task::done(None)
 }

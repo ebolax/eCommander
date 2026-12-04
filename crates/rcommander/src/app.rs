@@ -380,11 +380,6 @@ impl App {
                 self.system_theme(mode);
                 self.restyle_terminals();
             }
-            Message::SystemAccess(access) => {
-                if theme::access::apply(access) {
-                    self.restyle_terminals();
-                }
-            }
             Message::Terminal(message) => return self.on_terminal(message),
             Message::WindowChanged(id, change) => {
                 let seen =

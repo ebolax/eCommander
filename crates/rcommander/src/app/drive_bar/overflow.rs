@@ -18,7 +18,7 @@ const GAP: f32 = 4.0;
 /// One item of a drive bar, in its order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BarItem<'a> {
-    /// The space between two groups (drives, WSL, servers).
+    /// The space between two groups (drives and servers).
     Gap,
     /// A folder of the connection tree the bar shows (RC-100-63), by its path from the root: one
     /// button for every server inside it.
@@ -27,7 +27,7 @@ pub(super) enum BarItem<'a> {
     Drive(usize),
 }
 
-/// The bar's items for `drives`: every drive, WSL distribution and marked server a button of
+/// The bar's items for `drives`: every drive, mounted Linux volume and marked server a button of
 /// its own, a marked folder (by default each top-level one, `Drive::folder_buttons`) one button
 /// where its first server stands, a gap between groups. A folder without servers has no entry,
 /// so no button.

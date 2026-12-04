@@ -6,9 +6,7 @@ pub use rc_checksum::{
     Algorithm, ChecksumError, CombineReport, CreateReport, FileChecksum, Layout, MAX_PARTS,
     SplitReport, VerifyEntry, VerifyReport, VerifyStatus, VerifySummary, plain_name,
 };
-pub use rc_db::{
-    DataCopy, ErrorLogEntry, KnownHost, LogLevel, RetentionLimits, RetentionStatus,
-};
+pub use rc_db::{DataCopy, ErrorLogEntry, KnownHost, LogLevel, RetentionLimits, RetentionStatus};
 pub use rc_ops::{AT_ONCE, DEFAULT_LIST, QueueEntry, QueueList, QueueListId, Reorder};
 pub use rc_ops::{
     Answer, ApplyTo, AttributeFailure, AttributeReport, ConflictChoice, DeleteMode, DirUsage,
@@ -19,9 +17,7 @@ pub use rc_ops::{EntryInfo, JobReport, check_name};
 /// The login-script model and engine: templates, `run_script`, `rehearse`.
 pub use rc_remote::login_script;
 pub use rc_remote::ssh::{AuthKind, AuthUsed, ExecOutput, PtyStream, SshChannel, open_pty_shell};
-pub use rc_remote::{
-    AgentError, AgentIdentity, AgentSource, AgentSourceKind, OfferedKey, WindowsAgents,
-};
+pub use rc_remote::{AgentError, AgentIdentity, AgentSource, AgentSourceKind, OfferedKey};
 pub use rc_rename::{
     CaseMode, Change, Conflict, CounterSettings, InvalidName, MAX_NAMES_BYTES, MaskField,
     RenameContext, RenameError, RenameItem, RenamePlan, RenameRule, SUBFOLDER_SEPARATOR,
@@ -30,13 +26,12 @@ pub use rc_rename::{
 };
 pub use rc_term::{
     CursorPos, FollowStatus, PromptState, ScreenText, SessionState, ShellProfile, TermError,
-    TermId, TermSession, TermSize, WSL_SHELL,
+    TermId, TermSession, TermSize,
 };
 pub use rc_vault::{VaultStateKind, VaultStatus};
 pub use rc_vfs::{
     ArchiveEntryInfo, BackendId, Details, Entry, EntryKind, LinkKind, LinkKinds, NetworkPath,
-    Owner, PropertyCapabilities, PropertyChange, UnsafeName, VfsPath, WslDistro, network_path,
-    unix_seconds,
+    Owner, PropertyCapabilities, PropertyChange, UnsafeName, VfsPath, network_path, unix_seconds,
 };
 /// What stops a comparison the window runs ([`crate::Engine::diff_paths`],
 /// [`crate::Engine::plan_sync`]).

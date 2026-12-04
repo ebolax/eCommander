@@ -224,7 +224,7 @@ pub async fn read_names(path: &Path, remove: bool) -> Result<Vec<String>, String
 /// Windows - and starts `files.editor` on it (`file.open_external`). A file there already is
 /// not overwritten.
 async fn edit_names(engine: &Engine, path: PathBuf, names: &[String]) -> Result<PathBuf, String> {
-    let bytes = rc_engine::names_to_bytes(names, cfg!(windows));
+    let bytes = rc_engine::names_to_bytes(names, false);
     let mut file = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

@@ -15,9 +15,7 @@
 //! "Feed to listbox" gives the panel each file's group, and Num+ there selects the copies.
 //!
 //! "Search archives" searches the archives on the machine's own drives like folders; its hits go
-//! to their archive and are fed as Total Commander feeds them (`feed.rs`). "Everything" (or
-//! `ev:` before the masks) takes the candidates from Everything's index where it runs (Windows,
-//! RC-100-93); the dialog looks for it at each opening, and `search.everything` hides the box.
+//! to their archive and are fed as Total Commander feeds them (`feed.rs`).
 //!
 //! While the dialog is open it has the keyboard and the mouse; the panels get nothing.
 
@@ -31,8 +29,8 @@ use iced::Task;
 use rc_db::Db;
 use rc_engine::{
     Chord, EngineEvent, PanelId, SearchCancel, SearchEvent, SearchStats, VfsPath,
-    search::{KindFilter, everything},
-    settings::{SEARCH_ARCHIVES_DEFAULT_KEY, SEARCH_EVERYTHING_KEY, stored_bool},
+    search::KindFilter,
+    settings::{SEARCH_ARCHIVES_DEFAULT_KEY, stored_bool},
 };
 use rc_vfs::BackendId;
 
@@ -67,23 +65,11 @@ pub enum Run {
     Failed(String),
 }
 
-/// Everything as the dialog found it when it opened.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Everything {
-    /// Not offered: not Windows, or `search.everything` is off.
-    #[default]
-    Hidden,
-    /// Offered, but not running (or older than 1.4): the box is off.
-    Missing,
-    Ready,
-}
-
-/// What the dialog reads when it opens: the settings and whether Everything runs.
+/// What the dialog reads when it opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Setup {
     /// `search.archives_default`: the box's state at the first opening.
     pub archives: bool,
-    pub everything: Everything,
 }
 
 /// The dialog, open or closed with its last search kept.
@@ -102,7 +88,6 @@ pub struct SearchDialog {
     pub history: Vec<String>,
     /// Whether the panel is on the machine's own file systems: archives are searched there only.
     pub local: bool,
-    pub everything: Everything,
     /// The first [`Setup`] came: the settings' defaults are in the form.
     configured: bool,
     /// The first start folder of the last search, absolute: the folder fed hits are shown in.
@@ -126,7 +111,6 @@ impl SearchDialog {
             invalid: None,
             history: Vec::new(),
             local,
-            everything: Everything::Hidden,
             configured: false,
             root: None,
             generation: 0,
@@ -139,13 +123,7 @@ impl SearchDialog {
         matches!(self.run, Run::Running { .. })
     }
 
-    /// Whether Start asks Everything: it runs, and its box or `ev:` asks for it.
-    pub fn uses_everything(&self) -> bool {
-        self.everything == Everything::Ready && self.form.wants_everything()
-    }
-
     fn set_up(&mut self, setup: Setup) {
-        self.everything = setup.everything;
         if !self.configured {
             self.configured = true;
             self.form.archives = setup.archives;
@@ -389,15 +367,7 @@ impl App {
         dialog.cancel = None;
         dialog.stop_wanted = false;
         mru::SEARCH.remember(&mut dialog.history, dialog.form.name.trim());
-        let everything = dialog.uses_everything().then(everything::system).flatten();
-        let search = stream::search(
-            self.engine.clone(),
-            dialog.panel,
-            paths,
-            query,
-            everything,
-            dialog.generation,
-        );
+        let search = stream::search(self.engine.clone(), dialog.panel, paths, query, dialog.generation);
         let mut effects = vec![Effect::Task(search)];
         if let Some(db) = self.db.clone() {
             effects.push(Effect::Task(
@@ -416,27 +386,12 @@ impl App {
     }
 }
 
-/// The settings the dialog starts from and whether Everything runs, read off the window's
-/// thread.
+/// The settings the dialog starts from, read off the window's thread.
 async fn set_up(db: Option<Db>) -> Setup {
-    let (archives, offered) = match &db {
-        Some(db) => (
-            stored_bool(db, SEARCH_ARCHIVES_DEFAULT_KEY).await,
-            stored_bool(db, SEARCH_EVERYTHING_KEY).await,
-        ),
-        None => (false, true),
+    let archives = match &db {
+        Some(db) => stored_bool(db, SEARCH_ARCHIVES_DEFAULT_KEY).await,
+        None => false,
     };
-    let everything = if !cfg!(windows) || !offered {
-        Everything::Hidden
-    } else {
-        match everything::detect().await {
-            Some(version) if everything::answers(version) => Everything::Ready,
-            _ => Everything::Missing,
-        }
-    };
-    Setup {
-        archives,
-        everything,
-    }
+    Setup { archives }
 }
 

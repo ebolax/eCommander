@@ -4,21 +4,16 @@
 //! encrypted key asks for its passphrase in its host's row and is taken again with it; a key
 //! that cannot be taken says why in its row, and the other keys go on.
 //!
-//! The source is the person's own `~/.ssh/config` (an empty path) or one typed or filled in
-//! from a WSL distribution's share; the engine reads only `~/.ssh/config` or a file in
-//! `~/.ssh/config.d/` of either, and refuses everything else (`ssh_config_path_refused`).
+//! The source is the person's own `~/.ssh/config` (an empty path) or one typed in; the engine
+//! reads only `~/.ssh/config` or a file in `~/.ssh/config.d/` of it, and refuses everything else
+//! (`ssh_config_path_refused`).
 
-mod wsl;
-
-use std::path::PathBuf;
 
 use rc_engine::{
     Chord, Command, ConnectionId, FolderId, ImportStatus, Outcome, SecretParam, SshConfigReport,
 };
 use rc_vault::{ExposeSecret as _, SecretString};
 
-use self::wsl::wsl_config;
-pub use self::wsl::wsl_roots;
 use super::{
     ConnJob, ConnectionManager,
     jobs::{KeyToTake, Then},
@@ -35,8 +30,6 @@ pub use super::preview::Phase;
 pub struct ImportDialog {
     /// Empty: the person's own `~/.ssh/config`.
     pub path: String,
-    /// The WSL distributions by name and share, to fill the path from.
-    pub wsl: Vec<(String, PathBuf)>,
     /// Where new connections go; the root's "Imported from ssh config" for `None`.
     pub folder: Option<FolderId>,
     pub report: Option<SshConfigReport>,
@@ -74,8 +67,7 @@ pub enum ImportMsg {
     /// The manager's "Import ssh config..." button.
     Open,
     Path(String),
-    /// The path of the WSL distribution at this place of the list.
-    Wsl(usize),
+    /// The path of the mounted Linux volume at this place of the list.
     /// Read the file again.
     Read,
     Choose(usize, bool),
@@ -184,10 +176,9 @@ pub fn status_code(status: &ImportStatus) -> &'static str {
 
 impl ConnectionManager {
     /// The page opens on a preview of the person's own config.
-    pub(super) fn open_import(&mut self, wsl: Vec<(String, PathBuf)>) -> Vec<Effect> {
+    pub(super) fn open_import(&mut self) -> Vec<Effect> {
         let mut dialog = ImportDialog {
             path: String::new(),
-            wsl,
             folder: None,
             report: None,
             chosen: Vec::new(),
@@ -208,7 +199,7 @@ impl ConnectionManager {
         // The source holds still while the import runs.
         let rereads = matches!(
             message,
-            ImportMsg::Path(_) | ImportMsg::Wsl(_) | ImportMsg::Read | ImportMsg::Folder(_)
+            ImportMsg::Path(_) | ImportMsg::Read | ImportMsg::Folder(_)
         );
         if rereads && dialog.page.importing() {
             return Vec::new();
@@ -216,11 +207,6 @@ impl ConnectionManager {
         match message {
             ImportMsg::Open => {}
             ImportMsg::Path(path) => dialog.set_path(path),
-            ImportMsg::Wsl(at) => {
-                if let Some(path) = dialog.wsl.get(at).map(|(_, root)| wsl_config(root)) {
-                    dialog.set_path(path);
-                }
-            }
             ImportMsg::Read => return vec![dialog.read()],
             ImportMsg::Choose(at, on) => {
                 if let Some(chosen) = dialog.chosen.get_mut(at) {

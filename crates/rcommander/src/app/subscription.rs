@@ -115,10 +115,6 @@ impl App {
         if self.follow_system {
             all.push(system::theme_changes().map(Message::SystemTheme));
         }
-        // Windows' high contrast and text size, switched while the app runs (RC-110-79).
-        if cfg!(windows) {
-            all.push(Subscription::run(crate::theme::access::changes).map(Message::SystemAccess));
-        }
         all.extend(
             self.terms
                 .widgets

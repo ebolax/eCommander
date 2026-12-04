@@ -1,6 +1,5 @@
 //! Where the dialog looks besides the folders (RC-100-93): "Search archives", off with a tooltip
-//! where the panel is no local file system, and "Everything" where it is offered, off with a
-//! tooltip while Everything does not run.
+//! where the panel is no local file system.
 
 use iced::{Element, widget::row};
 
@@ -8,13 +7,13 @@ use super::wrap;
 use crate::{
     app::{
         Message,
-        search::{Everything, Flag, SearchDialog, SearchMsg},
+        search::{Flag, SearchDialog, SearchMsg},
     },
     i18n::t,
     theme::{Tokens, fit, layout},
 };
 
-/// The row of the two boxes on the first tab.
+/// The row of the boxes on the first tab.
 pub(super) fn sources<'a>(
     dialog: &'a SearchDialog,
     tokens: &'static Tokens,
@@ -27,18 +26,7 @@ pub(super) fn sources<'a>(
         (!dialog.local).then(|| t!("search.archives_local_only")),
         tokens,
     );
-    let mut sources = row![archives].spacing(16);
-    if dialog.everything != Everything::Hidden {
-        let missing = dialog.everything == Everything::Missing;
-        sources = sources.push(boxed(
-            t!("search.everything"),
-            form.everything,
-            Flag::Everything,
-            missing.then(|| t!("search.everything_missing")),
-            tokens,
-        ));
-    }
-    sources.into()
+    row![archives].into()
 }
 
 /// A box for `flag`; with a reason it is off, unticked, the reason in its tooltip.

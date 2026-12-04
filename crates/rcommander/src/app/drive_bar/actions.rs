@@ -50,7 +50,7 @@ pub fn menu_actions(drives: &[Drive], supported: bool) -> Vec<DriveAction> {
 }
 
 /// The actions of `drive`'s context menu: a drive letter offers mapping, a network drive
-/// disconnecting too; a WSL distribution or a server offers none.
+/// disconnecting too; a mounted Linux volume or a server offers none.
 pub fn context_actions(drive: &Drive, supported: bool) -> Vec<DriveAction> {
     if !supported || drive.group != DriveGroup::Drives {
         return Vec::new();

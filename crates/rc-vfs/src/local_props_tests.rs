@@ -5,13 +5,8 @@ use std::time::{Duration, SystemTime};
 use super::write;
 use crate::{LinkKind, LocalFs, MemoryFs, PropertyChange, Vfs, VfsError, WriteMode};
 
-#[cfg(unix)]
 #[path = "local_props_unix_tests.rs"]
 mod unix;
-
-#[cfg(windows)]
-#[path = "local_props_windows_tests.rs"]
-mod windows;
 
 #[tokio::test]
 async fn a_hard_link_is_a_second_name_counted_as_one_file() {
@@ -150,12 +145,12 @@ async fn a_backend_without_links_says_so_and_refuses() {
 async fn local_names_its_link_kinds() {
     let links = LocalFs::new().property_capabilities().links;
     assert!(links.symlink && links.hardlink);
-    assert_eq!(links.junction, cfg!(windows));
-    assert_eq!(links.shortcut, cfg!(windows));
+    // A shortcut (.lnk) and a junction are Windows' kinds; macOS makes neither.
+    assert!(!links.junction && !links.shortcut);
 }
 
-/// `set_mtime` and `set_properties` change a file's and a folder's modification time (on
-/// Windows a folder opens only with backup semantics) and leave the access time alone (RC-110-45).
+/// `set_mtime` and `set_properties` change a file's and a folder's modification time and leave
+/// the access time alone (RC-110-45).
 #[tokio::test]
 async fn the_modification_time_is_set_on_a_file_and_a_folder_and_keeps_the_access_time() {
     let dir = tempfile::tempdir().expect("tempdir");

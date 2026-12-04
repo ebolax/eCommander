@@ -17,7 +17,6 @@ mod connections_themes;
 mod context_menu;
 mod credentials;
 mod cursor;
-mod denied_link;
 mod devices;
 mod diagnostics;
 mod dir_count;
@@ -76,7 +75,6 @@ mod vault;
 mod view;
 mod viewer;
 pub(crate) mod viewer_window;
-mod wsl;
 
 pub use archive_ops::default_archive_name;
 pub(crate) use comment::read_descriptions;

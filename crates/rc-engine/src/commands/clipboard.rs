@@ -14,8 +14,8 @@ use crate::{
     remote::{ftp_location, sftp::sftp_location},
 };
 
-/// The line break between entries, the platform's.
-const LINE_BREAK: &str = if cfg!(windows) { "\r\n" } else { "\n" };
+/// The line break between entries: LF, the one every macOS program reads.
+const LINE_BREAK: &str = "\n";
 
 /// What the size column shows for an uncounted folder, as Total Commander writes it.
 const DIR_MARKER: &str = "<DIR>";
@@ -118,4 +118,3 @@ impl Engine {
         Some((connection.name, written))
     }
 }
-

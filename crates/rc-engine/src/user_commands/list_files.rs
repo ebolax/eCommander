@@ -3,15 +3,12 @@
 //! order mark) - `L` the marked entries with their folder, `F` their names, one per line.
 //!
 //! Each start writes its lists into a folder of its own under the user's own root
-//! ([`crate::unpacked::new_list_folder`], mode 0700 elsewhere than Windows), named so nobody
+//! ([`crate::unpacked::new_list_folder`], mode 0700), named so nobody
 //! guesses it first. The lists are not removed when the program ends: a program that hands them
 //! to an instance already running (Notepad on Windows 11, many editors) returns at once, and the
 //! list would be gone before it was read. The app removes them at exit, or at the next start
 //! once its process has ended, with the unpacked copies (`unpacked.rs`). A name the ANSI code page
 //! cannot hold refuses the start with [`UserCommandError::ListEncoding`], which names `%UL`.
-
-#[cfg(windows)]
-mod windows;
 
 use std::path::Path;
 
@@ -57,39 +54,14 @@ impl ListKind {
     }
 }
 
-/// The line break of this system's text files.
-const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
+/// The line break of a list: LF, as every macOS program reads a text file.
+const LINE_END: &str = "\n";
 
-/// The encoding of the system's ANSI code page: the one Windows names, UTF-8 elsewhere (and for a
-/// code page `encoding_rs` does not have).
+/// The encoding `%L` and `%F` write in. Windows had an ANSI code page per machine; macOS has
+/// none, so the "system" encoding is UTF-8 and a name always fits.
 #[must_use]
 pub fn ansi_encoding() -> &'static Encoding {
-    #[cfg(windows)]
-    {
-        windows::ansi_code_page()
-            .and_then(encoding_of)
-            .unwrap_or(encoding_rs::UTF_8)
-    }
-    #[cfg(not(windows))]
-    {
-        encoding_rs::UTF_8
-    }
-}
-
-/// The encoding of the Windows code page `page`; `None` for one `encoding_rs` does not have.
-#[cfg(any(windows, test))]
-#[must_use]
-pub fn encoding_of(page: u16) -> Option<&'static Encoding> {
-    let label = match page {
-        65001 => "utf-8",
-        932 => "shift_jis",
-        936 => "gbk",
-        949 => "euc-kr",
-        950 => "big5",
-        874 | 1250..=1258 => return Encoding::for_label(format!("windows-{page}").as_bytes()),
-        _ => return None,
-    };
-    Encoding::for_label(label.as_bytes())
+    encoding_rs::UTF_8
 }
 
 /// The bytes of a list of `lines` of `kind`, `ansi` the encoding of `%L` and `%F`.
@@ -186,4 +158,3 @@ fn write_files(
     }
     Ok(written)
 }
-

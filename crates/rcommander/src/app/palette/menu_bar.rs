@@ -6,17 +6,15 @@
 //!
 //! The app keeps the bar in step after every update ([`App::sync_menu_bar`], from
 //! `dialog_windows.rs`): attached once the setting `appearance.menu_bar` is read and on, hidden
-//! when it is off, taken off the window while rCommander draws the bar itself (`drawn.rs`, the
-//! setting `appearance.menu_bar_style`, RC-100-66), dark with the app's look, greyed out while a
-//! dialog is open (a choice that still arrives then is ignored), and Alt with a letter left to
-//! the quick search or a terminal that wants it; its keys follow a changed keymap
-//! (`relabel_menu_bar`, RC-100-21) and a switched keyboard layout (`follow_layout`, RC-100-48).
-//! The popup menus - the bar's and the Explorer's - follow the look too
-//! (`platform::popup_menus`, owner 2026-10-18).
+//! when it is off, greyed out while a dialog is open (a choice that still arrives then is
+//! ignored), and Alt with a letter left to the quick search or a terminal that wants it; its keys
+//! follow a changed keymap (`relabel_menu_bar`, RC-100-21).
+//!
+//! Windows let the app draw the bar itself (`drawn.rs`, the setting `appearance.menu_bar_style`,
+//! RC-100-66) and Linux always did, having no GTK menu of the window; macOS' menus are the
+//! system's menu bar, so both went with the platform support.
 
-mod drawn;
 mod spec;
-pub(in crate::app) mod view;
 
 use iced::{
     Subscription, Task,
@@ -24,10 +22,9 @@ use iced::{
 };
 use rc_engine::{
     Keymap, PanelView,
-    settings::{MENU_BAR_KEY, MENU_BAR_STYLE_KEY, stored_bool, stored_setting},
+    settings::{MENU_BAR_KEY, stored_bool},
 };
 
-use self::drawn::{OpenMenu, Style, active};
 pub use self::spec::MENUS;
 use super::{Entry, PaletteMsg, reach};
 use crate::{
@@ -87,18 +84,8 @@ pub enum Dialog {
 pub enum MenuBarMsg {
     /// The setting `appearance.menu_bar`, read.
     Shown(bool),
-    /// The setting `appearance.menu_bar_style`, read (RC-100-66).
-    Style(Style),
     /// The entry with this id was chosen.
     Chosen(String),
-    /// A click on the drawn bar's title of this menu (`drawn.rs`).
-    Title(usize),
-    /// The pointer on the drawn bar's title of this menu: it opens while another one is open.
-    HoverTitle(usize),
-    /// The pointer on this entry of the open drawn menu.
-    HoverEntry(usize),
-    /// A click beside the open drawn menu.
-    Close,
 }
 
 /// The bar's books: what the setting says and what the platform shows.
@@ -106,14 +93,7 @@ pub enum MenuBarMsg {
 pub struct MenuBar {
     /// The setting `appearance.menu_bar`; `None` until it is read.
     pub shown: Option<bool>,
-    /// The setting `appearance.menu_bar_style`; the default until it is read.
-    pub style: Style,
-    /// The menus the drawn bar shows, built when it is shown and after the keymap changed.
-    pub menus: Vec<BarMenu>,
-    /// The drawn bar's open menu.
-    pub open: Option<OpenMenu>,
-    /// The look handed to the platform last; `None` until the bar is attached or the drawn bar
-    /// has the keys.
+    /// The look handed to the platform last; `None` until the bar is attached.
     applied: Option<Look>,
     /// Whether the system's menu is on the window (attached, shown or hidden).
     attached: bool,
@@ -131,19 +111,16 @@ impl MenuBar {
     }
 
     /// What to tell the platform for the look `wanted`: attach the system's menu, change it,
-    /// take it off for the drawn bar, or nothing.
+    /// or nothing.
     fn step(&mut self, wanted: Look) -> Step {
         if self.applied == Some(wanted) {
             return Step::Nothing;
         }
-        let step = match (self.attached, wanted.drawn) {
-            (true, false) => Step::Apply,
-            (true, true) => Step::Detach,
-            (false, false) if wanted.shown => Step::Attach,
+        let step = match self.attached {
+            true => Step::Apply,
+            false if wanted.shown => Step::Attach,
             // Hidden and never told anything: the menu waits until it is shown.
-            (false, false) if self.applied.is_none() => return Step::Nothing,
-            // No menu on the window: only the keys follow the look.
-            (false, _) => Step::Detach,
+            false => return Step::Nothing,
         };
         self.attached = matches!(step, Step::Attach | Step::Apply);
         self.applied = Some(wanted);
@@ -156,8 +133,6 @@ enum Step {
     Nothing,
     Attach,
     Apply,
-    /// No system menu on the window (one attached is taken off); the keys go to the drawn bar.
-    Detach,
 }
 
 /// The menus as the system shows them: each title and entry its label, an entry's key after a
@@ -232,21 +207,6 @@ pub fn slot(id: &str) -> Option<Slot> {
         })
 }
 
-/// The setting `appearance.menu_bar_style` in `db`; never stored while a screen reader runs, the
-/// Win32 menu (RC-110-79). A value that does not read counts as stored.
-pub async fn menu_bar_style(db: rc_db::Db) -> Style {
-    let value = stored_setting(&db, MENU_BAR_STYLE_KEY).await;
-    let stored = !matches!(
-        db.get::<serde_json::Value>(MENU_BAR_STYLE_KEY).await,
-        Ok(None)
-    );
-    Style::of_setting(
-        value.as_ref().and_then(|value| value.as_str()),
-        stored,
-        crate::theme::access::screen_reader(),
-    )
-}
-
 /// The choices made in the bar, as messages.
 pub fn subscription() -> Subscription<Message> {
     Subscription::run(chosen)
@@ -257,71 +217,24 @@ fn chosen() -> impl Stream<Item = Message> {
 }
 
 impl App {
-    /// Reads whether the bar shows (shown without a database) and its style; at the start and
-    /// when either setting changes.
+    /// Reads whether the bar shows (shown without a database); at the start and when the
+    /// setting changes.
     pub(in crate::app) fn menu_bar_task(&self) -> Task<Message> {
         let message = |message| Message::Palette(PaletteMsg::MenuBar(message));
         let Some(db) = self.db.clone() else {
             return Task::done(message(MenuBarMsg::Shown(true)));
         };
-        let style_db = db.clone();
-        Task::batch([
-            Task::perform(
-                async move { stored_bool(&db, MENU_BAR_KEY).await },
-                move |shown| message(MenuBarMsg::Shown(shown)),
-            ),
-            Task::perform(menu_bar_style(style_db), move |style| {
-                message(MenuBarMsg::Style(style))
-            }),
-        ])
+        Task::perform(
+            async move { stored_bool(&db, MENU_BAR_KEY).await },
+            move |shown| message(MenuBarMsg::Shown(shown)),
+        )
     }
 
     pub(super) fn on_menu_bar(&mut self, message: MenuBarMsg) -> Vec<Effect> {
         match message {
             MenuBarMsg::Shown(shown) => {
                 self.dialog_windows.menu_bar.shown = Some(shown);
-                if !shown {
-                    self.dialog_windows.menu_bar.open = None;
-                }
-                if self.drawn_bar_shown() {
-                    self.rebuild_drawn_menus();
-                }
                 Vec::new()
-            }
-            MenuBarMsg::Style(style) => {
-                self.dialog_windows.menu_bar.style = style;
-                if self.drawn_bar_shown() {
-                    self.rebuild_drawn_menus();
-                } else {
-                    self.dialog_windows.menu_bar.open = None;
-                }
-                Vec::new()
-            }
-            MenuBarMsg::Title(menu) => {
-                self.on_drawn_title(menu);
-                Vec::new()
-            }
-            MenuBarMsg::HoverTitle(menu) => {
-                let bar = &mut self.dialog_windows.menu_bar;
-                if bar.open.is_some_and(|open| open.menu != menu) {
-                    bar.open = Some(OpenMenu { menu, cursor: None });
-                }
-                Vec::new()
-            }
-            MenuBarMsg::HoverEntry(entry) => {
-                if let Some(open) = &mut self.dialog_windows.menu_bar.open {
-                    open.cursor = Some(entry);
-                }
-                Vec::new()
-            }
-            MenuBarMsg::Close => {
-                self.dialog_windows.menu_bar.open = None;
-                Vec::new()
-            }
-            // The drawn bar's menu closes before its choice runs.
-            MenuBarMsg::Chosen(id) if self.dialog_windows.menu_bar.open.is_some() => {
-                self.dialog_windows.menu_bar.open = None;
-                self.on_menu_bar(MenuBarMsg::Chosen(id))
             }
             // The menus are greyed out while a dialog is open; a late choice does nothing.
             MenuBarMsg::Chosen(_) if self.dialog_open() => Vec::new(),
@@ -394,7 +307,6 @@ impl App {
             dark: self.dark,
             enabled: !self.dialog_open(),
             alt_letters: self.alt_letters_free(),
-            drawn: active(self.dialog_windows.menu_bar.style),
         };
         let bar = match self.dialog_windows.menu_bar.step(wanted) {
             Step::Nothing => Task::none(),
@@ -404,7 +316,6 @@ impl App {
                 platform::attach(main, build(&self.keymap, &entries), wanted).discard()
             }
             Step::Apply => platform::apply(main, wanted).discard(),
-            Step::Detach => platform::detach(main, wanted).discard(),
         };
         Task::batch([popups, bar])
     }
@@ -412,9 +323,6 @@ impl App {
     /// The attached bar's entries with the keys of the keymap in force, after it changed
     /// (RC-100-21).
     pub(in crate::app) fn relabel_menu_bar(&mut self) -> Task<Message> {
-        if self.drawn_bar_shown() {
-            self.rebuild_drawn_menus();
-        }
         let Some(main) = self.dialog_windows.main() else {
             return Task::none();
         };
@@ -423,12 +331,8 @@ impl App {
     }
 
     /// The bar's entries again after the workspaces (RC-100-68) or the Start menu (RC-100-86)
-    /// changed: the drawn bar's menus made anew, the system's Workspaces and Start menus filled
-    /// again.
+    /// changed: the system's Workspaces and Start menus filled again.
     pub(in crate::app) fn refill_menu_bar(&mut self) -> Task<Message> {
-        if self.drawn_bar_shown() {
-            self.rebuild_drawn_menus();
-        }
         let Some(main) = self.dialog_windows.main() else {
             return Task::none();
         };

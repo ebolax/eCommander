@@ -15,13 +15,13 @@ use std::{
     time::Duration,
 };
 
-use rc_vfs::{VfsPath, parse_wsl_unc};
+use rc_vfs::VfsPath;
 use serde_json::Value;
 use tokio::task::AbortHandle;
 
 use super::{
     GitScope, GitView,
-    discover::{self, Place},
+    discover::{self},
     marks,
     run::{self, GitError, Host, MIN_VERSION, RunError, Version},
 };
@@ -136,14 +136,10 @@ impl Engine {
     /// The marks of `path` for panel `id`'s run `generation`.
     async fn git_view(&self, id: PanelId, generation: u64, path: &VfsPath) -> Found {
         let settings = self.git_settings().await;
-        let Some(place) = discover::place(path, settings.scope, self.git_on_network(path)) else {
+        if !discover::may_run(path, settings.scope, self.git_on_network(path)) {
             return Found::Marks(None);
-        };
-        // A stopped distribution stays stopped: nothing below reads its share.
-        let host = match &place {
-            Place::Local => self.git_program(&settings).map(Host::Native),
-            Place::Wsl(wsl) => wsl_host(&wsl.distro).await,
-        };
+        }
+        let host = self.git_program(&settings).map(Host::Native);
         let Some(host) = host else {
             return Found::Marks(None);
         };
@@ -159,7 +155,7 @@ impl Engine {
         };
         let (Some(pathspec), Some(dir)) = (
             discover::relative(&root, &path.path),
-            host_dir(&place, &root),
+            root.to_str().map(str::to_owned),
         ) else {
             return Found::Marks(None);
         };
@@ -169,7 +165,8 @@ impl Engine {
         if !self.git_checked(&host).await {
             return Found::Marks(None);
         }
-        let fold_case = place == Place::Local && cfg!(any(windows, target_os = "macos"));
+        // macOS compares names without regard to case, so git's two spellings are one entry.
+        let fold_case = true;
         match run::status(&host, &dir, &pathspec, settings.ignored, run::TIME_LIMIT).await {
             Ok(status) => {
                 let summary =
@@ -332,30 +329,6 @@ impl Engine {
     }
 }
 
-/// The git of the WSL distribution `distro`, only while it runs; never on another system.
-async fn wsl_host(distro: &str) -> Option<Host> {
-    if !cfg!(windows) {
-        return None;
-    }
-    let running = rc_vfs::wsl::running_distros().await;
-    if !running.iter().any(|name| name.eq_ignore_ascii_case(distro)) {
-        tracing::debug!(%distro, "the distribution does not run; no git marks");
-        return None;
-    }
-    Some(Host::Wsl {
-        wsl: rc_vfs::system32_from_env().join("wsl.exe"),
-        distro: distro.to_owned(),
-    })
-}
-
-/// The repository's root as `place`'s git sees it.
-fn host_dir(place: &Place, root: &Path) -> Option<String> {
-    match place {
-        Place::Local => root.to_str().map(str::to_owned),
-        Place::Wsl(_) => parse_wsl_unc(root).map(|wsl| wsl.linux_path),
-    }
-}
-
 /// One log line for a run that gave no marks: a hung or overlong git as a warning, the rest as
 /// information. No folder in it: only the program.
 fn log_failure(host: &Host, error: &GitError) {
@@ -367,4 +340,3 @@ fn log_failure(host: &Host, error: &GitError) {
         _ => tracing::info!(%program, %error, "git status gave no marks"),
     }
 }
-

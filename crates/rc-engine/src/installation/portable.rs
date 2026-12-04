@@ -110,15 +110,7 @@ pub fn on_network_drive(folder: &Path) -> bool {
     }
 }
 
-#[cfg(windows)]
-fn remote_letter(letter: u8) -> bool {
-    use winsafe::{self as w, co};
-    let root = format!("{}:\\", char::from(letter));
-    w::GetDriveType(Some(&root)) == co::DRIVE::REMOTE
-}
-
-/// Only Windows has drive letters.
-#[cfg(not(windows))]
+/// macOS has no drive letters, so no folder is on a mapped remote one.
 fn remote_letter(_letter: u8) -> bool {
     false
 }

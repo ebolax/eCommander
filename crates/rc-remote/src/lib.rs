@@ -1,7 +1,7 @@
 //! rCommander's remote side. The SSH host-key trust store: what a server presented, the verdict
 //! on it against `rcommander.db` (trusted, unknown, changed, revoked), trusting and replacing a key, and
 //! the import of OpenSSH's `known_hosts`; the SSH agents ([`agent`]: `ssh-agent`, the Windows
-//! OpenSSH agent service, Pageant), whose keys it lists and whose signer the login uses; and the
+//! SSH agent), whose keys it lists and whose signer the login uses; and the
 //! private keys a person takes into the vault ([`private_key`]: checked, described, opened again
 //! for a session), with the one table of what marks key material ([`key_markers`]), and the
 //! OpenSSH user certificates a CA signed for them ([`certificate`], RC-060-09). [`ftp`] is
@@ -36,7 +36,7 @@ mod wire;
 
 pub use agent::{
     AGENT_FAILED, AGENT_NOT_FOUND, AGENT_TIMEOUT, AgentError, AgentIdentity, AgentSource,
-    AgentSourceKind, WindowsAgents,
+    AgentSourceKind,
 };
 pub use certificate::CertificateError;
 pub use ftp::{FtpError, FtpVfs};

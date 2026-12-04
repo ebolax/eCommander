@@ -4,7 +4,7 @@
 //! bytes are one is opened as an [`ArchiveFs`] of the search's own - not through the engine's
 //! catalogue, so a search does not push the panels' open archives out - with the limits and the
 //! decoder memory the engine opens archives with. The walk searches its tree and drops it once
-//! the last folder of it is done. Only archives on the machine's own drives (WSL included) are
+//! the last folder of it is done. Only archives on the machine's own drives  are
 //! entered: on a server every archive would cross the line in full. An archive inside an archive
 //! is never entered; the limits stop a bomb, which the walk reports as skipped.
 

@@ -81,7 +81,8 @@ impl FileFilter {
             Self::All => None,
             Self::Programs => Some(FileMatcher::Programs {
                 extensions: programs(),
-                execute_bit: !cfg!(windows),
+                // macOS: a file is a program when its owner can run it, not by its name alone.
+                execute_bit: true,
             }),
             Self::Mask(mask) => Some(FileMatcher::Mask(Mask::parse(mask))),
         }

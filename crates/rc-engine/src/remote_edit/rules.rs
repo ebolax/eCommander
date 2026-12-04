@@ -7,32 +7,19 @@ use rc_vfs::{Details, Entry};
 
 use super::Stamp;
 
-/// The extensions Windows runs when `PATHEXT` is not set.
-const DEFAULT_PATHEXT: &str = ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC";
-
-/// Whether Enter on the server file `name` with the Unix mode `mode` would start a program:
-/// on Windows an extension of `pathext` (`PATHEXT`, case does not count), elsewhere an execute
-/// bit.
+/// Whether Enter on the server file `name` with the Unix mode `mode` would start a program: an
+/// execute bit. Windows judged this by `PATHEXT` instead (`windows: bool, pathext: &str`), which
+/// went with the platform support; the server's own mode is what counts here, on every system.
 #[must_use]
-pub(crate) fn runs_as_program(name: &str, mode: Option<u32>, windows: bool, pathext: &str) -> bool {
-    if windows {
-        let Some((_, extension)) = name.rsplit_once('.') else {
-            return false;
-        };
-        let extension = format!(".{extension}");
-        return pathext
-            .split(';')
-            .map(str::trim)
-            .any(|listed| !listed.is_empty() && listed.eq_ignore_ascii_case(&extension));
-    }
+pub(crate) fn runs_as_program(name: &str, mode: Option<u32>) -> bool {
+    let _ = name;
     mode.is_some_and(|mode| mode & 0o111 != 0)
 }
 
-/// [`runs_as_program`] on this platform, with its `PATHEXT`.
+/// [`runs_as_program`] as this platform decides it.
 #[must_use]
 pub(crate) fn runs_here(name: &str, mode: Option<u32>) -> bool {
-    let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| DEFAULT_PATHEXT.to_owned());
-    runs_as_program(name, mode, cfg!(windows), &pathext)
+    runs_as_program(name, mode)
 }
 
 /// Whether an upload must write into the server's file itself rather than replace it: it has

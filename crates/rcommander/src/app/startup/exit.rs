@@ -86,7 +86,7 @@ pub(in crate::app) fn leave() -> Task<Message> {
         }
     }
     // The taskbar's relaunch off every window before iced destroys them (RC-100-67).
-    crate::platform::taskbar::leave_all().chain(iced::exit())
+    iced::exit()
 }
 
 /// Whether the caller finishes: true once, for the main thread or the guard.

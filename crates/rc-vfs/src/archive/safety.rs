@@ -194,32 +194,14 @@ pub(crate) struct CleanName {
     pub issue: Option<UnsafeName>,
 }
 
-/// Cleans a stored name as the archive view lists it on this system: [`clean_name_for`] with
-/// Windows' rules on Windows.
+/// Cleans a stored name as the archive view lists it on this system: the parts [`clean_name`]
+/// leaves. A name Windows could not hold is kept as it is, because macOS can hold it; the
+/// archive's own view is what a person reads (RC-110-92).
 pub(crate) fn clean_name_here(name: &str) -> CleanName {
-    clean_name_for(name, cfg!(windows))
+    clean_name(name)
 }
 
-/// Cleans a stored name for a system that keeps Windows' rules (`windows`) or not: the parts
-/// [`clean_name`] leaves. On macOS only builds the Windows-specific cleaning is skipped.
-///
-/// [`ArchiveEntryInfo::stored_name`]: super::ArchiveEntryInfo::stored_name
-#[cfg_attr(not(windows), allow(unused_mut))]
-pub(crate) fn clean_name_for(name: &str, #[cfg_attr(not(windows), allow(unused_variables))] windows: bool) -> CleanName {
-    let mut clean = clean_name(name);
-    #[cfg(windows)]
-    if windows {
-        for part in &mut clean.parts {
-            if let Some(held) = windows_name::holdable(part) {
-                *part = held;
-            }
-        }
-    }
-    clean
-}
-
-/// Cleans a stored name: `/` and `\` separate, `..` and every prefix are dropped and noted. The
-/// parts may still be names Windows cannot hold ([`clean_name_for`]).
+/// Cleans a stored name: `/` and `\` separate, `..` and every prefix are dropped and noted.
 pub(crate) fn clean_name(name: &str) -> CleanName {
     let bytes = name.as_bytes();
     let separator = |byte: u8| byte == b'/' || byte == b'\\';

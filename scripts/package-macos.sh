@@ -53,9 +53,13 @@ STAGE="$OUT/ecommander-$version-macos-aarch64"
 APP="$STAGE/eCommander.app"
 echo "==> packaging eCommander $version for $TARGET (profile: $profile, jobs: $JOBS)"
 
-# The commit and the time of the build, after the guard. No bundled plugins.
-rc_package_begin "$STAGE/eCommander.app/Contents/Resources/VERSION.txt" "eCommander.app/Contents/Resources/VERSION.txt"
-plugins=()
+# The commit and the time of the build. The bundle is a folder written in place, so its own
+# VERSION.txt is what the guard reads: one version never names two builds.
+rc_package_commit_now="$(rc_package_commit)"
+rc_package_guard_text "$STAGE/eCommander.app/Contents/Resources/VERSION.txt" "$rc_package_commit_now" || exit 1
+RC_BUILD_COMMIT="$rc_package_commit_now"
+RC_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export RC_BUILD_COMMIT RC_BUILD_TIME
 
 echo "==> building ecommander"
 CARGO_BUILD_JOBS="$JOBS" cargo build --locked --profile "$profile" --target "$TARGET" \

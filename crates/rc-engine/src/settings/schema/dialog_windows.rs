@@ -1,6 +1,7 @@
 //! The page Appearance: the large dialogs in windows of their own (RC-080-15, owner 2026-10-18),
 //! the question after a lost graphics device (owner 2026-10-22) and the icons on the dialogs'
-//! buttons (RC-110-39).
+//! buttons (RC-110-39). The module was `windows.rs`; it is named for what the switches do, since
+//! the operating system this build runs on is macOS alone.
 //!
 //! On, the connection manager, find files, multi-rename and compare/synchronize open as native
 //! windows beside the main window - title bar, close X, moved and resized, their place kept;

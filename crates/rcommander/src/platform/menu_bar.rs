@@ -1,10 +1,9 @@
 //! The native menu bar (RC-080-18): the menus the app builds (`app/palette/menu_bar.rs`) as a
-//! muda menu on the main window. On Windows it is a Win32 menu (`windows/menu_bar.rs` attaches
-//! it, keeps the client area's size, draws the bar dark and opens it with Alt) when the setting
-//! `appearance.menu_bar_style` is `native`; with `drawn` ([`detach`], RC-100-66) the window has
-//! no menu and the app draws the bar, the subclass only keeping Alt from Windows' system menu.
-//! macOS puts muda's menu into the system's menu bar; Linux would need GTK, which the window does
-//! not use, and always draws the bar.
+//! muda menu, which macOS puts into the system's menu bar.
+//!
+//! Windows had a Win32 menu instead (`windows/menu_bar.rs`, which kept the client area's size,
+//! drew the bar dark and opened it with Alt), and Linux drew the bar inside the window; both went
+//! with the platform support, so `apply_to` and the Alt plumbing are macOS-only now.
 //!
 //! muda's menu is not `Send`: it is built inside `window::run`, on the event loop's thread, and
 //! kept there for the window's life ([`BAR`]). A choice comes back through muda's event handler,
@@ -12,7 +11,7 @@
 
 use std::{
     cell::RefCell,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex},
 };
 
 use iced::{
@@ -64,89 +63,6 @@ pub struct Look {
     pub enabled: bool,
     /// Whether Alt with a letter opens a menu, or belongs to the quick search or a terminal.
     pub alt_letters: bool,
-    /// eCommander draws the bar (`drawn::active`): no system menu on the window (RC-100-66).
-    pub drawn: bool,
-}
-
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Win32 half and the tests")
-)]
-impl Look {
-    /// Whether the system's menu shows: the setting on and the bar not drawn by eCommander.
-    pub fn native(self) -> bool {
-        self.shown && !self.drawn
-    }
-}
-
-/// How the dark bar is drawn: the diagnostic switch `RC_MENU_BAR_THEME`, read once at start, so
-/// the owner can turn eCommander's parts off one at a time without a rebuild. Unset or unknown is
-/// the default, [`BarPaint::Opaque`].
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Win32 half and the tests")
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BarPaint {
-    /// `opaque`: muda draws the dark bar into a buffer that is made opaque before it reaches the
-    /// window, and the line muda paints under the bar is painted over opaque. GDI leaves a pixel's
-    /// alpha at 0, and where Windows composes the frame with it (the owner's newest Windows 11) the
-    /// bar was see-through.
-    Opaque,
-    /// `muda`: muda draws the dark bar straight onto the window, as before the fix.
-    Muda,
-    /// `system`: Windows draws the bar; the popup menus still follow the look.
-    System,
-    /// `light`: Windows draws the bar and the popup menus are left alone (no uxtheme call).
-    Light,
-    /// `nosubclass`: as `muda`, and the Alt subclass is not installed (Alt does not open the bar).
-    NoSubclass,
-}
-
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Win32 half and the tests")
-)]
-impl BarPaint {
-    /// The switch as the environment sets it, read once.
-    pub fn get() -> Self {
-        static PAINT: OnceLock<BarPaint> = OnceLock::new();
-        *PAINT.get_or_init(|| Self::parse(std::env::var("RC_MENU_BAR_THEME").ok().as_deref()))
-    }
-
-    /// The switch's value; unset or unknown is the default.
-    pub fn parse(value: Option<&str>) -> Self {
-        match value
-            .map(|value| value.trim().to_ascii_lowercase())
-            .as_deref()
-        {
-            Some("muda") => Self::Muda,
-            Some("system") => Self::System,
-            Some("light") => Self::Light,
-            Some("nosubclass") => Self::NoSubclass,
-            _ => Self::Opaque,
-        }
-    }
-
-    /// Whether muda draws the bar dark for the look `dark`.
-    pub fn muda_dark(self, dark: bool) -> bool {
-        dark && matches!(self, Self::Opaque | Self::Muda | Self::NoSubclass)
-    }
-
-    /// Whether muda's dark drawing goes through the opaque buffer for the look `dark`.
-    pub fn opaque(self, dark: bool) -> bool {
-        dark && self == Self::Opaque
-    }
-
-    /// Whether the Alt subclass is installed.
-    pub fn subclass(self) -> bool {
-        self != Self::NoSubclass
-    }
-
-    /// Whether the popup menus follow the look (uxtheme's `SetPreferredAppMode`).
-    pub fn popups(self) -> bool {
-        self != Self::Light
-    }
 }
 
 /// The bar on the main window and the look it has, on the event loop's thread.
@@ -207,15 +123,6 @@ pub fn apply(id: window::Id, look: Look) -> Task<()> {
             apply_to(window, &bar.menu, bar.look, look);
             bar.look = look;
         });
-    })
-}
-
-/// Takes the system's menu off the main window `id`, if one is attached, without changing the
-/// client area's size, and leaves Alt to the bar the app draws, with `look` (RC-100-66).
-pub fn detach(id: window::Id, look: Look) -> Task<()> {
-    window::run(id, move |window| {
-        let attached = BAR.take();
-        detach_from(window, attached.as_ref().map(|bar| &bar.menu), look);
     })
 }
 
@@ -364,104 +271,12 @@ pub fn mnemonic(label: &str) -> Option<char> {
     None
 }
 
-#[cfg(windows)]
-fn attach_to(window: &dyn window::Window, menu: &Menu, look: Look, letters: Vec<char>) -> bool {
-    super::windows::menu_bar::attach(window, menu, look, letters)
-}
-
 /// macOS: the bar is the system's menu bar for the whole app; it stays whatever the look.
-#[cfg(target_os = "macos")]
+/// Windows attached a menu to one window's frame (`windows/menu_bar.rs`), which went with it.
 fn attach_to(_window: &dyn window::Window, menu: &Menu, _look: Look, _letters: Vec<char>) -> bool {
     menu.init_for_nsapp();
     true
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
-fn attach_to(_window: &dyn window::Window, _menu: &Menu, _look: Look, _letters: Vec<char>) -> bool {
-    false
-}
-
-#[cfg(windows)]
-fn apply_to(window: &dyn window::Window, menu: &Menu, from: Look, to: Look) {
-    super::windows::menu_bar::apply(window, menu, from, to);
-}
-
-#[cfg(not(windows))]
+/// The bar is the system's, so a change of look needs nothing done to it.
 fn apply_to(_window: &dyn window::Window, _menu: &Menu, _from: Look, _to: Look) {}
-
-#[cfg(windows)]
-fn detach_from(window: &dyn window::Window, menu: Option<&Menu>, look: Look) {
-    super::windows::menu_bar::detach(window, menu, look);
-}
-
-/// Elsewhere no menu is attached while the app draws the bar.
-#[cfg(not(windows))]
-fn detach_from(_window: &dyn window::Window, _menu: Option<&Menu>, _look: Look) {}
-
-/// What Alt does on the main window while the bar is there: pressed and let go alone it
-/// highlights the bar; with a menu's letter it opens that menu. Windows does both in
-/// `DefWindowProc`, which winit never calls for these keys; `windows/menu_bar.rs` feeds the key
-/// messages in and posts what this answers.
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Win32 half and the tests")
-)]
-#[derive(Debug, Default)]
-pub struct AltKeys {
-    /// Alt went down alone, without Ctrl or Shift, and no other key or click came since.
-    armed: bool,
-    /// The system's menu is shown and no dialog is open.
-    pub active: bool,
-    /// The app draws the bar (RC-100-66): no system menu is on the window, Alt is the app's.
-    pub drawn: bool,
-    /// Alt with a letter is the bar's ([`Look::alt_letters`]).
-    pub letters_free: bool,
-    /// The menus' mnemonics, in lower case.
-    pub letters: Vec<char>,
-}
-
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Win32 half and the tests")
-)]
-impl AltKeys {
-    /// A key went down: `alt` whether it is Alt, `others` whether Ctrl or Shift is held,
-    /// `repeat` whether it was down already.
-    pub fn down(&mut self, alt: bool, others: bool, repeat: bool) {
-        if !alt {
-            self.armed = false;
-        } else if !repeat {
-            self.armed = !others;
-        }
-    }
-
-    /// A click or the focus lost: Alt is no longer alone.
-    pub fn disarm(&mut self) {
-        self.armed = false;
-    }
-
-    /// Alt went up with Ctrl or Shift held (`others`) or not: whether to highlight the bar.
-    pub fn alt_up(&mut self, others: bool) -> bool {
-        std::mem::take(&mut self.armed) && !others && self.active
-    }
-
-    /// Alt with the character `typed` (Ctrl held: `ctrl`): the mnemonic of the menu to open.
-    pub fn letter(&self, typed: char, ctrl: bool) -> Option<char> {
-        let letter = typed.to_lowercase().next()?;
-        let open = self.active && self.letters_free && !ctrl && self.letters.contains(&letter);
-        open.then_some(letter)
-    }
-
-    /// Whether a `WM_SYSCOMMAND`/`SC_KEYMENU` goes on to Windows: `typed` the letter it opens a
-    /// menu by, `None` for Alt alone. While the app draws the bar only Alt+Space does, the system
-    /// menu's own key - Alt alone would open the window's system menu, a letter beep. Else Alt
-    /// alone does, and a letter the bar may take (Ctrl held: `ctrl`).
-    pub fn key_menu_passes(&self, typed: Option<char>, ctrl: bool) -> bool {
-        match typed {
-            _ if self.drawn => typed == Some(' '),
-            None => true,
-            Some(typed) => self.letter(typed, ctrl).is_some(),
-        }
-    }
-}
-

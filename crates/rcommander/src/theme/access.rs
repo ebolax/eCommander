@@ -1,34 +1,24 @@
-//! Windows' accessibility settings the window follows (RC-110-79): a high-contrast theme, whose
-//! system colours replace every look while it is on ([`contrast_look`], the built-in High
-//! contrast theme with them laid over it); the text size of Settings, Accessibility, which scales
-//! the whole interface ([`text_scale`], iced's scale factor); and a running screen reader, which
-//! makes the Win32 menu the bar of a person who never chose one (`app/palette/menu_bar/drawn.rs`).
+//! The accessibility settings the window follows (RC-110-79): a high-contrast look, whose system
+//! colours replace every look while it is on ([`contrast_look`], the built-in High contrast theme
+//! with them laid over it), and a text size that scales the whole interface ([`text_scale`,
+//! iced's scale factor]).
 //!
-//! The start reads them before the window opens ([`super::init`]); while it runs they are read
-//! again every [`POLL`] off the UI thread ([`changes`]), so switching high contrast or the text
-//! size on or off is taken over without a restart. The calls are Windows' (`windows.rs`);
-//! elsewhere nothing is read: no high contrast, a scale of 1, no screen reader.
+//! Windows kept both in the registry and told the app when they changed, so the start read them
+//! before the window opened ([`super::init`]) and [`read`] was polled from then on. macOS exposes
+//! neither to a program that does not use AppKit: iced reports the system's light or dark theme,
+//! and the person's text size is a setting of this app (`appearance.text_zoom`). [`read`]
+//! therefore answers the neutral one and nothing is polled; the machinery stays because a
+//! macOS reader of `AXContrast`/`AXLargeText` would fill exactly these calls in.
 
-#[cfg(windows)]
-mod windows;
-
-use std::{
-    sync::{
-        Mutex, RwLock,
-        atomic::{AtomicU32, Ordering},
-    },
-    time::Duration,
+use std::sync::{
+    Mutex, RwLock,
+    atomic::{AtomicU32, Ordering},
 };
-
-use iced::futures::{Stream, stream};
 
 use super::{Tokens, builtin};
 use crate::recover::{LockOrRecover as _, RwLockOrRecover as _};
 
-/// How often the settings are read again while the window runs.
-pub const POLL: Duration = Duration::from_secs(2);
-
-/// The text sizes Windows offers, 100 to 225 %, as a factor.
+/// The text sizes the interface scales by, 100 to 225 %.
 const MIN_SCALE: f32 = 1.0;
 const MAX_SCALE: f32 = 2.25;
 
@@ -58,46 +48,16 @@ pub struct Access {
     pub text_scale: f32,
 }
 
-/// The settings as the system has them now; outside Windows no high contrast and a scale of 1.
+/// The settings as the system has them now.
+///
+/// Windows kept a high-contrast palette and a `TextScaleFactor` in the registry; macOS' contrast
+/// comes through iced's own theme and its text size through the fonts, so there is nothing to
+/// read here and the app's own settings stand.
 #[must_use]
 pub fn read() -> Access {
-    #[cfg(windows)]
-    let (contrast, percent) = (windows::high_contrast(), windows::text_scale_percent());
-    #[cfg(not(windows))]
-    let (contrast, percent) = (None, None);
     Access {
-        contrast,
-        text_scale: scale_of(percent),
-    }
-}
-
-/// Whether a screen reader runs (`SPI_GETSCREENREADER`, set by Narrator, NVDA and JAWS while they
-/// run); `false` outside Windows.
-#[must_use]
-pub fn screen_reader() -> bool {
-    #[cfg(windows)]
-    {
-        windows::screen_reader()
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
-}
-
-/// Windows' `TextScaleFactor` in percent as a scale: 1 to 2.25, 1 for a value missing or out of
-/// that range.
-#[must_use]
-pub fn scale_of(percent: Option<u32>) -> f32 {
-    let Some(percent) = percent else {
-        return MIN_SCALE;
-    };
-    // The value is 100 to 225; anything else is no setting of Windows'.
-    let scale = f32::from(u16::try_from(percent).unwrap_or(0)) / 100.0;
-    if (MIN_SCALE..=MAX_SCALE).contains(&scale) {
-        scale
-    } else {
-        MIN_SCALE
+        contrast: None,
+        text_scale: MIN_SCALE,
     }
 }
 
@@ -133,13 +93,13 @@ fn look(colours: SystemColours) -> &'static Tokens {
     tokens
 }
 
-/// The scale the interface draws with: the text size of Windows' accessibility settings.
+/// The scale the interface draws with.
 #[must_use]
 pub fn text_scale() -> f32 {
     f32::from_bits(SCALE.load(Ordering::Relaxed))
 }
 
-/// The look every part of the window draws with while Windows' high contrast is on; `None`
+/// The look every part of the window draws with while a high-contrast look is on; `None`
 /// while it is off.
 #[must_use]
 pub fn contrast_look() -> Option<&'static Tokens> {
@@ -149,20 +109,4 @@ pub fn contrast_look() -> Option<&'static Tokens> {
         .map(|(_, tokens)| *tokens)
 }
 
-/// The settings once at once and then each time they change, read every [`POLL`].
-pub fn changes() -> impl Stream<Item = Access> {
-    stream::unfold(None, |last: Option<Access>| async move {
-        let mut first = last.is_none();
-        loop {
-            if !first {
-                tokio::time::sleep(POLL).await;
-            }
-            first = false;
-            let now = read();
-            if last != Some(now) {
-                return Some((now, Some(now)));
-            }
-        }
-    })
-}
 

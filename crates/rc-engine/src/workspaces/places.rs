@@ -58,10 +58,7 @@ impl TermSpec {
     #[must_use]
     pub fn cwd(&self) -> Option<&str> {
         match self {
-            Self::Local { cwd, .. } | Self::Wsl { cwd, .. } | Self::Ssh { cwd, .. } => {
-                cwd.as_deref()
-            }
+            Self::Local { cwd, .. } | Self::Ssh { cwd, .. } => cwd.as_deref(),
         }
     }
 }
-

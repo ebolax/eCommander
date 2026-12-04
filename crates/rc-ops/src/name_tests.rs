@@ -62,14 +62,18 @@ fn a_listed_name_must_be_one_plain_name() {
         let error = check_listed(name).expect_err(name);
         assert_eq!(error.code(), "invalid_name", "{name}");
     }
+    // A backslash and a colon are ordinary characters of a macOS name, and `%L` lists them as
+    // written; only a path separator or a `..` part is refused.
     for name in ["a\\b", "..\\x", "c:x", "file:stream"] {
-        assert_eq!(check_listed(name).is_err(), cfg!(windows), "{name}");
+        assert!(check_listed(name).is_ok(), "{name}");
+    }
+    for name in ["./a", "a/b"] {
+        assert!(check_listed(name).is_err(), "{name}");
     }
 }
 
-/// RC-080-12 (X2): every name a copy gives a local Windows folder - the source's own first, a
-/// synchronization's rows too - keeps Windows' rules; elsewhere names stay as the source holds
-/// them.
+/// RC-080-12 (X2): a copy that writes where Windows' rules are kept (`strict`) refuses what that
+/// system cannot hold; a copy to a macOS folder keeps the name as the source holds it.
 #[test]
 fn a_copy_to_a_windows_folder_keeps_windows_rules_for_every_name() {
     for rel in [
@@ -85,6 +89,7 @@ fn a_copy_to_a_windows_folder_keeps_windows_rules_for_every_name() {
         assert!(check_target(Path::new(rel), false).is_ok(), "{rel}");
     }
     assert!(check_target(Path::new("dir/report.pdf"), true).is_ok());
-    assert_eq!(keeps_windows_rules(&BackendId::Local), cfg!(windows));
+    // No backend of this build needs Windows' name rules.
+    assert!(!keeps_windows_rules(&BackendId::Local));
     assert!(!keeps_windows_rules(&BackendId::Memory(1)));
 }

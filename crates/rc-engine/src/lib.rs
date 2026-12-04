@@ -49,7 +49,7 @@
 //! no key logic of its own; the keys in force are the standard's with the person's deviations,
 //! the setting `keys.overrides` (`keymap.list`, `keymap.set`; RC-100-21).
 //! The drive bar's entries are the engine's too (`drives.rs`): drives asked off the UI thread with
-//! a time limit, the WSL distributions and the saved servers; `panel.change_drive` returns a panel
+//! a time limit and the saved servers; `panel.change_drive` returns a panel
 //! to the directory it last showed on that drive.
 //! An MCP call the policy asks about waits for the person in the window ([`Engine::ask_mcp`],
 //! `mcp_questions.rs`); only the window answers, with the `GuiOnly` command `mcp.answer`.
@@ -96,9 +96,9 @@ pub mod forwards;
 pub mod git;
 mod hostkeys;
 mod hotlist;
-pub mod installation;
 pub mod ignore_list;
 pub mod import;
+pub mod installation;
 mod keymap;
 mod login_scripts;
 mod mask;
@@ -141,14 +141,13 @@ use std::{
 use rc_db::Db;
 use rc_ops::{Backend, EventSink, Queue, QueueConfig, SystemTrash};
 use rc_vault::Vault;
-use rc_vfs::{IoCancel, LocalFs, TimeoutFs, Timeouts, Vfs, WslCatalog};
+use rc_vfs::{IoCancel, LocalFs, TimeoutFs, Timeouts, Vfs};
 use tokio::sync::broadcast;
 
 use crate::recover::LockOrRecover as _;
 
 pub use api::*;
 pub use reexports::*;
-
 
 /// How many events a slow subscriber may fall behind before it misses some
 /// ([`broadcast::error::RecvError::Lagged`]); it then re-reads the state it cares about.
@@ -182,8 +181,6 @@ struct Inner {
     /// The terminal sessions, by id; apart from `state` so a terminal never waits on a panel.
     terminals: Mutex<BTreeMap<TermId, commands::terminal::Terminal>>,
     events: broadcast::Sender<EngineEvent>,
-    /// The WSL distributions, read on first use.
-    wsl: WslCatalog,
     /// The vault of the engine's database, once attached ([`Engine::attach_vault`]).
     vault: OnceLock<Vault>,
     /// The database, attached once ([`Engine::attach_db`]).
@@ -307,7 +304,6 @@ impl Engine {
                 }),
                 terminals: Mutex::new(BTreeMap::new()),
                 events,
-                wsl: WslCatalog::new(),
                 vault: OnceLock::new(),
                 db: OnceLock::new(),
                 host_keys: hostkeys::HostKeyDesk::default(),
@@ -425,4 +421,3 @@ impl Engine {
         let _ = self.inner.events.send(event);
     }
 }
-

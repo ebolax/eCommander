@@ -4,7 +4,7 @@
 use rc_db::Db;
 use rc_engine::settings::{
     DEFAULT_THUMBNAIL_SIZE, MAX_THUMBNAIL_SIZE, MIN_THUMBNAIL_SIZE, THUMBNAIL_CACHE_MB_KEY,
-    THUMBNAIL_DISK_CACHE_KEY, THUMBNAIL_EXPLORER_KEY, THUMBNAIL_REMOTE_KEY, THUMBNAIL_SIZE_KEY,
+    THUMBNAIL_DISK_CACHE_KEY, THUMBNAIL_REMOTE_KEY, THUMBNAIL_SIZE_KEY,
     stored_setting,
 };
 use serde_json::Value;
@@ -19,7 +19,6 @@ pub struct ThumbSettings {
     pub disk_cache: bool,
     pub cache_mb: u64,
     pub remote: bool,
-    pub explorer: bool,
 }
 
 impl Default for ThumbSettings {
@@ -29,7 +28,6 @@ impl Default for ThumbSettings {
             disk_cache: true,
             cache_mb: DEFAULT_CACHE_MB,
             remote: false,
-            explorer: false,
         }
     }
 }
@@ -57,7 +55,6 @@ impl ThumbSettings {
             ),
             cache_mb: cache_mb.clamp(16, 4096),
             remote: flag(stored_setting(db, THUMBNAIL_REMOTE_KEY).await, false),
-            explorer: flag(stored_setting(db, THUMBNAIL_EXPLORER_KEY).await, false),
         }
     }
 

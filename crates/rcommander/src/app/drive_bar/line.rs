@@ -1,7 +1,7 @@
 //! A panel's drive line, as Total Commander has it (RC-010-22): set off from the window (its own
 //! tone and a hairline under it, the active panel's in the accent), the drive as a button with
 //! its symbol, its letter or name and an arrow, which opens the drive menu; the volume name in
-//! brackets (a server's or a WSL distribution's name), the free space, and at the right end `\`
+//! brackets (a server's or a mounted Linux volume's name), the free space, and at the right end `\`
 //! and `..`. These two run what the keymap's rows `root_folder` and `parent_folder` run
 //! (`panel.navigate` to `/` and `..`), their tooltips name those rows' keys, and they are disabled
 //! where there is no folder above (a root) and while the panel shows its terminal. The settings
@@ -158,7 +158,7 @@ pub(super) fn keys_of(keymap: &Keymap, name: &str) -> String {
 /// server's, a distribution's or a device's name; none for a drive without one.
 pub(super) fn volume_name(drive: &Drive) -> Option<&str> {
     match drive.group {
-        DriveGroup::Wsl | DriveGroup::Servers | DriveGroup::Devices => Some(drive.label.as_str()),
+        DriveGroup::Servers | DriveGroup::Devices => Some(drive.label.as_str()),
         DriveGroup::Drives => drive.remote.as_deref().or(drive.volume.as_deref()),
     }
     .filter(|name| !name.is_empty())

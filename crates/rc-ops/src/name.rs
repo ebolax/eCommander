@@ -49,10 +49,12 @@ fn reason(problem: InvalidName) -> &'static str {
     }
 }
 
-/// Whether the names written to `backend` must keep Windows' rules: a local folder on Windows.
+/// Whether the names written to `backend` must keep Windows' rules: they need not, since macOS
+/// allows a `:` in a name and has no alternate data streams. An archive's own names are still
+/// judged by those rules, because they arrive from a program that had them.
 #[must_use]
-pub fn keeps_windows_rules(backend: &BackendId) -> bool {
-    cfg!(windows) && *backend == BackendId::Local
+pub fn keeps_windows_rules(_backend: &BackendId) -> bool {
+    false
 }
 
 /// Accepts `rel`, the path an entry gets below the folder a copy writes into, part by part as
@@ -104,8 +106,7 @@ pub(crate) fn check_listed(name: &str) -> Result<(), OpsError> {
         (components.next(), components.next()),
         (Some(Component::Normal(only)), None) if only == name
     );
-    let windows_special = cfg!(windows) && name.contains([':', '\\']);
-    if plain && !windows_special {
+    if plain {
         Ok(())
     } else {
         Err(OpsError::InvalidName {

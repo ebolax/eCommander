@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 #
 # One heavy job at a time on this machine, as code rather than as a sentence somebody has to
-# remember: two cargo runs side by side in two checkouts are how a WSL machine goes into swap.
+# remember: two cargo runs side by side in two checkouts are how a small machine goes into swap.
 #
 # Usage, at the top of a script that builds, tests, lints or packages, after ROOT is known and
 # BEFORE the script changes directory or parses its arguments:

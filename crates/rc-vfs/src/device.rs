@@ -5,50 +5,31 @@
 //! and some devices rename nothing. A device can go at any moment, or keep its files to itself
 //! (Android until "File transfer" is chosen on the phone).
 //!
-//! - **Windows** reaches a device through Windows Portable Devices (WPD, `windows.rs`): one
-//!   [`DeviceFs`] per device, its backend [`crate::BackendId::Device`], whose paths are names
-//!   (`/<storage>/<folder>/<file>`, the storages as the top folders). [`DeviceFs`] resolves a path
-//!   to its object along the names, keeping what it found in a bounded cache (`cache.rs`); the
-//!   device's own calls are a [`Session`], so everything above them is portable and tested
-//!   against a fake device (`fake.rs`). The COM objects live on one thread per device
-//!   (`worker.rs`).
-//! - **Linux** has gvfs mount MTP devices under `$XDG_RUNTIME_DIR/gvfs/mtp:host=...` (`gvfs.rs`):
-//!   a device is that folder on the local backend, mounted with `gio mount` on first use.
-//! - **macOS** lists no devices (owner, 2026-11-01).
+//! - **macOS lists no devices** (owner, 2026-11-01), and this build runs on macOS alone, so
+//!   [`system_hub`] answers [`NoDevices`].
+//! - The rest is the OS-neutral half of the feature: one [`DeviceFs`] per device, its backend
+//!   [`crate::BackendId::Device`], whose paths are names (`/<storage>/<folder>/<file>`, the
+//!   storages as the top folders). [`DeviceFs`] resolves a path to its object along the names,
+//!   keeping what it found in a bounded cache (`cache.rs`); the device's own calls are a
+//!   [`Session`], so everything above them is portable and tested against a fake device
+//!   (`fake.rs`). A platform hub would supply that session; Windows had one over Windows
+//!   Portable Devices and Linux one over gvfs, and both went with the platform support.
 //!
 //! [`DeviceHub`] is where the drive bar gets the devices from; [`system_hub`] is this platform's.
 
-// The path cache and the file system over a session run on Windows only and are tested
-// everywhere; Linux reaches its devices through gvfs and the local backend.
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "only the WPD session reads through the cache")
-)]
+// The path cache and the file system over a session have no hub to hand them a real device on
+// this target; they are kept for the fake device that tests them.
+#[allow(dead_code, reason = "no macOS hub builds a WPD-style session")]
 mod cache;
 mod codes;
 #[cfg(test)]
 mod fake;
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "only the WPD session is a DeviceFs")
-)]
+#[allow(dead_code, reason = "no macOS hub builds a DeviceFs")]
 mod fs;
-// The parsing compiles and is tested everywhere; only Linux and the BSDs ask gvfs.
-#[cfg_attr(
-    any(windows, target_os = "macos"),
-    allow(dead_code, reason = "only Linux and the BSDs ask gvfs")
-)]
-mod gvfs;
 mod names;
 mod pipe;
-#[cfg(windows)]
-mod windows;
-// The thread of a device's COM objects; it runs on Windows only and is tested everywhere.
 mod upload;
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "only the WPD session runs on a worker")
-)]
+#[allow(dead_code, reason = "no macOS hub owns a device thread")]
 mod worker;
 mod write;
 
@@ -66,13 +47,13 @@ pub use fs::DeviceFs;
 /// One portable device, as the drive bar lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortableDevice {
-    /// Stable while it is plugged in: WPD's device id on Windows, gvfs' host on Linux.
+    /// Stable while it is plugged in: the hub's id of it.
     pub id: String,
     /// What the device calls itself ("Pixel 8").
     pub name: String,
-    /// Where a panel goes: the root of its [`DeviceFs`] (Windows), its gvfs folder (Linux).
+    /// Where a panel goes: the root of its [`DeviceFs`].
     pub root: VfsPath,
-    /// The `mtp://` location gvfs mounts on first use; `None` once it is reachable.
+    /// The `mtp://` location a hub mounts on first use; `None` once it is reachable.
     pub mount: Option<String>,
 }
 
@@ -82,7 +63,7 @@ pub trait DeviceHub: Send + Sync {
     fn devices(&self) -> Vec<PortableDevice>;
 
     /// Makes `device` reachable and answers the backend that serves its root, `None` when the
-    /// root is on the local backend (a gvfs folder, mounted here when it was not). Blocks while
+    /// root is on the local backend (a folder, mounted here when it was not). Blocks while
     /// the device opens.
     ///
     /// # Errors
@@ -92,23 +73,13 @@ pub trait DeviceHub: Send + Sync {
     fn open(&self, device: &PortableDevice) -> Result<Option<Arc<dyn Vfs>>>;
 }
 
-/// The portable devices of this platform: WPD on Windows, gvfs on Linux, none on macOS.
+/// The portable devices of this platform: none, since macOS has no MTP call of its own.
 #[must_use]
 pub fn system_hub() -> Arc<dyn DeviceHub> {
-    #[cfg(windows)]
-    let hub: Arc<dyn DeviceHub> = Arc::new(windows::WpdHub::default());
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let hub: Arc<dyn DeviceHub> = Arc::new(gvfs::GvfsHub::default());
-    #[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
-    let hub: Arc<dyn DeviceHub> = Arc::new(NoDevices);
-    hub
+    Arc::new(NoDevices)
 }
 
 /// A platform without portable devices.
-#[cfg_attr(
-    any(windows, all(unix, not(target_os = "macos"))),
-    allow(dead_code, reason = "only macOS has no devices")
-)]
 struct NoDevices;
 
 impl DeviceHub for NoDevices {

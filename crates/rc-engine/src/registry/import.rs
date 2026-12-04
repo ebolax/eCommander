@@ -11,7 +11,7 @@ use crate::FolderId;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SshConfigImportRequest {
     /// `~/.ssh/config` (`%USERPROFILE%\.ssh\config`) when `None`; else only that file or one
-    /// in `~/.ssh/config.d/`, the user's or a WSL distribution's (`ssh_config_path`).
+    /// in `~/.ssh/config.d/` of the user (`ssh_config_path`).
     #[serde(default)]
     pub path: Option<String>,
     /// Only the preview: what an import would create or update; nothing is written.

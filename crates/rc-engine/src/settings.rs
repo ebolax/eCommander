@@ -23,6 +23,7 @@ use serde_json::Value;
 
 pub use schema::AGENT_MAX_KEYS_KEY;
 pub use schema::BUTTON_ICONS_KEY;
+pub use schema::MACOS_LOOK_KEY;
 pub use schema::archive::{DECODER_MEMORY_KEY, VERIFY_UPDATE_KEY};
 pub use schema::associations::{
     ASSOCIATIONS_ALL_MATCHES_KEY, ASSOCIATIONS_ENABLED_KEY, FILE_ASSOCIATIONS_KEY,
@@ -41,14 +42,14 @@ pub use schema::drives::{
 pub use schema::ftp::{FTP_ASK_PLAINTEXT_KEY, FTP_RESOLVE_LINKS_KEY};
 pub use schema::git::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_PROGRAM_KEY, GIT_STATUS_KEY};
 pub use schema::layout::{
-    DATE_WIDTH_KEY, EXT_WIDTH_KEY, MENU_BAR_KEY, MENU_BAR_STYLE_KEY, OWNER_COLUMN_KEY,
-    OWNER_WIDTH_KEY, PACKED_WIDTH_KEY, PANEL_SPLIT_KEY, RIGHTS_WIDTH_KEY, SIZE_WIDTH_KEY,
+    DATE_WIDTH_KEY, EXT_WIDTH_KEY, MENU_BAR_KEY, OWNER_COLUMN_KEY, OWNER_WIDTH_KEY,
+    PACKED_WIDTH_KEY, PANEL_SPLIT_KEY, RIGHTS_WIDTH_KEY, SIZE_WIDTH_KEY,
 };
 pub use schema::login_scripts::WARN_SECRET_PROMPT_KEY;
 pub use schema::remote_edit::{
     REMOTE_EDIT_CHECK_KEY, REMOTE_EDIT_PROGRAMS_KEY, REMOTE_EDIT_UPLOAD_KEY,
 };
-pub use schema::search::{SEARCH_ARCHIVES_DEFAULT_KEY, SEARCH_EVERYTHING_KEY};
+pub use schema::search::SEARCH_ARCHIVES_DEFAULT_KEY;
 pub use schema::sftp::{SFTP_CASE_KEY, SFTP_UPLOAD_RIGHTS_KEY};
 pub use schema::sort::{SORT_NAMES_KEY, SORT_NUMBERS_KEY};
 pub use schema::ssh_certificates::SSH_CERTIFICATES_KEY;
@@ -57,11 +58,11 @@ pub use schema::ssh_forwards::{
 };
 pub use schema::terminal::{
     COPY_CTRL_C_KEY, COPY_ON_SELECT_KEY, COPY_RIGHT_CLICK_KEY, END_PROGRAMS_KEY, OSC52_COPY_KEY,
-    OSC52_REMOTE_KEY, PASTE_CTRL_V_KEY, PASTE_IMAGE_KEY, PASTE_RIGHT_CLICK_KEY, SHIFT_SELECTS_KEY,
+    OSC52_REMOTE_KEY, PASTE_CTRL_V_KEY, PASTE_IMAGE_KEY, SHIFT_SELECTS_KEY,
 };
 pub use schema::thumbnails::{
     DEFAULT_THUMBNAIL_SIZE, MAX_THUMBNAIL_SIZE, MIN_THUMBNAIL_SIZE, THUMBNAIL_CACHE_MB_KEY,
-    THUMBNAIL_DISK_CACHE_KEY, THUMBNAIL_EXPLORER_KEY, THUMBNAIL_REMOTE_KEY, THUMBNAIL_SIZE_KEY,
+    THUMBNAIL_DISK_CACHE_KEY, THUMBNAIL_REMOTE_KEY, THUMBNAIL_SIZE_KEY,
 };
 pub use schema::totp::TOTP_AUTOFILL_KEY;
 pub use schema::tree::{SEPARATE_TREE_KEY, TREE_OPEN_ON_ENTER_KEY, TREE_WIDTH_KEY};
@@ -80,9 +81,6 @@ pub use schema::viewer::{
 pub use schema::watch::{
     REFRESH_ON_PROMPT_KEY, WATCH_BACKGROUND_KEY, WATCH_CHANGES_KEY, WATCH_EXCLUDE_KEY, WATCH_KEY,
     WATCH_NETWORK_KEY,
-};
-pub use schema::wsl_themes::{
-    MAX_WSL_THEMES, WSL_THEMES_KEY, WslTheme, parse_wsl_themes, write_wsl_themes, wsl_theme,
 };
 pub use schema::{ALTERNATE_ROWS_KEY, EDITOR_KEY, FKEY_BAR_KEY, MKDIR_PREFILL_KEY, VIEWER_KEY};
 pub use schema::{
@@ -111,7 +109,6 @@ pub use schema::{
 };
 pub use schema::{DRIVE_LINE_BUTTONS_KEY, DRIVE_LINE_VOLUME_KEY};
 pub use schema::{HIDE_SINGLE_LANE_KEY, SHOW_AT_ONCE_KEY, TOOLS_AT_ONCE_KEY, TOTAL_SPEED_KEY};
-pub use schema::MACOS_LOOK_KEY;
 pub use schema::{
     TRANSFER_BUFFER_KEY, TRANSFER_PER_CONNECTION_KEY, TRANSFER_RETRY_COUNT_KEY,
     TRANSFER_RETRY_DELAY_KEY, TRANSFER_TOTAL_KEY,
@@ -323,10 +320,6 @@ impl Engine {
                 reason,
             })
         })?;
-        // Only themes this system offers, each of its mode (RC-100-56).
-        if spec.key == WSL_THEMES_KEY {
-            self.check_wsl_themes(&value).await?;
-        }
         // Only a workspace there is (RC-100-68).
         if spec.key == crate::workspaces::ON_START_KEY {
             self.check_start_workspace(&value).await?;

@@ -1,4 +1,4 @@
-//! Attributes, hidden entries, removal, details and links on Unix.
+//! Attributes, hidden entries, removal, details and links on macOS.
 
 use std::{
     collections::HashMap,
@@ -13,7 +13,7 @@ use nix::unistd::{Gid, Group, Uid, User};
 
 use crate::{
     Attributes, Details, FileId, LinkKind, LinkKinds, Owner, PropertyCapabilities, PropertyChange,
-    Result, SetAttributes, VfsError, long_path,
+    Result, SetAttributes, VfsError,
 };
 
 /// Symbolic and hard links; no Windows flags, no creation time.
@@ -29,7 +29,7 @@ pub(super) const CAPABILITIES: PropertyCapabilities = PropertyCapabilities {
 };
 
 /// Dot files are hidden.
-pub(super) fn hidden(name: &str, _meta: &Metadata, _in_wsl: bool) -> bool {
+pub(super) fn hidden(name: &str) -> bool {
     name.starts_with('.')
 }
 
@@ -91,21 +91,19 @@ pub(super) fn set_attributes(path: &Path, change: SetAttributes) -> Result<()> {
     if change == SetAttributes::default() {
         return Ok(());
     }
-    let real = long_path(path);
-    let current = fs::metadata(&real).map_err(|error| VfsError::from_io(error, path))?;
+    let current = fs::metadata(path).map_err(|error| VfsError::from_io(error, path))?;
     let mut mode = change.mode.unwrap_or_else(|| current.permissions().mode()) & 0o7777;
     match change.readonly {
         Some(true) => mode &= !0o222,
         Some(false) => mode |= 0o200,
         None => {}
     }
-    fs::set_permissions(&real, Permissions::from_mode(mode))
+    fs::set_permissions(path, Permissions::from_mode(mode))
         .map_err(|error| VfsError::from_io(error, path))
 }
 
-/// What `stat` tells beyond an entry: blocks, links, inode, owner. `_real` is the path, which
-/// Windows needs and Unix does not.
-pub(super) fn details(meta: &Metadata, _real: &Path) -> Details {
+/// What `stat` tells beyond an entry: blocks, links, inode, owner.
+pub(super) fn details(meta: &Metadata) -> Details {
     let links = meta.nlink();
     Details {
         accessed: meta.accessed().ok(),
@@ -143,7 +141,7 @@ pub(super) fn set_properties(path: &Path, change: PropertyChange) -> Result<()> 
     if let Some(modified) = change.modified {
         // A link's own time: following it would change a file outside the selection. The
         // access time is left alone (`UTIME_OMIT`).
-        fs::set_times_nofollow(long_path(path), FileTimes::new().set_modified(modified))
+        fs::set_times_nofollow(path, FileTimes::new().set_modified(modified))
             .map_err(|error| VfsError::from_io(error, path))?;
     }
     Ok(())
@@ -170,50 +168,12 @@ pub(super) fn create_link(
     }
 }
 
-/// A rename that refuses an existing `to` in the one call (`renameat2` with `RENAME_NOREPLACE`);
-/// `None` where the file system has no such rename (drvfs, 9p, an older kernel), so the caller
-/// looks first.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-pub(super) fn rename_no_replace(from: &Path, to: &Path) -> Option<io::Result<()>> {
-    use nix::{
-        errno::Errno,
-        fcntl::{AT_FDCWD, RenameFlags, renameat2},
-    };
-    match renameat2(AT_FDCWD, from, AT_FDCWD, to, RenameFlags::RENAME_NOREPLACE) {
-        Ok(()) => Some(Ok(())),
-        Err(Errno::EINVAL | Errno::ENOSYS | Errno::EOPNOTSUPP) => None,
-        Err(errno) => Some(Err(io::Error::from(errno))),
-    }
-}
-
-/// Elsewhere (macOS, musl) the caller looks first.
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-pub(super) fn rename_no_replace(_from: &Path, _to: &Path) -> Option<io::Result<()>> {
-    None
-}
-
-/// The process's file mode creation mask, read once (RC-080-70): from `/proc/self/status` where
-/// Linux has it, else by setting a mask and putting the old one back - `umask(2)` cannot only
-/// read. The mask set meanwhile is `077`, so a file another thread creates in between gets fewer
-/// rights, never more.
+/// The process's file mode creation mask, read once (RC-080-70): by setting a mask and putting
+/// the old one back, since `umask(2)` cannot only read. The mask set meanwhile is `077`, so a
+/// file another thread creates in between gets fewer rights, never more.
 pub(super) fn umask() -> u32 {
     static UMASK: OnceLock<u32> = OnceLock::new();
-    *UMASK.get_or_init(|| {
-        fs::read_to_string("/proc/self/status")
-            .ok()
-            .and_then(|status| parse_umask(&status))
-            .unwrap_or_else(swap_umask)
-    })
-}
-
-/// The `Umask:` line of a `/proc/<pid>/status`, octal.
-pub(super) fn parse_umask(status: &str) -> Option<u32> {
-    let value = status
-        .lines()
-        .find_map(|line| line.strip_prefix("Umask:"))?;
-    u32::from_str_radix(value.trim(), 8)
-        .ok()
-        .map(|mask| mask & 0o777)
+    *UMASK.get_or_init(swap_umask)
 }
 
 fn swap_umask() -> u32 {
@@ -222,7 +182,7 @@ fn swap_umask() -> u32 {
     umask(old);
     #[allow(
         clippy::unnecessary_cast,
-        reason = "`mode_t` is `u32` on Linux and `u16` on macOS"
+        reason = "`mode_t` is `u16` on macOS"
     )]
     let bits = old.bits() as u32;
     bits & 0o777

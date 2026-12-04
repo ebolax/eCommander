@@ -33,15 +33,10 @@ pub(crate) fn tree(entries: &[(&str, &str)]) -> TempDir {
 }
 
 /// A new file `path` holding `text`, hidden as the platform hides it: a leading dot does on Unix,
-/// on Windows only the hidden attribute does (a dot marks nothing there, as in Total Commander).
+/// a dot marks it, as everywhere but Windows (which this build does not run on).
 pub(crate) fn hidden_file(path: &Path, text: &str) {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
-    #[cfg(windows)]
-    {
-        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
-        std::os::windows::fs::OpenOptionsExt::attributes(&mut options, FILE_ATTRIBUTE_HIDDEN);
-    }
     let mut file = options.open(path).expect("create");
     std::io::Write::write_all(&mut file, text.as_bytes()).expect("write");
 }

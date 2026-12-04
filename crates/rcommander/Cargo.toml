@@ -39,7 +39,6 @@ rc-engine = { path = "../rc-engine" }
 # Credential files coloured in the built-in viewer (RC-110-07): the bundled viewers' tokenizers,
 # plain Rust libraries linked natively (no plugin runtime); the XML viewer without its component.
 # `fc-match` for the system's font families on Linux, without a console window (RC-100-71).
-rc-process = { path = "../rc-process" }
 rc-recover = { path = "../rc-recover" }
 # Which characters are invisible or turn the direction, shown as escapes (RC-110-62).
 rc-rename = { path = "../rc-rename" }

@@ -1,19 +1,16 @@
-//! The Mark-of-the-Web (RC-110-56): the `Zone.Identifier` stream Windows keeps beside a file
-//! that came from the internet, so SmartScreen asks before a program out of it starts and Office
-//! opens a document in its protected view. A copy, a move, an unpacking and the temporary copy
-//! Enter makes of a file in an archive carry it on:
+//! The Mark-of-the-Web (RC-110-56) was the `Zone.Identifier` stream Windows kept beside a file
+//! that came from the internet, so SmartScreen asked before a program out of it started.
 //!
-//! - a file on this machine passes its own stream on, byte for byte, as Windows' own copy does;
-//! - a file out of an archive gets the archive's zone, at least the internet's (`ZoneId=3`), with
-//!   its `ReferrerUrl` and `HostUrl`; inside an archive in an archive, the outermost one's;
-//! - a file from a server (SFTP, FTP) gets the internet's zone with the server as `HostUrl`;
-//! - a portable device's files carry none, as in Explorer.
+//! macOS has no such stream: its own quarantine is a different thing, and this program writes no
+//! xattr of its own. What is left here is the queue's decision of *what it would have carried* -
+//! enough for a copy to report that the mark did not come across (`zone_not_kept`) - and the two
+//! calls below, which do nothing.
 //!
-//! Which zone goes where is portable logic ([`origin`], [`carry`], [`to_write`]); reading and
-//! writing the stream is Windows' only (`zone/windows.rs`, a path `<file>:Zone.Identifier`
-//! opened with `std::fs`) - elsewhere there is no stream and both do nothing. A stream that
-//! cannot be written (FAT, a share without streams) costs the mark, never the copy: the job
-//! reports it once (`zone_not_kept`).
+//! Which zone goes where was portable logic ([`origin`], [`carry`], [`to_write`]); reading and
+//! writing the stream was Windows' only (`zone/windows.rs`, since deleted with the platform
+//! support). macOS keeps no such stream, so [`read`] answers none and [`write`] nothing, and
+//! [`SUPPORTED`] tells every caller to skip the work - which is why none of it is kept for a
+//! second platform.
 
 use std::{
     io,
@@ -22,11 +19,9 @@ use std::{
 
 use rc_vfs::BackendId;
 
-#[cfg(windows)]
-mod windows;
-
-/// Whether this platform keeps zones at all; elsewhere callers skip the work.
-pub const SUPPORTED: bool = cfg!(windows);
+/// Whether this platform keeps zones at all: macOS has no `Zone.Identifier` stream, so callers
+/// skip the work and nothing is ever read or written (RC-110-56).
+pub const SUPPORTED: bool = false;
 
 /// The longest stream passed on as it is. A longer one is no zone a browser wrote: the copy gets
 /// the internet's zone instead.
@@ -230,37 +225,15 @@ pub fn mark(file: &Path, zone: &Zone) -> io::Result<()> {
 /// # Errors
 ///
 /// The stream is there but cannot be read.
-#[cfg(windows)]
-pub fn read(file: &Path) -> io::Result<Option<Vec<u8>>> {
-    windows::read(file)
-}
-
-/// No streams outside Windows.
-///
-/// # Errors
-///
-/// None.
-#[cfg(not(windows))]
 pub fn read(_file: &Path) -> io::Result<Option<Vec<u8>>> {
     Ok(None)
 }
 
-/// Writes `bytes` as `file`'s zone stream, replacing one there.
-///
-/// # Errors
-///
-/// The file system has no streams (FAT), or refuses the write.
-#[cfg(windows)]
-pub fn write(file: &Path, bytes: &[u8]) -> io::Result<()> {
-    windows::write(file, bytes)
-}
-
-/// No streams outside Windows: nothing is written.
+/// Nothing is written, since this platform keeps no stream.
 ///
 /// # Errors
 ///
 /// None.
-#[cfg(not(windows))]
 pub fn write(_file: &Path, _bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }

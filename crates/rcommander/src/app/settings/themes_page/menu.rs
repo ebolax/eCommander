@@ -27,7 +27,6 @@ use rc_engine::{
 use super::{
     ThemesMsg, ThemesPage, page_message,
     usage::{self, Environment},
-    wsl,
 };
 use crate::{
     app::{
@@ -121,8 +120,7 @@ pub(super) fn items(
     draft: &Draft,
     state: &ThemesState,
 ) -> Vec<Item> {
-    let distros: &[String] = if wsl::SHOWN { &page.distros } else { &[] };
-    let uses = usage::offered(theme, distros)
+    let uses = usage::offered(theme)
         .into_iter()
         .map(|environment| Item {
             label: environment.use_label(),
@@ -433,12 +431,7 @@ impl App {
         let pressed = match item.entry {
             Entry::Use(_) if item.checked => return Vec::new(),
             Entry::Use(environment) => {
-                let (Some(draft), Some(state)) =
-                    (dialog.draft.as_ref(), dialog.themes.state.as_ref())
-                else {
-                    return Vec::new();
-                };
-                let (key, text) = usage::assign(&environment, &theme, draft, state);
+                let (key, text) = usage::assign(&environment, &theme);
                 return self.settings_message(SettingsMessage::Edit(key, text));
             }
             Entry::Edit => ThemesMsg::Edit,

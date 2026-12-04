@@ -245,14 +245,12 @@ fn read_only_reason(reason: ReadOnly) -> &'static str {
 /// window; tokio reaps it when it ends.
 #[cfg(not(test))]
 fn start(program: &Path, arguments: &[OsString]) -> std::io::Result<()> {
-    use rc_process::NoConsoleWindow as _;
     use std::process::Stdio;
     tokio::process::Command::new(program)
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .no_console_window()
         .spawn()
         .map(drop)
 }
@@ -261,6 +259,3 @@ fn start(program: &Path, arguments: &[OsString]) -> std::io::Result<()> {
 fn start(_program: &Path, _arguments: &[OsString]) -> std::io::Result<()> {
     Ok(())
 }
-
-
-

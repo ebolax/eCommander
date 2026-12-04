@@ -12,8 +12,7 @@ use tokio::sync::mpsc;
 use super::{SessionOptions, SessionState, TermEvent, TermId, TermSession};
 use crate::test_support::{self, FakeBackend};
 use crate::{
-    BackendEvent, FollowOutcome, FollowStatus, Platform, PromptState, ShellPaths, ShellSyntax,
-    TermError, TermSize,
+    BackendEvent, FollowOutcome, FollowStatus, PromptState, ShellSyntax, TermError, TermSize,
 };
 
 fn session() -> (TermSession, Arc<FakeBackend>, mpsc::Sender<BackendEvent>) {
@@ -155,7 +154,7 @@ async fn the_shell_follows_the_panel_only_at_its_prompt() {
     let (session, fake, program) = session();
     session
         .sync()
-        .configure(Some(ShellSyntax::Posix), ShellPaths::Native(Platform::Unix));
+        .configure(Some(ShellSyntax::Posix));
     let written = || fake.written.lock().expect("lock").clone();
     let mut events = session.subscribe();
     // No prompt mark yet: nothing is typed.

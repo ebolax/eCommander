@@ -10,7 +10,7 @@
 //!
 //! `sort.names` chooses another order (owner, 2026-10-19): the byte order of Linux' `ls` in the C
 //! locale (case counts, symbols by their code), or each by the panel's target - Windows' on the
-//! drives of this Windows machine, Linux' on SSH, FTP and inside WSL ([`names_for`]).
+//! names of this machine, the Linux way on SSH and FTP ([`names_for`]).
 //! `sort.numbers_by_value` switches the natural order of digits off for both. The engine holds
 //! both for the process ([`set_names`]), as it reads them from the settings.
 
@@ -21,7 +21,7 @@ use std::{
 
 use fold::{Cursor, Read};
 use rc_rename::split_name;
-use rc_vfs::{BackendId, Entry, EntryKind, VfsPath, parse_wsl_unc};
+use rc_vfs::{BackendId, Entry, EntryKind, VfsPath};
 use serde::{Deserialize, Serialize};
 
 mod ascii;
@@ -86,7 +86,7 @@ pub enum NameOrder {
     Windows,
     /// The byte order of `ls` in the C locale.
     Linux,
-    /// Windows' on this Windows machine's drives, Linux' on servers and inside WSL.
+    /// macOS' on this machine's volumes, the Linux way on servers.
     ByTarget,
 }
 
@@ -147,13 +147,13 @@ pub fn names_for(path: &VfsPath) -> Names {
     }
 }
 
-/// Whether `path` lies on a Linux system: a server, a WSL distribution, or this machine when it
-/// is no Windows machine; an archive goes by where its file lies.
+/// Whether `path` lies on a system that counts natural order the Linux way: a server, or this
+/// machine, which is a Unix; an archive goes by where its file lies.
 fn linux_target(path: &VfsPath) -> bool {
     match &path.backend {
         BackendId::Sftp { .. } | BackendId::Ftp { .. } => true,
         BackendId::Archive { outer, .. } => linux_target(outer),
-        _ => !cfg!(windows) || parse_wsl_unc(&path.path).is_some(),
+        _ => true,
     }
 }
 
@@ -427,4 +427,3 @@ fn compare(a: &Entry, b: &Entry, key: SortKey, names: Names) -> Ordering {
 fn by_names(a: &Entry, b: &Entry, names: Names) -> Ordering {
     compare_names(&a.name, &b.name, names).then_with(|| a.name.cmp(&b.name))
 }
-

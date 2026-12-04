@@ -54,16 +54,16 @@ fn below(folder: &VfsPath, line: &str) -> Option<String> {
     (!rest.as_os_str().is_empty()).then(|| rest.to_string_lossy().into_owned())
 }
 
-/// The text a selection file holds: one name per line, a line break after each.
+/// The text a selection file holds: one name per line, LF after each.
 fn selection_text(panel: &PanelState) -> (String, usize) {
-    let newline = if cfg!(windows) { "\r\n" } else { "\n" };
+    const NEWLINE: &str = "\n";
     let mut text = String::new();
     let mut count = 0;
     // In the panel's order, as Total Commander writes it.
     for entry in panel.entries.iter() {
         if panel.selection.contains(&entry.name) {
             text.push_str(&entry.name);
-            text.push_str(newline);
+            text.push_str(NEWLINE);
             count += 1;
         }
     }
@@ -178,4 +178,3 @@ impl Engine {
         }
     }
 }
-

@@ -10,8 +10,7 @@
 //! cycle guard. A search stops at the next entry or chunk once its [`SearchCancel`] is set.
 //!
 //! With [`SearchQuery::archives`] the walk searches the archives on the machine's own drives like
-//! folders ([`archive`], RC-100-93); the find-files dialog may take its candidates from
-//! Everything instead of walking ([`everything`], Windows only, never for MCP).
+//! folders ([`archive`], RC-100-93).
 //!
 //! With [`SearchQuery::duplicates`] the files found are grouped into duplicates instead of
 //! reported one by one ([`duplicates`], RC-100-98).
@@ -19,7 +18,6 @@
 mod archive;
 mod content;
 mod duplicates;
-pub mod everything;
 mod filters;
 mod mask;
 pub mod pages;
@@ -69,7 +67,7 @@ pub struct SearchQuery {
     /// Leave hidden entries out, and do not enter hidden directories.
     pub skip_hidden: bool,
     /// Search archives like folders, as Total Commander's "Search archives" does (RC-100-93):
-    /// zip, 7z and tar files on the machine's own drives (WSL included) are entered, never an
+    /// zip, 7z and tar files on the machine's own drives  are entered, never an
     /// archive inside one; an archive counts as one level below its folder.
     pub archives: bool,
     /// Group the files found into duplicates (RC-100-98): only files, never inside an archive.

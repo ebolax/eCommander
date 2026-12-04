@@ -189,10 +189,6 @@ pub(super) fn start_directory() -> PathBuf {
 
 /// The start when the home directory cannot be listed.
 pub(super) fn root_directory() -> PathBuf {
-    if cfg!(windows) {
-        PathBuf::from("C:\\")
-    } else {
-        PathBuf::from("/")
-    }
+    PathBuf::from("/")
 }
 

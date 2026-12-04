@@ -3,22 +3,21 @@
 //! active panel's folder through the operations queue. Remote entries are fetched first and can
 //! only be copied.
 //!
-//! Windows: `CF_HDROP` with a "Preferred DropEffect" (`windows/clipboard.rs`), which is how the
-//! Explorer marks a cut.
 //! macOS: `NSPasteboard` file URLs through `arboard`. It takes plain paths and turns them into
 //! `NSURL`s itself, and its builder carries only one format per operation - writing a text mark
 //! would clear the file list, because `Set::text` calls `clearContents` first - so a cut cannot
 //! be marked on the pasteboard. What this app last cut is kept here instead and trusted only
 //! while the pasteboard still holds those same paths, so a copy made in the Finder pastes as a
 //! copy.
-//! Linux: not implemented (returns None).
+//!
+//! Windows read `CF_HDROP` with a "Preferred DropEffect", which is how the Explorer marks a cut;
+//! that half went with the platform support.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use iced::Task;
 
-#[cfg(target_os = "macos")]
 use crate::recover::LockOrRecover as _;
 
 /// Files on the clipboard, and whether they were cut (to be moved) rather than copied.
@@ -28,28 +27,18 @@ pub struct ClipboardFiles {
     pub cut: bool,
 }
 
-/// Whether this system has files on its clipboard at all.
-pub const AVAILABLE: bool = cfg!(windows) || cfg!(target_os = "macos");
+/// Whether this system has files on its clipboard at all: macOS, through `arboard`.
+pub const AVAILABLE: bool = true;
 
 /// The paths this app last cut, which the pasteboard cannot carry (RC-080-01, see the module
 /// docs). Nothing else writes it, so a poisoned lock holds the same value: it is taken and the
 /// poison cleared.
-#[cfg(target_os = "macos")]
 fn last_cut() -> &'static Mutex<Option<Vec<PathBuf>>> {
     static LAST_CUT: OnceLock<Mutex<Option<Vec<PathBuf>>>> = OnceLock::new();
     LAST_CUT.get_or_init(|| Mutex::new(None))
 }
 
-/// Puts `files` on the clipboard; whether it took them. `None` where the system has no such
-/// clipboard.
-#[cfg(windows)]
-pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
-    Some(super::windows::clipboard::write(files))
-}
-
-/// Puts `files` on the clipboard; whether it took them. `None` where the system has no such
-/// clipboard.
-#[cfg(target_os = "macos")]
+/// Puts `files` on the clipboard; whether it took them.
 pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
     use arboard::Clipboard;
 
@@ -91,21 +80,7 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
     }))
 }
 
-/// Puts `files` on the clipboard; whether it took them. `None` where the system has no such
-/// clipboard.
-#[cfg(all(not(windows), not(target_os = "macos")))]
-pub fn write(_files: ClipboardFiles) -> Option<Task<bool>> {
-    None
-}
-
-/// The files on the clipboard, if it holds any. `None` where the system has no such clipboard.
-#[cfg(windows)]
-pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
-    Some(super::windows::clipboard::read())
-}
-
-/// The files on the clipboard, if it holds any. `None` where the system has no such clipboard.
-#[cfg(target_os = "macos")]
+/// The files on the clipboard, if it holds any.
 pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
     use arboard::Clipboard;
 
@@ -138,8 +113,3 @@ pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
     }))
 }
 
-/// The files on the clipboard, if it holds any. `None` where the system has no such clipboard.
-#[cfg(all(not(windows), not(target_os = "macos")))]
-pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
-    None
-}

@@ -1,18 +1,15 @@
 //! Starting an own command's program (RC-100-86): without a shell, the program and its
-//! arguments given directly (`std::process::Command`) - on Windows the parameters as one text
-//! (`raw_arg`, Windows programs read their own command line), elsewhere one argument per word.
+//! arguments given directly (`std::process::Command`), one argument per word.
 //! A program named without a folder is found on the search path, never in the panel's folder
-//! (the panel's folder is only where it starts). A console program gets its console window, as
-//! in Total Commander.
+//! (the panel's folder is only where it starts).
 //!
 //! Windows runs a batch file (`.bat`, `.cmd`) through cmd, which reads `% ^ & | < > "` as its own
 //! syntax: a value put into such a program's parameters that holds one refuses the start
 //! ([`batch_values_are_safe`], Rust's own BatBadBut rule for `arg`). The check reads the program
 //! as found ([`resolve_checked`]) - a bare `foo` that the search path turns into `foo.bat` is a
 //! batch file too, `FOO.BAT.` as well (Windows drops trailing dots and blanks) - and the program
-//! starts by that very path, so the check and the start never disagree. A start as administrator, or
-//! one minimized or maximized, goes through the shell (`commands/elevate.rs`) with the program
-//! found first, so the shell searches nothing either; outside Windows a start as administrator is
+//! starts by that very path, so the check and the start never disagree. A start as administrator
+//! needs the platform's elevation prompt, which macOS gives no program of ours directly: it is
 //! refused and nothing starts.
 
 use std::{
@@ -31,7 +28,7 @@ const BATCH_SYNTAX: &[char] = &['%', '^', '&', '|', '<', '>', '"'];
 pub(crate) struct Launch {
     /// The program as written, `%VAR%` filled in.
     pub program: String,
-    /// Windows: the parameters as one text (none when empty). Elsewhere: one per argument.
+    /// One argument per word.
     pub args: Vec<String>,
     /// Where it starts; `None` leaves rCommander's.
     pub folder: Option<PathBuf>,
@@ -45,12 +42,6 @@ pub(crate) struct Launch {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Started {
     Started,
-    /// The person said no to Windows' question for a start as administrator.
-    #[cfg_attr(
-        test,
-        allow(dead_code, reason = "the tests record their starts, none is cancelled")
-    )]
-    Cancelled,
 }
 
 /// Whether `name` (a program as written or as found) is a batch file: it ends in `.bat` or `.cmd`
@@ -144,46 +135,29 @@ pub fn find_program(
         })
 }
 
-/// The extensions a bare program name may leave out: `PATHEXT` on Windows, none elsewhere.
+/// The extensions a bare program name may leave out: macOS names a program in full, so none.
 fn program_extensions() -> Vec<String> {
-    if !cfg!(windows) {
-        return Vec::new();
-    }
-    std::env::var("PATHEXT")
-        .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned())
-        .split(';')
-        .filter(|extension| extension.starts_with('.') && extension.len() > 1)
-        .map(str::to_owned)
-        .collect()
+    Vec::new()
 }
 
 /// Starts `launch` and leaves it running.
 ///
 /// # Errors
 ///
-/// [`UserCommandError::RunAsAdminUnsupported`] for a start as administrator outside Windows
-/// (nothing starts), [`UserCommandError::ProgramNotFound`] for a program not on the search path,
+/// [`UserCommandError::RunAsAdminUnsupported`] for a start as administrator (nothing starts),
+/// [`UserCommandError::ProgramNotFound`] for a program not on the search path,
 /// [`UserCommandError::UnsafeArgument`] for a batch file with a value cmd would read as syntax,
 /// or the start failed.
 pub(crate) async fn start(launch: Launch) -> Result<Started, EngineError> {
-    if launch.elevated && !cfg!(windows) {
+    if launch.elevated {
         return Err(UserCommandError::RunAsAdminUnsupported.into());
     }
     spawn(launch).await
 }
 
-/// Whether `launch` goes through the shell: as administrator, or minimized or maximized, which
-/// `std::process::Command` cannot ask for.
-fn through_shell(launch: &Launch) -> bool {
-    launch.elevated || (cfg!(windows) && launch.show != Show::Normal)
-}
-
 #[cfg(not(test))]
 async fn spawn(launch: Launch) -> Result<Started, EngineError> {
     let program = resolve(&launch)?;
-    if through_shell(&launch) {
-        return start_through_shell(launch, program).await;
-    }
     let mut child = tokio::process::Command::from(direct_command(&launch, &program))
         .spawn()
         .map_err(|source| UserCommandError::Failed { source })?;
@@ -202,7 +176,7 @@ async fn spawn(launch: Launch) -> Result<Started, EngineError> {
     use crate::recover::LockOrRecover as _;
     match resolve(&launch) {
         Ok(_) => {}
-        Err(UserCommandError::ProgramNotFound) if !through_shell(&launch) => {}
+        Err(UserCommandError::ProgramNotFound) => {}
         Err(error) => return Err(error.into()),
     }
     STARTED
@@ -215,43 +189,14 @@ async fn spawn(launch: Launch) -> Result<Started, EngineError> {
 #[cfg(test)]
 pub(crate) static STARTED: std::sync::Mutex<Vec<Launch>> = std::sync::Mutex::new(Vec::new());
 
-/// A start through the shell: the program found on the search path first.
-#[cfg(not(test))]
-async fn start_through_shell(launch: Launch, program: PathBuf) -> Result<Started, EngineError> {
-    use crate::commands::elevate::{ShellStart, ShellStarted, shell_start};
-
-    let started = shell_start(ShellStart {
-        program,
-        params: launch.args.join(" "),
-        folder: launch.folder,
-        show: launch.show,
-        elevated: launch.elevated,
-    })
-    .await?;
-    Ok(match started {
-        ShellStarted::Started => Started::Started,
-        ShellStarted::Cancelled => Started::Cancelled,
-    })
-}
-
 /// `launch` as a command that starts `program` (as found and checked) without a shell, its
 /// parameters given as this system's programs read them.
 #[cfg(not(test))]
 fn direct_command(launch: &Launch, program: &Path) -> std::process::Command {
-    // console-window: allow (an own command's program shows its window, as in Total Commander)
     let mut command = std::process::Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        for text in &launch.args {
-            command.raw_arg(text);
-        }
-    }
-    #[cfg(not(windows))]
     command.args(&launch.args);
     if let Some(folder) = &launch.folder {
         command.current_dir(folder);
     }
     command
 }
-

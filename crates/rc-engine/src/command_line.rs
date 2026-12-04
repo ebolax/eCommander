@@ -130,10 +130,10 @@ fn unquote(text: &str) -> &str {
         .trim()
 }
 
-/// A folder as this system writes it: `cd \` means the root on Linux and macOS too; the known
+/// A folder as this system writes it: `cd \` means the root, which on macOS is `/`; the known
 /// `%VAR%` filled in, as Total Commander's `cd %LOCALAPPDATA%` does (RC-100-92).
 fn native(target: &str) -> String {
-    if !cfg!(windows) && target == "\\" {
+    if target == "\\" {
         "/".to_owned()
     } else {
         crate::user_commands::expand_variables(target)
@@ -141,10 +141,11 @@ fn native(target: &str) -> String {
 }
 
 /// The shell a line runs in, and so how a name is quoted for it.
+///
+/// `cmd.exe` quoted a name with blanks in double quotes (`Shell::Cmd`, with the platform
+/// support); this system's shell is `/bin/sh`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shell {
-    /// `cmd.exe`: double quotes around a name with blanks or one of its special characters.
-    Cmd,
     /// `sh`: single quotes around anything but plain characters.
     Posix,
 }
@@ -153,11 +154,7 @@ impl Shell {
     /// This system's shell.
     #[must_use]
     pub fn native() -> Self {
-        if cfg!(windows) {
-            Self::Cmd
-        } else {
-            Self::Posix
-        }
+        Self::Posix
     }
 }
 
@@ -171,15 +168,6 @@ pub fn quote(text: &str) -> Cow<'_, str> {
 #[must_use]
 pub fn quote_for(text: &str, shell: Shell) -> Cow<'_, str> {
     match shell {
-        Shell::Cmd => {
-            let special = |c: char| c.is_whitespace() || "&()[]{}^=;!'+,`~%".contains(c);
-            if text.is_empty() || text.chars().any(special) {
-                // A Windows name holds no double quote, so none needs escaping.
-                Cow::Owned(format!("\"{text}\""))
-            } else {
-                Cow::Borrowed(text)
-            }
-        }
         Shell::Posix => {
             let plain = |c: char| c.is_ascii_alphanumeric() || "_-./:@%+=,".contains(c);
             if !text.is_empty() && text.chars().all(plain) {
@@ -190,4 +178,3 @@ pub fn quote_for(text: &str, shell: Shell) -> Cow<'_, str> {
         }
     }
 }
-

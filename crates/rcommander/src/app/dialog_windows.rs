@@ -364,7 +364,7 @@ impl App {
                 Task::none()
             }
             // A reused window was shown before and may carry the taskbar's relaunch.
-            _ => platform::taskbar::leave(id).chain(window::close(id)),
+            _ => window::close(id),
         }
     }
 

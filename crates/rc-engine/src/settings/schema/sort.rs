@@ -1,6 +1,6 @@
 //! How names sort (owner, 2026-10-19): Windows' word sort as Total Commander shows it, the byte
 //! order of Linux' `ls` in the C locale, or each by the panel's target - Windows' on the drives
-//! of this Windows machine, Linux' on SSH, FTP and WSL. Numbers by their value (`file2` before
+//! of this Windows machine, Linux' on SSH, FTP. Numbers by their value (`file2` before
 //! `file10`) is a switch of its own, on by default as in Total Commander. Neither is protected.
 
 use super::{Choice, SettingKind, SettingPage, SettingSpec};

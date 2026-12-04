@@ -1,6 +1,6 @@
-//! The `terminal.*` commands: local, WSL and SSH shells in sessions the engine owns, each
-//! belonging to a panel. Which session a panel shows is `terminal_view.rs`; the SSH shells and
-//! their login scripts are `ssh_terminal.rs` and `ssh_login.rs` (RC-060-03).
+//! The `terminal.*` commands: a shell of this machine and shells on SSH servers, in sessions the
+//! engine owns, each belonging to a panel. Which session a panel shows is `terminal_view.rs`; the
+//! SSH shells and their login scripts are `ssh_terminal.rs` and `ssh_login.rs` (RC-060-03).
 
 use std::{
     collections::BTreeMap,
@@ -10,11 +10,10 @@ use std::{
 };
 
 use rc_term::{
-    InheritedEnv, Integration, Platform, SessionState, ShellChoice, ShellEnv, ShellProfile,
-    TermError, TermId, TermSession, TermSize, WslCwd, WslLaunch, choose_distro, choose_shell,
-    local_shells, windows_to_wsl_path, wsl_profiles, wsl_program,
+    InheritedEnv, Integration, SessionState, ShellProfile, TermError, TermId, TermSession,
+    TermSize, local_shells,
 };
-use rc_vfs::{BackendId, VfsError, VfsPath, WslDistro};
+use rc_vfs::{BackendId, VfsError, VfsPath};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -68,8 +67,7 @@ pub struct TerminalInfo {
     /// The run of the connection's login script, when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_script: Option<LoginScriptRun>,
-    /// In the answer of `terminal.open` only: the i18n key of a hint for the status line, why a
-    /// WSL shell starts in its home and not in the folder (`terminal.wsl.home_*`).
+    /// In the answer of `terminal.open` only: the i18n key of a hint for the status line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
     /// Whether it is the session its panel shows in its terminal view (or will show again when
@@ -107,7 +105,7 @@ impl Engine {
             .map(|entry| Arc::clone(&entry.session))
     }
 
-    /// The SSH connection a terminal session runs on; `None` for a local or WSL shell, and for
+    /// The SSH connection a terminal session runs on; `None` for a shell of this machine and for
     /// a session that is gone (RC-100-51: its colours are the connection's theme's).
     #[must_use]
     pub fn terminal_connection(&self, terminal: TermId) -> Option<ConnectionId> {
@@ -116,23 +114,13 @@ impl Engine {
             .and_then(|entry| entry.remote.as_ref().map(|remote| remote.connection))
     }
 
-    /// The WSL distribution a terminal session's shell runs in; `None` for a local or SSH shell,
-    /// a WSL shell of WSL's default when its name was not known, and a session that is gone
-    /// (RC-100-56: its colours are the distribution's theme's).
-    #[must_use]
-    pub fn terminal_distro(&self, terminal: TermId) -> Option<String> {
-        let session = self.terminal_session(terminal)?;
-        session.wsl_distro()
-    }
-
-    /// `terminal.open`: a local or WSL shell in `cwd` (resolved against the panel's folder), or
-    /// in the panel's folder. The panel shows it at once, in place of its files or of the session
-    /// it showed; an MCP client's terminal appears where the person looks.
+    /// `terminal.open`: a shell of this machine in `cwd` (resolved against the panel's folder),
+    /// or in the panel's folder. The panel shows it at once, in place of its files or of the
+    /// session it showed; an MCP client's terminal appears where the person looks.
     pub(crate) async fn open_terminal(
         &self,
         panel: Option<PanelId>,
         shell: Option<String>,
-        distro: Option<String>,
         cwd: Option<&str>,
         size: Option<TermSize>,
     ) -> Result<Outcome, EngineError> {
@@ -142,20 +130,18 @@ impl Engine {
             Some(target) => resolve_path(&folder, target),
             None => folder,
         };
-        self.open_terminal_in(id, start, shell, distro, size).await
+        self.open_terminal_in(id, start, shell, size).await
     }
 
-    /// A local or WSL shell in the folder `start`, shown by `id` (`terminal.open`,
-    /// `panel.open_terminal_here`); with the shell integration when the setting says so. Asked
-    /// for no shell, a folder in a WSL distribution's share opens that distribution's shell
-    /// ([`choose_shell`]). On an SFTP panel's folder it is a shell on that server
+    /// A shell of this machine in the folder `start`, shown by `id` (`terminal.open`,
+    /// `panel.open_terminal_here`); with the shell integration when the setting says so. On an
+    /// SFTP panel's folder it is a shell on that server
     /// (`terminal.open_ssh`, RC-060-03).
     pub(crate) async fn open_terminal_in(
         &self,
         id: PanelId,
         start: VfsPath,
         shell: Option<String>,
-        distro: Option<String>,
         size: Option<TermSize>,
     ) -> Result<Outcome, EngineError> {
         if let Some(connection) = ssh_connection_of(&start.backend) {
@@ -172,19 +158,14 @@ impl Engine {
             Some(size) => TermSize::new(size.rows, size.cols)?,
             None => TermSize::default(),
         };
-        let shell = match choose_shell(shell.as_deref(), distro.as_deref(), &start.path) {
-            ShellChoice::Wsl(distro) => {
-                return self.open_wsl(id, start, distro.as_deref(), size).await;
-            }
-            ShellChoice::Local(shell) => shell,
-        };
         self.require_folder(&start).await?;
+        let shell = shell.as_deref();
         let shells = off_runtime(|| Ok(local_shells())).await?;
         let profile = match shell {
             Some(name) => shells
                 .into_iter()
                 .find(|profile| profile.id == name)
-                .ok_or(TermError::UnknownShell(name))?,
+                .ok_or_else(|| TermError::UnknownShell(name.to_owned()))?,
             None => self
                 .default_shell(shells)
                 .await
@@ -214,69 +195,6 @@ impl Engine {
         })
         .await?;
         Ok(self.adopt(Arc::new(session), id, None, None))
-    }
-
-    /// A WSL shell of `distro` (WSL's default when `None`) in the Linux path of `start`, or in
-    /// its home when `start` has none there.
-    async fn open_wsl(
-        &self,
-        panel: PanelId,
-        start: VfsPath,
-        distro: Option<&str>,
-        size: TermSize,
-    ) -> Result<Outcome, EngineError> {
-        let installed = self.installed_distros().await;
-        let names: Vec<String> = installed.iter().map(|known| known.name.clone()).collect();
-        let chosen = choose_distro(&names, distro)?;
-        let target = chosen.or_else(|| {
-            installed
-                .iter()
-                .find(|known| known.is_default)
-                .map(|known| known.name.clone())
-        });
-        let cwd = windows_to_wsl_path(&start.path, target.as_deref());
-        if matches!(cwd, WslCwd::Path(_)) {
-            self.require_folder(&start).await?;
-        }
-        let notice = cwd.notice_key().map(str::to_owned);
-        // The default spelled out: the same shell, and the session knows the distribution's
-        // share for the folders the shell reports.
-        let program = wsl_program(&ShellEnv::from_env());
-        // Asked once per distribution and run: a csh family shell quotes `!` its own way.
-        let syntax = rc_term::wsl_login_syntax(&program, target.as_deref()).await;
-        let launch = WslLaunch {
-            program,
-            distro: target,
-            cwd,
-            syntax,
-        };
-        let integration = if self.setting_on(INTEGRATION_KEY).await {
-            Some(Integration::wsl(&InheritedEnv::from_env()))
-        } else {
-            None
-        };
-        let end_programs = self.setting_on(END_PROGRAMS_KEY).await;
-        let folder = start.path;
-        let session = off_runtime(move || {
-            TermSession::open_wsl_with(
-                TermId::next(),
-                &launch,
-                folder,
-                size,
-                integration.as_ref(),
-                end_programs,
-            )
-        })
-        .await?;
-        Ok(self.adopt(Arc::new(session), panel, notice, None))
-    }
-
-    /// The installed WSL distributions; none when they cannot be read.
-    async fn installed_distros(&self) -> Vec<WslDistro> {
-        self.inner.wsl.distros().await.unwrap_or_else(|error| {
-            tracing::warn!(%error, "the WSL distributions cannot be read");
-            Vec::new()
-        })
     }
 
     /// Fails unless `start` is an existing folder.
@@ -368,23 +286,11 @@ impl Engine {
         })
     }
 
-    /// `terminal.list`: the sessions, then the local shells and one WSL profile per installed
-    /// distribution.
+    /// `terminal.list`: the sessions, then the shells this machine has.
     pub(crate) async fn list_terminals(&self) -> Outcome {
         let terminals = self.infos(|_| true);
-        let names: Vec<String> = self
-            .installed_distros()
-            .await
-            .into_iter()
-            .map(|known| known.name)
-            .collect();
-        let mut shells: Vec<ShellProfile> =
+        let shells: Vec<ShellProfile> =
             off_runtime(|| Ok(local_shells())).await.unwrap_or_default();
-        shells.extend(wsl_profiles(
-            Platform::CURRENT,
-            &ShellEnv::from_env(),
-            &names,
-        ));
         Outcome::Terminals { terminals, shells }
     }
 
@@ -457,4 +363,3 @@ fn zsh_dir() -> Option<PathBuf> {
 fn shell_integration(location: &rc_db::DataLocation) -> Option<PathBuf> {
     Some(location.local_dir()?.join("shell-integration"))
 }
-

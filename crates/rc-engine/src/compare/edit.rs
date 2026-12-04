@@ -457,11 +457,8 @@ impl EditSession {
 /// The ending most lines have; a file without any gets the platform's.
 fn majority(lines: &[Line]) -> LineEnding {
     let count = |ending: LineEnding| lines.iter().filter(|line| line.ending == ending).count();
-    let platform = if cfg!(windows) {
-        LineEnding::CrLf
-    } else {
-        LineEnding::Lf
-    };
+    // macOS writes LF.
+    let platform = LineEnding::Lf;
     [LineEnding::CrLf, LineEnding::Lf, LineEnding::Cr]
         .into_iter()
         .map(|ending| (count(ending), ending))
@@ -469,4 +466,3 @@ fn majority(lines: &[Line]) -> LineEnding {
         .max_by_key(|(count, _)| *count)
         .map_or(platform, |(_, ending)| ending)
 }
-

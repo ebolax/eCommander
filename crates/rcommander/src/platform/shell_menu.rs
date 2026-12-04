@@ -7,8 +7,9 @@ use std::path::PathBuf;
 
 use iced::Task;
 
-/// Whether this system has a shell menu at all.
-pub const AVAILABLE: bool = cfg!(windows);
+/// Whether this system has a shell menu at all: the Explorer's is Windows', and macOS' Finder
+/// hands out no menu for another program's items, so the window always draws eCommander's own.
+pub const AVAILABLE: bool = false;
 
 /// The most entries the shell's menu is made for: the shell resolves each name against the disk
 /// on the window's thread before the menu opens, which a selection of thousands - or hundreds on
@@ -81,12 +82,7 @@ pub fn show(request: ShellRequest) -> Option<Task<ShellOutcome>> {
     native(request)
 }
 
-#[cfg(windows)]
-fn native(request: ShellRequest) -> Option<Task<ShellOutcome>> {
-    Some(super::windows::context_menu::task(request))
-}
-
-#[cfg(not(windows))]
+/// There is no shell menu to ask (RC-080-02).
 fn native(_request: ShellRequest) -> Option<Task<ShellOutcome>> {
     None
 }

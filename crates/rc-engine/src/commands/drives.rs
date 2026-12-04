@@ -1,7 +1,7 @@
 //! `drives.list`, `panel.change_drive` and `panel.drive_menu`: the drive bar and the drive menu.
 //!
 //! The drive bar is the drives of the catalog, then the portable devices (`devices.rs`,
-//! RC-100-61), then the WSL distributions, then the servers:
+//! RC-100-61), then the servers:
 //! every connection of the tree with its folders, in the tree's order (a level's folders before
 //! its connections, RC-100-63), marked as a favourite when the drive bar shows it as a button of
 //! its own (the tree's root level unless the connection manager's marks say otherwise,
@@ -13,7 +13,7 @@
 
 use std::path::PathBuf;
 
-use rc_vfs::{BackendId, VfsPath, WslDistro};
+use rc_vfs::{BackendId, VfsPath};
 
 use super::favourites::Favourites;
 use crate::recover::LogPanic as _;
@@ -141,7 +141,7 @@ impl Engine {
     /// The other panel's folder when it lies on the drive `drive` and the panel `id`'s does not,
     /// with `drives.follow_other_panel` on; for a `typed` drive with `drives.follow_on_own_drive`
     /// on, also when the panel is on that drive. A drive is named as [`drive_key`] names it, so a
-    /// WSL distribution and a server count as drives too.
+    /// A server counts as a drive too.
     async fn followed_dir(&self, id: PanelId, drive: &str, typed: bool) -> Option<VfsPath> {
         if !self.setting_on(FOLLOW_OTHER_PANEL_KEY).await {
             return None;
@@ -170,20 +170,11 @@ impl Engine {
         Outcome::Panel(snapshot)
     }
 
-    /// The drives, the portable devices, the WSL distributions and the servers, in this order;
+    /// The drives, the portable devices and the servers, in this order;
     /// their roots are kept for the last directory per drive.
     async fn drive_entries(&self, refresh: bool) -> Vec<Drive> {
         let mut entries = self.inner.drives.list(refresh).await;
         entries.extend(self.device_entries().await);
-        let distros = if refresh {
-            self.inner.wsl.refresh().await
-        } else {
-            self.inner.wsl.distros().await
-        };
-        match distros {
-            Ok(distros) => entries.extend(distros.into_iter().map(wsl_entry)),
-            Err(error) => tracing::debug!(%error, "no WSL distributions for the drive bar"),
-        }
         entries.extend(self.server_entries().await);
         entries.extend(self.quick_drives());
         self.inner.drives.set_roots(drives::roots_of(&entries));
@@ -274,23 +265,3 @@ fn server_backend(connection: &Connection) -> BackendId {
         }
     }
 }
-
-/// A distribution's entry; its id is the key of its share (`\\wsl.localhost\<name>`).
-fn wsl_entry(distro: WslDistro) -> Drive {
-    let id = drive_key(&distro.root, &[]).unwrap_or_else(|| format!("wsl:{}", distro.name));
-    Drive {
-        id,
-        group: DriveGroup::Wsl,
-        kind: DriveKind::Wsl,
-        label: distro.name,
-        root: Some(distro.root),
-        state: DriveState::Unknown,
-        volume: None,
-        space: None,
-        folder: Vec::new(),
-        favourite: false,
-        folder_buttons: Vec::new(),
-        remote: None,
-    }
-}
-

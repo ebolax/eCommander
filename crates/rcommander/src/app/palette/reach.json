@@ -610,14 +610,6 @@
     "how": "F3 opens the Lister when no external viewer is set"
   },
   {
-    "command": "wsl.list_distros",
-    "shown": "the drive bar lists the WSL distributions"
-  },
-  {
-    "command": "wsl.refresh",
-    "palette": true
-  },
-  {
     "command": "tabs.copy_to_other",
     "palette": true
   },

@@ -45,8 +45,7 @@ pub struct Entry {
     pub accessed: Option<SystemTime>,
     /// Permissions and attribute flags.
     pub attributes: Attributes,
-    /// Whether a panel hides the entry by default: a dot file on Unix and inside a WSL
-    /// distribution, the hidden attribute on Windows.
+    /// Whether a panel hides the entry by default: a dot file on macOS.
     pub hidden: bool,
     /// Who owns the entry, where the backend tells (local Unix, SFTP); `None` elsewhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]

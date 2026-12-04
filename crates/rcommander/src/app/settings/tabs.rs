@@ -8,7 +8,7 @@
 //! its page on the first tab, a package's preview turns to it.
 
 use iced::Element;
-use rc_engine::settings::{MENU_BAR_STYLE_KEY, SettingKind, SettingSpec, THUMBNAIL_EXPLORER_KEY};
+use rc_engine::settings::{SettingKind, SettingSpec};
 
 use super::{Page, SettingsMessage, wrap};
 use crate::{
@@ -38,7 +38,7 @@ pub enum Tab {
     /// Appearance: the column sets and their automatic switch (RC-100-90); the sets drawn by
     /// `columns_page.rs`, the switch's rows below them.
     Columns,
-    /// Appearance: the colour themes of both modes, the WSL distributions' themes and the
+    /// Appearance: the colour themes of both modes, the
     /// colours by file type (RC-100-50, RC-100-56, RC-100-43); drawn by `themes_page.rs`, not
     /// row by row.
     Themes,
@@ -70,7 +70,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
             "appearance.theme",
             "appearance.connection_themes",
             "appearance.menu_bar",
-            "appearance.menu_bar_style",
             "appearance.macos_look",
             "appearance.function_key_bar",
             "appearance.button_bar",
@@ -121,7 +120,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
             "appearance.colours.dark.marked",
             "appearance.colours.dark.accent",
             "appearance.colour_rules",
-            "appearance.wsl_themes",
         ],
     ),
     (
@@ -174,7 +172,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
             "thumbnails.disk_cache",
             "thumbnails.cache_mb",
             "thumbnails.remote",
-            "thumbnails.explorer",
         ],
     ),
 ];
@@ -280,14 +277,10 @@ pub fn shows(tab: Option<Tab>, spec: &SettingSpec) -> bool {
     }
 }
 
-/// Whether the schema row `key` is drawn on this system: the menu bar's style (RC-100-66) and
-/// Explorer's thumbnails (RC-100-89) only on Windows, the one system where they choose anything.
-pub fn here(key: &str) -> bool {
-    here_on(key, cfg!(windows))
-}
-
-fn here_on(key: &str, windows: bool) -> bool {
-    ![MENU_BAR_STYLE_KEY, THUMBNAIL_EXPLORER_KEY].contains(&key) || windows
+/// Whether the schema row `key` is drawn. Every row is: the rows that chose something only on
+/// Windows or Linux (the menu bar's style, Explorer's thumbnails) went with the platform support.
+pub fn here(_key: &str) -> bool {
+    true
 }
 
 /// The Appearance tab of the row `key`; a row no group names stands on the first, so none is

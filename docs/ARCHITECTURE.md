@@ -1,8 +1,11 @@
 # eCommander Architecture
 
-Fork of rCommander. Rust workspace, Iced 0.14 GUI, macOS Apple Silicon only, English interface
-only. Rust 2024 edition, toolchain pinned in `rust-toolchain.toml` (1.100.0).
-Workspace version lives in `[workspace.package] version` (currently 0.0.5) and is set by
+Fork of rCommander. Rust workspace, Iced 0.14 GUI, English interface only. macOS Apple Silicon is
+the only supported platform and the only one in the source: no `cfg(windows)`,
+`cfg(target_os = "linux")` or `cfg(all(unix, not(target_os = "macos")))` branch is left, and
+`rust-toolchain.toml` names `aarch64-apple-darwin` alone (docs/PROJECT_STATE.md, "Windows and
+Linux removed"). Rust 2024 edition, toolchain pinned there (1.100.0).
+Workspace version lives in `[workspace.package] version` and is set by
 `scripts/set-version.sh`, which brings `Cargo.lock` along (`--check` holds the copies together).
 
 The program binary is `ecommander`; it is built from the crate directory
@@ -12,9 +15,9 @@ never renamed.
 ## Crate layers
 
 ```
-rc-recover  rc-process  rc-text  rc-checksum  rc-cert
-        \        |         |         |           |
-         rc-vfs  ──────────┴─────────┴───────────┘
+rc-recover   rc-text  rc-checksum  rc-cert
+        \      |         |           |
+         rc-vfs ─────────┴───────────┘
             |
          rc-ops ── rc-db ── rc-vault
                      \        |
@@ -27,8 +30,10 @@ rc-recover  rc-process  rc-text  rc-checksum  rc-cert
                     rcommander (iced app: the `ecommander` binary)
 ```
 
-Bottom-up: `rc-recover`, `rc-process`, `rc-text`, `rc-checksum` and `rc-cert` are
-leaves with no dependency on `rc-db` or `rc-engine`. `rc-vault` sits **above**
+Bottom-up: `rc-recover`, `rc-text`, `rc-checksum` and `rc-cert` are
+leaves with no dependency on `rc-db` or `rc-engine`. (`rc-process` was the spawn convention that a
+GUI program on Windows needs - `CREATE_NO_WINDOW`; macOS opens no console for a spawned program, so
+the crate and the rule went with it. `rc-vault` sits **above**
 `rc-db` (it stores and rekeys the vault row), so the vault is not a leaf. A crate
 never depends on `rc-engine`; only `rcommander` and the engine itself reach the
 command registry.
@@ -36,7 +41,6 @@ command registry.
 | Crate | Responsibility |
 |---|---|
 | `rc-recover` | `LogPanic` / `LockOrRecover`: a joined panic or poisoned lock is taken by name and logged. Every crate re-exports it through its own `recover.rs`. |
-| `rc-process` | Spawn helpers; `NoConsoleWindow` trait so a spawn never opens a console. |
 | `rc-text` | Byte-order marks, UTF-8/UTF-16/Windows-1252 streaming decoder (`detect`, `Decoder`). Shared by `rc-rename` name lists and `rc-engine` list files. Replaced the removed `rc-plugin-text`. |
 | `rc-vfs` | Virtual file system every panel and operation works against: local, archive, device; path handling, `Entry`, backends. |
 | `rc-checksum` | Checksum hashing and files (sha256sum, md5sum, SFV), TC split/combine. |
@@ -47,7 +51,7 @@ command registry.
 | `rc-remote` | SSH host-key trust, agents, sessions, FTP/FTPS/SFTP file systems, login-script engine and templates. |
 | `rc-rename` | Multi-rename engine: TC masks, preview, conflicts, order, undo. |
 | `rc-engine` | GUI-free core: panels and state, the command registry, dispatch, the event stream, host-key and certificate questions, sessions, workspaces, tabs. |
-| `rc-term` | Terminal sessions: local PTY / SSH channel back ends feeding `alacritty_terminal`. |
+| `rc-term` | Terminal sessions: the local PTY (openpty) and the SSH channel back ends feeding `alacritty_terminal`, the shell's folder and prompt (`cwd_sync.rs`, `shell_paths.rs`, `osc.rs`), and the shells this machine has (`shells.rs`). |
 | `rc-term-widget` | Fork of iced_term 0.8 that renders an `rc-term` session as an iced widget. |
 | `rcommander` | The iced program: `App`, messages, effects, drawing, dialogs, i18n, theme, platform layer. |
 
@@ -73,7 +77,7 @@ key/click  ->  App::apply(Message)            (crates/rcommander/src/app.rs)
 - The job queue (`app/message.rs`, `app/subscription.rs`) is one stream: commands
   reach the engine in key order; piled-up cursor steps coalesce (`app/coalesce.rs`).
 - Command groups are listed once in `command_groups!` in `rc-engine/src/registry.rs`
-  (44 groups, 296 ids). Adding a command means: a variant in `registry/<group>.rs`'s
+  (43 groups, 294 ids). Adding a command means: a variant in `registry/<group>.rs`'s
   `commands!`, a row in its `COMMANDS`, and an arm in `dispatch/arms/<group>.rs`.
   `scripts/update-schema-change.sh` and `repo_lints` hold these against each other.
 - A new setting is a row in `rc-engine/src/settings/schema/<area>.rs` and a page in
@@ -109,7 +113,7 @@ after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.j
   SQLite `settings` table holds now.
 - `Db::get/set/delete/get_json_many/get_json_prefix` are the settings API; the engine's
   typed layer is `rc-engine/src/settings.rs`, its schema `settings/schema/<area>.rs`
-  (189 rows on 8 pages, drawn on 11 dialog pages - `app/settings/page.rs`).
+  (185 rows on 8 pages, drawn on 11 dialog pages - `app/settings/page.rs`).
 
 ### One file per table
 
@@ -185,7 +189,7 @@ never as plain text.
 ## Interface language: English only
 
 - RC-100-47 is retired (owner, 2026-12-03). `crates/rcommander/src/i18n.rs` compiles one catalogue
-  in, `crates/rcommander/src/locales/en.json` (3444 keys); a key it lacks shows itself.
+  in, `crates/rcommander/src/locales/en.json` (3408 keys); a key it lacks shows itself.
   `locale.rs`, the `Lang` enum, the system-language lookup and the `appearance.language` setting
   are gone, as are `locales/{de,fr,es}.json`.
 - The plural pair stays, because English agrees a word with a count: `t!("key", count = n)` picks
@@ -203,7 +207,7 @@ never as plain text.
 - `crates/rcommander/src/app.rs`, `app/message.rs`, `app/effects.rs`,
   `app/subscription.rs`, `app/intercepts.rs`: messages, effects, the engine stream, keys.
 - `crates/rcommander/src/app/dialog_windows.rs` and `app/dialog_windows/`: the dialog places
-  (`dialog_windows/dialog_window.rs` is the `DialogWindow` enum - 29 places, each with its own-window
+  (`dialog_windows/dialog_window.rs` is the `DialogWindow` enum - 31 places, each with its own-window
   support, title and size).
 - `crates/rcommander/src/app/settings/`: the settings dialog - `page.rs` (the 11 pages),
   `tabs.rs` (their tabs), `view.rs` (the rows), `draft.rs`/`save.rs` (the edit).
@@ -225,15 +229,28 @@ never as plain text.
 - `crates/rcommander/src/platform/clipboard_files.rs`: the only place the system pasteboard is
   touched; `app/drag.rs` and `app/drag/{clipboard,dropped}.rs` run drop and paste through it.
 - `crates/rcommander/src/app/internal_command.rs`: the Execute Internal Command dialog.
+- `crates/rc-term/src/{shell_paths,cwd_sync,shells,integration}.rs`: how a shell names its folders,
+  when the app may type a `cd` into it, which shells this machine offers, and the snippet that makes
+  a shell report its folder and prompt.
 - `scripts/`: `package-macos.sh`, `set-version.sh`, `cargo.sh` (build lock), `target-diet.sh`
   (cache pruner), `update-schema-change.sh`, with tests in `scripts/tests/`.
 
 ## Platform layer
 
-`crates/rcommander/src/platform/` holds the OS integration: file and colour dialogs,
-drag/drop, menu bar, taskbar, window class, clipboard. Selection is by
-`cfg(target_os = "macos")` / `cfg(all(unix, not(target_os = "macos")))` /
-`cfg(windows)`; on this target only the macOS and generic-unix paths compile.
+`crates/rcommander/src/platform/` holds the macOS integration: the file pasteboard, the file and
+colour dialogs, drag out, drop, the menu bar, popup menus, the dialog window, the key label, the
+system's region. There is no `cfg` to choose between: `rc-process`, `native_window.rs`,
+`platform/{windows,x11_dialog,taskbar,window_class}.rs`, `theme/{system,access}/windows.rs`,
+`app/icons/windows.rs` and `app/thumbnails/{explorer,windows}.rs` all went with the platforms they
+served (docs/PROJECT_STATE.md, "Windows and Linux removed").
+
+Five of these faces answer "not available" today, because only their Windows half was ever
+written; each header says so and each is a fill-in, not a rearchitecture:
+`file_dialog::AVAILABLE = false` (no `NSOpenPanel`), `colour_picker::AVAILABLE = false` (no
+`NSColorPanel`), `shell_menu::AVAILABLE = false` (the Finder hands out no menu for our items),
+`drag_out::AVAILABLE = false` (no macOS drag started yet), and `clipboard_image::read_png() = None`
+(no picture read off the pasteboard). Native file icons and the shell's thumbnails are the same
+story in `app/icons.rs` and `app/thumbnails/`.
 
 macOS specifics:
 - `startup::boot` sets `title_hidden`, `titlebar_transparent`, `fullsize_content_view`
@@ -248,12 +265,24 @@ macOS specifics:
   `modifiers.logo()`. `mac_label` prints ⌃⌥⇧⌘ in Apple's order, ⌘ for `Meta+` and ⌃ for `Ctrl+`.
   `keymap/default.json` gives the common actions `Meta+…` (copy, cut, paste, select all, new tab,
   close tab, palette, connection manager) and keeps `Ctrl+…` for the Total Commander bindings.
-  `Keymap::locked` exempts `Alt`+letter on macOS, where Option types a character. Quick search and
-  the command line never take a character typed with Meta (`app/cmdline/keys.rs`).
+  `Keymap::locked` keeps its `cfg!(target_os = "macos")` branch: `Alt` with a letter types a
+  character here, it does not open a menu. Quick search and the command line never take a character
+  typed with Meta (`app/cmdline/keys.rs`).
 - The file pasteboard is `platform/clipboard_files.rs` (`arboard`): plain paths in and out, since
   the macOS backend builds the `NSURL`s itself. `app/drag/clipboard.rs` answers `Meta+C/X/V` as
   well as `Ctrl+C/X/V`. Reading a file list back prints `sandbox_extension_consume failed` on
   stderr in this unsandboxed build; the read succeeds and the line is the system's.
+- The menu bar is the system's: `platform/menu_bar.rs` hands a `muda` menu to `NSApp`
+  (`init_for_nsapp`) and gets its choices back as `MenuBarMsg::Chosen`. The bar rCommander used to
+  draw inside the window (`app/palette/menu_bar/drawn.rs`, the setting `appearance.menu_bar_style`)
+  and the Win32 Alt plumbing (`AltKeys`, the popup-menu ordinals) went with Windows, so
+  `popup_menus::follow` does nothing and the app's own menus follow the theme.
+- A terminal is a `portable-pty` openpty session or an SSH channel: `rc-term/src/{wsl,wsl_path,
+  wsl_shell}.rs` are gone and `shell_paths.rs` says what a shell of this machine needs - an
+  absolute path in and out. `local_pty/ending.rs` and `hangup.rs` do the `SIGHUP` → `SIGTERM` →
+  `SIGKILL` ladder; Windows' job object (`local_pty/job.rs`) went. `shells.rs` offers `$SHELL`,
+  then `bash`, `zsh`, `sh`; PowerShell and `cmd.exe` went with the platform. `osc.rs` compares an
+  OSC 7 URL's host against `HOSTNAME` and `gethostname(2)`.
 - The bundle id is `com.ebolax.ecommander`; `scripts/package-macos.sh` builds the
   `.icns` from `crates/rcommander/resources/brand/eCommander-icon.png` with
   `scripts/lib/icns.py` and signs ad hoc. Portable mode is refused on macOS, so the

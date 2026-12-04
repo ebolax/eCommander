@@ -1,20 +1,15 @@
 //! Loading one tile, off the UI thread: from the disk cache, else from the file - read whole
 //! through the engine's `Vfs` (a server's only up to [`REMOTE_MAX_BYTES`]) and decoded on a
-//! blocking thread - or from Explorer. At most [`AT_ONCE`] tiles load at a time, and a tile no
+//! blocking thread. At most [`AT_ONCE`] tiles load at a time, and a tile no
 //! longer on screen when its turn comes is skipped: the newest screen counts.
 //!
-//! Explorer's handler is another program's code and may never answer: its call has
-//! [`EXPLORER_LIMIT`], after which the tile shows its icon and the turn is free again. The
-//! thread of such a call cannot be stopped, so at most [`EXPLORER_CALLS`] run or hang at a time;
-//! past them Explorer is not asked until one came back (RC-110-29).
+//! Explorer's handlers were another program's code that could hang, so their calls were bounded
+//! and counted (`within`, RC-110-29). macOS asks Quick Look, which this app does not, so that
+//! half went with the platform support.
 
 use std::{
     collections::HashSet,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicU32, AtomicUsize, Ordering},
-    },
-    time::Duration,
+    sync::{Arc, Mutex, atomic::AtomicU32},
 };
 
 use iced::widget::image::Handle;
@@ -24,7 +19,6 @@ use tokio::sync::Semaphore;
 use super::{
     decode::{self, Tile},
     disk::DiskCache,
-    explorer,
     key::{REMOTE_MAX_BYTES, Source, ThumbKey},
 };
 use crate::{
@@ -35,13 +29,6 @@ use crate::{
 /// How many tiles load at once.
 pub const AT_ONCE: usize = 2;
 
-/// How long Explorer's handler may take for one tile.
-const EXPLORER_LIMIT: Duration = Duration::from_secs(10);
-/// Explorer calls running at once, those past their time included: the loading ones and four
-/// that hang.
-const EXPLORER_CALLS: usize = AT_ONCE + 4;
-/// The Explorer calls that have not come back.
-static EXPLORER_RUNNING: AtomicUsize = AtomicUsize::new(0);
 /// The tiles written to disk in this run, for the trim every [`DiskCache::TRIM_EVERY`] of them.
 static DISK_WRITES: AtomicU32 = AtomicU32::new(0);
 
@@ -124,12 +111,6 @@ async fn tile(job: Job) -> Option<Tile> {
             let side = key.tile;
             blocking(move || decode::picture(&bytes, side)).await
         }
-        Source::Explorer if key.local() => {
-            let (path, side) = (key.path.path.clone(), key.tile);
-            let call = move || explorer::thumbnail(&path, side);
-            within(EXPLORER_LIMIT, &EXPLORER_RUNNING, EXPLORER_CALLS, call).await
-        }
-        Source::Explorer => None,
     }?;
     if let Some(disk) = disk {
         let (kept, key) = (made.clone(), key);
@@ -166,41 +147,6 @@ async fn read_whole(engine: &Engine, key: &ThumbKey) -> Option<Vec<u8>> {
     }
     let length = usize::try_from(file.size()).ok()?;
     file.read_uncached(0, length).await.ok()
-}
-
-/// `work` on a blocking thread, given up after `limit`: `None` then, and the thread goes on
-/// until `work` returns - `running` counts those that have not, and with `most` of them `work`
-/// is not started at all.
-async fn within<T: Send + 'static>(
-    limit: Duration,
-    running: &'static AtomicUsize,
-    most: usize,
-    work: impl FnOnce() -> Option<T> + Send + 'static,
-) -> Option<T> {
-    /// Takes the call off the count when it returns, or panics.
-    struct Running(&'static AtomicUsize);
-    impl Drop for Running {
-        fn drop(&mut self) {
-            self.0.fetch_sub(1, Ordering::Relaxed);
-        }
-    }
-    let taken = running.try_update(Ordering::Relaxed, Ordering::Relaxed, |now| {
-        (now < most).then_some(now + 1)
-    });
-    if taken.is_err() {
-        return None;
-    }
-    let call = blocking(move || {
-        let _running = Running(running);
-        work()
-    });
-    match tokio::time::timeout(limit, call).await {
-        Ok(found) => found,
-        Err(_) => {
-            tracing::warn!("a thumbnail handler did not answer in time");
-            None
-        }
-    }
 }
 
 /// `work` on a blocking thread; `None` when it found nothing or panicked (logged).

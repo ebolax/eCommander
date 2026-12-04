@@ -54,4 +54,3 @@ pub(super) mod user_commands;
 pub(super) mod vault;
 pub(super) mod viewer;
 pub(super) mod workspaces;
-pub(super) mod wsl;

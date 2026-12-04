@@ -4,37 +4,21 @@
 //! one per backend beside it ([`crate::Backend::trash`]); a backend without one deletes only
 //! permanently, after the caller has asked the person (`trash_unavailable`).
 //!
-//! **Decision (RC-010-06): the `trash` crate, not `IFileOperation` of our own.** Both end in the
-//! same call: `trash` 5 drives `IFileOperation` with `FOF_ALLOWUNDO` itself (`SHFileOperation`
-//! is gone), so a deleted entry lands in the recycle bin and can be restored from it. Compared:
-//! - *Long paths*: the shell parses no `\\?\` paths; `trash` turns a verbatim path back into
-//!   `C:\...` or `\\host\share\...`. Past 260 characters the shell itself may refuse - that comes
-//!   back as `trash_failed` for the one entry, and the caller can delete it permanently. Our own
-//!   `IFileOperation` would hit the same shell limit.
-//! - *Network drives*: they have no recycle bin, and with `FOF_NO_UI` the shell deletes there
-//!   *permanently without asking*. So [`SystemTrash`] refuses network paths before the shell sees
-//!   them: UNC paths, mapped drives (canonicalised to UNC) and WSL distributions
-//!   (`\\wsl.localhost\...`) fail with `trash_unavailable`.
-//! - *Large amounts*: one `IFileOperation` per top-level entry; the shell recurses itself, so a
-//!   folder of 100 000 files is one call. The queue's progress moves per top-level entry.
-//! - *`unsafe`*: COM needs it; in the crate it stays out of rCommander, where `unsafe` is denied.
-//!
-//! On macOS the same crate moves an entry to the Trash through `NSFileManager`
-//! (`trash/macos.rs`, RC-100-44). Other platforms have no recycle bin here yet
-//! ([`SystemTrash::for_this_platform`] is `None`).
-
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(windows)]
-mod windows;
+//! **Decision (RC-010-06): the `trash` crate, not a call of our own.** On macOS it moves an entry
+//! to the Trash through `NSFileManager` (`trash/macos.rs`, RC-100-44): one call per top-level
+//! entry, the system recurses a folder itself, and a folder of 100 000 files is one call the
+//! queue watches. What the system refuses - an entry on a mounted server's volume, which has no
+//! Trash of this Mac - comes back as `trash_unavailable` for that entry, and the caller can
+//! delete it permanently. Windows' `IFileOperation` and its verbatim-path and mapped-drive rules
+//! went with the platform support.
 
 use std::{path::Path, sync::Arc};
 
 use async_trait::async_trait;
 
-use crate::OpsError;
-#[cfg(any(windows, target_os = "macos"))]
-use crate::recover::LogPanic as _;
+use crate::{OpsError, recover::LogPanic as _};
+
+mod macos;
 
 /// A recycle bin for the paths of one backend.
 #[async_trait]
@@ -48,35 +32,20 @@ pub trait Trash: Send + Sync {
     async fn trash(&self, path: &Path) -> Result<(), OpsError>;
 }
 
-/// The system's recycle bin for the local backend.
+/// The system's recycle bin for the local backend: the Finder's Trash.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemTrash;
 
 impl SystemTrash {
-    /// The recycle bin of this platform, where rCommander supports one: Windows and macOS.
+    /// The recycle bin of this platform.
     #[must_use]
     pub fn for_this_platform() -> Option<Arc<dyn Trash>> {
-        if cfg!(any(windows, target_os = "macos")) {
-            Some(Arc::new(Self))
-        } else {
-            None
-        }
+        Some(Arc::new(Self))
     }
 }
 
 #[async_trait]
 impl Trash for SystemTrash {
-    #[cfg(windows)]
-    async fn trash(&self, path: &Path) -> Result<(), OpsError> {
-        let path = path.to_path_buf();
-        let shown = path.clone();
-        tokio::task::spawn_blocking(move || windows::trash(&path))
-            .await
-            .log_panic("ops.trash")
-            .map_err(|join| OpsError::from_io(std::io::Error::other(join), shown))?
-    }
-
-    #[cfg(target_os = "macos")]
     async fn trash(&self, path: &Path) -> Result<(), OpsError> {
         let path = path.to_path_buf();
         let shown = path.clone();
@@ -85,26 +54,6 @@ impl Trash for SystemTrash {
             .log_panic("ops.trash")
             .map_err(|join| OpsError::from_io(std::io::Error::other(join), shown))?
     }
-
-    #[cfg(not(any(windows, target_os = "macos")))]
-    async fn trash(&self, path: &Path) -> Result<(), OpsError> {
-        Err(OpsError::TrashUnavailable {
-            path: path.to_path_buf(),
-        })
-    }
-}
-
-/// Whether `path` (canonicalised) lies on a network share, which has no recycle bin.
-#[cfg(any(windows, test))]
-#[must_use]
-pub(crate) fn on_network(path: &Path) -> bool {
-    use std::path::{Component, Prefix};
-
-    matches!(
-        path.components().next(),
-        Some(Component::Prefix(prefix))
-            if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
-    )
 }
 
 #[cfg(test)]

@@ -3,9 +3,8 @@
 //!
 //! A location is a [`VfsPath`]: the [`BackendId`] that names the file system and the path inside
 //! it. The engine keeps one `Arc<dyn Vfs>` per backend and hands it the `path` part; a backend
-//! never sees another backend's paths. [`LocalFs`] covers the machine - and WSL distributions on
-//! Windows, which are plain UNC shares (`\\wsl.localhost\<distro>\...`, see [`wsl_unc_path`]);
-//! [`wsl`] finds the installed distributions. [`ArchiveFs`] is the inside of an archive file on
+//! never sees another backend's paths. [`LocalFs`] covers the machine and its mounted shares.
+//! [`ArchiveFs`] is the inside of an archive file on
 //! any backend. A remote backend carries the id of its connection: FTP and FTPS
 //! ([`BackendId::Ftp`]) and SFTP ([`BackendId::Sftp`]), both served by `rc-remote`.
 //! Every backend passes the same [`conformance`] suite (the `conformance` feature); a read-only
@@ -14,10 +13,9 @@
 //! feature) has what such tests wrap a backend with. [`TimeoutFs`] holds any
 //! backend to a time limit and lets its waiting calls be stopped: a share that does not answer
 //! never holds the caller (RC-080-04). [`Vfs::copy_file`] copies a file through the operating
-//! system's own call where the backend has one - the local disk's `CopyFileExW` and
-//! `copy_file_range` -, watched by a [`CopyWatch`] (RC-110-65). A portable device (a phone over MTP) is
-//! [`BackendId::Device`] on Windows, a gvfs folder on the local backend on Linux ([`device`],
-//! RC-100-61).
+//! system's own call where the backend has one - the local disk's `fcopyfile` -, watched by a
+//! [`CopyWatch`] (RC-110-65). A portable device (a phone over MTP) would be [`BackendId::Device`];
+//! macOS offers no such call, so nothing is ever listed ([`device`], RC-100-61).
 
 mod archive;
 #[cfg(any(test, feature = "conformance"))]
@@ -33,13 +31,11 @@ mod paths;
 mod props;
 mod read;
 mod recover;
-mod system_folder;
 #[cfg(any(test, feature = "memory"))]
 pub mod testing;
 mod timeout;
 mod vfs;
 mod work;
-pub mod wsl;
 
 use std::path::PathBuf;
 
@@ -61,18 +57,13 @@ pub use local::space::disk_space;
 pub use local::{LocalFs, umask};
 #[cfg(any(test, feature = "memory"))]
 pub use memory::MemoryFs;
-pub use paths::{
-    NetworkPath, WslPath, case_sensitive_at, drive_letter, long_path, network_path, parse_wsl_unc,
-    wsl_unc_path,
-};
+pub use paths::{NetworkPath, drive_letter, network_path};
 pub use props::{Details, FileId, LinkKind, LinkKinds, PropertyCapabilities, PropertyChange};
 pub use read::read_within;
-pub use system_folder::{DEFAULT_SYSTEM_ROOT, system32, system32_from_env};
 pub use timeout::{
     DEFAULT_LISTING_TIMEOUT, DEFAULT_REQUEST_TIMEOUT, IoCancel, TimeoutFs, Timeouts,
 };
 pub use vfs::{ReadSeek, ReadStream, SeekStream, Vfs, WriteMode, WriteStream};
-pub use wsl::{WslCatalog, WslDistro};
 
 /// Which file system a [`VfsPath`] lives on.
 ///
@@ -81,7 +72,7 @@ pub use wsl::{WslCatalog, WslDistro};
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum BackendId {
-    /// The machine's own file systems, network shares and, on Windows, WSL distributions.
+    /// The machine's own file systems and mounted network shares.
     Local,
     /// A [`MemoryFs`] of a test, by number: tests that need two non-local backends.
     #[cfg(any(test, feature = "memory"))]

@@ -29,7 +29,6 @@ impl SettingSpec {
             | SettingKind::Colour { default }
             | SettingKind::ColourRules { default }
             | SettingKind::Theme { default }
-            | SettingKind::WslThemes { default }
             | SettingKind::Arguments { default }
             | SettingKind::FileAssociations { default }
             | SettingKind::Drives { default }
@@ -162,21 +161,6 @@ impl SettingSpec {
                     })?;
                 Ok(Value::from(super::write_colour_rules(&rules)))
             }
-            // Written as the list writes it; the themes it names are checked on the way in.
-            SettingKind::WslThemes { .. } => {
-                let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
-                let rows = (text.len() <= MAX_TEXT)
-                    .then(|| super::wsl_themes::parse_wsl_themes(text))
-                    .flatten()
-                    .ok_or_else(|| {
-                        format!(
-                            "expected at most {} lines, a WSL distribution's name, a tab, a light \
-                             theme's id and a dark theme's id after another tab, either empty",
-                            super::wsl_themes::MAX_WSL_THEMES
-                        )
-                    })?;
-                Ok(Value::from(super::wsl_themes::write_wsl_themes(&rows)))
-            }
             SettingKind::Arguments { .. } => {
                 let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
                 let fits = text.len() <= MAX_TEXT
@@ -245,7 +229,6 @@ impl SettingSpec {
             SettingKind::Colour { .. } => "colour",
             SettingKind::ColourRules { .. } => "colour_rules",
             SettingKind::Theme { .. } => "theme",
-            SettingKind::WslThemes { .. } => "wsl_themes",
             SettingKind::Arguments { .. } => "arguments",
             SettingKind::FileAssociations { .. } => "file_associations",
             SettingKind::Drives { .. } => "drives",

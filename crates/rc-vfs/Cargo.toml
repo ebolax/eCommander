@@ -23,7 +23,6 @@ jiff.workspace = true
 lzma-rust2.workspace = true
 rc-recover = { path = "../rc-recover" }
 ruzstd.workspace = true
-rc-process = { path = "../rc-process" }
 secrecy.workspace = true
 serde.workspace = true
 sevenz-rust2.workspace = true

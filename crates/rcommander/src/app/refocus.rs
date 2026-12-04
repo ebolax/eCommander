@@ -5,7 +5,7 @@
 //! rCommander's own windows - the main window and a dialog's - is an `Unfocused` followed at once
 //! by a `Focused`; the app came back from another program only when no own window had the
 //! keyboard for at least [`AWAY`] ([`Refocus::seen`], the clock passed in). Then each shown panel
-//! that lists a plain folder on the local backend (WSL shares included) is read again with
+//! that lists a plain folder on the local backend (mounted shares included) is read again with
 //! `panel.refresh`, which keeps cursor, selection and scroll position ([`refreshes`]); a panel on
 //! a network drive or share only with `panels.refresh_on_focus_network`, a server or an archive
 //! never. A panel showing its terminal, a flat view (its reading would start over) and a listing
@@ -133,8 +133,8 @@ pub fn refreshes(shown: Shown<'_>, network: bool, switches: Switches) -> bool {
         && (switches.network || !network)
 }
 
-/// Whether `path` lies on another machine: a share by its form (`\\server\share`; a WSL
-/// distribution's share is this machine's) or a network drive of the drive bar's list. Judged
+/// Whether `path` lies on another machine: a share by its form (`//server/share`; a
+/// volume's share is this machine's) or a network drive of the drive bar's list. Judged
 /// without touching the file system.
 #[must_use]
 pub fn on_network(path: &VfsPath, drives: &[Drive]) -> bool {
@@ -171,11 +171,10 @@ impl App {
         effects
     }
 
-    /// Linux and macOS: window `id` took the keyboard at `now` while it lies under the open
-    /// question or modal dialog - the window on top takes it back (`front.rs`). Not on Windows,
-    /// where such a window is disabled and never takes it.
+    /// Window `id` took the keyboard at `now` while it lies under the open question or modal
+    /// dialog - the window on top takes it back (`front.rs`).
     fn modal_focus(&mut self, id: window::Id, focused: bool, now: Instant) -> Vec<Effect> {
-        if cfg!(windows) || !focused {
+        if !focused {
             return Vec::new();
         }
         self.dialog_windows

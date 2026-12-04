@@ -35,9 +35,7 @@ pub use model::{
     StartItemId, StartItemKind, UserCommand, UserCommandDraft, UserCommandId, clean_name,
     is_row_name, own_name,
 };
-pub use params::{
-    Expanded, PanelSide, ParamContext, expand_posix, expand_windows, lists_in, marks_only,
-};
+pub use params::{Expanded, PanelSide, ParamContext, expand_posix, lists_in, marks_only};
 pub(crate) use run::FileRun;
 pub use run::expand_variables;
 
@@ -175,4 +173,3 @@ pub(crate) fn one_of_each() -> Vec<crate::Command> {
         Command::StartMenuManager {},
     ]
 }
-

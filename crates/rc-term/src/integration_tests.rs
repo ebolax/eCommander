@@ -1,10 +1,6 @@
 use std::path::Path;
 
-use base64::Engine as _;
-
-use super::{
-    BASH_SNIPPET, InheritedEnv, Integration, PWSH_SNIPPET, ZSH_SNIPPET, encoded_command, zsh_dotdir,
-};
+use super::{BASH_SNIPPET, InheritedEnv, Integration, ZSH_SNIPPET, zsh_dotdir};
 use crate::LocalCommand;
 
 fn var<'a>(integration: &'a Integration, name: &str) -> Option<&'a str> {
@@ -15,25 +11,6 @@ fn var<'a>(integration: &'a Integration, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.as_str())
 }
 
-#[test]
-fn powershell_gets_its_snippet_encoded_on_the_command_line() {
-    let integration = Integration::local("pwsh", &InheritedEnv::default(), None).expect("pwsh");
-    assert_eq!(integration.args[..2], ["-NoExit", "-EncodedCommand"]);
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(&integration.args[2])
-        .expect("base64");
-    let units: Vec<u16> = bytes
-        .chunks(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-        .collect();
-    assert_eq!(String::from_utf16(&units).expect("utf-16"), PWSH_SNIPPET);
-    assert_eq!(
-        encoded_command("ab"),
-        "YQBiAA==",
-        "UTF-16LE, standard base64"
-    );
-    assert!(Integration::local("powershell", &InheritedEnv::default(), None).is_some());
-}
 
 #[test]
 fn bash_evaluates_its_snippet_before_the_users_prompt_command() {
@@ -58,39 +35,7 @@ fn bash_evaluates_its_snippet_before_the_users_prompt_command() {
     );
 }
 
-#[test]
-fn wsl_hands_bashs_variables_through_wslenv() {
-    let fresh = Integration::wsl(&InheritedEnv::default());
-    assert_eq!(
-        var(&fresh, "WSLENV"),
-        Some("RC_SHELL_NONCE/u:RC_SHELL_INTEGRATION/u:PROMPT_COMMAND/u")
-    );
-    let inherited = InheritedEnv {
-        wslenv: Some("USERPROFILE/p".to_owned()),
-        ..InheritedEnv::default()
-    };
-    let kept = Integration::wsl(&inherited);
-    assert_eq!(
-        var(&kept, "WSLENV"),
-        Some("USERPROFILE/p:RC_SHELL_NONCE/u:RC_SHELL_INTEGRATION/u:PROMPT_COMMAND/u")
-    );
-}
 
-#[test]
-fn cmd_wraps_the_users_prompt_in_the_marks() {
-    let fresh = Integration::local("cmd", &InheritedEnv::default(), None).expect("cmd");
-    let n = format!(";rc={}", fresh.nonce);
-    assert_eq!(
-        var(&fresh, "PROMPT"),
-        Some(format!(r"$E]9;9;$P{n}$E\$E]133;A{n}$E\$P$G$E]133;B{n}$E\").as_str())
-    );
-    let inherited = InheritedEnv {
-        prompt: Some("$T $P$G".to_owned()),
-        ..InheritedEnv::default()
-    };
-    let own = Integration::local("cmd", &inherited, None).expect("cmd");
-    assert!(var(&own, "PROMPT").is_some_and(|prompt| prompt.contains("$E\\$T $P$G$E]133;B;rc=")));
-}
 
 #[test]
 fn zsh_needs_its_folder_and_keeps_the_users_zdotdir() {
@@ -106,7 +51,7 @@ fn zsh_needs_its_folder_and_keeps_the_users_zdotdir() {
 
 #[test]
 fn shells_without_integration_get_none() {
-    for shell in ["sh", "fish", "nu", "wsl"] {
+    for shell in ["sh", "fish", "nu"] {
         assert_eq!(
             Integration::local(shell, &InheritedEnv::default(), None),
             None,
@@ -118,8 +63,8 @@ fn shells_without_integration_get_none() {
 #[test]
 fn the_integration_is_added_to_the_command() {
     let mut command = LocalCommand {
-        program: "pwsh.exe".into(),
-        args: vec!["-NoLogo".to_owned()],
+        program: "/bin/bash".into(),
+        args: vec!["--login".to_owned()],
         cwd: None,
         env: vec![("A".to_owned(), "1".to_owned())],
         end_programs_on_close: false,
@@ -130,7 +75,7 @@ fn the_integration_is_added_to_the_command() {
         nonce: "00".to_owned(),
     };
     integration.apply(&mut command);
-    assert_eq!(command.args, ["-NoLogo", "-NoExit"]);
+    assert_eq!(command.args, ["--login", "-NoExit"]);
     assert_eq!(command.env.len(), 2);
     assert!(
         !command.end_programs_on_close,
@@ -147,7 +92,6 @@ fn zshs_folder_is_written_once_and_private() {
         std::fs::read_to_string(&file).expect("read"),
         ZSH_SNIPPET.replace("\r\n", "\n")
     );
-    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
         let mode = std::fs::metadata(&dir).expect("meta").permissions().mode();
@@ -158,7 +102,7 @@ fn zshs_folder_is_written_once_and_private() {
 
 #[test]
 fn the_snippets_report_folder_and_prompt() {
-    for snippet in [PWSH_SNIPPET, BASH_SNIPPET, ZSH_SNIPPET] {
+    for snippet in [BASH_SNIPPET, ZSH_SNIPPET] {
         assert!(snippet.contains("133;A"), "a prompt mark");
         assert!(
             snippet.contains("]7;") || snippet.contains("]9;9;"),
@@ -171,12 +115,16 @@ fn the_snippets_report_folder_and_prompt() {
 /// its marks carry (RC-040-04).
 #[test]
 fn every_integration_carries_a_fresh_nonce() {
-    let shells = ["bash", "pwsh", "cmd"];
+    let shells = ["bash", "zsh"];
     let mut seen = std::collections::HashSet::new();
     for shell in shells {
         for _ in 0..2 {
-            let integration =
-                Integration::local(shell, &InheritedEnv::default(), None).expect("integration");
+            let integration = Integration::local(
+                shell,
+                &InheritedEnv::default(),
+                Some(Path::new("/data/zsh")),
+            )
+            .expect("integration");
             assert_eq!(integration.nonce.len(), 32, "{shell}");
             assert!(
                 integration
@@ -195,6 +143,4 @@ fn every_integration_carries_a_fresh_nonce() {
             );
         }
     }
-    let wsl = Integration::wsl(&InheritedEnv::default());
-    assert_eq!(var(&wsl, super::NONCE_VARIABLE), Some(wsl.nonce.as_str()));
 }

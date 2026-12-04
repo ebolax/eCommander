@@ -166,7 +166,7 @@ impl<'a> TerminalView<'a> {
         event: &mouse::Event,
         position: Option<Point>,
         clipboard: &mut dyn iced_graphics::core::Clipboard,
-        shell: &mut iced_graphics::core::Shell<'_, Event>,
+        _shell: &mut iced_graphics::core::Shell<'_, Event>,
     ) -> bool {
         let cell = self.term.cell();
         let shared = self.term.session().term();
@@ -252,16 +252,10 @@ impl<'a> TerminalView<'a> {
                 self.report(other_button(*button), state, false, mode);
                 true
             }
-            // Windows Terminal copies a selection on a right click and pastes without one.
+            // A right click copies a selection, the way Windows Terminal did; pasting with it
+            // was Windows-only and went with it (`CopySettings::right_click_pastes`).
             mouse::Event::ButtonPressed(mouse::Button::Right) => {
-                if self.term.copy.right_click && self.copy(clipboard, true) {
-                    true
-                } else if cfg!(windows) && self.term.copy.right_click_pastes {
-                    self.paste(clipboard, shell);
-                    true
-                } else {
-                    false
-                }
+                self.term.copy.right_click && self.copy(clipboard, true)
             }
             mouse::Event::WheelScrolled { delta } => {
                 let lines = input::wheel_lines(*delta, &mut state.scroll_pixels, cell.height);

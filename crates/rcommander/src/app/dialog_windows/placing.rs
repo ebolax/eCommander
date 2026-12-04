@@ -9,10 +9,7 @@ use iced::{
 use rc_db::Db;
 
 use super::DialogWindow;
-use crate::{
-    app::{settings, window_state::Geometry},
-    platform,
-};
+use crate::app::{settings, window_state::Geometry};
 
 /// Where each dialog window was left, read before the main window opens.
 pub async fn load(db: &Db) -> Vec<(DialogWindow, Geometry)> {
@@ -26,14 +23,13 @@ pub async fn load(db: &Db) -> Vec<(DialogWindow, Geometry)> {
     stored
 }
 
-/// The window of `kind` at `geometry`: the app's icon, invisible until it is placed and owned
-/// (`platform::dialog_window::show`), closed by the app, not by iced; the dialogs' window class
-/// (`platform::window_class`).
+/// The window of `kind` at `geometry`: the app's icon, invisible until it is placed
+/// (`platform::dialog_window::show`) and closed by the app, not by iced.
 pub(super) fn dialog_settings(kind: DialogWindow, geometry: Geometry) -> window::Settings {
     let position = geometry.position.map_or(Position::Centered, |(x, y)| {
         Position::Specific(Point::new(x, y))
     });
-    let settings = without_drop(window::Settings {
+    window::Settings {
         size: Size::new(geometry.width, geometry.height),
         position,
         maximized: geometry.maximized,
@@ -42,23 +38,5 @@ pub(super) fn dialog_settings(kind: DialogWindow, geometry: Geometry) -> window:
         icon: settings::window_icon(),
         exit_on_close_request: false,
         ..window::Settings::default()
-    });
-    platform::window_class::with_class(settings, platform::window_class::POPUP)
-}
-
-/// Files dropped on a dialog's window go nowhere: only the main window takes them.
-#[cfg(windows)]
-fn without_drop(settings: window::Settings) -> window::Settings {
-    window::Settings {
-        platform_specific: window::settings::PlatformSpecific {
-            drag_and_drop: false,
-            ..settings.platform_specific
-        },
-        ..settings
     }
-}
-
-#[cfg(not(windows))]
-fn without_drop(settings: window::Settings) -> window::Settings {
-    settings
 }

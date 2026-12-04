@@ -41,7 +41,6 @@ rc-ops = { path = "../rc-ops" }
 # The selection and list files of the panels (RC-100-92): UTF-16 and ANSI read as rename lists are.
 rc-text = { path = "../rc-text" }
 # The external compare tool starts without a console window (RC-100-94).
-rc-process = { path = "../rc-process" }
 rc-recover = { path = "../rc-recover" }
 rc-remote = { path = "../rc-remote" }
 rc-rename = { path = "../rc-rename" }
@@ -53,7 +52,6 @@ rc-vfs = { path = "../rc-vfs" }
 rand.workspace = true
 regex.workspace = true
 # The export of Remote Desktop Manager (`import/rdm.rs`, RC-050-11), DTDs refused.
-roxmltree.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar.workspace = true

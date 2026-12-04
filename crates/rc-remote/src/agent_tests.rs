@@ -3,30 +3,13 @@ use std::time::Instant as Clock;
 use super::*;
 
 #[test]
-fn unix_asks_the_socket_in_ssh_auth_sock() {
+fn the_socket_in_ssh_auth_sock_is_the_agent() {
     assert_eq!(
-        sources_for(false, WindowsAgents::Both, Some("/tmp/agent.sock".into())),
+        sources_for(Some("/tmp/agent.sock".into())),
         vec![AgentSource::UnixSocket("/tmp/agent.sock".into())]
     );
-    assert!(sources_for(false, WindowsAgents::Both, None).is_empty());
-    assert!(sources_for(false, WindowsAgents::Both, Some(OsString::new())).is_empty());
-}
-
-#[test]
-fn windows_asks_the_openssh_service_then_pageant_by_default() {
-    let sock = Some(OsString::from("/ignored/on/windows"));
-    assert_eq!(
-        sources_for(true, WindowsAgents::default(), sock.clone()),
-        vec![AgentSource::OpenSshPipe, AgentSource::Pageant]
-    );
-    assert_eq!(
-        sources_for(true, WindowsAgents::Openssh, sock.clone()),
-        vec![AgentSource::OpenSshPipe]
-    );
-    assert_eq!(
-        sources_for(true, WindowsAgents::Pageant, sock),
-        vec![AgentSource::Pageant]
-    );
+    assert!(sources_for(None).is_empty());
+    assert!(sources_for(Some(OsString::new())).is_empty());
 }
 
 #[test]
@@ -36,7 +19,7 @@ fn every_error_has_its_code() {
             detail: "x".to_owned(),
         },
         AgentError::Timeout {
-            agent: AgentSourceKind::Pageant,
+            agent: AgentSourceKind::SshAuthSock,
         },
         AgentError::Failed {
             agent: AgentSourceKind::SshAuthSock,
@@ -67,16 +50,6 @@ async fn a_missing_socket_is_not_found_at_once() {
     assert!(started.elapsed() < AGENT_WAIT, "{:?}", started.elapsed());
     assert_eq!(error.code(), AGENT_NOT_FOUND);
     assert!(error.to_string().contains("none.sock"), "{error}");
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn the_windows_agents_are_not_found_elsewhere() {
-    let error = list_identities(&[AgentSource::OpenSshPipe, AgentSource::Pageant])
-        .await
-        .expect_err("no Windows here");
-    assert_eq!(error.code(), AGENT_NOT_FOUND);
-    assert!(error.to_string().contains("only on Windows"), "{error}");
 }
 
 /// A stand-in agent on a Unix socket, speaking just enough of the protocol.

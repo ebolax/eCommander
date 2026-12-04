@@ -1,7 +1,9 @@
 # eCommander Development Rules
 
 eCommander is a macOS Apple Silicon (aarch64-apple-darwin) fork of rCommander: a Rust
-workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for the structure and
+workspace with an Iced 0.14 GUI, English only. macOS ARM is the only supported target and the only
+platform in the source: no `cfg(windows)`, no `cfg(target_os = "linux")`, no WSL, no X11 and no
+Win32 remain (owner, 2026-12-05). See `docs/ARCHITECTURE.md` for the structure and
 `docs/PROJECT_STATE.md` for what has been removed, added and left outstanding.
 
 ## Ground rules
@@ -16,7 +18,10 @@ workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for th
   files beside the database are the storage the owner chose; see "Settings and data".
 - Reuse the existing file-operation infrastructure (`rc-ops`, `rc-vfs`); do not add
   one-off file I/O in the app layer.
-- Keep macOS ARM compatibility; it is the only supported target.
+- Keep macOS ARM compatibility; it is the only supported target, and the code says so: no new
+  `cfg(windows)` / `cfg(target_os = "linux")` branch and no Windows- or Linux-only module is
+  added back. A path shape read from foreign text (an archive's stored name, a Total Commander
+  ini) is not a platform branch; keep that parsing.
 - Bump the workspace version only when the owner asks; use `scripts/set-version.sh`, which
   brings `Cargo.lock` along, and check it with `scripts/set-version.sh --check`. The owner bumps it
   in the working tree between commits, so `git add -A` sweeps their uncommitted bump into your
@@ -44,15 +49,15 @@ workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for th
   `recover.rs` (`lock_or_recover`, `log_panic`).
 - Every new setting is a row in `rc-engine/src/settings/schema/<area>.rs` on an existing
   `SettingPage`; every schema page must be a dialog page. Eight schema pages, eleven dialog
-  pages, 189 rows in `SETTINGS` (nothing checks the count; the older "281 rows" figure matches
+  pages, 185 rows in `SETTINGS` (nothing checks the count; the older "281 rows" figure matches
   nothing in the source).
 - Every command is a group row plus a variant plus a dispatch arm, all keyed by the same
   id, driven from the single `command_groups!` list in `rc-engine/src/registry.rs`
-  (44 groups, 296 ids). A menu slot that only opens a window (`Slot::Dialog`) may carry a name
+  (43 groups, 294 ids). A menu slot that only opens a window (`Slot::Dialog`) may carry a name
   that is not a registry id, as `palette`, `load_list` and `commands.execute_internal` do.
 - Every checkbox, toggler, pick list, radio, slider and hand-drawn button in a dialog is
   a focus-ring stop, and every text field has a visible label.
-- A spawn must request no console window (`rc-process::NoConsoleWindow`).
+
 
 ## Keys and the pasteboard on macOS
 
@@ -65,7 +70,7 @@ workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for th
 - `Keymap::locked` exempts `Alt` with a letter on macOS: there Option types a character, it does
   not open a menu. Keep that `cfg` branch when touching the lock rules.
 - The system pasteboard is touched **only** in `crates/rcommander/src/platform/clipboard_files.rs`
-  (`arboard` on macOS, `CF_HDROP` on Windows). A paste of files that already lie in the target
+  (`arboard`). A paste of files that already lie in the target
   folder duplicates them (`name (2).ext`); a drop does nothing. `Origin` in
   `app/drag/dropped.rs` is what tells the two apart.
 - `libsandbox` prints `sandbox_extension_consume failed` to stderr when the pasteboard's file
@@ -85,7 +90,7 @@ scripts/set-version.sh [--check] [X.Y.Z]    # the one version, and Cargo.lock wi
 scripts/package-macos.sh --profile release-test   # the bundle, into artifacts/macos/
 ```
 
-- Run tests only for affected crates; the full suite takes minutes (1853 passed, 26 ignored).
+- Run tests only for affected crates; the full suite takes minutes (1761 passed, 26 ignored).
 - Never run a release build during development; use `cargo check`. For a quick
   optimized package use `cargo build --profile release-test` or
   `scripts/package-macos.sh --profile release-test`.
@@ -103,27 +108,29 @@ scripts/package-macos.sh --profile release-test   # the bundle, into artifacts/m
 
 ## Known trap
 
-`cargo fmt --all` fails: 24 `mod windows;` / `mod x11_dialog;` declarations remain from
-the deleted platform files (see `docs/PROJECT_STATE.md`, Known issues 1), and rustfmt
-resolves modules regardless of cfg. Format only the files you touched, and name the
+`cargo fmt --all` now resolves every module - the stale `mod windows;` / `mod x11_dialog;`
+declarations went with the platform code - but the tree is not uniformly formatted, so a whole-tree
+run rewrites hundreds of files you did not touch. Format only the files you changed, and name the
 edition, which a bare `rustfmt <file>` does not read from the manifest:
 
 ```sh
 rustfmt --edition 2024 <file> [<file> ...]
 ```
 
-rustfmt still walks a file's `mod` children, so formatting one module can rewrite
-neighbouring files you did not touch - one run here reformatted 55 unrelated files before
-aborting on a missing `mod windows`. Run `git status` afterwards and `git checkout --` every file
-you did not mean to change; `rustfmt --edition 2024 --check <file>` shows which files a run
-actually rewrote. Treat fixing the stale declarations as separate work.
+rustfmt still walks a file's `mod` children, so formatting one module rewrites its neighbours that
+you did not touch - one run here reformatted 55 unrelated files. Keep the list of files you changed
+before running it, then `git checkout --` every other file it rewrote;
+`rustfmt --edition 2024 --check <file>` shows what a run changed. Deleted paths in the file list
+make rustfmt stop, so list existing files only.
 
 ## Tests
 
 - One test file per module, `#[cfg(test)] #[path = "..."] mod tests;`.
 - `repo_lints` (`crates/rcommander/tests/repo_lints/`) is the ruleset: file length, catalogue
-  shape, i18n keys, counted texts, focus ring, field labels, poison, console windows, command ids.
-  Run it with `cargo test -p ecommander --test repo_lints` (39 tests).
+  shape, i18n keys, counted texts, focus ring, field labels, poison and command ids. The
+  `no_console_window` rule went with `rc-process`, which only ever set Windows'
+  `CREATE_NO_WINDOW`.
+  Run it with `cargo test -p ecommander --test repo_lints` (36 tests).
 - The `rcommander` crate has three unit test files of its own now -
   `app/internal_command_tests.rs` (iced layout through the headless renderer),
   `app/drag/dropped_tests.rs` and `app/tabs/new_tab_tests.rs` (both on `app/harness.rs`, which

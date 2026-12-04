@@ -1,9 +1,8 @@
 //! rCommander's terminal sessions, without a GUI.
 //!
 //! A terminal is two halves. The [`TermBackend`] carries bytes to and from a program: a local
-//! shell in a pseudo-terminal ([`spawn_local`], ConPTY on Windows, openpty elsewhere), a shell in
-//! a WSL distribution (`wsl.exe` in the same kind of PTY, [`TermSession::open_wsl`], its folder
-//! translated by [`windows_to_wsl_path`]), and a shell on an SSH channel ([`spawn_ssh`],
+//! shell in a pseudo-terminal ([`spawn_local`], openpty through `portable-pty`), and a shell on
+//! an SSH channel ([`spawn_ssh`],
 //! RC-060-03: the channel of the connection's pooled session, so an SFTP panel and a terminal
 //! on one server share a TCP connection). The [`TermSession`] feeds the program's output
 //! through the VT parser into an `alacritty_terminal` [`Term`], answers the terminal's own
@@ -34,13 +33,11 @@ mod quote;
 mod recover;
 mod screen;
 mod session;
+mod shell_paths;
 mod shells;
 mod tap;
 #[cfg(test)]
 mod test_support;
-mod wsl;
-mod wsl_path;
-mod wsl_shell;
 
 pub use alacritty_terminal;
 pub use backend::{
@@ -48,9 +45,7 @@ pub use backend::{
 };
 pub use cwd_sync::{FollowOutcome, FollowStatus, PromptState};
 pub use error::TermError;
-pub use integration::{
-    BASH_SNIPPET, InheritedEnv, Integration, PWSH_SNIPPET, ZSH_SNIPPET, zsh_dotdir,
-};
+pub use integration::{BASH_SNIPPET, InheritedEnv, Integration, ZSH_SNIPPET, zsh_dotdir};
 pub use local_pty::{LocalCommand, spawn_local};
 pub use quote::{ShellSyntax, cd_line};
 pub use screen::{CursorPos, ScreenText, screen_text};
@@ -58,13 +53,6 @@ pub use session::{
     DEFAULT_SCROLLBACK, EventProxy, InputHook, SessionInfo, SessionOptions, SessionState,
     TermEvent, TermId, TermSession,
 };
-pub use shells::{Platform, ShellEnv, ShellProfile, detect_shells, local_shells};
+pub use shell_paths::{panel_to_shell_path, shell_to_panel_path};
+pub use shells::{ShellEnv, ShellProfile, detect_shells, local_shells};
 pub use tap::{TAP_QUEUE, Tap, tap};
-pub use wsl::{
-    ShellChoice, WSL_SHELL, WslLaunch, choose_distro, choose_shell, wsl_profiles, wsl_program,
-};
-pub use wsl_path::{
-    HomeReason, ShellPaths, WslCwd, panel_to_shell_path, shell_fits, shell_to_panel_path,
-    windows_to_wsl_path,
-};
-pub use wsl_shell::{syntax_of_passwd, wsl_login_syntax};

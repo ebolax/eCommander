@@ -397,47 +397,6 @@ async fn listed_names_that_lead_out_of_their_folder_fail_and_write_nothing() {
     }
 }
 
-/// RC-080-12 (X2): on Windows a copy into a local folder refuses a source whose own name Windows
-/// would turn into a stream, a device or a spoofed name; the other file is copied.
-#[cfg(windows)]
-#[tokio::test]
-async fn a_top_level_name_windows_cannot_hold_fails_on_a_local_target() {
-    let harness = Harness::start();
-    harness.local();
-    let one = harness.memory(1);
-    let names = [
-        "/notes: draft.txt",
-        "/con",
-        "/invoice\u{202e}fdp.exe",
-        "/ok.txt",
-    ];
-    for name in names {
-        write(&one, name, b"x").await;
-    }
-    let target = tempfile::tempdir().expect("temp dir");
-    let done = harness
-        .run(JobSpec {
-            kind: JobKind::Copy {
-                sources: names.iter().map(|name| mem(1, name)).collect(),
-                target: rc_vfs::VfsPath::local(target.path()),
-            },
-            options: JobOptions {
-                on_error: ErrorPolicy::Skip,
-                ..JobOptions::default()
-            },
-        })
-        .await;
-    assert_eq!(done.state, JobState::Completed, "{done:?}");
-    let codes: Vec<&str> = done
-        .failures
-        .iter()
-        .map(|failure| failure.code.as_str())
-        .collect();
-    assert_eq!(codes, vec!["invalid_name"; 3], "{done:?}");
-    assert!(target.path().join("ok.txt").exists());
-    assert!(!target.path().join("notes").exists());
-}
-
 /// RC-080-12 (X6): F5 out of an archive judges every name as unpacking does, on every system: a
 /// stored `con`, `report.` or `notes:x` fails with `invalid_name`, everything else is copied.
 #[tokio::test]

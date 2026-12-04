@@ -189,7 +189,7 @@ fn detect_in(head: &[u8], complete: bool) -> Detected {
 const MIN_UTF16_UNITS: usize = 4;
 
 /// UTF-16 without a mark: at least 40 % of the code units have a zero high byte and almost none
-/// a zero low byte - the shape of mostly-ASCII text, which `wsl.exe` and PowerShell write. Fewer
+/// a zero low byte - the shape of mostly-ASCII UTF-16 text, which PowerShell writes. Fewer
 /// than [`MIN_UTF16_UNITS`] units are too few to tell (an `.exe` header starts `MZ\x90\0`).
 fn utf16_without_bom(head: &[u8]) -> Option<TextEncoding> {
     let units = head.len() / 2;

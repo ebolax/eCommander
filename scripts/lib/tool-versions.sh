@@ -1,10 +1,12 @@
 # shellcheck shell=bash
 #
 # The development tools' versions, one source each. Rust is rust-toolchain.toml's `channel`; the
-# rest are pinned here and named in docs/development.md ("Prerequisites"). A GitHub workflow
-# cannot source this file where an action takes the version as a literal (`tool: nextest@...`);
-# scripts/tests/tool-versions.sh holds every such literal, and the documentation's table, to the
-# values here (RC-110-33).
+# rest are pinned here. A GitHub workflow cannot source this file where an action takes the
+# version as a literal (`tool: nextest@...`), so `.github/actions/rust-tests-cache/action.yml`
+# holds the same number and points here (RC-110-33).
+#
+# Pinned for platforms this fork does not build for went with them: cargo-xwin (the Windows
+# cross-build), wasm-tools (the plugin guest), komac (winget) and nfpm (deb and rpm).
 #
 #   source "$ROOT/scripts/lib/tool-versions.sh"
 #   echo "$RC_NEXTEST_VERSION"
@@ -14,47 +16,21 @@
 # shellcheck disable=SC2034  # read by the scripts that source this file
 RC_NEXTEST_VERSION="0.9.152"
 # shellcheck disable=SC2034
-RC_CARGO_XWIN_VERSION="0.23.1"
-# shellcheck disable=SC2034
 RC_SHELLCHECK_VERSION="0.11.0"
 # shellcheck disable=SC2034
 RC_SHELLCHECK_SHA256="8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
-# gitleaks: the secret scan of `check.sh --preflight`; pinned for the CI download
-# (scripts/ci-tools.sh, RC-100-31), rDownloader's pin. A local install may be any recent one.
+# gitleaks: the secret scan of a preflight; pinned for the CI download. A local install may be
+# any recent one.
 # shellcheck disable=SC2034
 RC_GITLEAKS_VERSION="8.30.1"
 # shellcheck disable=SC2034
 RC_GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
-# wasm-tools: componentising a plugin and checking its imports (RC-100-08; docs/plugins.md, "New
-# dependencies"), rDownloader's pin.
-# shellcheck disable=SC2034
-RC_WASM_TOOLS_VERSION="1.261.0"
-# komac: the winget submission of release.yml (scripts/release-channels.sh winget, RC-100-53), the
-# Linux x86_64 archive with its SHA-256. nfpm: the deb and rpm of a release
-# (scripts/release-channels.sh install-nfpm, RC-100-54), likewise. CI downloads only.
-# shellcheck disable=SC2034
-RC_KOMAC_VERSION="2.17.2"
-# shellcheck disable=SC2034
-RC_KOMAC_SHA256="b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966"
-# shellcheck disable=SC2034
-RC_NFPM_VERSION="2.49.0"
-# shellcheck disable=SC2034
-RC_NFPM_SHA256="2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
-# Fuzzing and coverage (RC-080-72; docs/development.md, "Fuzzing and coverage"): cargo-fuzz needs
-# a nightly for libFuzzer's sanitizer flags, pinned by date so a finding reproduces; the main
-# workspace stays on rust-toolchain.toml's stable. cargo-llvm-cov runs on that stable with its
-# llvm-tools component.
-# nightly-2026-11-01 stops on russh/ssh-key with E0391 (a query cycle on async drop), 2026-11-05.
+# Fuzzing (RC-080-72): cargo-fuzz needs a nightly for libFuzzer's sanitizer flags, pinned by date
+# so a finding reproduces; the main workspace stays on rust-toolchain.toml's stable.
 # shellcheck disable=SC2034
 RC_FUZZ_NIGHTLY="nightly-2026-10-01"
 # shellcheck disable=SC2034
 RC_CARGO_FUZZ_VERSION="0.13.2"
-# shellcheck disable=SC2034
-RC_LLVM_COV_VERSION="0.9.2"
-# cargo-cyclonedx: the CycloneDX SBOMs of a release (scripts/release-assets.sh sbom, RC-110-73);
-# release.yml installs it with `cargo install --locked` at this pin. CI only.
-# shellcheck disable=SC2034
-RC_CARGO_CYCLONEDX_VERSION="0.5.10"
 
 # The Rust toolchain checkout $1 pins: rust-toolchain.toml's `channel`.
 rc_rust_version() {

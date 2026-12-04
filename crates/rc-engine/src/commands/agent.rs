@@ -1,19 +1,19 @@
 //! The `agent.*` command: what the running SSH agents hold.
 //!
-//! The agents come from the platform (`SSH_AUTH_SOCK` on Unix; on Windows the OpenSSH agent
-//! service and Pageant, in the order of the setting `ssh.agent_sources`). The answer names the
+//! The agents come from the platform: the socket in `SSH_AUTH_SOCK`, which is where macOS keeps
+//! one. The answer names the
 //! agent, key type, comment and fingerprint of each key - never a key blob - and nothing here
 //! reads a secret or the vault, so a connection that authenticates with an agent never asks for
 //! the master password.
 
-use rc_remote::agent::{self, AGENT_SOURCES_KEY, AgentSource, WindowsAgents};
+use rc_remote::agent::{self, AgentSource};
 
 use crate::{Engine, EngineError, Outcome};
 
 impl Engine {
-    /// Fixes where `agent.list_identities` looks, in place of the platform's agents and the
-    /// setting; for tests and a host that knows its agent. Answers `false`, changing nothing,
-    /// when they are fixed already.
+    /// Fixes where `agent.list_identities` looks, in place of the platform's agent; for tests
+    /// and a host that knows its agent. Answers `false`, changing nothing, when they are fixed
+    /// already.
     pub fn attach_agent_sources(&self, sources: Vec<AgentSource>) -> bool {
         self.inner.agent_sources.set(sources).is_ok()
     }
@@ -28,21 +28,12 @@ impl Engine {
         })
     }
 
-    /// The agents to ask, in order: the fixed ones, or the platform's and the setting's. The
-    /// SSH login (`connections.connect`) asks the same.
+    /// The agents to ask, in order: the fixed ones, or this machine's. The SSH login
+    /// (`connections.connect`) asks the same.
     pub(crate) async fn agent_sources(&self) -> Result<Vec<AgentSource>, EngineError> {
         Ok(match self.inner.agent_sources.get() {
             Some(sources) => sources.clone(),
-            None => agent::sources(self.windows_agents().await?),
+            None => agent::sources(),
         })
     }
-
-    /// The setting `ssh.agent_sources`; its default without a database.
-    async fn windows_agents(&self) -> Result<WindowsAgents, EngineError> {
-        match self.inner.db.get() {
-            Some(db) => Ok(db.get(AGENT_SOURCES_KEY).await?.unwrap_or_default()),
-            None => Ok(WindowsAgents::default()),
-        }
-    }
 }
-

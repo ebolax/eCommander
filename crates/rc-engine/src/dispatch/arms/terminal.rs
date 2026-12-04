@@ -10,13 +10,9 @@ macro_rules! arms {
             Command::OpenTerminal {
                 panel,
                 shell,
-                distro,
                 cwd,
                 size,
-            } => {
-                $self.open_terminal(panel, shell, distro, cwd.as_deref(), size)
-                    .await
-            }
+            } => $self.open_terminal(panel, shell, cwd.as_deref(), size).await,
             Command::PasteImage { terminal } => Ok($self.paste_image(terminal)),
             Command::ReadScreen {
                 terminal,

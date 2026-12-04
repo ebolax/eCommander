@@ -5,7 +5,7 @@
 //! so every new name is checked against the Windows rules on every file system: no separator,
 //! no `.` or `..`, no character or device name Windows refuses, no character that turns the
 //! reading direction, no trailing dot or space. A name created on ext4 stays usable from Windows
-//! (`\\wsl.localhost`) and a share.
+//! and a share.
 //!
 //! The one name rule of rCommander (RC-080-43): [`check_plain`] is what `rc-ops` (a typed
 //! "rename to", a name a copy gives a Windows folder, an archive entry unpacked) and
@@ -59,16 +59,11 @@ impl FsRules {
         max_path: 4_095,
     };
 
-    /// The rules of the platform rCommander runs on, for its local files.
+    /// The rules of the platform rCommander runs on, for its local files. A server's or a share's
+    /// volume keeps [`Self::UNIX`] or [`Self::WINDOWS`], which is what a plan renames on.
     #[must_use]
     pub fn native() -> Self {
-        if cfg!(windows) {
-            Self::WINDOWS
-        } else if cfg!(target_os = "macos") {
-            Self::MACOS
-        } else {
-            Self::UNIX
-        }
+        Self::MACOS
     }
 
     /// The form two names are compared in: NFC where the file system ignores the normalisation,

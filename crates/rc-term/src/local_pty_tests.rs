@@ -92,7 +92,8 @@ async fn resize_reaches_the_program() {
 #[tokio::test]
 async fn exit_3_is_reported_and_nothing_keeps_running() {
     let (session, _dir) = sh(TermSize::default());
-    let pid = session.process_id().expect("a local program has a pid");
+    let pid = i32::try_from(session.process_id().expect("a local program has a pid"))
+        .expect("a pid that fits");
     session.write(b"exit 3\r".to_vec()).expect("write");
     assert_eq!(exit_code(&session).await, Some(3));
     assert_eq!(session.state(), SessionState::Exited { code: Some(3) });
@@ -103,12 +104,14 @@ async fn exit_3_is_reported_and_nothing_keeps_running() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert!(session.is_finished(), "the pump has stopped");
-    #[cfg(target_os = "linux")]
-    assert!(
-        !std::path::Path::new(&format!("/proc/{pid}")).exists(),
-        "process {pid} is reaped, not a zombie"
-    );
-    let _ = pid;
+    // The waiter reaps the program (no zombie left for `kill` to reach).
+    for _ in 0..500 {
+        if gone(pid) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(gone(pid), "process {pid} is reaped, not a zombie");
 }
 
 #[tokio::test]
@@ -163,15 +166,9 @@ async fn until_closed(
     exited
 }
 
-/// Whether process `pid` has ended (a zombie waiting for its reaper has).
+/// Whether process `pid` has ended: `kill` of no signal reaches nothing. A zombie the waiter has
+/// not reaped yet is still there, which is what the tests above wait out.
 fn gone(pid: i32) -> bool {
-    #[cfg(target_os = "linux")]
-    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-        return stat
-            .rsplit(')')
-            .next()
-            .is_some_and(|rest| rest.trim_start().starts_with('Z'));
-    }
     nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None).is_err()
 }
 
@@ -220,28 +217,6 @@ async fn a_program_that_ends_on_hangup_ends_at_once() {
     assert!(ends(background).await);
 }
 
-#[cfg(target_os = "linux")]
-#[tokio::test]
-async fn sigterm_ends_the_group_but_not_a_detached_process() {
-    let dir = tempfile::tempdir().expect("temp");
-    let spawned = sh_c(
-        "trap '' HUP; setsid sleep 600 </dev/null >/dev/null 2>&1 & echo $! > detached; \
-         sleep 600 & echo $! > bg; sleep 600",
-        dir.path(),
-    );
-    let detached = pid_in(dir.path(), "detached").await;
-    let background = pid_in(dir.path(), "bg").await;
-    spawned.backend.shutdown();
-    assert!(until_closed(spawned.events, Duration::from_secs(20)).await);
-    assert!(ends(background).await, "the background job ended with it");
-    let survived = !gone(detached);
-    let _ = nix::sys::signal::kill(
-        nix::unistd::Pid::from_raw(detached),
-        nix::sys::signal::Signal::SIGKILL,
-    );
-    assert!(survived, "a process detached with setsid runs on");
-}
-
 #[test]
 fn a_full_input_queue_refuses_a_write_rather_than_grow() {
     let (input, queued) = std::sync::mpsc::sync_channel(crate::INPUT_QUEUE);
@@ -264,7 +239,7 @@ fn a_full_input_queue_refuses_a_write_rather_than_grow() {
 #[test]
 fn a_program_that_is_not_there_fails_with_its_path() {
     let command = LocalCommand {
-        program: PathBuf::from("/nowhere/System32/wsl.exe"),
+        program: PathBuf::from("/nowhere/bin/bash"),
         args: Vec::new(),
         cwd: None,
         env: Vec::new(),
@@ -272,7 +247,7 @@ fn a_program_that_is_not_there_fails_with_its_path() {
     };
     match spawn_local(&command, TermSize::default()) {
         Err(crate::TermError::Pty(message)) => {
-            assert!(message.contains("/nowhere/System32/wsl.exe"), "{message}");
+            assert!(message.contains("/nowhere/bin/bash"), "{message}");
         }
         other => panic!("a start error, got {other:?}"),
     }

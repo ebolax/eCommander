@@ -7,7 +7,7 @@
 //! goes on from there (RC-080-37).
 //!
 //! No step replaces an entry (RC-110-22): a backend says for all of its paths whether case
-//! counts, and a folder below it may tell case apart all the same (a WSL share on Windows, an
+//! counts, and a folder below it may tell case apart all the same (a mounted Linux volume, an
 //! NTFS folder flagged case-sensitive, an APFS volume that distinguishes). There `Makefile` beside
 //! `makefile` is another file, so each step is a [`Vfs::rename_no_replace`]: the taken target is
 //! `already_exists`, the entry goes back to its old name and the other file stays.
@@ -37,11 +37,9 @@ const TRIES: u32 = 16;
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// Whether `source` and `target` are one entry written in another case: different paths that
-/// fold to the same one, where case does not count. A WSL distribution's folder tells case apart
-/// whatever its backend says (`rc_vfs::case_sensitive_at`), so a rename there is an ordinary
-/// one with the ordinary conflict question.
+/// fold to the same one, where the backend does not tell case apart.
 fn only_case(backend_case_sensitive: bool, source: &Path, target: &Path) -> bool {
-    !rc_vfs::case_sensitive_at(backend_case_sensitive, source)
+    !backend_case_sensitive
         && source != target
         && fold(source, false) == fold(target, false)
 }

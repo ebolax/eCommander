@@ -237,34 +237,3 @@ async fn a_pause_holds_the_system_copy_and_resume_finishes_it() {
     );
 }
 
-/// RC-110-56: the Mark-of-the-Web of a file copied through the system is its source's, byte for
-/// byte, also of a read-only file - whose copy is read-only again.
-#[cfg(windows)]
-#[tokio::test]
-async fn the_zone_of_a_system_copy_is_its_sources() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let file = source(root.path());
-    let stream = |file: &Path| {
-        let mut name = file.as_os_str().to_os_string();
-        name.push(":Zone.Identifier");
-        PathBuf::from(name)
-    };
-    let zone = b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/big.bin\r\n";
-    fs::write(stream(&file), zone).expect("zone");
-    let mut permissions = fs::metadata(&file).expect("stat").permissions();
-    permissions.set_readonly(true);
-    fs::set_permissions(&file, permissions).expect("read-only");
-    let harness = Harness::start();
-    harness.local();
-    let target = root.path().join("out");
-    let done = harness.run(copy(&file, &target, false)).await;
-    assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
-    let copied = target.join("big.bin");
-    assert_eq!(fs::read(stream(&copied)).expect("the copy's zone"), zone);
-    assert!(
-        fs::metadata(&copied)
-            .expect("stat")
-            .permissions()
-            .readonly()
-    );
-}

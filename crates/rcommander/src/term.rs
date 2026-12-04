@@ -19,8 +19,7 @@ static SHELLS: OnceLock<Vec<ShellProfile>> = OnceLock::new();
 /// The local shells alone, offered until [`SHELLS`] is filled.
 static LOCAL: OnceLock<Vec<ShellProfile>> = OnceLock::new();
 
-/// This machine's shells, the default first, then one WSL profile per installed distribution -
-/// looked up once: the `PATH` scan stats files and WSL is asked through `wsl.exe`, which the UI
+/// This machine's shells, the default first, looked up once: the `PATH` scan stats files, which the UI
 /// thread does not do on every Ctrl+Shift+O-umlaut. The start fills it from the engine's
 /// `terminal.list` after the window opens ([`load_shells`], RC-110-64); until then the local
 /// shells. `terminal.list` puts the same local shells first, so a row picked from the shorter
@@ -38,8 +37,8 @@ pub fn set_shells(shells: Vec<ShellProfile>) {
     let _ = SHELLS.set(shells);
 }
 
-/// The picker's list from the engine's `terminal.list`, asked once the window is open: WSL may
-/// take seconds to answer, and the window does not wait for it (RC-110-64).
+/// The picker's list from the engine's `terminal.list`, asked once the window is open: the
+/// search of `PATH` runs on a blocking thread, and the window does not wait for it (RC-110-64).
 pub async fn load_shells(engine: Engine) {
     match engine.dispatch(Command::ListTerminals {}).await {
         Ok(Outcome::Terminals { shells, .. }) => set_shells(shells),
@@ -52,19 +51,10 @@ pub async fn load_shells(engine: Engine) {
 /// any other (a login shell it does not know, a profile of a later back end).
 pub fn shell_label(profile: &ShellProfile) -> String {
     let named = match profile.label_key.as_str() {
-        "terminal.shell.pwsh" => t!("terminal.shell.pwsh"),
-        "terminal.shell.powershell" => t!("terminal.shell.powershell"),
-        "terminal.shell.cmd" => t!("terminal.shell.cmd"),
         "terminal.shell.bash" => t!("terminal.shell.bash"),
         "terminal.shell.zsh" => t!("terminal.shell.zsh"),
         "terminal.shell.fish" => t!("terminal.shell.fish"),
         "terminal.shell.sh" => t!("terminal.shell.sh"),
-        "terminal.shell.wsl" => {
-            return t!(
-                "terminal.shell.wsl",
-                distro = profile.distro.as_deref().unwrap_or_default()
-            );
-        }
         _ => return t!("terminal.shell.other", name = profile.id),
     };
     named.to_owned()

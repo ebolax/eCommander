@@ -1,17 +1,12 @@
 //! The `ecommander` binary: the window - two panels over `rc-engine`.
 
-// A GUI program on Windows: no console window opens behind it. The price is that `--version`
-// and `--help` print nothing when started from a console (it has none attached).
-#![cfg_attr(windows, windows_subsystem = "windows")]
-#![cfg_attr(test, allow(dead_code, unused_imports))]
+#![cfg_attr(test, allow(dead_code, unused_imports, reason = "the binary's tests drive the app"))]
 
 mod app;
 mod format;
 mod gpu_loss;
 mod i18n;
 mod keymap;
-#[cfg(windows)]
-mod native_window;
 mod platform;
 mod portable;
 mod recover;

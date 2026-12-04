@@ -5,7 +5,7 @@
 use std::{fs, io, path::Path};
 
 use super::platform;
-use crate::{LinkKind, Result, VfsError, long_path};
+use crate::{LinkKind, Result, VfsError};
 
 /// The extension of a Windows shortcut.
 pub(super) const SHORTCUT_EXTENSION: &str = "lnk";
@@ -22,7 +22,7 @@ pub(super) fn create_link(link: &Path, target: &Path, kind: LinkKind) -> Result<
             reason: "a shortcut's name ends in .lnk",
         });
     }
-    let real = long_path(link);
+    let real = link.to_path_buf();
     if fs::symlink_metadata(&real).is_ok() {
         return Err(VfsError::AlreadyExists {
             path: link.to_path_buf(),
@@ -33,7 +33,7 @@ pub(super) fn create_link(link: &Path, target: &Path, kind: LinkKind) -> Result<
         Some(dir) if target.is_relative() => dir.join(target),
         _ => target.to_path_buf(),
     };
-    let followed = fs::metadata(long_path(&resolved));
+    let followed = fs::metadata(&resolved);
     match kind {
         LinkKind::Hardlink => {
             let meta = followed.map_err(|error| VfsError::from_io(error, target))?;
@@ -42,7 +42,7 @@ pub(super) fn create_link(link: &Path, target: &Path, kind: LinkKind) -> Result<
                     path: target.to_path_buf(),
                 });
             }
-            fs::hard_link(long_path(&resolved), &real).map_err(|error| hard_link_error(error, link))
+            fs::hard_link(&resolved, &real).map_err(|error| hard_link_error(error, link))
         }
         LinkKind::Junction => {
             let meta = followed.map_err(|error| VfsError::from_io(error, target))?;

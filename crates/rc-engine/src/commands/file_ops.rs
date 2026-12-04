@@ -338,11 +338,8 @@ impl Engine {
     }
 }
 
-/// Notepad on Windows; `$VISUAL` or `$EDITOR` elsewhere, else the system's program.
+/// `$VISUAL` or `$EDITOR`, else nothing of the system's to name.
 fn default_editor() -> Option<String> {
-    if cfg!(windows) {
-        return Some("notepad.exe".to_owned());
-    }
     ["VISUAL", "EDITOR"]
         .into_iter()
         .filter_map(|name| std::env::var(name).ok())
@@ -357,4 +354,3 @@ fn launch(file: &Path, program: Option<&str>) -> std::io::Result<()> {
         None => open::that_detached(file),
     }
 }
-

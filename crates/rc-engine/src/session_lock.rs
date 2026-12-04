@@ -14,9 +14,6 @@ use tokio::sync::broadcast::{self, error::RecvError};
 
 use crate::{Engine, EngineEvent, Inner};
 
-#[cfg(windows)]
-mod windows;
-
 /// The setting: lock the vault when the session locks or the machine suspends.
 pub const LOCK_ON_SESSION_LOCK_KEY: &str = "vault.lock_on_session_lock";
 
@@ -61,8 +58,6 @@ pub(crate) fn subscribe() -> broadcast::Receiver<SessionEvent> {
     EVENTS
         .get_or_init(|| {
             let (sender, _) = broadcast::channel(SESSION_BUFFER);
-            #[cfg(windows)]
-            windows::watch(sender.clone());
             sender
         })
         .subscribe()
@@ -100,4 +95,3 @@ pub(crate) async fn listen(inner: Weak<Inner>, mut events: broadcast::Receiver<S
         Engine { inner }.on_session_event(event).await;
     }
 }
-

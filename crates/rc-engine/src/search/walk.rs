@@ -6,10 +6,7 @@
 //!
 //! An archive file, when archives are searched, waits among the folders of its directory and is
 //! opened when its turn comes ([`super::archive`]); its folders carry the archive along and drop
-//! it with the last one. Fed Everything's candidates instead of start folders, the walk lists
-//! nothing and judges each candidate as it would have met it ([`candidates`]).
-
-mod candidates;
+//! it with the last one.
 
 use std::{
     collections::HashSet,
@@ -20,7 +17,6 @@ use std::{
 
 use rc_vfs::{ArchiveLimits, BackendId, Entry, EntryKind, Vfs, VfsError, VfsPath};
 
-use self::candidates::Candidates;
 use super::{
     Compiled, SearchCancel, SearchEvent, SearchHit, SearchStats,
     archive::{self, Scope},
@@ -69,8 +65,6 @@ pub(crate) struct Walk {
     guard: Option<ReadGuard>,
     /// The limits archives open with; `None` when no archive is entered.
     limits: Option<ArchiveLimits>,
-    /// Everything's candidates, when they stand in for the folders.
-    candidates: Option<Candidates>,
     stack: Vec<Dir>,
     current: Option<Listing>,
     /// Real directories entered through a link: each is searched once.
@@ -112,7 +106,6 @@ impl Walk {
             cancel,
             guard: None,
             limits,
-            candidates: None,
             stack,
             current: None,
             visited: HashSet::new(),
@@ -174,13 +167,6 @@ impl Walk {
             }
             if let Some(done) = self.current.take() {
                 self.stack.extend(done.subdirs.into_iter().rev());
-            }
-            if self.candidates.is_some() {
-                match self.next_candidate().await {
-                    Some(Some(event)) => return Some(event),
-                    Some(None) => continue,
-                    None => return Some(self.finish(false)),
-                }
             }
             let Some(mut dir) = self.stack.pop() else {
                 return Some(self.finish(false));
@@ -449,4 +435,3 @@ fn fold(path: &Path) -> PathBuf {
     }
     folded
 }
-

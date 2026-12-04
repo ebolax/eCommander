@@ -2,8 +2,8 @@
 //! terminal carries text, not pictures, but Claude Code and others read an image from a path.
 //! The window reads the clipboard (`terminal.paste_image` announces [`EngineEvent::PasteImage`])
 //! and hands the PNG to [`Engine::place_terminal_image`], which puts it where the terminal's
-//! program can read it - the temp folder for a local shell, the same file under `/mnt/...` for
-//! WSL, `/tmp` on the server over SFTP for an SSH shell, uploaded without asking - and answers
+//! program can read it - the temp folder for a shell of this machine, `/tmp` on the server over
+//! SFTP for an SSH shell, uploaded without asking - and answers
 //! the path to paste. The files go when the terminal closes or its program ends; local ones a
 //! crash left behind go a day later.
 //!
@@ -17,7 +17,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use rc_term::{TermError, TermId, WSL_SHELL, WslCwd, windows_to_wsl_path};
+use rc_term::{TermError, TermId};
 use rc_vfs::{BackendId, SetAttributes, VfsError, VfsPath, WriteMode};
 use tokio::io::AsyncWriteExt;
 
@@ -41,7 +41,6 @@ const PRIVATE: u32 = 0o600;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
     Local,
-    Wsl,
     Server(ConnectionId),
 }
 
@@ -63,13 +62,6 @@ pub(crate) fn placement(place: Place, temp: &Path, name: &str) -> Placement {
     match place {
         Place::Local => Placement {
             shown: local.display().to_string(),
-            file: VfsPath::local(local),
-        },
-        Place::Wsl => Placement {
-            shown: match windows_to_wsl_path(&local, None) {
-                WslCwd::Path(path) => path,
-                WslCwd::Home(_) => local.display().to_string(),
-            },
             file: VfsPath::local(local),
         },
         Place::Server(connection) => {
@@ -100,7 +92,6 @@ pub(crate) fn quoted(path: &str) -> String {
 fn place_of(entry: &Terminal) -> Place {
     match &entry.remote {
         Some(remote) => Place::Server(remote.connection),
-        None if entry.session.shell() == WSL_SHELL => Place::Wsl,
         None => Place::Local,
     }
 }
@@ -255,4 +246,3 @@ pub(crate) async fn sweep(folder: &Path, now: SystemTime) {
         }
     }
 }
-

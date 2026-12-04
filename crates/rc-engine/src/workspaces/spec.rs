@@ -3,7 +3,7 @@
 //! MCP, and back from the database.
 //!
 //! The limits: 1 to [`MAX_TABS`] tabs a panel, [`MAX_SPEC_BYTES`] of JSON, a name of 1 to
-//! [`MAX_NAME_CHARS`] characters without control characters; a tab on this machine (a WSL share
+//! [`MAX_NAME_CHARS`] characters without control characters; a tab on this machine (a mounted Linux volume
 //! included) or on a server of the connection tree, never inside an archive; every connection
 //! the spec names must exist. Another [`SPEC_VERSION`] is refused before its fields are read.
 
@@ -68,7 +68,7 @@ pub struct PanelSpec {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct TabSpec {
-    /// Its folder: on this machine (a WSL share too) or on a server of the connection tree.
+    /// Its folder: on this machine or on a server of the connection tree.
     pub location: VfsPath,
     /// Its order; the panel's when `None`.
     #[serde(default)]
@@ -92,12 +92,6 @@ pub enum TermSpec {
     Local {
         #[serde(default)]
         shell: Option<String>,
-        #[serde(default)]
-        cwd: Option<String>,
-    },
-    /// A shell of a WSL distribution.
-    Wsl {
-        distro: String,
         #[serde(default)]
         cwd: Option<String>,
     },
@@ -311,12 +305,6 @@ impl TermSpec {
                 }
                 cwd
             }
-            Self::Wsl { distro, cwd } => {
-                if !is_plain(distro) || distro.contains(['/', '\\']) {
-                    return Err(terminal("the WSL distribution's name does not fit"));
-                }
-                cwd
-            }
             Self::Ssh { connection_id, cwd } => {
                 if !context.connections.contains(connection_id) {
                     return Err(WorkspaceError::Connection { id: *connection_id });
@@ -335,7 +323,6 @@ impl TermSpec {
     pub fn describe(&self) -> String {
         match self {
             Self::Local { shell, .. } => format!("local:{}", shell.as_deref().unwrap_or("")),
-            Self::Wsl { distro, .. } => format!("wsl:{distro}"),
             Self::Ssh { connection_id, .. } => format!("ssh:{}", connection_id.0),
         }
     }
@@ -450,4 +437,3 @@ pub(crate) fn sample() -> WorkspaceSpec {
         },
     }
 }
-

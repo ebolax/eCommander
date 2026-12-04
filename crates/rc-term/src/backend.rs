@@ -1,4 +1,4 @@
-//! The IO side of a terminal, whatever carries it: a local PTY, a WSL shell, an SSH channel.
+//! The IO side of a terminal, whatever carries it: a local PTY or an SSH channel.
 //!
 //! A back end is started by its own constructor ([`crate::spawn_local`] for a local shell) and
 //! hands back a [`Spawned`]: the [`TermBackend`] that takes input, size and the end, and a channel

@@ -162,8 +162,9 @@ fn osc9_9_takes_a_plain_path_quoted_or_not() {
 }
 
 #[test]
-fn a_network_share_is_never_a_folder_but_a_wsl_share_is() {
-    // A server's output can name any of these; Windows would sign in to `attacker` (RC-080-10).
+fn a_network_share_is_never_a_folder() {
+    // A server's output can name any of these; opening one would sign in to `attacker`
+    // (RC-080-10).
     for payload in [
         r"9;9;\\attacker\share",
         r#"9;9;"\\attacker\share\x""#,
@@ -178,19 +179,11 @@ fn a_network_share_is_never_a_folder_but_a_wsl_share_is() {
     ] {
         assert_eq!(folder(payload), None, "{payload}");
     }
-    for (payload, expected) in [
-        (
-            r"9;9;\\wsl.localhost\Ubuntu\home\x",
-            r"\\wsl.localhost\Ubuntu\home\x",
-        ),
-        (r"9;9;\\wsl$\Debian", r"\\wsl$\Debian"),
-        (
-            "7;file://localhost//wsl.localhost/Ubuntu/home",
-            "//wsl.localhost/Ubuntu/home",
-        ),
-    ] {
-        assert_eq!(folder(payload).as_deref(), Some(expected), "{payload}");
-    }
+    // A mounted volume's folder is this machine's and passes.
+    assert_eq!(
+        folder(r"9;9;/Volumes/nas/work").as_deref(),
+        Some(r"/Volumes/nas/work")
+    );
 }
 
 #[test]

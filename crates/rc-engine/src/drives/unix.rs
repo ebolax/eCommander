@@ -1,8 +1,6 @@
-//! The drives outside Windows: `/`, the home directory, and the mount points of `/proc/mounts`
-//! (Linux) or the volumes of `/Volumes` (macOS). Enough to compile and to show something
-//! sensible; rCommander ships for Windows first.
+//! The drives of this machine: `/`, the home directory and the volumes of `/Volumes`.
 //!
-//! On macOS a volume of the mount table's network file systems is a network drive with its share
+//! A volume the mount table names a network file system is a network drive with its share
 //! (`drives/share.rs`), and a share is mounted and unmounted through the system
 //! (`drives/macos.rs`, RC-110-40).
 
@@ -14,10 +12,9 @@ use std::{
 
 use rc_vfs::DeviceHub;
 
-#[cfg(target_os = "macos")]
 use super::macos;
 use super::{
-    Details, DriveKind, DriveSource, RawDrive, mounts,
+    Details, DriveKind, DriveSource, RawDrive,
     share::{self, MountEntry},
     space,
 };
@@ -45,10 +42,7 @@ impl DriveSource for System {
                 remote: None,
             });
         }
-        match std::fs::read_to_string("/proc/mounts") {
-            Ok(text) => drives.extend(mounts::parse(&text)),
-            Err(_) => drives.extend(volumes(&mount_table())),
-        }
+        drives.extend(volumes(&mount_table()));
         drives
     }
 
@@ -59,37 +53,27 @@ impl DriveSource for System {
         })
     }
 
-    /// The phones and cameras gvfs mounts (Linux; none on macOS), RC-100-61.
+    /// The portable devices: none, since macOS has no MTP call of its own (RC-100-61).
     fn device_hub(&self) -> Arc<dyn DeviceHub> {
         rc_vfs::system_hub()
     }
 
-    #[cfg(target_os = "macos")]
     fn mounts_shares(&self) -> bool {
         true
     }
 
-    #[cfg(target_os = "macos")]
     fn mount_share(&self, url: &str) -> Result<(), i32> {
         macos::mount(url)
     }
 
-    #[cfg(target_os = "macos")]
     fn unmount_share(&self, point: &Path, force: bool) -> Result<(), i32> {
         macos::unmount(point, force)
     }
 }
 
-/// The system's mount table: macOS's.
-#[cfg(target_os = "macos")]
+/// The system's mount table, from `mount`.
 fn mount_table() -> Vec<MountEntry> {
     macos::mount_table()
-}
-
-/// None outside macOS, where `/proc/mounts` tells the kinds.
-#[cfg(not(target_os = "macos"))]
-fn mount_table() -> Vec<MountEntry> {
-    Vec::new()
 }
 
 /// The volumes macOS mounts under `/Volumes`. The boot volume is there too, as a link to `/`,

@@ -4,14 +4,13 @@
 //! extension without the dot, `%S` the marked names of the source (the name under the cursor when
 //! nothing is marked, nothing with `%Y`), `%R` those of the target, `%P%S` and `%T%R` each name
 //! with its folder, `%%` a percent sign, `%L %F %UL %UF %WL %WF` the list files
-//! (`list_files.rs`). On Windows `%S`, `%P%S` and `%R` put each name holding a blank in double
-//! quotes ("Do NOT put quotes around %P%S yourself!"), which `%Q` switches off. The 8.3 variants
+//! (`list_files.rs`). `%Q`, which switches Windows' own quoting of a name with a blank off, is
+//! accepted and does nothing: a name is one argument here. The 8.3 variants
 //! (`%n %p %t ...`) are not offered: a lower-case letter stays as written, as any `%` that names
 //! nothing does.
 //!
-//! Windows programs read their own command line, so there the parameters are one text with the
-//! values put in ([`expand_windows`]). Elsewhere the parameters are split into words first and
-//! the values put into the words ([`expand_posix`]) - a name with a blank, a quote or a `;` stays
+//! The parameters are split into words first and the values put into the words
+//! ([`expand_posix`]) - a name with a blank, a quote or a `;` stays
 //! one argument and never becomes shell syntax; a word with `%S` becomes one word per name.
 
 use rc_rename::split_extension;
@@ -278,64 +277,6 @@ fn many(
     }
 }
 
-/// Refuses a value put into a Windows command line that holds a double quote.
-fn no_quote(value: &str) -> Result<(), UserCommandError> {
-    if value.contains('"') {
-        return Err(UserCommandError::Invalid {
-            reason: "a name holds a double quote".to_owned(),
-        });
-    }
-    Ok(())
-}
-
-/// `params` as one text for a Windows program: each value put in, names with a blank in double
-/// quotes unless `%Q`. A local Windows name holds no double quote; a value that does (from
-/// anywhere) would end the quotes around it and add arguments of its own, so it refuses the
-/// start.
-///
-/// # Errors
-///
-/// A placeholder of a panel without a local folder ([`UserCommandError::LocalOnly`]), or a value
-/// with a double quote ([`UserCommandError::Invalid`]).
-pub fn expand_windows(params: &str, context: &ParamContext) -> Result<Expanded, UserCommandError> {
-    let (pieces, switches) = scan(params);
-    let mut text = String::new();
-    let mut values = Vec::new();
-    for piece in pieces {
-        match piece {
-            Piece::Text(literal) => text.push_str(&literal),
-            Piece::Var(var @ (Var::Names(_) | Var::Paths(_))) => {
-                let names = many(var, context, switches)?;
-                names.iter().try_for_each(|name| no_quote(name))?;
-                let quoted: Vec<String> = names
-                    .iter()
-                    .map(|name| {
-                        if !switches.no_quotes && name.contains(char::is_whitespace) {
-                            format!("\"{name}\"")
-                        } else {
-                            name.clone()
-                        }
-                    })
-                    .collect();
-                text.push_str(&quoted.join(" "));
-                values.extend(names);
-            }
-            Piece::Var(var) => {
-                let value = single(var, context)?;
-                no_quote(&value)?;
-                text.push_str(&value);
-                values.push(value);
-            }
-        }
-    }
-    let args = if text.trim().is_empty() {
-        Vec::new()
-    } else {
-        vec![text]
-    };
-    Ok(Expanded { args, values })
-}
-
 /// `params` as the words of a program elsewhere: split first (blanks between words, `'...'` and
 /// `"..."` keep blanks, a backslash keeps the next character), then each value put into its word.
 /// A word with `%S`, `%R`, `%P%S` or `%T%R` becomes one word per name, none when there is none.
@@ -450,4 +391,3 @@ fn unclosed() -> UserCommandError {
         reason: "the parameters hold a quote that is not closed".to_owned(),
     }
 }
-

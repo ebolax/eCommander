@@ -15,6 +15,7 @@ mod choices;
 mod colours;
 mod compare;
 mod delete;
+mod dialog_windows;
 pub(super) mod disk_usage;
 mod drive_line;
 pub(super) mod drives;
@@ -48,9 +49,7 @@ mod types;
 mod vault;
 pub(super) mod viewer;
 pub(super) mod watch;
-mod windows;
 pub(super) mod workspaces;
-pub(super) mod wsl_themes;
 
 pub use archive::ARCHIVE_ENTER_KEY;
 
@@ -87,7 +86,7 @@ pub use transfers::{
     TRANSFER_TOTAL_KEY,
 };
 
-pub use windows::{BUTTON_ICONS_KEY, DIALOG_WINDOWS_KEY, GPU_LOSS_NOTICE_KEY};
+pub use dialog_windows::{BUTTON_ICONS_KEY, DIALOG_WINDOWS_KEY, GPU_LOSS_NOTICE_KEY};
 
 /// The longest text or path a setting takes.
 const MAX_TEXT: usize = 4096;
@@ -131,7 +130,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     themes::THEME_LIGHT,
     themes::THEME_DARK,
     themes::CONNECTION_THEMES,
-    wsl_themes::WSL_THEMES,
     SettingSpec {
         key: FKEY_BAR_KEY,
         page: SettingPage::Appearance,
@@ -161,7 +159,6 @@ pub const SETTINGS: &[SettingSpec] = &[
         restart: false,
     },
     layout::MENU_BAR,
-    layout::MENU_BAR_STYLE,
     macos::MACOS_LOOK,
     fonts::LIST_FONT,
     fonts::LIST_FONT_SIZE,
@@ -202,7 +199,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     thumbnails::DISK_CACHE,
     thumbnails::CACHE_MB,
     thumbnails::REMOTE,
-    thumbnails::EXPLORER,
     folders::LEFT_START,
     folders::RIGHT_START,
     workspaces::APPLY_MODE,
@@ -218,7 +214,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     quick_search::CASE_SENSITIVE,
     quick_search::FILTERS,
     search::ARCHIVES_DEFAULT,
-    search::EVERYTHING,
     disk_usage::SIZE,
     disk_usage::LARGEST,
     archive::ENTER_OPENS,
@@ -298,7 +293,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     terminal::COPY_RIGHT_CLICK,
     terminal::COPY_ON_SELECT,
     terminal::PASTE_CTRL_V,
-    terminal::PASTE_RIGHT_CLICK,
     terminal::OSC52_COPY,
     terminal::OSC52_REMOTE,
     terminal::SHIFT_SELECTS,
@@ -376,8 +370,8 @@ pub const SETTINGS: &[SettingSpec] = &[
     transfers::TOTAL_SPEED,
     transfers::HIDE_SINGLE_LANE,
     transfers::TOOLS_AT_ONCE,
-    windows::DIALOG_WINDOWS,
-    windows::BUTTON_ICONS,
+    dialog_windows::DIALOG_WINDOWS,
+    dialog_windows::BUTTON_ICONS,
     colours::LIGHT_TEXT,
     colours::LIGHT_BACKGROUND,
     colours::LIGHT_STRIPE,
@@ -395,7 +389,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     colours::DARK_MARKED,
     colours::DARK_ACCENT,
     colours::RULES,
-    windows::GPU_LOSS_NOTICE,
+    dialog_windows::GPU_LOSS_NOTICE,
     ssh_agent::AGENT_MAX_KEYS,
     ssh_certificates::SSH_CERTIFICATES,
     totp::TOTP_AUTOFILL,

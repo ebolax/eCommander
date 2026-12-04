@@ -37,8 +37,6 @@ pub struct ThumbKey {
 pub enum Source {
     /// eCommander's own decoder, within the picture limits.
     Picture,
-    /// Explorer's thumbnail handlers (Windows, `thumbnails.explorer`).
-    Explorer,
 }
 
 impl ThumbKey {
@@ -52,7 +50,7 @@ impl ThumbKey {
         }
     }
 
-    /// Whether the file is on this machine (a share and WSL count as local, as in Total
+    /// Whether the file is on this machine (a mounted share counts as local, as in Total
     /// Commander): only those tiles go to the disk cache.
     pub fn local(&self) -> bool {
         self.path.backend == BackendId::Local
@@ -80,9 +78,9 @@ impl ThumbKey {
 }
 
 /// Where the tile of `entry` in `dir` comes from; `None` shows its icon. A folder has none; a
-/// picture is decoded by eCommander; any other local file asks Explorer where that is switched
-/// on (Windows only). A file on a server, a device or in an archive gets one only with
-/// `thumbnails.remote`, and only a picture of at most [`REMOTE_MAX_BYTES`].
+/// picture is decoded by eCommander, and nothing else is. A file on a server, a device or in an
+/// archive gets one only with `thumbnails.remote`, and only a picture of at most
+/// [`REMOTE_MAX_BYTES`].
 pub fn source(entry: &Entry, dir: &VfsPath, settings: &ThumbSettings) -> Option<Source> {
     if entry.is_dir_like() || entry.size == 0 {
         return None;
@@ -100,6 +98,6 @@ pub fn source(entry: &Entry, dir: &VfsPath, settings: &ThumbSettings) -> Option<
     if PICTURES.contains(&ext.as_str()) {
         return (entry.size <= limit).then_some(Source::Picture);
     }
-    (local && settings.explorer && super::explorer::AVAILABLE).then_some(Source::Explorer)
+    None
 }
 

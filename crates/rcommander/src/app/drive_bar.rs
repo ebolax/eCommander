@@ -6,7 +6,7 @@
 //! drive line (`line.rs`, RC-010-22): the current drive, its volume name and free space, and the
 //! buttons to the root and one folder up; a click on the drive there or Alt+F1 and Alt+F2 open the
 //! drive menu, which the keyboard runs alone (`menu.rs`). The entries are the
-//! engine's (`drives.list`): drives, then WSL distributions, then saved servers. An SSH server
+//! engine's (`drives.list`): drives, then mounted Linux volumes, then saved servers. An SSH server
 //! opens over SFTP in its home directory (RC-060-02), an FTP or FTPS server over FTP where its
 //! login starts (RC-070-03). A network drive shows the folder it is mapped to; the drive menu, a
 //! right click on a drive and the command palette map and disconnect network drives
@@ -350,7 +350,7 @@ impl App {
     }
 
     /// The context menu of the drive `id`, when it offers anything, in place of the drive menu
-    /// and where it stood; from a bar button under that button. A drive without one (a WSL
+    /// and where it stood; from a bar button under that button. A drive without one (a
     /// distribution, a server without a session) leaves both as they are, as a Win32 menu entry
     /// without a context menu does.
     fn open_drive_context(&mut self, panel: PanelId, id: &str) -> Vec<Effect> {

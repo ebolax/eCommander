@@ -2,10 +2,8 @@
 //! `<root>/open-<pid>-<random>`, named after the process that made it and created by `tempfile`,
 //! so no other process can guess the name first (RC-080-51).
 //!
-//! The root is the user's own (RC-080-51): on Windows `%TEMP%\rcommander` (the user's
-//! temporary folder under `%LOCALAPPDATA%`), elsewhere `rcommander/unpacked` in the user's
-//! runtime folder (`$XDG_RUNTIME_DIR`), else in the user's cache folder - never the shared
-//! `/tmp` - kept at mode 0700.
+//! The root is the user's own (RC-080-51): `rcommander/unpacked` in the user's runtime folder,
+//! else in the user's cache folder - never the shared `/tmp` - kept at mode 0700.
 //!
 //! The app removes its own at exit ([`remove_own`]) and, at start, those of processes that have
 //! ended ([`remove_stale`]) - a copy a program still holds open stays until a later start. Only
@@ -27,32 +25,15 @@ use std::{
 
 use crate::recover::LogPanic as _;
 
-#[cfg(windows)]
-mod windows;
-
 /// The folder all unpacked copies live under; `None` without a folder of the user's own.
-#[cfg(windows)]
-pub(crate) fn root() -> Option<PathBuf> {
-    Some(std::env::temp_dir().join("rcommander"))
-}
-
-/// The folder all unpacked copies live under; `None` without a folder of the user's own.
-#[cfg(not(windows))]
 pub(crate) fn root() -> Option<PathBuf> {
     let dirs = directories::BaseDirs::new()?;
     let base = dirs.runtime_dir().unwrap_or_else(|| dirs.cache_dir());
     Some(base.join("rcommander").join("unpacked"))
 }
 
-/// Creates `root` when it is missing, as a folder of this user's alone.
-#[cfg(windows)]
-pub(crate) fn own_root(root: &Path) -> io::Result<()> {
-    fs::create_dir_all(root)
-}
-
 /// Creates `root` when it is missing, as a folder of this user's alone: mode 0700, and a real
 /// folder, not a link to one elsewhere.
-#[cfg(not(windows))]
 pub(crate) fn own_root(root: &Path) -> io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 
@@ -164,8 +145,6 @@ fn sweep(root: &Path, stale: impl Fn(u32) -> bool) -> usize {
 
 /// Removes one folder with its read-only copy; `remove_dir_all` does not follow links.
 fn remove(dir: &Path) -> io::Result<()> {
-    #[cfg(windows)]
-    windows::clear_read_only(dir);
     fs::remove_dir_all(dir)
 }
 
@@ -184,16 +163,9 @@ fn owner(name: &str) -> Option<u32> {
     pid.parse().ok()
 }
 
-/// Whether the process `pid` is running.
-#[cfg(windows)]
-pub(crate) fn alive(pid: u32) -> bool {
-    windows::alive(pid)
-}
-
-/// Whether the process `pid` is running: signal 0 to it, which macOS answers as Linux does (no
-/// `/proc` there). Only "no such process" says it ended; a process of another user counts as
-/// running. A pid no process can have (0, beyond `i32`) is not one.
-#[cfg(not(windows))]
+/// Whether the process `pid` is running: signal 0 to it. Only "no such process" says it ended;
+/// a process of another user counts as running. A pid no process can have (0, beyond `i32`) is
+/// not one.
 pub(crate) fn alive(pid: u32) -> bool {
     use nix::{errno::Errno, sys::signal::kill, unistd::Pid};
 
@@ -202,4 +174,3 @@ pub(crate) fn alive(pid: u32) -> bool {
         _ => false,
     }
 }
-

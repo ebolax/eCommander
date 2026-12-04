@@ -8,7 +8,7 @@ use std::fmt;
 
 use iced::{
     Alignment, Element, Length,
-    widget::{Column, Space, button, checkbox, column, container, pick_list, row, scrollable},
+    widget::{Column, Space, checkbox, column, container, pick_list, row, scrollable},
 };
 use rc_engine::{FolderId, FolderNode, ImportStatus, SshConfigReport};
 use rc_vault::{ExposeSecret as _, SecretString};
@@ -36,7 +36,7 @@ pub(super) fn page<'a>(
     dialog: &'a ImportDialog,
     tokens: &'static Tokens,
 ) -> Element<'a, Message> {
-    let mut source = row![
+    let source = row![
         layout::captioned_beside(
             t!("field.file"),
             field(t!("connections.import.own_config"), &dialog.path)
@@ -52,13 +52,6 @@ pub(super) fn page<'a>(
     ]
     .spacing(6)
     .align_y(Alignment::Center);
-    for (at, (name, _)) in dialog.wsl.iter().enumerate() {
-        let face = button(label(name.clone()))
-            .padding([5, 10])
-            .style(button::secondary)
-            .on_press(msg(ImportMsg::Wsl(at)));
-        source = source.push(focus::button(face, name, Some(msg(ImportMsg::Wsl(at)))));
-    }
     let folders = folder_choices(manager);
     let selected = folders
         .iter()

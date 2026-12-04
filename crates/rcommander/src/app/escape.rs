@@ -63,7 +63,6 @@ impl App {
             || self.palette.is_some()
             || self.queue_has_keys()
             || self.context_menu.is_some()
-            || self.dialog_windows.menu_bar.open.is_some()
             || (self.search.as_ref().is_some_and(|dialog| dialog.open)
                 && self.has_keys(DialogWindow::Search));
         let questions = self.vault_offer

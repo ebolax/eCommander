@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{Changes, CwdSync, FollowOutcome, FollowStatus, PromptState};
-use crate::{Platform, ShellPaths, ShellSyntax};
+use crate::ShellSyntax;
 
 const PROMPT: &[u8] = b"133;A";
 const INPUT: &[u8] = b"133;B";
@@ -12,7 +12,7 @@ const RUNNING: &[u8] = b"133;C";
 
 fn bash() -> CwdSync {
     let mut sync = CwdSync::new(PathBuf::from("/start"), vec!["host".to_owned()]);
-    sync.configure(Some(ShellSyntax::Posix), ShellPaths::Native(Platform::Unix));
+    sync.configure(Some(ShellSyntax::Posix));
     sync
 }
 
@@ -103,131 +103,22 @@ fn the_reported_folder_is_read_and_a_cd_there_is_not_needed() {
     assert!(!mark(&mut sync, b"7;file://server/srv").folder);
 }
 
-/// A WSL shell follows the panel only inside its own distribution's share; a Windows folder, a
-/// network share or another distribution's share is another system (owner's Windows test,
-/// 2026-10-18). A shell the app does not type into is unreachable everywhere.
-#[test]
-fn a_wsl_shell_follows_only_inside_its_distribution() {
-    let mut wsl = CwdSync::new(PathBuf::from(r"\\wsl.localhost\Ubuntu\home"), Vec::new());
-    wsl.configure(
-        Some(ShellSyntax::Posix),
-        ShellPaths::Wsl(Some("Ubuntu".to_owned())),
-    );
-    mark(&mut wsl, PROMPT);
-    for elsewhere in [
-        r"\\server\share",
-        r"C:\Users\x",
-        r"\\wsl.localhost\Debian\home",
-    ] {
-        let (outcome, line) = wsl.follow(Path::new(elsewhere));
-        assert_eq!(outcome, FollowOutcome::Unreachable, "{elsewhere}");
-        assert!(line.is_none(), "{elsewhere}");
-        assert_eq!(wsl.status(), Some(FollowStatus::OtherSystem), "{elsewhere}");
-        assert!(!wsl.fits(Path::new(elsewhere)), "{elsewhere}");
-    }
-    let (outcome, line) = wsl.follow(Path::new(r"\\wsl$\ubuntu\srv\my dir"));
-    assert_eq!(outcome, FollowOutcome::Sent);
-    assert_eq!(sent(line), " cd -- '/srv/my dir'\r");
-    assert_eq!(wsl.status(), None);
-
-    let mut fish = CwdSync::new(PathBuf::from("/start"), Vec::new());
-    mark(&mut fish, PROMPT);
-    assert_eq!(
-        fish.follow(Path::new("/elsewhere")).0,
-        FollowOutcome::Unreachable
-    );
-    assert_eq!(fish.status(), Some(FollowStatus::Unreachable));
-}
-
-/// The screenshot of the owner's Windows test (2026-10-18): the panel went to
-/// `\\wsl.localhost\debian\home` and PowerShell got `Set-Location` into the share. A shell of
-/// this machine never follows into a WSL share; it stays and says why.
-#[test]
-fn a_local_shell_never_follows_into_a_wsl_share() {
-    let mut pwsh = CwdSync::new(PathBuf::from(r"C:\___cloud___"), Vec::new());
-    pwsh.configure(
-        Some(ShellSyntax::PowerShell),
-        ShellPaths::Native(Platform::Windows),
-    );
-    mark(&mut pwsh, PROMPT);
-    for share in [r"\\wsl.localhost\debian\home", r"\\wsl$\Ubuntu"] {
-        let (outcome, line) = pwsh.follow(Path::new(share));
-        assert_eq!(outcome, FollowOutcome::Unreachable, "{share}");
-        assert!(line.is_none(), "nothing typed: {share}");
-        assert_eq!(pwsh.status(), Some(FollowStatus::OtherSystem));
-        assert!(!pwsh.fits(Path::new(share)), "{share}");
-    }
-    assert!(pwsh.fits(Path::new(r"\\server\share")));
-    assert!(pwsh.fits(Path::new(r"D:\work")));
-    assert_eq!(pwsh.follow(Path::new(r"D:\work")).0, FollowOutcome::Sent);
-}
-
-/// A shell is where the panel is - a WSL shell that went to `/mnt/c/x` itself, the panel
-/// following it to `C:\x` - fits there: the toggle shows it again rather than a new shell.
-#[test]
-fn a_shell_fits_the_folder_it_reported() {
-    let mut wsl = CwdSync::new(PathBuf::from(r"\\wsl.localhost\Ubuntu\home"), Vec::new());
-    wsl.configure(
-        Some(ShellSyntax::Posix),
-        ShellPaths::Wsl(Some("Ubuntu".to_owned())),
-    );
-    mark(&mut wsl, b"7;file:///mnt/c/x");
-    assert_eq!(wsl.reported(), Some(PathBuf::from(r"C:\x")));
-    assert!(wsl.fits(Path::new(r"C:\x")));
-    assert!(!wsl.fits(Path::new(r"C:\y")));
-}
-
-#[test]
-fn windows_folders_compare_ignoring_case() {
-    let mut pwsh = CwdSync::new(PathBuf::from(r"C:\Users\X"), Vec::new());
-    pwsh.configure(
-        Some(ShellSyntax::PowerShell),
-        ShellPaths::Native(Platform::Windows),
-    );
-    mark(&mut pwsh, PROMPT);
-    assert_eq!(
-        pwsh.follow(Path::new(r"c:\users\x\")).0,
-        FollowOutcome::Already
-    );
-    mark(&mut pwsh, b"9;9;\"D:\\work\"");
-    assert_eq!(pwsh.reported(), Some(PathBuf::from(r"D:\work")));
-    let (outcome, line) = pwsh.follow(Path::new(r"C:\a'b"));
-    assert_eq!(outcome, FollowOutcome::Sent);
-    assert_eq!(sent(line), " Set-Location -LiteralPath 'C:\\a''b'\r");
-}
-
 #[test]
 fn a_network_share_reported_by_a_shell_never_becomes_the_panel_folder() {
-    // A Windows shell (or a server whose output it shows) names a share (RC-080-10).
-    let mut cmd = CwdSync::new(PathBuf::from(r"C:\start"), Vec::new());
-    cmd.configure(None, ShellPaths::Native(Platform::Windows));
-    mark(&mut cmd, br"9;9;D:\work");
-    assert_eq!(cmd.reported(), Some(PathBuf::from(r"D:\work")));
+    // A shell, or a server whose output it shows, names a share (RC-080-10).
+    let mut sync = bash();
+    mark(&mut sync, b"9;9;/Volumes/nas/work");
+    assert_eq!(sync.reported(), Some(PathBuf::from("/Volumes/nas/work")));
     for payload in [
         &br"9;9;\\attacker\share"[..],
         b"9;9;//attacker/share/x",
         b"7;file:////attacker/share",
         b"7;file:///%5C%5Cattacker%5Cshare",
     ] {
-        let changes = mark(&mut cmd, payload);
+        let changes = mark(&mut sync, payload);
         assert!(!changes.folder, "{}", String::from_utf8_lossy(payload));
-        assert_eq!(cmd.reported(), Some(PathBuf::from(r"D:\work")));
+        assert_eq!(sync.reported(), Some(PathBuf::from("/Volumes/nas/work")));
     }
-    // A WSL distribution's share is no network.
-    mark(&mut cmd, br"9;9;\\wsl.localhost\Ubuntu\home\x");
-    assert_eq!(
-        cmd.reported(),
-        Some(PathBuf::from(r"\\wsl.localhost\Ubuntu\home\x"))
-    );
-    let mut wsl = CwdSync::new(PathBuf::from("/"), Vec::new());
-    assert_eq!(wsl.wsl_distro(), None, "a native shell until configured");
-    wsl.configure(None, ShellPaths::Wsl(Some("Ubuntu".to_owned())));
-    assert_eq!(wsl.wsl_distro(), Some("Ubuntu"), "RC-100-56");
-    mark(&mut wsl, b"7;file:///home/x");
-    assert_eq!(
-        wsl.reported(),
-        Some(PathBuf::from(r"\\wsl.localhost\Ubuntu\home\x"))
-    );
 }
 
 /// RC-040-04: a shell the app started with its integration vouches for its marks with the

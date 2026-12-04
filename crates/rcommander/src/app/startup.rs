@@ -345,15 +345,12 @@ impl App {
             .into_iter()
             .map(|effect| app.perform(effect));
         let start = Task::batch(start.collect::<Vec<_>>());
-        // Once the main window is open: the taskbar button's relaunch, so a middle click starts
-        // one more rCommander (RC-100-67), and whether the menu bar shows - the bar is attached
+        // Once the main window is open: whether the menu bar shows - the bar is attached
         // to the window then (RC-080-18).
         let opened = opened
             .discard()
-            .chain(crate::platform::taskbar::join(main))
             .chain(app.menu_bar_task())
-            // The viewer plugins, after the window, so the first F3 waits for nothing (RC-110-48);
-            // beside them the terminal shells, whose WSL list may take seconds (RC-110-64).
+            // Beside it the terminal shells, whose search of PATH may take a moment (RC-110-64).
             .chain(Task::batch([Task::future(crate::term::load_shells(
                 app.engine.clone(),
             ))

@@ -132,17 +132,6 @@ pub fn key_among(button: &BarButton, size: u16, commands: &[UserCommand]) -> Opt
                 index: command.icon_index,
                 size,
             }),
-        ButtonAction::Command(action)
-            if cfg!(windows)
-                && action.kind == CommandKind::Program
-                && Path::new(&action.command).is_absolute() =>
-        {
-            Some(SymbolKey {
-                path: action.command.clone(),
-                index: 0,
-                size,
-            })
-        }
         _ => None,
     }
 }
@@ -166,14 +155,6 @@ fn read(key: &SymbolKey) -> Option<Rgba> {
     let path = Path::new(&key.path);
     if !path.is_absolute() {
         return None;
-    }
-    #[cfg(windows)]
-    {
-        // A program, a library or an icon by its index; any other file its own icon.
-        let windows_icon = picture_format(path).is_none_or(|format| format == ImageFormat::Ico);
-        if windows_icon && let Some(pixels) = crate::app::icons::symbol(path, key.index, key.size) {
-            return Some(pixels);
-        }
     }
     let format = picture_format(path)?;
     let bytes = read_bounded(path)?;

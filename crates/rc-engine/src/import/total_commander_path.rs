@@ -29,20 +29,11 @@ pub struct Registry {
     pub install_dir: Option<String>,
 }
 
-#[cfg(windows)]
-mod windows;
-
-/// Total Commander's registry values for this user (or the machine).
+/// Total Commander's registry values: it keeps none, since the registry is Windows' and this
+/// build reads no values of another machine.
 #[must_use]
 pub fn registry() -> Registry {
-    #[cfg(windows)]
-    {
-        windows::read()
-    }
-    #[cfg(not(windows))]
-    {
-        Registry::default()
-    }
+    Registry::default()
 }
 
 /// The `%variables%` an import resolves, compared ignoring ASCII case: those Total Commander

@@ -3,13 +3,9 @@
 //! can follow the shell and the shell the panel (`cwd_sync.rs`).
 //!
 //! Nothing is typed into the shell for this; each shell gets it through its own start-up:
-//! - PowerShell: `-NoExit -EncodedCommand` with `pwsh.ps1`, which wraps the profile's prompt;
-//! - bash (local and in WSL): `PROMPT_COMMAND` evaluates `bash.sh` from a variable, handed into
-//!   WSL through `WSLENV`;
+//! - bash: `PROMPT_COMMAND` evaluates `bash.sh` from a variable;
 //! - zsh: `ZDOTDIR` points at a folder of the app's with `zsh.zsh` as `.zshenv`, which hands
-//!   `ZDOTDIR` back before zsh reads the user's own files;
-//! - cmd: the `PROMPT` variable writes OSC 9;9 and the prompt marks (`$E` is ESC). cmd marks
-//!   only its prompt, not a command's start; the session counts Enter as leaving the prompt.
+//!   `ZDOTDIR` back before zsh reads the user's own files.
 //!
 //! The snippets are documented for adding by hand (the wiki's terminal page); a shell without
 //! them simply does not follow, and the app types nothing into it.
@@ -19,15 +15,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use base64::Engine as _;
-
 use crate::{
-    DEFAULT_SCROLLBACK, LocalCommand, Platform, SessionOptions, ShellPaths, ShellProfile,
-    ShellSyntax, TermError, TermId, TermSession, TermSize, spawn_local,
+    DEFAULT_SCROLLBACK, LocalCommand, SessionOptions, ShellProfile, ShellSyntax, TermError,
+    TermId, TermSession, TermSize, spawn_local,
 };
 
-/// PowerShell's snippet.
-pub const PWSH_SNIPPET: &str = include_str!("integration/pwsh.ps1");
 /// bash's snippet.
 pub const BASH_SNIPPET: &str = include_str!("integration/bash.sh");
 /// zsh's snippet, a `.zshenv`.
@@ -41,24 +33,13 @@ const BASH_PROMPT_COMMAND: &str = "eval \"$RC_SHELL_INTEGRATION\"";
 /// every mark they write.
 pub const NONCE_VARIABLE: &str = "RC_SHELL_NONCE";
 
-/// cmd's prompt around the user's own: the folder and the start mark before, the end mark after;
-/// `{n}` is the nonce's suffix.
-const CMD_BEFORE: &str = r"$E]9;9;$P{n}$E\$E]133;A{n}$E\";
-const CMD_AFTER: &str = r"$E]133;B{n}$E\";
-/// cmd's prompt when the user has none.
-const CMD_DEFAULT_PROMPT: &str = "$P$G";
-
 /// The variables of this process the integration builds on.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InheritedEnv {
-    /// `PROMPT` (cmd).
-    pub prompt: Option<String>,
     /// `PROMPT_COMMAND` (bash).
     pub prompt_command: Option<String>,
     /// `ZDOTDIR` (zsh).
     pub zdotdir: Option<String>,
-    /// `WSLENV`.
-    pub wslenv: Option<String>,
 }
 
 impl InheritedEnv {
@@ -67,10 +48,8 @@ impl InheritedEnv {
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
         Self {
-            prompt: var("PROMPT"),
             prompt_command: var("PROMPT_COMMAND"),
             zdotdir: var("ZDOTDIR"),
-            wslenv: var("WSLENV"),
         }
     }
 }
@@ -101,11 +80,6 @@ impl Integration {
         let nonce = new_nonce();
         let mut env = vec![(NONCE_VARIABLE.to_owned(), nonce.clone())];
         let args = match shell {
-            "pwsh" | "powershell" => vec![
-                "-NoExit".to_owned(),
-                "-EncodedCommand".to_owned(),
-                encoded_command(PWSH_SNIPPET),
-            ],
             "bash" => {
                 env.extend(bash_env(inherited));
                 Vec::new()
@@ -118,37 +92,9 @@ impl Integration {
                 }
                 Vec::new()
             }
-            "cmd" => {
-                let own = inherited.prompt.as_deref().unwrap_or(CMD_DEFAULT_PROMPT);
-                let suffix = format!(";rc={nonce}");
-                let before = CMD_BEFORE.replace("{n}", &suffix);
-                let after = CMD_AFTER.replace("{n}", &suffix);
-                env.push(("PROMPT".to_owned(), format!("{before}{own}{after}")));
-                Vec::new()
-            }
             _ => return None,
         };
         Some(Self { args, env, nonce })
-    }
-
-    /// For a WSL shell: bash's variables, handed into the distribution through `WSLENV` (a
-    /// login shell other than bash ignores them).
-    #[must_use]
-    pub fn wsl(inherited: &InheritedEnv) -> Self {
-        let nonce = new_nonce();
-        let mut env = vec![(NONCE_VARIABLE.to_owned(), nonce.clone())];
-        env.extend(bash_env(&InheritedEnv::default()));
-        let names: Vec<String> = env.iter().map(|(name, _)| format!("{name}/u")).collect();
-        let wslenv = match &inherited.wslenv {
-            Some(own) => format!("{own}:{}", names.join(":")),
-            None => names.join(":"),
-        };
-        env.push(("WSLENV".to_owned(), wslenv));
-        Self {
-            args: Vec::new(),
-            env,
-            nonce,
-        }
     }
 
     /// `command` with the integration added.
@@ -170,13 +116,6 @@ fn bash_env(inherited: &InheritedEnv) -> Vec<(String, String)> {
     ]
 }
 
-/// A script for PowerShell's `-EncodedCommand`: UTF-16LE in base64, so no quoting of the
-/// command line is involved.
-fn encoded_command(script: &str) -> String {
-    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    base64::engine::general_purpose::STANDARD.encode(utf16)
-}
-
 /// `text` with LF line ends, whatever a checkout made of the file.
 fn unix_lines(text: &str) -> String {
     text.replace("\r\n", "\n")
@@ -191,7 +130,6 @@ fn unix_lines(text: &str) -> String {
 pub fn zsh_dotdir(base: &Path) -> io::Result<PathBuf> {
     let dir = base.join("zsh");
     fs::create_dir_all(&dir)?;
-    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
@@ -247,10 +185,7 @@ impl TermSession {
             },
         );
         let mut sync = session.sync();
-        sync.configure(
-            ShellSyntax::of(&profile.id),
-            ShellPaths::Native(Platform::CURRENT),
-        );
+        sync.configure(ShellSyntax::of(&profile.id));
         sync.require_nonce(integration.map(|integration| integration.nonce.clone()));
         drop(sync);
         Ok(session)

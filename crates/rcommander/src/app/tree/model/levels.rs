@@ -82,7 +82,7 @@ impl DirTree {
                 })
             })
         };
-        named(true).or_else(|| named(false).filter(|_| cfg!(windows)))
+        named(true).or_else(|| named(false))
     }
 
     /// `id`'s sub-folders from `level`: those still there keep what was read below them, the

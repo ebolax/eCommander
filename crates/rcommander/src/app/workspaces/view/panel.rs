@@ -18,7 +18,7 @@ use crate::{
         Shown,
         form::{Form, FormMsg},
         panel_edit::{
-            PanelMsg, Place, TermKind, cwd_of, distros, kind_of, place_of, places, ssh_servers,
+            PanelMsg, Place, TermKind, cwd_of, kind_of, place_of, places, ssh_servers,
             switched, with_cwd, with_shell,
         },
     },
@@ -181,23 +181,15 @@ fn view_choice<'a>(id: PanelId, spec: &PanelSpec) -> Element<'a, Message> {
     )
 }
 
-/// The terminal's kind - this computer, a WSL distribution, an SSH server, each while the drive
-/// bar has one -, its shell, distribution or server, and its start folder.
+/// The terminal's kind - this computer or an SSH server, the latter while the drive bar has one -,
+/// its shell or server, and its start folder.
 fn terminal_fields<'a>(id: PanelId, terminal: &TermSpec, shown: &Shown) -> Element<'a, Message> {
-    let distros = distros(&shown.drives);
     let servers = ssh_servers(&shown.drives);
-    let first_distro = distros.first().cloned();
     let first_server = servers.first().map(|(server, _)| *server);
     let mut kinds = vec![Labeled(
         TermKind::Local,
         t!("workspaces.terminal.local").to_owned(),
     )];
-    if first_distro.is_some() || kind_of(terminal) == TermKind::Wsl {
-        kinds.push(Labeled(
-            TermKind::Wsl,
-            t!("workspaces.terminal.wsl").to_owned(),
-        ));
-    }
     if first_server.is_some() || kind_of(terminal) == TermKind::Ssh {
         kinds.push(Labeled(
             TermKind::Ssh,
@@ -209,7 +201,7 @@ fn terminal_fields<'a>(id: PanelId, terminal: &TermSpec, shown: &Shown) -> Eleme
         kinds,
         Some(&kind_of(terminal)),
         move |kind| {
-            let changed = switched(Some(&current), kind, first_distro.as_deref(), first_server)
+            let changed = switched(Some(&current), kind, first_server)
                 .unwrap_or_else(|| current.clone());
             message(id, PanelMsg::Terminal(changed))
         },
@@ -226,37 +218,6 @@ fn terminal_fields<'a>(id: PanelId, terminal: &TermSpec, shown: &Shown) -> Eleme
             )
             .on_input(move |typed| message(id, PanelMsg::Terminal(with_shell(&current, typed))));
             fields = fields.push(labeled(t!("workspaces.field.shell"), shell));
-        }
-        TermSpec::Wsl { distro, cwd } => {
-            let options = distros
-                .into_iter()
-                .chain(std::iter::once(distro.clone()))
-                .fold(Vec::new(), |mut known: Vec<String>, name| {
-                    if !known.contains(&name) {
-                        known.push(name);
-                    }
-                    known
-                })
-                .into_iter()
-                .map(|name| Labeled(name.clone(), name))
-                .collect();
-            let cwd = cwd.clone();
-            let pick = choice(
-                options,
-                Some(distro),
-                move |distro| {
-                    message(
-                        id,
-                        PanelMsg::Terminal(TermSpec::Wsl {
-                            distro,
-                            cwd: cwd.clone(),
-                        }),
-                    )
-                },
-                &format!("workspaces.{id:?}.distro"),
-                260,
-            );
-            fields = fields.push(labeled(t!("workspaces.field.distro"), pick));
         }
         TermSpec::Ssh { connection_id, cwd } => {
             let mut options: Vec<Labeled<ConnectionId>> = servers

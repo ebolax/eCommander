@@ -95,9 +95,10 @@ fn the_marker_is_a_plain_file_beside_the_program() {
 }
 
 #[test]
-fn a_unc_path_is_a_network_drive() {
-    // Only Windows reads `\\server\share` as a prefix; elsewhere it is a plain name.
-    let unc = Path::new(r"\\nas\tools\rcommander");
-    assert_eq!(on_network_drive(unc), cfg!(windows));
+fn a_share_name_is_no_network_drive_here() {
+    // Only Windows reads `\\server\share` as a prefix; here it is a plain name, and macOS
+    // mounts a share under /Volumes instead.
+    let unc = Path::new(r"\\nas\tools\ecommander");
+    assert!(!on_network_drive(unc));
     assert!(!on_network_drive(Path::new("relative")));
 }

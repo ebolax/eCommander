@@ -30,7 +30,7 @@ impl Engine {
 
     /// `panel.toggle_terminal`: a panel showing its files shows its terminal - the session it
     /// showed if that still runs and fits the folder, else its newest running one that fits,
-    /// else a new shell in the panel's folder (the distribution's in a WSL share, else the
+    /// else a new shell in the panel's folder (the distribution's in a mounted Linux volume, else the
     /// default profile; the sessions that do not fit stay as tabs); a panel showing its
     /// terminal shows its files, and the shell keeps running.
     pub(crate) async fn toggle_terminal(
@@ -49,7 +49,7 @@ impl Engine {
                 Ok(Outcome::Panel(self.snapshot(Some(id))))
             }
             None => {
-                self.open_terminal_in(id, folder, None, None, None).await?;
+                self.open_terminal_in(id, folder, None, None).await?;
                 Ok(Outcome::Panel(self.snapshot(Some(id))))
             }
         }
@@ -184,13 +184,12 @@ impl Engine {
     }
 }
 
-/// Whether the toggle may show `entry` for the panel folder `folder`: a local or WSL shell only
+/// Whether the toggle may show `entry` for the panel folder `folder`: a shell of this machine only
 /// in a folder of its own system (or the one it is in), so a PowerShell tab is not reused in a
-/// WSL share nor a WSL shell on a Windows folder - a fitting shell opens beside it. An SSH shell
+/// of another system - a fitting shell opens beside it. An SSH shell
 /// and a panel on a server keep the old rule: any running session.
 fn fits(entry: &Terminal, folder: &VfsPath) -> bool {
     folder.backend != BackendId::Local
         || entry.remote.is_some()
         || entry.session.fits_folder(&folder.path)
 }
-

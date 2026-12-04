@@ -166,7 +166,7 @@ pub enum EngineError {
         source: std::io::Error,
     },
     /// A key file to take into the vault is not a local file: a share, a device path, a URL or
-    /// a relative path. Only a drive or absolute path, or a WSL distribution's share, is read.
+    /// a relative path. Only an absolute path is read.
     #[error("{path} is not a key file on this computer; only a local one is taken into the vault")]
     KeyPathRefused { path: String },
     /// An import of an ssh_config, of Total Commander's files or of a Remote Desktop Manager

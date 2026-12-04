@@ -1,8 +1,6 @@
 //! What the tests of the crates that work against [`Vfs`] wrap a backend with (RC-080-24):
 //! [`Forward`], a backend that hands every call to an inner one except those it overrides, and
-//! [`Trickle`], the local disk with file streams that move slowly. [`archive_name_parts`] cleans
-//! an archive's stored name as the archive view does on Windows or elsewhere, whatever system
-//! the test runs on.
+//! [`Trickle`], the local disk with file streams that move slowly.
 //!
 //! Compiled for this crate's tests and behind the `memory` feature, as [`crate::MemoryFs`] is.
 
@@ -221,14 +219,6 @@ impl AsyncRead for Slowly {
         this.wait = None;
         Poll::Ready(Ok(()))
     }
-}
-
-/// The parts the archive view lists a stored entry `name` under on a system that keeps Windows'
-/// rules (`windows`) or not (RC-110-92): what an unpacking or a copy out of the archive joins
-/// below its target.
-#[must_use]
-pub fn archive_name_parts(name: &str, windows: bool) -> Vec<String> {
-    crate::archive::safety::clean_name_for(name, windows).parts
 }
 
 #[cfg(test)]

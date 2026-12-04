@@ -1,13 +1,13 @@
-//! The drive bar's entries: the drives, the WSL distributions and the saved servers.
+//! The drive bar's entries: the drives, the portable devices and the saved servers.
 //!
-//! Total Commander's drive bar shows every drive letter with its type, and the free space of the
-//! drive a panel is on; rCommander adds a group for the WSL distributions (`rc_vfs::wsl`) and one
+//! Total Commander's drive bar shows every drive with its type, and the free space of the
+//! drive a panel is on; eCommander adds a group
 //! for the saved servers (the connection tree, each server with its folders, and the quick
 //! connections of this run); an SSH server opens over SFTP (RC-060-02).
 //!
-//! Which drives exist and of what kind is cheap to ask and never touches a drive (on Windows
-//! `GetLogicalDrives` and `GetDriveTypeW`, `drives/windows.rs`; elsewhere `/`, the home directory
-//! and the mount points of `/proc/mounts`, `drives/unix.rs`). The volume name and the space are
+//! Which drives exist and of what kind is cheap to ask and never touches a drive: `/`, the home
+//! directory and the volumes of `/Volumes`, read from the system's mount table
+//! (`drives/unix.rs`, `drives/macos.rs`). The volume name and the space are
 //! not: an empty CD drive, a sleeping disk or a disconnected network share can take seconds or
 //! hang. [`DriveCatalog`] asks for them off the UI thread, each at most [`DETAIL_TIMEOUT`], keeps
 //! the answers, never asks a drive again while it has not answered, and asks a network drive only
@@ -16,13 +16,12 @@
 //! [`crate::EngineEvent::Drives`].
 //!
 //! A panel remembers the last directory it showed on every drive (Total Commander does the same):
-//! [`drive_key`] names the drive of a path, by the longest drive root above it, else by its prefix
-//! on Windows (`C:`, `\\server\share`), and a server's by the server.
+//! [`drive_key`] names the drive of a path, by the longest drive root above it, and a server's by
+//! the server.
 //!
-//! A network drive shows the folder it is mapped to (`\\server\share`, Windows'
-//! `WNetGetConnectionW`); mapping one and disconnecting it is `drives/network.rs` (RC-010-16).
-//! On macOS a network share is a volume under `/Volumes` showing its `smb://server/share`, mounted
-//! and unmounted through the system (`drives/share.rs`, `drives/macos.rs`, RC-110-40).
+//! A network share is a volume under `/Volumes` showing its `smb://server/share`, mounted and
+//! unmounted through the system (`drives/share.rs`, `drives/macos.rs`, RC-110-40);
+//! `drives/network.rs` maps and unmaps it (RC-010-16).
 //!
 //! Portable devices - phones over MTP - are a group of their own (`drives/devices.rs`,
 //! RC-100-61), each with its name and the phone symbol.
@@ -35,31 +34,11 @@ mod catalog;
 pub(crate) mod devices;
 #[cfg(test)]
 pub(crate) mod fake;
-// The parsing of `/proc/mounts` compiles and is tested everywhere; only Unix reads the file.
-#[cfg(target_os = "macos")]
 mod macos;
-// The drive letters of Windows' mask compile and are tested everywhere; only Windows reads them.
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "only Windows has drive letters")
-)]
-mod letters;
-#[cfg_attr(windows, allow(dead_code, reason = "only Unix reads /proc/mounts"))]
-mod mounts;
 pub(crate) mod network;
-// The addresses, the mount table and osascript's answer compile and are tested everywhere; only
-// macOS mounts shares.
-#[cfg_attr(
-    not(target_os = "macos"),
-    allow(dead_code, reason = "only macOS mounts shares")
-)]
+// The addresses, the mount table and osascript's answer.
 pub(crate) mod share;
-#[cfg(not(windows))]
 mod unix;
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-mod wnet;
 
 use std::{
     io,
@@ -79,24 +58,22 @@ pub use network::{NetworkDriveError, suggest_letter};
 /// How long a drive may take to tell its volume name and space before it counts as waiting.
 pub const DETAIL_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Whether this platform maps network drives (`drives.map_network`, `drives.unmap_network`);
-/// elsewhere both answer `network_drives_unsupported` and the window offers neither.
-pub const NETWORK_DRIVES: bool = cfg!(any(windows, target_os = "macos"));
+/// Whether this platform maps network drives (`drives.map_network`, `drives.unmap_network`):
+/// macOS mounts a share under `/Volumes`.
+pub const NETWORK_DRIVES: bool = true;
 
-/// Whether a network share is a mount point the system chooses (macOS, under `/Volumes`) rather
+/// Whether a network share is a mount point the system chooses (under `/Volumes`) rather
 /// than a drive letter: `drives.map_network` takes no letter, and the window asks for none.
-pub const NETWORK_MOUNT_POINTS: bool = cfg!(target_os = "macos");
+pub const NETWORK_MOUNT_POINTS: bool = true;
 
 /// The group of the drive bar an entry belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DriveGroup {
-    /// Drive letters (Windows), the root, the home directory and mount points (elsewhere).
+    /// The root, the home directory and the volumes under `/Volumes`.
     Drives,
     /// Portable devices: phones, tablets and cameras over MTP (RC-100-61).
     Devices,
-    /// The installed WSL distributions.
-    Wsl,
     /// The saved servers of the connection tree, and the quick connections.
     Servers,
 }
@@ -113,8 +90,6 @@ pub enum DriveKind {
     Ram,
     /// A drive the system does not classify.
     Unknown,
-    /// A WSL distribution.
-    Wsl,
     /// A saved server connection.
     Server,
     /// A portable device: a phone, a tablet or a camera over MTP.
@@ -140,7 +115,7 @@ pub enum DriveState {
     /// It was asked and has not answered within [`DETAIL_TIMEOUT`]; the answer is announced
     /// when it comes.
     Waiting,
-    /// Not asked: a network drive nobody wanted yet, a WSL distribution, a server.
+    /// Not asked: a network drive nobody wanted yet, or a server.
     Unknown,
 }
 
@@ -374,11 +349,7 @@ pub(crate) trait DriveSource: Send + Sync {
 
 /// The system's drives.
 pub(crate) fn system() -> Arc<dyn DriveSource> {
-    #[cfg(windows)]
-    let source = windows::System;
-    #[cfg(not(windows))]
-    let source = unix::System;
-    Arc::new(source)
+    Arc::new(unix::System)
 }
 
 /// The space of the file system at `root`, the call `Vfs::free_space` makes too.
@@ -386,4 +357,3 @@ fn space(root: &Path) -> io::Result<DriveSpace> {
     let (free, total) = rc_vfs::disk_space(root)?;
     Ok(DriveSpace { free, total })
 }
-

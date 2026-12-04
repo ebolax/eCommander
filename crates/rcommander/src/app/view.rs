@@ -20,7 +20,7 @@ use rc_engine::PanelId;
 use super::{
     App, Message, button_bar, context_menu,
     dialog_windows::DialogWindow,
-    drive_bar, multi_rename, palette, properties, quick_connect,
+    drive_bar, multi_rename, properties, quick_connect,
     resize::{self, ResizeMsg},
     search, status_bar, tabs,
     tools::{disk_usage_view, select_duplicates_view},
@@ -91,7 +91,6 @@ impl App {
         // The menu bar rCommander draws where no system menu is attached (RC-080-33).
         let mut parts: Vec<Element<'_, Message>> = zoom_strip::band()
             .into_iter()
-            .chain(palette::menu_bar::view::bar(self, tokens))
             .collect();
         parts.extend(button_bar::horizontal(self, tokens));
         parts.extend(drive_bar::above_panels(self, tokens));
@@ -115,7 +114,6 @@ impl App {
         let window = tabs::with_tabs_overlay(self, window, tokens);
         let window = context_menu::with_menu(self, window, tokens);
         let window = button_bar::with_menu(self, window, tokens);
-        let window = palette::menu_bar::view::with_menu(self, window, tokens);
         let window = self.queue_layer(window, tokens);
         let window = self.file_ops_layer(window, tokens);
         let window = self.drag_layer(window, tokens);
@@ -201,16 +199,13 @@ impl App {
             .into()
     }
 
-    /// The look of `side`'s panel: the theme of the connection or the WSL distribution whose
-    /// terminal it shows, else of the server or the distribution's share it stands on; the
-    /// window's on this machine (RC-100-51, RC-100-56).
+    /// The look of `side`'s panel: the theme of the connection whose
+    /// terminal it shows, else of the server it stands on; the
+    /// window's on this machine (RC-100-51).
     pub(super) fn panel_tokens(&self, side: PanelId) -> &'static Tokens {
         if let Some(terminal) = self.shown_terminal(side) {
             if let Some(connection) = self.engine.terminal_connection(terminal) {
                 return theme::themes::of_connection(Some(connection.0), self.dark);
-            }
-            if let Some(distro) = self.engine.terminal_distro(terminal) {
-                return theme::themes::of_distro(Some(&distro), self.dark);
             }
         }
         theme::themes::of_path(&self.pane(side).state.path, self.dark)

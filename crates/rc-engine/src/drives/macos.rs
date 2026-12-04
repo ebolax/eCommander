@@ -20,7 +20,6 @@ use std::{
 };
 
 use nix::mount::{MntFlags, unmount as unmount_at};
-use rc_process::NoConsoleWindow as _;
 
 use super::share::{self, MountEntry};
 
@@ -43,7 +42,6 @@ pub(super) fn mount(url: &str) -> Result<(), i32> {
     let output = command
         .arg(url)
         .stdin(Stdio::null())
-        .no_console_window()
         .output()
         .map_err(|error| {
             tracing::warn!(%error, "osascript did not start");
@@ -71,11 +69,7 @@ pub(super) fn unmount(point: &Path, force: bool) -> Result<(), i32> {
 
 /// The system's mount table; empty when `mount` does not answer.
 pub(super) fn mount_table() -> Vec<MountEntry> {
-    match Command::new(MOUNT)
-        .stdin(Stdio::null())
-        .no_console_window()
-        .output()
-    {
+    match Command::new(MOUNT).stdin(Stdio::null()).output() {
         Ok(output) if output.status.success() => {
             share::parse_table(&String::from_utf8_lossy(&output.stdout))
         }

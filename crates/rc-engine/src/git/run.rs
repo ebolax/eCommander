@@ -2,10 +2,8 @@
 //! configuration, which anyone who prepared the folder - an unpacked archive, a clone - wrote.
 //!
 //! - **The program** is `panels.git_program` (protected: a program an agent could name would be
-//!   code execution), else the first `git` of the absolute entries of `PATH` - on Windows then
-//!   `%ProgramFiles%\Git\cmd\git.exe` - looked up once per run of the app. Never the panel's
-//!   folder, never a relative entry. In a WSL distribution its own `/usr/bin/git` through
-//!   `wsl.exe -d <distro>`.
+//!   code execution), else the first `git` of the absolute entries of `PATH`, looked up once per
+//!   run of the app. Never the panel's folder, never a relative entry.
 //! - **The version**: the hardening is checked from [`MIN_VERSION`] on; an older git gives no
 //!   marks and a log line.
 //! - **The hardening**: `--no-optional-locks` (no index written, no hook after it),
@@ -23,12 +21,11 @@
 
 use std::{
     ffi::{OsStr, OsString},
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{ExitStatus, Stdio},
     time::Duration,
 };
 
-use rc_process::NoConsoleWindow;
 use tokio::{io::AsyncReadExt, process::Command};
 
 use super::{PorcelainError, Status, parse_porcelain};
@@ -42,9 +39,7 @@ pub(crate) const OUTPUT_LIMIT: usize = 16 * 1024 * 1024;
 pub const MIN_VERSION: Version = Version(2, 36, 0);
 
 /// The program's name in a folder of `PATH`.
-const PROGRAM: &str = if cfg!(windows) { "git.exe" } else { "git" };
-/// A WSL distribution's git.
-const WSL_GIT: &str = "/usr/bin/git";
+const PROGRAM: &str = "git";
 /// What would point git at another repository, index or configuration than the folder's.
 const REMOVED: &[&str] = &[
     "GIT_DIR",
@@ -79,42 +74,25 @@ pub(crate) fn parse_version(text: &str) -> Option<Version> {
     Some(Version(major, minor, patch))
 }
 
-/// The first `git` of `path_var`'s absolute folders, then (Windows) Git for Windows' own place
-/// under `program_files`.
-pub(crate) fn search(path_var: Option<&OsStr>, program_files: Option<&OsStr>) -> Option<PathBuf> {
-    let mut candidates: Vec<PathBuf> = path_var
-        .map(|path| {
-            std::env::split_paths(path)
-                .filter(|folder| folder.is_absolute())
-                .map(|folder| folder.join(PROGRAM))
-                .collect()
-        })
-        .unwrap_or_default();
-    if cfg!(windows)
-        && let Some(root) = program_files
-            .map(Path::new)
-            .filter(|root| root.is_absolute())
-    {
-        candidates.push(root.join("Git").join("cmd").join("git.exe"));
-    }
-    candidates.into_iter().find(|candidate| candidate.is_file())
+/// The first `git` of `path_var`'s absolute folders.
+pub(crate) fn search(path_var: Option<&OsStr>) -> Option<PathBuf> {
+    path_var
+        .into_iter()
+        .flat_map(std::env::split_paths)
+        .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(PROGRAM))
+        .find(|candidate| candidate.is_file())
 }
 
 /// This process's `git`, by [`search`].
 pub(crate) fn search_system() -> Option<PathBuf> {
-    search(
-        std::env::var_os("PATH").as_deref(),
-        std::env::var_os("ProgramFiles").as_deref(),
-    )
+    search(std::env::var_os("PATH").as_deref())
 }
 
-/// Where git runs.
+/// Where git runs: a program of this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Host {
-    /// A program of this machine.
     Native(PathBuf),
-    /// A WSL distribution's `/usr/bin/git`, through `wsl` (`wsl.exe` of the system folder).
-    Wsl { wsl: PathBuf, distro: String },
 }
 
 impl Host {
@@ -122,41 +100,19 @@ impl Host {
     pub(crate) fn key(&self) -> String {
         match self {
             Self::Native(program) => program.display().to_string(),
-            Self::Wsl { distro, .. } => format!("wsl:{distro}"),
         }
     }
 
-    /// The process of `call` on this host, not started yet.
+    /// The process of `call`, not started yet.
     pub(crate) fn command(&self, call: &Call) -> Command {
         match self {
             Self::Native(program) => {
                 let mut command = Command::new(program);
-                command.args(&call.args).no_console_window();
+                command.args(&call.args);
                 for name in REMOVED {
                     command.env_remove(name);
                 }
                 command.envs(call.env.iter().cloned());
-                command
-            }
-            Self::Wsl { wsl, distro } => {
-                let mut command = Command::new(wsl);
-                let cd = if call.dir.is_empty() {
-                    "/"
-                } else {
-                    call.dir.as_str()
-                };
-                command
-                    .args(["-d", distro.as_str(), "--cd", cd, "-e", WSL_GIT])
-                    .args(&call.args)
-                    .no_console_window();
-                command.envs(call.env.iter().cloned());
-                // Only the variables WSLENV names cross into the distribution, unchanged.
-                let names: Vec<String> = call
-                    .env
-                    .iter()
-                    .map(|(name, _)| format!("{name}/u"))
-                    .collect();
-                command.env("WSLENV", names.join(":"));
                 command
             }
         }
@@ -296,7 +252,7 @@ pub(crate) enum RunError {
 }
 
 /// What `command` wrote and how it ended: killed after `limit`, or once it wrote more than
-/// `max` bytes. No console window, no input, its errors not read.
+/// `max` bytes. No input, its errors not read.
 pub(crate) async fn capture(
     mut command: Command,
     limit: Duration,
@@ -306,8 +262,7 @@ pub(crate) async fn capture(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .no_console_window();
+        .kill_on_drop(true);
     let mut child = command.spawn().map_err(RunError::Start)?;
     let stdout = child
         .stdout
@@ -378,4 +333,3 @@ pub(crate) async fn status(
     }
     Ok(parse_porcelain(&bytes)?)
 }
-

@@ -127,7 +127,6 @@ impl App {
                     let open = Command::OpenTerminal {
                         panel: Some(panel),
                         shell: None,
-                        distro: None,
                         cwd: None,
                         size: None,
                     };
@@ -171,7 +170,6 @@ impl App {
         let open = Command::OpenTerminal {
             panel: Some(picker.panel),
             shell: Some(profile.id.clone()),
-            distro: profile.distro.clone(),
             cwd: None,
             size: None,
         };
@@ -290,7 +288,6 @@ impl App {
             FollowStatus::Running => t!("terminal.follow.running"),
             FollowStatus::LineNotEmpty => t!("terminal.follow.line_not_empty"),
             FollowStatus::Unreachable => t!("terminal.follow.unreachable"),
-            FollowStatus::OtherSystem => t!("terminal.follow.other_system"),
         });
         let pane = self.pane_mut(panel);
         match notice {
@@ -399,7 +396,7 @@ impl App {
     }
 
     /// The terminals in the light or dark look the window just took; an SSH terminal in its
-    /// connection's theme (RC-100-51), a WSL terminal in its distribution's (RC-100-56). The
+    /// connection's theme (RC-100-51). The
     /// sessions stay.
     pub(super) fn restyle_terminals(&mut self) {
         let (engine, dark) = (&self.engine, self.dark);
@@ -418,8 +415,8 @@ impl App {
     }
 }
 
-/// The look `terminal` draws with: its SSH connection's theme for the mode (RC-100-51), a WSL
-/// shell's its distribution's (RC-100-56), else the window's - a local shell's always.
+/// The look `terminal` draws with: its SSH connection's theme for the mode (RC-100-51), else the
+/// window's - a shell of this machine always takes the window's.
 fn terminal_tokens(
     engine: &rc_engine::Engine,
     terminal: TermId,
@@ -427,7 +424,7 @@ fn terminal_tokens(
 ) -> &'static theme::Tokens {
     match engine.terminal_connection(terminal) {
         Some(connection) => theme::themes::of_connection(Some(connection.0), dark),
-        None => theme::themes::of_distro(engine.terminal_distro(terminal).as_deref(), dark),
+        None => theme::tokens(dark),
     }
 }
 

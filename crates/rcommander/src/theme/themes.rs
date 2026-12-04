@@ -26,7 +26,7 @@ use std::sync::{
 use iced::Color;
 use rc_engine::settings::themes::{Theme, ThemeAccent, ThemesState};
 
-pub use connections::{Assigned, of_connection, of_distro, of_path, set_assigned};
+pub use connections::{Assigned, of_connection, of_path, set_assigned};
 pub use slots::{KEYS, flatten, hex_of, seen, slot};
 
 use super::{Tokens, builtin, colours::parse_hex, dark, light, status};

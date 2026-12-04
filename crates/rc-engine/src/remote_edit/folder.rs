@@ -124,32 +124,7 @@ pub(crate) fn read_session(dir: &Path) -> Option<Session> {
 /// still holds stays for a later sweep.
 pub(crate) fn remove(dir: &Path) {
     let _ = fs::remove_file(session_path(dir));
-    #[cfg(windows)]
-    clear_read_only(dir);
     let _ = fs::remove_dir_all(dir);
-}
-
-/// Clears a read-only attribute an editor left on the copy, so its folder goes.
-#[cfg(windows)]
-#[allow(
-    clippy::permissions_set_readonly_false,
-    reason = "Windows: this clears the read-only attribute, there is no Unix mode to widen"
-)]
-fn clear_read_only(dir: &Path) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        if let Ok(metadata) = entry.metadata()
-            && metadata.is_file()
-        {
-            let mut permissions = metadata.permissions();
-            if permissions.readonly() {
-                permissions.set_readonly(false);
-                let _ = fs::set_permissions(entry.path(), permissions);
-            }
-        }
-    }
 }
 
 /// The process id in a folder name `edit-<pid>-<random>`; `None` for any other name.
@@ -182,4 +157,3 @@ pub(crate) fn folders(root: &Path, pick: impl Fn(u32) -> bool) -> Vec<PathBuf> {
         .map(|entry| entry.path())
         .collect()
 }
-

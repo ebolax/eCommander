@@ -1,6 +1,6 @@
-//! The watcher's fallback (RC-110-02): where the system cannot watch a folder - a WSL
-//! distribution's share, whose changes made inside Linux Windows may never report, or a folder
-//! `notify` refuses - its modification time is read once per [`EVERY`]: one `stat`, no listing.
+//! The watcher's fallback (RC-110-02): where the system cannot watch a folder - one whose
+//! changes the notifier never reports, or a folder `notify` refuses - its modification time is
+//! read once per [`EVERY`]: one `stat`, no listing.
 //! Creating, deleting and renaming an entry change it; the panel is read only when it changed.
 //! The clock is passed in.
 

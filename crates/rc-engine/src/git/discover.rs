@@ -3,38 +3,22 @@
 //! rCommander looks itself: from the folder up to the drive's root for `.git`, a folder or - in
 //! a linked worktree or a submodule - a file. Those are `stat` calls only; outside a repository
 //! no process starts. Only folders of this machine's backend qualify: a local drive (a network
-//! drive or share only with `local_network`) or a WSL distribution's share, never a server, an
+//! drive or share only with `local_network`), never a server, an
 //! archive or a device.
 
 use std::path::{Component, Path, PathBuf};
 
-use rc_vfs::{BackendId, VfsPath, WslPath, parse_wsl_unc};
+use rc_vfs::{BackendId, VfsPath};
 
 use super::GitScope;
 
 /// Where git runs for a folder.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Place {
-    /// This machine's git.
-    Local,
-    /// The git of the WSL distribution whose share holds the folder.
-    Wsl(WslPath),
-}
-
-/// Where git may run for `path` under `scope`; `network` says the folder lies on a network
-/// drive or share. `None`: nowhere.
-pub(crate) fn place(path: &VfsPath, scope: GitScope, network: bool) -> Option<Place> {
-    if path.backend != BackendId::Local || scope == GitScope::Off {
-        return None;
-    }
-    // A distribution's share is this machine's, whatever its form says.
-    if let Some(wsl) = parse_wsl_unc(&path.path) {
-        return Some(Place::Wsl(wsl));
-    }
-    if network && scope != GitScope::LocalNetwork {
-        return None;
-    }
-    Some(Place::Local)
+/// Whether git may run for `path` at all: its folder is on this machine, the scope is not off,
+/// and a mounted share is in scope only when `scope` says network folders count too.
+pub(crate) fn may_run(path: &VfsPath, scope: GitScope, network: bool) -> bool {
+    path.backend == BackendId::Local
+        && scope != GitScope::Off
+        && (!network || scope == GitScope::LocalNetwork)
 }
 
 /// The repository's root above `dir`: the nearest of `dir` and its parents holding `.git`, up to
@@ -63,4 +47,3 @@ pub(crate) fn relative(root: &Path, dir: &Path) -> Option<String> {
         .collect::<Option<Vec<String>>>()?;
     Some(parts.join("/"))
 }
-

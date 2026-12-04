@@ -1,6 +1,6 @@
 //! A panel of the form (RC-100-68): its tabs - each a place of the drive bar with a path in it,
 //! locked or not -, the active tab, the view and the terminal. The places are what the drive bar
-//! lists ([`places`]): the drives, the WSL distributions and the servers, each with the root a
+//! lists ([`places`]): the drives and the servers, each with the root a
 //! panel goes to; a tab's place is the drive its location lies on (`rc_engine::drive_of`).
 //!
 //! A panel keeps at least one tab: the last one is not removed. The active tab stays the same
@@ -38,7 +38,7 @@ pub enum PanelMsg {
 /// A place of the drive bar a tab can lie on.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Place {
-    /// The drive bar's id: `C:`, a mount point, a distribution's share, `server:<id>`.
+    /// The drive bar's id: a mount point or `server:<id>`.
     pub id: String,
     pub label: String,
     pub root: VfsPath,
@@ -54,11 +54,10 @@ impl fmt::Display for Place {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TermKind {
     Local,
-    Wsl,
     Ssh,
 }
 
-/// Every place of `drives` that a panel can go to: each drive, distribution and server with its
+/// Every place of `drives` that a panel can go to: each drive and server with its
 /// root; an FTP server, which has none before it is opened, at `/`.
 pub fn places(drives: &[Drive]) -> Vec<Place> {
     drives
@@ -96,15 +95,6 @@ pub fn place_of<'p>(
     places.iter().find(|place| place.id == drive.id)
 }
 
-/// The WSL distributions of `drives`, by name.
-pub fn distros(drives: &[Drive]) -> Vec<String> {
-    drives
-        .iter()
-        .filter(|drive| drive.kind == DriveKind::Wsl)
-        .map(|drive| drive.label.clone())
-        .collect()
-}
-
 /// The SSH servers of `drives` - those a panel reaches over SFTP - with their names.
 pub fn ssh_servers(drives: &[Drive]) -> Vec<(ConnectionId, String)> {
     drives
@@ -124,7 +114,6 @@ pub fn ssh_servers(drives: &[Drive]) -> Vec<(ConnectionId, String)> {
 pub fn kind_of(terminal: &TermSpec) -> TermKind {
     match terminal {
         TermSpec::Local { .. } => TermKind::Local,
-        TermSpec::Wsl { .. } => TermKind::Wsl,
         TermSpec::Ssh { .. } => TermKind::Ssh,
     }
 }
@@ -132,7 +121,7 @@ pub fn kind_of(terminal: &TermSpec) -> TermKind {
 /// The start folder of `terminal`, empty for its default.
 pub fn cwd_of(terminal: &TermSpec) -> &str {
     match terminal {
-        TermSpec::Local { cwd, .. } | TermSpec::Wsl { cwd, .. } | TermSpec::Ssh { cwd, .. } => {
+        TermSpec::Local { cwd, .. } | TermSpec::Ssh { cwd, .. } => {
             cwd.as_deref().unwrap_or_default()
         }
     }
@@ -143,7 +132,7 @@ pub fn with_cwd(terminal: &TermSpec, typed: String) -> TermSpec {
     let typed = Some(typed).filter(|typed| !typed.trim().is_empty());
     let mut changed = terminal.clone();
     match &mut changed {
-        TermSpec::Local { cwd, .. } | TermSpec::Wsl { cwd, .. } | TermSpec::Ssh { cwd, .. } => {
+        TermSpec::Local { cwd, .. } | TermSpec::Ssh { cwd, .. } => {
             *cwd = typed;
         }
     }
@@ -163,12 +152,10 @@ pub fn with_shell(terminal: &TermSpec, typed: String) -> TermSpec {
 }
 
 /// A terminal of `kind` with the start folder of `terminal`: a local one with the default shell,
-/// a WSL one of `distro`, an SSH one on `server`; `None` without the distribution or server it
-/// needs.
+/// an SSH one on `server`; `None` without the server it needs.
 pub fn switched(
     terminal: Option<&TermSpec>,
     kind: TermKind,
-    distro: Option<&str>,
     server: Option<ConnectionId>,
 ) -> Option<TermSpec> {
     let cwd = terminal
@@ -177,10 +164,6 @@ pub fn switched(
         .map(str::to_owned);
     Some(match kind {
         TermKind::Local => TermSpec::Local { shell: None, cwd },
-        TermKind::Wsl => TermSpec::Wsl {
-            distro: distro?.to_owned(),
-            cwd,
-        },
         TermKind::Ssh => TermSpec::Ssh {
             connection_id: server?,
             cwd,

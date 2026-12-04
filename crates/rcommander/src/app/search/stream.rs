@@ -3,16 +3,11 @@
 //! events end without its `Finished` - its task died - is closed here with one, as stopped, so
 //! the dialog does not wait on it for good (RC-110-29).
 
-use std::sync::Arc;
-
 use iced::{
     Task,
     futures::{StreamExt, stream},
 };
-use rc_engine::{
-    Engine, PanelId, SearchEvent, SearchHandle, SearchQuery, SearchStats,
-    search::everything::Everything,
-};
+use rc_engine::{Engine, PanelId, SearchEvent, SearchHandle, SearchQuery, SearchStats};
 
 use super::{SearchMsg, Update};
 use crate::app::Message;
@@ -26,7 +21,6 @@ enum Step {
         panel: PanelId,
         paths: Vec<String>,
         query: Box<SearchQuery>,
-        everything: Option<Arc<dyn Everything>>,
     },
     /// The search and the counts of its last progress.
     Running(SearchHandle, SearchStats),
@@ -53,15 +47,13 @@ fn heard(event: Option<SearchEvent>, stats: SearchStats) -> (SearchEvent, Option
     }
 }
 
-/// Searches `paths` (the panel's folder when empty) for `query`, the candidates asked of
-/// `everything` when given; every batch carries `generation`. The search stops when the dialog
-/// cancels it or the task is dropped.
+/// Searches `paths` (the panel's folder when empty) for `query`; every batch carries
+/// `generation`. The search stops when the dialog cancels it or the task is dropped.
 pub fn search(
     engine: Engine,
     panel: PanelId,
     paths: Vec<String>,
     query: SearchQuery,
-    everything: Option<Arc<dyn Everything>>,
     generation: u64,
 ) -> Task<Message> {
     let start = Step::Start {
@@ -69,7 +61,6 @@ pub fn search(
         panel,
         paths,
         query: Box::new(query),
-        everything,
     };
     let updates = stream::unfold(start, |step| async move {
         match step {
@@ -78,11 +69,7 @@ pub fn search(
                 panel,
                 paths,
                 query,
-                everything,
-            } => match engine
-                .start_search_with(Some(panel), &paths, &query, everything)
-                .await
-            {
+            } => match engine.start_search(Some(panel), &paths, &query).await {
                 Ok(handle) => {
                     let started = Update::Started(handle.canceller());
                     Some((started, Step::Running(handle, SearchStats::default())))

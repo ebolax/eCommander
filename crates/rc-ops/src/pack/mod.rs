@@ -37,7 +37,7 @@ use std::{
     sync::Arc,
 };
 
-use rc_vfs::{EntryKind, LocalFs, Vfs, VfsError, VfsPath, long_path};
+use rc_vfs::{EntryKind, LocalFs, Vfs, VfsError, VfsPath};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
@@ -307,7 +307,7 @@ impl Runner {
         group: &Group,
         settings: &PackSettings,
     ) -> Result<Vec<Item>, Step> {
-        let dest = long_path(&group.dest);
+        let dest = group.dest.clone();
         match tokio::fs::symlink_metadata(&dest).await {
             Ok(meta) if meta.is_dir() => {
                 return Err(OpsError::KindMismatch {
@@ -396,7 +396,7 @@ impl Runner {
 /// stays, and the pack fails with `already_exists` (RC-080-70).
 async fn place(temp: &Path, dest: &Path, overwrite: bool) -> Result<(), OpsError> {
     if overwrite {
-        tokio::fs::rename(long_path(temp), long_path(dest))
+        tokio::fs::rename(temp, dest)
             .await
             .map_err(|error| OpsError::from_io(error, dest))
     } else {

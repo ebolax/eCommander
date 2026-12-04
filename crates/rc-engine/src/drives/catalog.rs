@@ -41,7 +41,7 @@ pub(crate) struct DriveCatalog {
     /// A list question is open.
     listing: Arc<AtomicBool>,
     events: broadcast::Sender<EngineEvent>,
-    /// The id and root of every entry of the last drive bar (WSL included), for
+    /// The id and root of every entry of the last drive bar , for
     /// [`super::drive_key`]; read without waiting on any drive.
     roots: Mutex<Vec<(String, PathBuf)>>,
     /// The portable devices of the source (RC-100-61).
@@ -305,4 +305,3 @@ fn entry(drive: &RawDrive, known: &Known) -> Drive {
 fn lock(known: &Mutex<Known>) -> MutexGuard<'_, Known> {
     known.lock_or_recover("catalog.known")
 }
-

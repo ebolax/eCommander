@@ -5,7 +5,7 @@
 //! shell it shows gets a `cd` - typed by `rc-term` only at an empty marked prompt, kept for the
 //! next prompt otherwise ([`rc_term::TermSession::follow`]). Panel follows terminal (setting
 //! `terminal.panel_follows`, on by default): when a panel turns back to its files, it shows the
-//! folder the shell last reported - only a shell of this machine (PTY, WSL): what a server prints
+//! folder the shell last reported - only a shell of this machine (its PTY): what a server prints
 //! never moves a local panel (RC-080-10). Each attempt is announced as
 //! [`TerminalChange::Follow`]; the window reads [`rc_term::TermSession::follow_status`] for the
 //! status line.
@@ -108,7 +108,7 @@ impl Engine {
     }
 
     /// `panel.open_terminal_here`: a new shell in the folder of `panel` (the distribution's in a
-    /// WSL share, else the default profile), shown by that panel or, with `other`, by the other
+    /// else the default profile), shown by that panel or, with `other`, by the other
     /// one.
     pub(crate) async fn open_terminal_here(
         &self,
@@ -118,8 +118,7 @@ impl Engine {
         let id = self.resolve(panel);
         let folder = self.state().panel(id).path.clone();
         let shown_by = if other { id.other() } else { id };
-        self.open_terminal_in(shown_by, folder, None, None, None)
-            .await
+        self.open_terminal_in(shown_by, folder, None, None).await
     }
 
     /// The session `panel` shows (or will show again) in its terminal view.
@@ -140,17 +139,14 @@ impl Engine {
     }
 }
 
-/// Whether two local folders are the same; on Windows ignoring ASCII case and a trailing
-/// separator, as the file system does.
+/// Whether two local folders are the same: one path, or the same one with a trailing separator.
+/// macOS' case-insensitive volumes are the file system's own business, as elsewhere here.
 fn same_folder(a: &Path, b: &Path) -> bool {
     if a == b {
         return true;
     }
     match (a.to_str(), b.to_str()) {
-        (Some(a), Some(b)) if cfg!(windows) => a
-            .trim_end_matches('\\')
-            .eq_ignore_ascii_case(b.trim_end_matches('\\')),
+        (Some(a), Some(b)) => a.trim_end_matches('/') == b || b.trim_end_matches('/') == a,
         _ => false,
     }
 }
-

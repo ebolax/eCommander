@@ -33,7 +33,7 @@ use crate::{
 };
 
 pub(super) const SMALL: f32 = 12.0;
-/// The space between two groups of the bar (drives, WSL, servers).
+/// The space between two groups of the bar (drives and servers).
 const GROUP_GAP: f32 = 10.0;
 /// A connection-tree folder's button: its symbol and the arrow of its menu (the drive line's too).
 const FOLDER: &str = "\u{1f4c1}";
@@ -272,7 +272,6 @@ pub(super) fn kind_symbol(kind: DriveKind) -> &'static str {
         DriveKind::Optical => "\u{1f4bf}",
         DriveKind::Ram => "\u{26a1}",
         DriveKind::Unknown => "\u{25ab}",
-        DriveKind::Wsl => "\u{1f427}",
         DriveKind::Server => "\u{1f5a5}",
         DriveKind::Device => "\u{1f4f1}",
     }

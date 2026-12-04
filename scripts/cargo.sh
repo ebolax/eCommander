@@ -8,7 +8,6 @@
 # Usage:
 #   scripts/cargo.sh nextest run -p rc-process <filter>     # the smallest check while working
 #   scripts/cargo.sh clippy -p rc-vfs --all-targets -- -D warnings
-#   scripts/cargo.sh xwin build -p rcommander --target x86_64-pc-windows-msvc
 #
 # The lock, the memory threshold and sccache are scripts/lib/lock.sh's (RC_LOCK_FILE,
 # RC_LOCK_WAIT, RC_MIN_FREE_MB, RC_NO_LOCK; exit 199 without the lock, 198 without the memory),

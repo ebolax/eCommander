@@ -1,13 +1,10 @@
-//! The system's accent colour, as WinUI uses it: Windows keeps a palette of eight shades of the
-//! user's accent (`AccentPalette`, `HKCU\...\Explorer\Accent`, eight RGBA quadruples from
-//! lightest to darkest); a light theme draws with the first darker shade, a dark theme with the
-//! second lighter one. On macOS with the Mac's look the accent chosen in System Settings
-//! (`AppleAccentColor`). Elsewhere, or when the value is missing or malformed, Windows' default
-//! blue. The light or dark mode itself comes from iced ([`iced::system::theme`]), which follows
-//! Windows' `AppsUseLightTheme` and its changes while the app runs.
-
-#[cfg(windows)]
-mod windows;
+//! The system's accent colour.
+//!
+//! macOS: the accent chosen in System Settings (`AppleAccentColor`) while the Mac's look is on.
+//! Windows kept a palette of eight shades of the user's accent in the registry and drew with the
+//! first darker and the second lighter one; that half went with the platform support, so a value
+//! missing or malformed falls back to [`DEFAULT_ACCENT`]. The light or dark mode itself comes from
+//! iced ([`iced::system::theme`]).
 
 use iced::Color;
 
@@ -20,52 +17,24 @@ pub struct Accent {
     pub dark: Color,
 }
 
-/// Windows' default blue: `SystemAccentColorDark1` and `SystemAccentColorLight2` of #0078D4.
+/// The accent of a system that names none: the blue of #0078D4.
 pub const DEFAULT_ACCENT: Accent = Accent {
     light: hex(0x005FB8, 1.0),
     dark: hex(0x60CDFF, 1.0),
 };
 
-/// The palette's shade for a light theme (Dark1) and for a dark one (Light2).
-const LIGHT_SHADE: usize = 4;
-const DARK_SHADE: usize = 1;
-
-/// This user's accent; read once at the start. On macOS with the Mac's look the one chosen in
-/// System Settings; without it Windows' default blue, as on Linux (RC-100-49).
+/// This user's accent; read once at the start. With the Mac's look the one chosen in System
+/// Settings; without it the default (RC-100-49).
 pub fn accent() -> Accent {
-    #[cfg(target_os = "macos")]
     if super::mac_look() {
         return mac_accent();
     }
-    #[cfg(windows)]
-    let palette = windows::accent_palette();
-    #[cfg(not(windows))]
-    let palette: Option<Vec<u8>> = None;
-    palette
-        .as_deref()
-        .and_then(from_palette)
-        .unwrap_or(DEFAULT_ACCENT)
+    DEFAULT_ACCENT
 }
 
-/// The accent of an `AccentPalette` value: 32 bytes, eight RGBA shades.
-pub fn from_palette(bytes: &[u8]) -> Option<Accent> {
-    if bytes.len() != 32 {
-        return None;
-    }
-    let shade = |index: usize| {
-        let at = index * 4;
-        Color::from_rgb8(bytes[at], bytes[at + 1], bytes[at + 2])
-    };
-    Some(Accent {
-        light: shade(LIGHT_SHADE),
-        dark: shade(DARK_SHADE),
-    })
-}
-
-/// macOS: the accent chosen in System Settings, Appearance (`AppleAccentColor` in the global
+/// The accent chosen in System Settings, Appearance (`AppleAccentColor` in the global
 /// domain; missing = multicolour, which draws blue), as `controlAccentColor` is for a light and a
 /// dark background.
-#[cfg(target_os = "macos")]
 fn mac_accent() -> Accent {
     // console-window: allow (macOS opens no console window for a spawned program)
     let chosen = std::process::Command::new("/usr/bin/defaults")

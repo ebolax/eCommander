@@ -7,7 +7,7 @@ use rc_db::{KnownHost, RevokedHostKey};
 use rc_ops::JobSnapshot;
 use rc_rename::RenamePlan;
 use rc_term::{ScreenText, SessionState, ShellProfile, TermId};
-use rc_vfs::{ArchiveItem, Entry, Vfs, VfsPath, WslDistro};
+use rc_vfs::{ArchiveItem, Entry, Vfs, VfsPath};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -202,8 +202,6 @@ pub enum Outcome {
         state: SessionState,
         screen: ScreenText,
     },
-    /// The installed WSL distributions, the default marked.
-    WslDistros { distros: Vec<WslDistro> },
     /// The vault's state after the command; never key material.
     Vault(VaultStatus),
     /// The whole connection tree.
@@ -313,7 +311,7 @@ pub enum Outcome {
     FileText(TextWindow),
     /// A window of a file as hex rows.
     FileHex(HexWindow),
-    /// The drive bar's entries: drives, devices, WSL distributions, servers, in this order.
+    /// The drive bar's entries: drives, devices and servers, in this order.
     Drives { drives: Vec<Drive> },
     /// The connections with a session open now (`drives.connections`, RC-110-38), by id.
     OpenConnections { connections: Vec<OpenConnection> },

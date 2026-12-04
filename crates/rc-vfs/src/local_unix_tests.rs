@@ -162,16 +162,9 @@ async fn entries_name_their_owner() {
     assert_eq!(stat.owner, Some(owner));
 }
 
-/// RC-080-70: the umask is read from `/proc/<pid>/status`, octal, permission bits only.
+/// RC-080-70: the umask is this process's own, permission bits only.
 #[test]
-fn the_umask_line_of_the_status_is_read_in_octal() {
-    use crate::local::unix::parse_umask;
-
-    let status = "Name:\trcommander\nUmask:\t0022\nState:\tS (sleeping)\n";
-    assert_eq!(parse_umask(status), Some(0o022));
-    assert_eq!(parse_umask("Umask:\t0077\n"), Some(0o077));
-    assert_eq!(parse_umask("Name:\tx\n"), None);
-    assert_eq!(parse_umask("Umask:\tzz\n"), None);
+fn the_umask_holds_permission_bits_only() {
     assert_eq!(crate::umask() & !0o777, 0, "permission bits only");
 }
 

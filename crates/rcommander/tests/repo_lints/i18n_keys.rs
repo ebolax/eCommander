@@ -18,7 +18,7 @@ use crate::{files_with, relative, workspace_root};
 
 /// The keys looked up by a code rather than by name: error codes, the codes the engine answers
 /// with for the window to translate (a checksum line's status, an ssh_config import's status,
-/// skip reason and warning, a Total Commander import's page, a WSL shell's label and
+/// skip reason and warning, a Total Commander import's page, a removed shell's label and
 /// start hint), and the names of the keymap's
 /// rows and the command palette's entries (`keys.<name>`, held against the keymap by
 /// `app/palette_tests.rs`), and the menu bar's titles and entries (`menubar.<id>`, held against
@@ -32,7 +32,6 @@ const CODE_KEYS: &[&str] = &[
     "ssh_import.",
     "tc_import.",
     "terminal.shell.",
-    "terminal.wsl.",
 ];
 
 /// The keys looked up through the settings schema rather than by name.

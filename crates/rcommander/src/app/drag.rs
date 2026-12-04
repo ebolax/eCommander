@@ -400,7 +400,7 @@ impl App {
             self.pane_mut(panel).error = Some(t!("drop.files_only").to_owned());
             return Vec::new();
         }
-        let (paths, refused) = dropped::accept(paths, cfg!(windows));
+        let (paths, refused) = dropped::accept(paths);
         if refused > 0 {
             self.info = Some(t!("drop.refused", count = refused));
         }

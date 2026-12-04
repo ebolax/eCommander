@@ -11,7 +11,7 @@ use std::{
 };
 
 use rc_vfs::{
-    ArchiveFormat, Attributes, Entry, EntryKind, VfsPath, detect_format_within, long_path,
+    ArchiveFormat, Attributes, Entry, EntryKind, VfsPath, detect_format_within,
 };
 use tokio::sync::watch;
 
@@ -114,7 +114,7 @@ impl Runner {
             }
             .into());
         }
-        let old = long_path(path);
+        let old = path.clone();
         let limits = self.archive.limits;
         let scanned = {
             let old = old.clone();
@@ -321,17 +321,12 @@ impl Runner {
     }
 }
 
-/// Whether renaming onto a file failed because it is open elsewhere: Windows' sharing violation
-/// or access denied. Anywhere else an open file is no obstacle to a rename, and access denied
-/// means what it says (a folder that may not be written to).
-fn in_use(error: &io::Error) -> bool {
-    /// `ERROR_SHARING_VIOLATION`, `ERROR_LOCK_VIOLATION`.
-    const SHARING: [i32; 2] = [32, 33];
-    cfg!(windows)
-        && (error.kind() == io::ErrorKind::PermissionDenied
-            || error
-                .raw_os_error()
-                .is_some_and(|code| SHARING.contains(&code)))
+/// Whether renaming onto a file failed because it is open elsewhere. On Windows that was a
+/// sharing violation (`ERROR_SHARING_VIOLATION`, `ERROR_LOCK_VIOLATION`); macOS lets a rename
+/// replace an open file, so this answers `false` and access denied means what it says - a folder
+/// that may not be written to.
+fn in_use(_error: &io::Error) -> bool {
+    false
 }
 
 /// An old entry as the conflict question shows it.

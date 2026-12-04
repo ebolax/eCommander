@@ -6,7 +6,7 @@
 //!
 //! - **No PTY of its own.** iced_term started a process through `alacritty_terminal`'s event
 //!   loop. Here a [`Terminal`] renders the `alacritty_terminal::Term` of an
-//!   [`rc_term::TermSession`] - fed by whatever back end the session has (a local PTY, WSL, an
+//!   [`rc_term::TermSession`] - fed by whatever back end the session has (a local PTY or an
 //!   SSH channel later) - and writes keys, pastes and mouse reports through the session.
 //! - **Drawn where it is.** iced_term drew at window coordinates into a frame the size of the
 //!   viewport, so inside a clipping container that does not start at the window's origin (the

@@ -16,8 +16,8 @@
 #                    has cores: building is over by the time a test runs, and what a test thread
 #                    costs is a core, not the memory RC_JOBS caps.
 #
-# Deliberately capped and not derived from nproc: letting cargo use every core of a WSL machine
-# exhausts its memory and takes WSL down. The default moves only after a measurement.
+# Deliberately capped and not derived from nproc: the machine the owner built this on swapped
+# when cargo took every core. The default moves only after a measurement.
 #
 # The values land in JOBS, CLIPPY_JOBS and TEST_THREADS. Not exported: a script that starts
 # another passes them on explicitly, and a value the caller exported reaches every child anyway.

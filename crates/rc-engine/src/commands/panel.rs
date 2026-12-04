@@ -91,19 +91,7 @@ impl Engine {
         let vfs = self.open_vfs(&path, self.announces_locked_vault()).await?;
         // Listed before the lock is taken: the state never waits on a file system. A listing
         // that runs long is shown with what arrived, the rest follows (`panel_listing.rs`).
-        let (path, (entries, arriving)) =
-            match self.first_entries(&vfs, &path, sort, show_hidden).await {
-                Ok(listed) => (path, listed),
-                // A compatibility junction that denies listing shows its target, as in Total
-                // Commander (`denied_link.rs`, RC-100-92).
-                Err(error) => match self.denied_link_target(&path, &error).await {
-                    Some(target) => {
-                        let listed = self.first_entries(&vfs, &target, sort, show_hidden).await?;
-                        (target, listed)
-                    }
-                    None => return Err(error),
-                },
-            };
+        let (entries, arriving) = self.first_entries(&vfs, &path, sort, show_hidden).await?;
         let archive = self.archive_info(&path).await;
         // The column set a folder mask gives the folder (RC-100-90).
         let rule = self.folder_rule(&path).await;
@@ -358,4 +346,3 @@ fn outermost(outer: &VfsPath) -> VfsPath {
         _ => outer.clone(),
     }
 }
-

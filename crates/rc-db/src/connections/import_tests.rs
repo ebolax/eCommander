@@ -232,8 +232,8 @@ async fn another_source_is_another_set_of_keys() {
     import(&db, &[candidate("web", "web.example.org")], false).await;
     let other = db
         .import_connections(
-            "ssh_config:/mnt/wsl/home/me/.ssh/config",
-            &ImportTarget::RootFolderNamed("From WSL".into()),
+            "ssh_config:/home/other/.ssh/config",
+            &ImportTarget::RootFolderNamed("From another config".into()),
             &[candidate("web", "web.example.org")],
             false,
         )

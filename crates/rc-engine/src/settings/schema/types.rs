@@ -86,10 +86,6 @@ pub enum SettingKind {
     Theme {
         default: &'static str,
     },
-    /// The themes of the WSL distributions: `Distro<TAB>light<TAB>dark` per line (RC-100-56).
-    WslThemes {
-        default: &'static str,
-    },
     /// A program's arguments: words, double quotes round one with spaces, `%1` and `%2` for the
     /// two files (RC-100-94, `compare::external`).
     Arguments {
