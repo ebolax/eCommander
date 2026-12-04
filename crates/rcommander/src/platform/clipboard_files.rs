@@ -34,23 +34,31 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
 #[cfg(target_os = "macos")]
 pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
     let paths = files.paths;
-    let cut = files.cut;
+    let _cut = files.cut; // not stored on macOS (arboard limitation)
     Some(Task::future(async move {
         let mut clipboard = match Clipboard::new() {
             Ok(c) => c,
-            Err(_) => return false,
+            Err(e) => {
+                tracing::error!(error = %e, "Failed to create clipboard");
+                return false;
+            }
         };
         let urls: Vec<String> = paths
             .iter()
             .map(|p| format!("file://{}", p.to_string_lossy()))
             .collect();
+        tracing::debug!(urls = ?urls, "Writing files to clipboard");
+        // Note: arboard's Set builder consumes self, so we can only set one format.
+        // We set the file list; cut/copy info is not stored separately.
         match clipboard.set().file_list(&urls) {
             Ok(()) => {
-                // Store cut/copy info separately since arboard doesn't expose drop effect
-                let _ = clipboard.set().text(if cut { "cut" } else { "copy" });
+                tracing::debug!("Successfully wrote files to clipboard");
                 true
             }
-            Err(_) => false,
+            Err(e) => {
+                tracing::error!(error = %e, "Failed to write files to clipboard");
+                false
+            }
         }
     }))
 }
@@ -74,10 +82,14 @@ pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
     Some(Task::future(async {
         let mut clipboard = match Clipboard::new() {
             Ok(c) => c,
-            Err(_) => return None,
+            Err(e) => {
+                tracing::error!(error = %e, "Failed to create clipboard for read");
+                return None;
+            }
         };
         match clipboard.get().file_list() {
             Ok(files) if !files.is_empty() => {
+                tracing::debug!(files = ?files, "Read files from clipboard");
                 // Check if it was a cut operation
                 let cut = clipboard.get().text().map(|t| t == "cut").unwrap_or(false);
                 let paths = files
@@ -87,6 +99,10 @@ pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
                     })
                     .collect();
                 Some(ClipboardFiles { paths, cut })
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "Failed to read files from clipboard");
+                None
             }
             _ => None,
         }
