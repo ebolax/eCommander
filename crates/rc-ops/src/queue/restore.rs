@@ -173,7 +173,7 @@ impl Queue {
                 self.register(backend.clone(), Backend::new(vfs));
             }
         }
-        let backends = self.check(&spec.kind)?;
+        let backends = self.check(&spec.kind, spec.options.on_conflict)?;
         Ok(self.setup(job, spec.options, backends, None, resume))
     }
 

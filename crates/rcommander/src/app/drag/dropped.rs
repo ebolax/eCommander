@@ -12,7 +12,7 @@ use std::{
     path::{Component, MAIN_SEPARATOR, Path, PathBuf},
 };
 
-use rc_engine::{Command, JobOptions, PanelId, TransferRequest, VfsPath};
+use rc_engine::{Command, ConflictChoice, JobOptions, PanelId, TransferRequest, VfsPath};
 use rc_vfs::BackendId;
 
 /// The most paths taken from one drop or paste.
@@ -97,9 +97,21 @@ pub enum Refusal {
     NoLocalPanel,
 }
 
+/// Where the paths came from, which decides what becomes of a file that already lies in the
+/// folder they go to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// A drag dropped on a panel: a file dropped where it lies does nothing, as in the Explorer.
+    Drop,
+    /// The clipboard's files, pasted (RC-080-01): pasting a file into the folder it lies in
+    /// duplicates it beside itself, which is what asking for a copy of it means.
+    Paste,
+}
+
 /// The operation that copies (or, `moving`, moves) local `sources` into the folder of panel
 /// `target`, `target_dir`, whose other panel shows `other_dir`. Sources already in that folder
-/// are left out: dropping a file where it lies does nothing, as in the Explorer.
+/// are left out of a drop (see [`Origin`]); a paste of a copy keeps them and duplicates them
+/// beside their source, the one case here that runs `ops.copy_to` into the panel's own folder.
 ///
 /// `ops.copy` names its target relative to the other panel and its sources relative to its own
 /// panel, each on that panel's backend: with a local other panel the sources go from it, the
@@ -111,17 +123,34 @@ pub fn transfer(
     other_dir: &VfsPath,
     sources: Vec<PathBuf>,
     moving: bool,
+    origin: Origin,
 ) -> Result<Command, Refusal> {
     let local_target = target_dir.backend == BackendId::Local;
+    let in_folder =
+        |source: &PathBuf| local_target && source.parent() == Some(target_dir.path.as_path());
+    // Only a copy duplicates: a cut pasted where it lies stays the nothing a move onto itself is.
+    let duplicates = origin == Origin::Paste && !moving && sources.iter().any(in_folder);
     let sources: Vec<String> = sources
         .into_iter()
-        .filter(|source| !(local_target && source.parent() == Some(target_dir.path.as_path())))
+        .filter(|source| duplicates || !in_folder(source))
         .map(|source| source.display().to_string())
         .collect();
     if sources.is_empty() {
         return Err(Refusal::Nothing);
     }
-    let options = JobOptions::default();
+    let mut options = JobOptions::default();
+    if duplicates {
+        // Into the folder itself, with a name already taken answered by the next free one: the
+        // queue gives `name (2).ext`, `name (3).ext`, ... as it does for any other conflict.
+        options.on_conflict = Some(ConflictChoice::Rename);
+        return Ok(Command::OpsCopyTo {
+            panel: Some(target),
+            sources,
+            target: into_folder(&target_dir.path),
+            options,
+            queue: None,
+        });
+    }
     if other_dir.backend == BackendId::Local {
         let request = TransferRequest {
             panel: Some(target.other()),
@@ -187,4 +216,3 @@ pub fn into_folder(path: &Path) -> String {
     }
     text
 }
-

@@ -198,7 +198,7 @@ impl Queue {
         }
         let backends = specs
             .iter()
-            .map(|spec| self.check(&spec.kind))
+            .map(|spec| self.check(&spec.kind, spec.options.on_conflict))
             .collect::<Result<Vec<_>, _>>()?;
         let at_once = list == AT_ONCE;
         let batch = Batch::new(at_once);

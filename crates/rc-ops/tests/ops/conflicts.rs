@@ -3,7 +3,7 @@
 use crate::support::{Harness, exists, mem, read, set_mtime, write};
 use rc_ops::{
     Answer, ConflictChoice, JobChange, JobKind, JobOptions, JobSnapshot, JobSpec, JobState,
-    Question,
+    OpsError, Question,
 };
 use rc_vfs::MemoryFs;
 
@@ -395,4 +395,82 @@ async fn copy_all_smaller_replaces_only_larger_targets() {
     assert_eq!(read(&two, "/dst/big.txt").await, b"old-b");
     assert_eq!(read(&two, "/dst/small.txt").await, b"s");
     assert_eq!(done.skipped, 1);
+}
+
+/// A paste of a file into the folder it already lies in (RC-080-01): the job was told to rename
+/// what is taken, so the folder is a target it may use and the copy lands beside its source.
+#[tokio::test]
+async fn a_renaming_copy_doubles_a_file_beside_its_source() {
+    let harness = Harness::start();
+    let one = harness.memory(1);
+    write(&one, "/a/x.txt", b"kept").await;
+    let done = harness
+        .run(JobSpec {
+            kind: JobKind::Copy {
+                sources: vec![mem(1, "/a/x.txt")],
+                target: mem(1, "/a"),
+            },
+            options: JobOptions {
+                on_conflict: Some(ConflictChoice::Rename),
+                ..JobOptions::default()
+            },
+        })
+        .await;
+    assert_eq!(done.state, JobState::Completed, "{done:?}");
+    assert_eq!(read(&one, "/a/x (2).txt").await, b"kept");
+    // A copy leaves its source where it was.
+    assert_eq!(read(&one, "/a/x.txt").await, b"kept");
+}
+
+/// Without that answer the same job stays the refusal it always was: dropping a file onto the
+/// folder it lies in is nothing, and nothing may be written over it.
+#[tokio::test]
+async fn a_copy_into_its_own_folder_is_refused_until_it_is_told_to_rename() {
+    let harness = Harness::start();
+    let one = harness.memory(1);
+    write(&one, "/a/x.txt", b"kept").await;
+    for on_conflict in [
+        None,
+        Some(ConflictChoice::Skip),
+        Some(ConflictChoice::Overwrite),
+    ] {
+        let refused = harness.queue.submit(JobSpec {
+            kind: JobKind::Copy {
+                sources: vec![mem(1, "/a/x.txt")],
+                target: mem(1, "/a"),
+            },
+            options: JobOptions {
+                on_conflict,
+                ..JobOptions::default()
+            },
+        });
+        assert!(
+            matches!(refused, Err(OpsError::SameLocation { .. })),
+            "{on_conflict:?} was not refused"
+        );
+    }
+    assert!(!exists(&one, "/a/x (2).txt").await, "nothing was copied");
+}
+
+/// A move onto its own folder is still nothing with the rename answer: a move that left the
+/// source behind would not be a move.
+#[tokio::test]
+async fn a_move_into_its_own_folder_stays_refused() {
+    let harness = Harness::start();
+    let one = harness.memory(1);
+    write(&one, "/a/x.txt", b"kept").await;
+    let refused = harness.queue.submit(JobSpec {
+        kind: JobKind::Move {
+            sources: vec![mem(1, "/a/x.txt")],
+            target: mem(1, "/a"),
+        },
+        options: JobOptions {
+            on_conflict: Some(ConflictChoice::Rename),
+            ..JobOptions::default()
+        },
+    });
+    assert!(
+        matches!(refused, Err(OpsError::SameLocation { .. })),
+        "{refused:?}"
+    );
 }

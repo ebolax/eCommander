@@ -18,6 +18,9 @@
 
 mod clipboard;
 mod dropped;
+#[cfg(test)]
+#[path = "drag/dropped_tests.rs"]
+mod dropped_tests;
 mod fetch;
 mod gesture;
 mod marks;
@@ -287,7 +290,7 @@ impl App {
                 let panel = dropped::target_panel(across, share, self.maximized())
                     .unwrap_or_else(|| self.hovered.unwrap_or(self.active));
                 let moving = pointer.map_or(self.modifiers_held().shift, |pointer| pointer.shift);
-                return self.copy_in(panel, paths, moving);
+                return self.copy_in(panel, paths, moving, dropped::Origin::Drop);
             }
             DragMsg::Fetch(yes) => {
                 if let Some(fetch) = self.drag.question.take()
@@ -382,7 +385,13 @@ impl App {
 
     /// Files from another program into the folder of `panel`: the queue copies them (moves them
     /// with `moving`), with its progress window and conflict questions.
-    fn copy_in(&mut self, panel: PanelId, paths: Vec<PathBuf>, moving: bool) -> Vec<Effect> {
+    fn copy_in(
+        &mut self,
+        panel: PanelId,
+        paths: Vec<PathBuf>,
+        moving: bool,
+        origin: dropped::Origin,
+    ) -> Vec<Effect> {
         if self.file_ops.modal() || self.drag.question.is_some() {
             self.pane_mut(panel).error = Some(t!("drop.busy").to_owned());
             return Vec::new();
@@ -397,7 +406,7 @@ impl App {
         }
         let target = self.pane(panel).state.path.clone();
         let other = self.pane(panel.other()).state.path.clone();
-        match dropped::transfer(panel, &target, &other, paths, moving) {
+        match dropped::transfer(panel, &target, &other, paths, moving, origin) {
             Ok(command) => vec![Effect::Ops(Submit {
                 panel,
                 command,

@@ -45,8 +45,8 @@ use task::run;
 
 use crate::recover::LockOrRecover as _;
 use crate::{
-    Answer, DeleteMode, EventSink, JobChange, JobId, JobKind, JobSnapshot, JobSpec, OpsError,
-    journal::StepJournal, persist::TransferStore, resume::Reconnect, runner::Resumption,
+    Answer, ConflictChoice, DeleteMode, EventSink, JobChange, JobId, JobKind, JobSnapshot, JobSpec,
+    OpsError, journal::StepJournal, persist::TransferStore, resume::Reconnect, runner::Resumption,
 };
 
 /// The job queue. Clones share it. Must be used inside a Tokio runtime: every job is a task.
@@ -161,8 +161,9 @@ impl Queue {
     /// # Errors
     ///
     /// The job cannot work: no sources, sources on several backends, a backend not
-    /// registered, a directory into itself or an entry onto itself, a recycle bin the
-    /// backend does not have.
+    /// registered, a directory into itself or an entry onto itself - unless a copy was told to
+    /// rename what is taken, which duplicates it beside its source (RC-080-01) - , a recycle bin
+    /// the backend does not have.
     pub fn submit(&self, spec: JobSpec) -> Result<JobSnapshot, OpsError> {
         self.submit_journaled(spec, None)
     }
@@ -194,7 +195,7 @@ impl Queue {
         list: QueueListId,
     ) -> Result<JobSnapshot, OpsError> {
         let spec = self.marked(spec);
-        let (setup_src, setup_dst) = self.check(&spec.kind)?;
+        let (setup_src, setup_dst) = self.check(&spec.kind, spec.options.on_conflict)?;
         let job = self.accept(&spec, list, None)?;
         let snapshot = job.snapshot();
         let lane = self.enter_lane(&job, &spec.kind);
@@ -248,7 +249,15 @@ impl Queue {
     }
 
     /// The source backend (with its id) and the target backend of a job that can work.
-    fn check(&self, kind: &JobKind) -> Result<((BackendId, Backend), Backend), OpsError> {
+    ///
+    /// `on_conflict` is the job's standing answer to a name already taken: a copy that renames
+    /// may go into the directory its sources lie in, since it gives each one a free name beside
+    /// itself (RC-080-01).
+    fn check(
+        &self,
+        kind: &JobKind,
+        on_conflict: Option<ConflictChoice>,
+    ) -> Result<((BackendId, Backend), Backend), OpsError> {
         match kind {
             JobKind::Move { sources, .. }
                 if sources
@@ -267,8 +276,11 @@ impl Queue {
                 let destination = self.backend(&target.backend)?;
                 if source_id == target.backend {
                     let case_sensitive = source.vfs.capabilities().case_sensitive;
+                    // Only a copy duplicates: a move onto itself stays the nothing it is.
+                    let duplicates = matches!(kind, JobKind::Copy { .. })
+                        && on_conflict == Some(ConflictChoice::Rename);
                     for source in sources {
-                        check_placement(&source.path, &target.path, case_sensitive)?;
+                        check_placement(&source.path, &target.path, case_sensitive, duplicates)?;
                     }
                 }
                 Ok(((source_id, source), destination))

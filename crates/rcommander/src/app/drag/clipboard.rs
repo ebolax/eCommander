@@ -11,6 +11,7 @@ use rc_engine::{Chord, PanelId, PanelView};
 
 use super::{
     DragMsg,
+    dropped::Origin,
     fetch::{self, Purpose},
     wrap,
 };
@@ -88,7 +89,7 @@ impl App {
             return Vec::new();
         };
         let active = self.active;
-        self.copy_in(active, files.paths, files.cut)
+        self.copy_in(active, files.paths, files.cut, Origin::Paste)
     }
 }
 

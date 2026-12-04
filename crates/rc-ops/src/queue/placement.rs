@@ -20,10 +20,16 @@ pub(crate) fn one_backend(sources: &[VfsPath]) -> Result<BackendId, OpsError> {
 /// Refuses copying `source` into the directory `target` of the same backend when that puts it
 /// onto itself or into itself. `case_sensitive` is the backend's word; the source's path may
 /// overrule it.
+///
+/// `duplicates` is the job's word for "a name taken by the source is no conflict": with
+/// `ConflictChoice::Rename` the copy lands beside its source as `name (2).ext`, which is what a
+/// paste of a file into the folder it already sits in means (RC-080-01). Dropping it there is
+/// still nothing, so the caller only sets it for a paste.
 pub(super) fn check_placement(
     source: &Path,
     target: &Path,
     case_sensitive: bool,
+    duplicates: bool,
 ) -> Result<(), OpsError> {
     let case_sensitive = case_sensitive_at(case_sensitive, source);
     let fold = |path: &Path| fold(path, case_sensitive);
@@ -31,6 +37,7 @@ pub(super) fn check_placement(
     if source
         .parent()
         .is_some_and(|parent| fold(parent) == target_parts)
+        && !duplicates
     {
         return Err(OpsError::SameLocation {
             path: source.to_path_buf(),
