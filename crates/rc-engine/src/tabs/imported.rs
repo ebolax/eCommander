@@ -13,6 +13,8 @@ impl Engine {
     /// # Errors
     ///
     /// With `replace`, the folder to show cannot be listed; the tabs stay as they were.
+    /// Kept for Total Commander import (RC-050-09), disabled; `import.total_commander_tabs`.
+    #[allow(dead_code)]
     pub(crate) async fn add_imported_tabs(
         &self,
         panel: PanelId,

@@ -55,6 +55,8 @@ pub fn classify(value: Option<&str>) -> TcPassword {
 }
 
 /// Delphi's `Random(range)` on its 32-bit seed.
+/// Kept for Total Commander password import (RC-050-09), disabled; see `reveal`.
+#[allow(dead_code)]
 struct DelphiRandom(u32);
 
 impl DelphiRandom {
@@ -70,6 +72,8 @@ impl DelphiRandom {
 }
 
 /// The bytes of an obfuscated value without the check value, decoded in place.
+/// Kept for Total Commander password import (RC-050-09), disabled; see `reveal`.
+#[allow(dead_code)]
 fn decode_bytes(bytes: &mut [u8]) {
     let len = bytes.len();
     let mut random = DelphiRandom(849_521);
@@ -93,6 +97,8 @@ fn decode_bytes(bytes: &mut [u8]) {
 
 /// The password an obfuscated value stands for: UTF-8 when it is, else Windows-1252; `None`
 /// when the value is not an obfuscated one or the result holds control characters.
+/// Kept for Total Commander password import (RC-050-09), disabled; `import.total_commander_passwords`.
+#[allow(dead_code)]
 #[must_use]
 pub(crate) fn reveal(value: &str) -> Option<SecretString> {
     let value = value.trim();
