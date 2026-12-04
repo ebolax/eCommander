@@ -4,7 +4,7 @@
 
 use iced::{
     Alignment, Element, Length,
-    widget::{Space, button, column, container, mouse_area, row, scrollable, text_input, text},
+    widget::{Space, button, column, container, mouse_area, row, scrollable, text_input},
     advanced::widget::Id,
     mouse::Interaction,
     widget::operation,
@@ -191,21 +191,7 @@ pub fn body<'a>(dialog: &'a InternalCommandDialog, tokens: &'static Tokens) -> E
 
     let rows = filtered.iter().enumerate().map(|(index, cmd)| {
         let chosen = dialog.chosen == Some(index);
-        let line = row![
-            fit::cell(cmd.tc_name, 1, true, tokens),
-            container(
-                text(cmd.row)
-                    .font(theme::UI_FONT)
-                    .size(theme::TEXT_SIZE)
-                    .align_x(Alignment::Start)
-            )
-            .width(Length::Fixed(160.0))
-            .align_x(Alignment::Start),
-            fit::hint(cmd.description.clone(), tokens),
-        ]
-        .spacing(12)
-        .padding([4, 8])
-        .align_y(Alignment::Center);
+        let line = command_line(cmd, tokens);
         let face = container(line)
             .height(theme::ROW_HEIGHT)
             .width(Length::Fill)
@@ -269,6 +255,21 @@ pub fn body<'a>(dialog: &'a InternalCommandDialog, tokens: &'static Tokens) -> E
     .into()
 }
 
+fn command_line<'a>(
+    cmd: &FilteredCommand,
+    tokens: &'static Tokens,
+) -> iced::widget::Row<'a, Message> {
+    row![
+        fit::cell(cmd.tc_name, 4, true, tokens),
+        fit::cell(cmd.row, 3, false, tokens),
+        fit::cell(cmd.description.clone(), 4, true, tokens),
+    ]
+    .width(Length::Fill)
+    .spacing(12)
+    .padding([4, 8])
+    .align_y(Alignment::Center)
+}
+
 fn action<'a>(label: &'a str, message: Option<InternalCmdMsg>) -> Element<'a, Message> {
     let message = message.map(Message::InternalCommand);
     let face = button(layout::marked_icon_button(None, label))
@@ -277,6 +278,10 @@ fn action<'a>(label: &'a str, message: Option<InternalCmdMsg>) -> Element<'a, Me
         .on_press_maybe(message.clone());
     layout::keyed(focus::Stop::button(face, label, message), label)
 }
+
+#[cfg(test)]
+#[path = "internal_command_tests.rs"]
+mod tests;
 
 impl InternalCommandDialog {
     /// Creates a new empty dialog.
