@@ -14,9 +14,9 @@ use serde_json::Value;
 use super::{
     ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest, CombineRequest, CursorStep,
     CursorTarget, DeleteRequest, DuplicatesRequest, ErrorLogRequest, ImportKeyRequest, MaskRequest,
-    MoveConnectionRequest, MoveFolderRequest, QuickConnectRequest, RdmImportRequest,
+    MoveConnectionRequest, MoveFolderRequest, QuickConnectRequest,
     RetentionRequest, SaveConnectionRequest, SaveCredentialRequest, SearchRequest, SplitRequest,
-    SshConfigImportRequest, SshExecRequest, TcImportRequest, TcPasswordsRequest, TransferRequest,
+    SshConfigImportRequest, SshExecRequest, TransferRequest,
 };
 use crate::{
     ConnectionDraft, ConnectionId, ConnectionPatch, CredentialId, FolderId, HostKeyAnswer,

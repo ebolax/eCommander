@@ -34,7 +34,7 @@ use crate::{
     app::{
         App, Effect, Message,
         cmdline::SearchKeys,
-        connections::{ConnMsg, ImportMsg, RdmImportMsg, TcImportMsg},
+        connections::{ConnMsg, ImportMsg},
         settings::{Page, SettingsMessage},
         workspaces::WsMsg,
     },
@@ -70,10 +70,6 @@ pub enum Dialog {
     Palette,
     /// A page of the settings.
     Page(Page),
-    /// The import from Total Commander (RC-050-09).
-    TcImport,
-    /// The connection manager's import of a Remote Desktop Manager export (RC-050-11).
-    RdmImport,
     /// The connection manager's import of an ssh_config (RC-050-06).
     SshConfigImport,
     /// The workspaces window asking the name of a new workspace of the panels (RC-100-68).
@@ -82,6 +78,8 @@ pub enum Dialog {
     ColumnSets,
     /// A file or the clipboard first, then a selection or list command (RC-100-92).
     Lists(super::lists::ListDialog),
+    /// The internal command selector (Execute Internal Command).
+    InternalCommand,
 }
 
 /// The menu bar's messages, through [`PaletteMsg::MenuBar`].
@@ -361,18 +359,11 @@ impl App {
     }
 
     fn open_menu_dialog(&mut self, dialog: Dialog) -> Vec<Effect> {
-        let connections = Message::Connections;
         match dialog {
             Dialog::Palette => self.open_palette(),
             Dialog::Page(page) => self.apply(Message::Settings(SettingsMessage::OpenPage(page))),
-            Dialog::TcImport => self.apply(connections(ConnMsg::TcImport(TcImportMsg::Open))),
-            // The manager first: its import pages open inside it.
-            Dialog::RdmImport => {
-                let mut effects = self.apply(connections(ConnMsg::Open));
-                effects.extend(self.apply(connections(ConnMsg::RdmImport(RdmImportMsg::Open))));
-                effects
-            }
             Dialog::SshConfigImport => {
+                let connections = Message::Connections;
                 let mut effects = self.apply(connections(ConnMsg::Open));
                 effects.extend(self.apply(connections(ConnMsg::Import(ImportMsg::Open))));
                 effects
@@ -380,6 +371,7 @@ impl App {
             Dialog::SaveWorkspace => self.apply(Message::Workspaces(WsMsg::SaveCurrentAs)),
             Dialog::ColumnSets => self.configure_columns(),
             Dialog::Lists(dialog) => self.open_list_dialog(dialog),
+            Dialog::InternalCommand => self.open_internal_command(),
         }
     }
 
@@ -464,4 +456,3 @@ impl App {
             && self.pane(self.active).state.view != PanelView::Terminal
     }
 }
-

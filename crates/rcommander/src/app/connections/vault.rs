@@ -35,8 +35,6 @@ pub enum AfterVault {
     Save,
     /// Imported connections' key files go into the vault.
     TakeKeys(Vec<KeyToTake>),
-    /// The passwords of the connections imported from Total Commander go into the vault.
-    TcPasswords(Box<Command>),
     /// Nothing yet: a connection asked (`EngineEvent::SecretNeeded`) before its refused command
     /// came back, which turns this into [`AfterVault::Retry`].
     Nothing,

@@ -12,8 +12,8 @@ use tokio::sync::mpsc;
 
 use super::{
     archive_ops, browse, cert_trust, checksum, cmdline, compare, connections, context_menu,
-    dialog_windows, drag, drive_bar, file_ops, hostkeys, icons, login_scripts, multi_rename,
-    palette,
+    dialog_windows, drag, drive_bar, file_ops, hostkeys, icons, login_scripts,
+    multi_rename, palette,
     properties::{PropsJob, PropsMsg},
     queue_window, quick_connect, quit, resize, search, settings, ssh_exec, tabs,
     terminal_pane::TermMessage,
@@ -175,6 +175,8 @@ pub enum Message {
     Tools(tools::ToolsMsg),
     /// The button bars: their buttons, menus, drops, window and the engine's answers (RC-100-87).
     ButtonBar(super::button_bar::BbMsg),
+    /// The internal command selector dialog (Execute Internal Command).
+    InternalCommand(super::internal_command::InternalCmdMsg),
 }
 
 impl Message {

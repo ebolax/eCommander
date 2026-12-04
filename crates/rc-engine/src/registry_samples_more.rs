@@ -265,16 +265,7 @@ pub(super) fn more() -> Vec<Command> {
             name: "Photos".into(),
             new_name: "Pictures".into(),
         },
-        Command::ImportTotalCommander(crate::TcImportRequest {
-            wincmd_ini: Some("C:/Users/me/AppData/Roaming/GHISLER/wincmd.ini".into()),
-            dry_run: true,
-            only: Some(vec!["menu1".into(), "ftp:nas".into()]),
-            ..crate::TcImportRequest::default()
-        }),
-        Command::ImportTotalCommanderPasswords(crate::TcPasswordsRequest {
-            only: Some(vec!["ftp:nas".into()]),
-            ..crate::TcPasswordsRequest::default()
-        }),
+
         Command::OpenDiff {},
         Command::CompareByContent(crate::compare::ByContentRequest {
             left: Some(rc_vfs::VfsPath::local("/a/left.txt")),
@@ -341,11 +332,7 @@ pub(super) fn more() -> Vec<Command> {
         },
         Command::QueueStart { list: 1 },
         Command::CancelIo { panel: None },
-        Command::ImportRemoteDesktopManager(crate::RdmImportRequest {
-            path: "C:/Users/me/Documents/connections.rdm".into(),
-            dry_run: true,
-            only: Some(vec!["0f3c1a52-7d4e-4b8a-9c61-2e5b8d7a4f10".into()]),
-        }),
+
         // A secret parameter serializes as the placeholder, so only the placeholder round-trips.
         Command::SaveConnection(crate::SaveConnectionRequest {
             fields: crate::SaveFields::Update {

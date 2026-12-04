@@ -13,11 +13,7 @@ macro_rules! arms {
                 $self.import_ssh_config(path.as_deref(), dry_run, hosts.as_deref(), folder_id)
                     .await
             }
-            Command::ImportRemoteDesktopManager(request) => $self.import_rdm(&request).await,
-            Command::ImportTotalCommander(request) => $self.import_total_commander(&request).await,
-            Command::ImportTotalCommanderPasswords(request) => {
-                $self.import_total_commander_passwords(&request).await
-            }
+
         } }
     };
 }

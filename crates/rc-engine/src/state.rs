@@ -277,12 +277,6 @@ pub enum Outcome {
     },
     /// What an import of an ssh_config planned (`dry_run`) or created and updated.
     SshConfigImported(SshConfigReport),
-    /// What an import from Total Commander planned (`dry_run`) or did.
-    TcImported(crate::import::total_commander_report::TcImportReport),
-    /// Which Total Commander passwords went into the vault - keys only.
-    TcPasswordsImported(crate::import::total_commander_report::TcPasswordsReport),
-    /// What an import from Remote Desktop Manager planned (`dry_run`) or did.
-    RdmImported(crate::import::rdm_report::RdmImportReport),
     /// A search page: hits in walk order, the next page's cursor (`None` at the end), the walk.
     SearchResults {
         hits: Vec<SearchHit>,

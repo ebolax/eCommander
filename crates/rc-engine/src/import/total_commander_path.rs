@@ -209,6 +209,8 @@ pub fn wincmd_candidates(lookup: Lookup<'_>, registry: &Registry) -> Vec<PathBuf
             .as_deref()
             .and_then(|raw| resolve(raw, install, lookup)),
     );
+    found.sort();
+    found.dedup();
     found
 }
 
@@ -235,4 +237,3 @@ pub fn ftp_candidates(
     found.dedup();
     found
 }
-

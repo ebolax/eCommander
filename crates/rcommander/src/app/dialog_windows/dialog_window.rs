@@ -19,6 +19,7 @@ use super::questions::Question;
 /// and the workspaces window (RC-100-68), the tree dialog (Alt+F10, RC-100-88), the own
 /// commands' window (RC-100-86), "Select duplicate files" and the disk-usage window (RC-100-98),
 /// the button bars' window (RC-100-87) - and the internal associations' window (RC-100-91),
+/// the internal command selector (Execute Internal Command).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DialogWindow {
     Settings,
@@ -58,11 +59,13 @@ pub enum DialogWindow {
     DiskUsage,
     /// The button bars' window (RC-100-87).
     ButtonBar,
+    /// The internal command selector window (Execute Internal Command).
+    InternalCommand,
 }
 
 impl DialogWindow {
     /// Every kept place once: `Lister(0)` stands for every Lister, which share one.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 40] = [
         Self::Settings,
         Self::Queue,
         Self::Connections,
@@ -102,6 +105,7 @@ impl DialogWindow {
         Self::SelectDuplicates,
         Self::DiskUsage,
         Self::ButtonBar,
+        Self::InternalCommand,
     ];
 
     /// Whether the main window takes no input while it is open: the settings, as Total
@@ -142,7 +146,8 @@ impl DialogWindow {
             | Self::Commands
             | Self::Associations
             | Self::DiskUsage
-            | Self::ButtonBar => false,
+            | Self::ButtonBar
+            | Self::InternalCommand => false,
             Self::Question(question) => question.modal(),
         }
     }
@@ -226,6 +231,7 @@ impl DialogWindow {
             Self::SelectDuplicates => "window.dialog.select_duplicates",
             Self::DiskUsage => "window.dialog.disk_usage",
             Self::ButtonBar => "window.dialog.button_bar",
+            Self::InternalCommand => "window.dialog.internal_command",
         }
     }
 
@@ -262,6 +268,7 @@ impl DialogWindow {
             Self::SelectDuplicates => Size::new(680.0, 600.0),
             Self::DiskUsage => Size::new(900.0, 640.0),
             Self::ButtonBar => Size::new(1000.0, 680.0),
+            Self::InternalCommand => Size::new(700.0, 500.0),
         }
     }
 
@@ -298,6 +305,7 @@ impl DialogWindow {
             Self::SelectDuplicates => Size::new(560.0, 480.0),
             Self::DiskUsage => Size::new(620.0, 420.0),
             Self::ButtonBar => Size::new(760.0, 480.0),
+            Self::InternalCommand => Size::new(560.0, 400.0),
         }
     }
 }

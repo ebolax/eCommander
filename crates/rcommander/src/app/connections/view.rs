@@ -1,9 +1,8 @@
 //! Drawing the manager on the window's dialog layer: the tree on the left (`view/tree.rs`), the
 //! form or the master-password prompt on the right (`view/form.rs`), the note and the buttons
-//! below in one row; an import page in place of both (`view/import.rs`, `view/tc_import.rs`,
-//! `view/rdm_import.rs`), its options and buttons in the same row, the Total Commander one under its own title. The
-//! manager is a large dialog: its card fills the window but for a margin, so a form scrolls only
-//! in a window too small for it.
+//! below in one row; an import page in place of both (`view/import.rs`), its options and buttons
+//! in the same row. The manager is a large dialog: its card fills the window but for a margin,
+//! so a form scrolls only in a window too small for it.
 
 mod certificate;
 mod form;
@@ -11,9 +10,7 @@ mod form_labels;
 mod forwards;
 mod import;
 mod menu;
-mod rdm_import;
 mod remote;
-mod tc_import;
 mod toolbar;
 mod tree;
 mod vault_prompt;
@@ -96,38 +93,22 @@ pub fn prompt_title(manager: &ConnectionManager) -> Option<&'static str> {
     Some(prompt_words(prompt).0)
 }
 
-/// The manager's title: the settings open the Total Commander import, which takes more than
-/// connections.
-pub fn title(manager: &ConnectionManager) -> &'static str {
-    if manager.tc_import.is_some() {
-        t!("tc_import.title")
-    } else {
-        t!("connections.title")
-    }
+/// The manager's title.
+pub fn title(_manager: &ConnectionManager) -> &'static str {
+    t!("connections.title")
 }
 
 /// The manager's page and its one row of buttons: the card's content over the main window, the
 /// whole of its own window (RC-080-15).
 pub fn body<'a>(manager: &'a ConnectionManager, tokens: &'static Tokens) -> Element<'a, Message> {
     let (body, actions): (Element<'a, Message>, Actions<'a>) =
-        match (&manager.tc_import, &manager.import, &manager.rdm_import) {
-            // The inventories page (RC-100-39), unless the vault's prompt is asked over it.
-            (Some(dialog), _, _) => match &manager.prompt {
-                Some(prompt) => (form::vault_prompt(prompt, tokens), Actions::default()),
-                None => (tc_import::page(dialog, tokens), tc_import::actions(dialog)),
-            },
-            (None, Some(dialog), _) => match &manager.prompt {
-                Some(prompt) => (form::vault_prompt(prompt, tokens), Actions::default()),
-                None => (
-                    import::page(manager, dialog, tokens),
-                    import::actions(dialog),
-                ),
-            },
-            (None, None, Some(dialog)) => (
-                rdm_import::page(dialog, tokens),
-                rdm_import::actions(dialog),
+        match (&manager.import, &manager.prompt) {
+            (Some(dialog), None) => (
+                import::page(manager, dialog, tokens),
+                import::actions(dialog),
             ),
-            (None, None, None) => (
+            (_, Some(prompt)) => (form::vault_prompt(prompt, tokens), Actions::default()),
+            (None, None) => (
                 row![
                     // The tree and the form share the window's width, 2:3.
                     container(tree::side(manager, tokens))

@@ -21,7 +21,7 @@ use crate::{
     app::{
         Message,
         connections::{
-            ConnMsg, ConnectionManager, Focus, NameFor, Pending, RdmImportMsg,
+            ConnMsg, ConnectionManager, Focus, NameFor, Pending,
             drop::{DropAt, Zone},
             import::ImportMsg,
             tree::Row,
@@ -135,11 +135,6 @@ fn buttons(credentials: bool) -> Vec<(Option<Icon>, &'static str, ConnMsg)> {
             Some(Icon::Import),
             t!("connections.import"),
             ConnMsg::Import(ImportMsg::Open),
-        ),
-        (
-            Some(Icon::Import),
-            t!("rdm_import.open"),
-            ConnMsg::RdmImport(RdmImportMsg::Open),
         ),
         (None, t!("connections.login_scripts"), ConnMsg::LoginScripts),
     ]);

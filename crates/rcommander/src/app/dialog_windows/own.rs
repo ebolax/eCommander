@@ -87,6 +87,7 @@ impl App {
             DialogWindow::Associations => self.associations_intercept(message),
             DialogWindow::DiskUsage => self.tools_intercept(message),
             DialogWindow::ButtonBar => self.button_bar_window_intercept(message),
+            DialogWindow::InternalCommand => None,
             DialogWindow::Settings
             | DialogWindow::Queue
             | DialogWindow::MultiRename

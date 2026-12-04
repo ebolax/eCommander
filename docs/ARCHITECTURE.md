@@ -1,9 +1,9 @@
 # eCommander Architecture
 
-Fork of rCommander. Rust workspace, Iced 0.14 GUI, macOS Apple Silicon only.
-Rust 2024 edition, toolchain pinned in `rust-toolchain.toml` (1.100.0).
-Workspace version lives in `[workspace.package] version` (currently 0.0.3) and is
-propagated by `scripts/set-version.sh`.
+Fork of rCommander. Rust workspace, Iced 0.14 GUI, macOS Apple Silicon only, English interface
+only. Rust 2024 edition, toolchain pinned in `rust-toolchain.toml` (1.100.0).
+Workspace version lives in `[workspace.package] version` (currently 0.0.5) and is set by
+`scripts/set-version.sh`, which brings `Cargo.lock` along (`--check` holds the copies together).
 
 The program binary is `ecommander`; it is built from the crate directory
 `crates/rcommander` whose package name is `ecommander`. The directory name was
@@ -41,7 +41,7 @@ command registry.
 | `rc-vfs` | Virtual file system every panel and operation works against: local, archive, device; path handling, `Entry`, backends. |
 | `rc-checksum` | Checksum hashing and files (sha256sum, md5sum, SFV), TC split/combine. |
 | `rc-cert` | X.509 / PEM / DER / OpenSSH key parsing and checks. No I/O, no async. |
-| `rc-vault` | argon2id derivation, per-field XChaCha20-Poly1305, the lock. Depends on `rc-db`: it stores the vault row, rekeys the encrypted columns and enforces the owner-only mode of the database file. |
+| `rc-vault` | argon2id derivation, per-field XChaCha20-Poly1305, the lock, the rekey. Depends on `rc-db`: it stores the vault row, rekeys the encrypted columns and enforces the owner-only mode of the database file. The sealed export file (`envelope.rs`, `EXPORT_AAD`, `KdfParams::IMPORT_MAX`) went with the settings export. |
 | `rc-ops` | Operations queue: copy, move, delete, mkdir, multi-rename over Vfs, with progress, pause, cancel, conflicts. |
 | `rc-db` | The data layer: migrations, one serialized SQLite writer, the JSON table files, retention, the error log, and the settings **file** (see below). |
 | `rc-remote` | SSH host-key trust, agents, sessions, FTP/FTPS/SFTP file systems, login-script engine and templates. |
@@ -49,7 +49,7 @@ command registry.
 | `rc-engine` | GUI-free core: panels and state, the command registry, dispatch, the event stream, host-key and certificate questions, sessions, workspaces, tabs. |
 | `rc-term` | Terminal sessions: local PTY / SSH channel back ends feeding `alacritty_terminal`. |
 | `rc-term-widget` | Fork of iced_term 0.8 that renders an `rc-term` session as an iced widget. |
-| `rcommander` | The iced program: `App`, messages, effects, drawing, dialogs, settings, i18n, theme, platform layer. |
+| `rcommander` | The iced program: `App`, messages, effects, drawing, dialogs, i18n, theme, platform layer. |
 
 ## Command and event flow
 
@@ -72,19 +72,23 @@ key/click  ->  App::apply(Message)            (crates/rcommander/src/app.rs)
   so the screen always reflects the engine.
 - The job queue (`app/message.rs`, `app/subscription.rs`) is one stream: commands
   reach the engine in key order; piled-up cursor steps coalesce (`app/coalesce.rs`).
-- Command groups are listed once in `command_groups!` in `rc-engine/src/registry.rs`.
-  Adding a command means: a variant in `registry/<group>.rs`'s `commands!`, a row in
-  its `COMMANDS`, and an arm in `dispatch/arms/<group>.rs`. `scripts/update-schema-change.sh`
-  and `repo_lints` hold these against each other.
+- Command groups are listed once in `command_groups!` in `rc-engine/src/registry.rs`
+  (44 groups, ~300 ids). Adding a command means: a variant in `registry/<group>.rs`'s
+  `commands!`, a row in its `COMMANDS`, and an arm in `dispatch/arms/<group>.rs`.
+  `scripts/update-schema-change.sh` and `repo_lints` hold these against each other.
 - A new setting is a row in `rc-engine/src/settings/schema/<area>.rs` and a page in
   `SettingPage`; `repo_lints` require every schema page to be a dialog page.
+- A dialog window is one `DialogWindow` place (`app/dialog_windows/`): its own-window
+  support, title, focus field and size are tables over that enum, so a new dialog is a
+  variant plus the arms in `kinds.rs` and `dialog_window.rs`.
+- `app/harness.rs` drives the app without a window (key scripts, the screenshot run).
 
 ## Data storage
 
 Everything the program keeps lives in the data folder: `ecommander.json`, one JSON file per
 table that changes while the program runs, and `ecommander.db` for the rest. The owner decided the
-split on 2026-12-03, together with dropping backup and restore; `AGENTS.md` holds the rule, this
-section the shape.
+split on 2026-12-03, together with dropping backup, restore and the settings export; `AGENTS.md`
+holds the rule, this section the shape.
 
 ### Settings
 
@@ -95,18 +99,17 @@ after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.j
 - Written pretty-printed with sorted keys; values are JSON, not JSON-in-a-string,
   so a person can edit them in a text editor.
 - Written atomically: temporary name beside the target, `0600`, flushed, renamed
-  (`write_private_file`, `rc-db/src/private_file.rs` - the same helper a table's file and an
-  export use).
+  (`write_private_file`, `rc-db/src/private_file.rs` - the same helper a table's file uses).
 - Read once when the database opens. An edit by hand takes effect at the next
   start; there is deliberately **no file watcher**.
 - A file that does not parse is moved to `ecommander.json.rejected` and the run
   starts on schema defaults with an error-log line; it never blocks startup.
 - Deleting the file is a reset to defaults, not a rollback: the one-time move from
   the old `settings` table is marked by the row `db.settings_migrated`, which is all the
-  SQLite `settings` table holds now. The restore digests that also lived there went with
-  the backup and restore feature.
+  SQLite `settings` table holds now.
 - `Db::get/set/delete/get_json_many/get_json_prefix` are the settings API; the engine's
-  typed layer is `rc-engine/src/settings.rs`.
+  typed layer is `rc-engine/src/settings.rs`, its schema `settings/schema/<area>.rs`
+  (281 rows on 8 pages, drawn on 11 dialog pages - `app/settings/page.rs`).
 
 ### One file per table
 
@@ -126,7 +129,8 @@ after the table it came from:
   parse is moved aside as `<table>.json.rejected` and the table starts empty.
 - A table's module keeps its own rules: uniqueness, name length, the `CHECK` constraints its
   migration had, and the order it lists rows in. `JsonStore` checks only shape and uniqueness.
-- Move out of the database (`rc-db/src/migrate.rs`): `Tables::ALL` names what crossed over, and
+- Move out of the database (`rc-db/src/migrate.rs`): `Tables::ALL` is the list of the twelve
+  groups that crossed over (thirteen table names; `Tabs` covers `tabs` and `dir_history`), and
   each module has an `adopt` that copies the rows out of an older build's table the first time -
   and only the first time - this build reads it, since after that the file is the person's.
   `cross_over` then drops the tables it moved, child before parent. The drop is deliberately not a
@@ -134,9 +138,11 @@ after the table it came from:
   run before `adopt` reads them. A folder this build has opened has no such tables any more, and
   an older build cannot use it afterwards.
 - Retention (`rc-db/src/retention/prune.rs`): the sweep prunes a file-backed table in memory and a
-  table still in the database in SQL batches, in the same order either way.
+  table still in the database in SQL batches, in the same order either way
+  (`migrate::is_file_backed` picks the branch).
 - Portable mode's move (`rc-db/src/copy.rs`): `Db::copy_data_to` writes the database, the settings
-  and every table file into another folder; nothing there is overwritten.
+  and every table file into another folder; nothing there is overwritten. The command that asks
+  for it (`app.make_portable`) has no button in the window since the database dialog went.
 
 ### Still SQLite, by decision
 
@@ -147,30 +153,40 @@ migration files (versions up to 0034, `rc-db/migrations/`, pinned by `migrations
 `settings` table's one marker row. A database this build wrote holds 15 tables.
 They stay there by the owner's decision: a connection's rows only hold together in one database
 with one writer and one transaction, and the logs and the undo log grow to hundreds of thousands of
-rows - a whole-file rewrite per batch is not a store for that. The thirteen tables that crossed
-over are dropped from the database at the open that moves them (see above), so a database this
-build wrote holds only what is listed here. The secrets in them are encrypted
+rows - a whole-file rewrite per batch is not a store for that. The secrets in them are encrypted
 (`SECRET_COLUMNS`, `rc-vault`); a column that ever moves to a file moves as base64 ciphertext,
 never as plain text.
 
 ## Exchange of settings: gone
 
 - There is no `config.export` / `config.import` (RC-080-19 retired on the owner's decision of
-  2026-12-03), no database dialog to offer them in and no Settings → Import/Export page: the
-  settings are the person's own `ecommander.json`, opened from the Retention page and edited by
-  hand, which is the way out of the feature the export was.
+  2026-12-03), no database dialog to offer them in, and no Settings → Import/Export page: the
+  settings are the person's own `ecommander.json`, whose path and opener now sit on the Retention
+  page, which is the way out of the feature the export was.
 - What the exports read and wrote stays where it lives: `rc-db`'s settings file, its table files,
-  `rc-vault`'s encrypted columns. `rc-vault::envelope` (the sealed export file, `EXPORT_AAD`,
-  `KdfParams::IMPORT_MAX`) went with them; `private_file::write_private_file` stays for the
-  settings and the table files.
+  `rc-vault`'s encrypted columns. `rc-vault::envelope` (`seal_export`, `open_export`,
+  `SealedExport`, `EXPORT_AAD`) and the `KdfParams::IMPORT_MAX` cap went with them;
+  `private_file::write_private_file` stays for the settings and the table files.
 - Connections imported earlier keep their origin (`connections/origin.rs`, the
-  `exchange.installation` marker and a source such as `rcexport:abc`): it is data the person sees,
+  `exchange.installation` marker and a source such as `rcexport:abc`): that is data a person sees,
   not the removed feature.
 - The imports that stayed are of *other programs*: Total Commander, Remote Desktop Manager and an
-  OpenSSH config (`import.*`, `connections.import_ssh_config`), each from the Configuration menu.
-- Portable mode's data move (`rc_db::Db::copy_data_to`, `app.make_portable`) stays, but nothing in
-  the window offers it: the database dialog carried that button, and this macOS-only target refuses
-  portable mode anyway. The `ecommander.portable` marker beside the program still works.
+  OpenSSH config (`import.*`, `connections.import_ssh_config`), each with its own window, opened
+  from the Configuration menu.
+
+## Interface language: English only
+
+- RC-100-47 is retired (owner, 2026-12-03). `crates/rcommander/src/i18n.rs` compiles one catalogue
+  in, `crates/rcommander/src/locales/en.json` (3426 keys); a key it lacks shows itself.
+  `locale.rs`, the `Lang` enum, the system-language lookup and the `appearance.language` setting
+  are gone, as are `locales/{de,fr,es}.json`.
+- The plural pair stays, because English agrees a word with a count: `t!("key", count = n)` picks
+  `key.one` for 1 and `key.other` otherwise. Texts naming several numbers are frames of parts
+  (`i18n::counted::Counted`, associated functions; `counted_texts` guards the rule).
+- `format.rs` counts with `.` and `,` (`DECIMAL`, `GROUP`). Dates still follow the **system's**
+  region: `format::date_pattern` and `platform/locale_format.rs` read the OS locale, not the
+  app's language, and `sys-locale` is there for them.
+- `repo_lints::catalogues` guards one catalogue's shape and fails if `locales/` gains a file.
 
 ## Key files
 
@@ -178,6 +194,12 @@ never as plain text.
   program, what is opened and ordered before the first frame.
 - `crates/rcommander/src/app.rs`, `app/message.rs`, `app/effects.rs`,
   `app/subscription.rs`, `app/intercepts.rs`: messages, effects, the engine stream, keys.
+- `crates/rcommander/src/app/dialog_windows.rs` and `app/dialog_windows/`: the dialog places.
+- `crates/rcommander/src/app/settings/`: the settings dialog - `page.rs` (the 11 pages),
+  `tabs.rs` (their tabs), `view.rs` (the rows), `draft.rs`/`save.rs` (the edit).
+- `crates/rcommander/src/app/palette.rs` and `app/palette/`: the command palette, the native menu
+  bar (`palette/menu_bar/spec.rs`) and `palette/reach.json` (how a command without a key is
+  reached; nothing checks it against the registry now).
 - `crates/rc-engine/src/registry.rs` (`command_groups!`) and `registry/<group>.rs`: every
   command id, class and variant; `dispatch.rs` + `dispatch/arms/<group>.rs` run them.
 - `crates/rc-engine/src/state.rs`: `Outcome`, `EngineEvent`, the panel and session types the
@@ -187,6 +209,8 @@ never as plain text.
 - `crates/rc-db/src/migrate.rs`: the tables that crossed over and the drop that finishes it.
 - `crates/rc-db/src/settings.rs`, `private_file.rs`, `location.rs`, `private_dir.rs`: the
   settings file, private writes, the data folder and its owner-only modes.
+- `scripts/`: `package-macos.sh`, `set-version.sh`, `cargo.sh` (build lock), `target-diet.sh`
+  (cache pruner), `update-schema-change.sh`, with tests in `scripts/tests/`.
 
 ## Platform layer
 
@@ -204,21 +228,24 @@ macOS specifics:
   settings; `keymap::set_cmd_as_ctrl` maps Cmd to Ctrl.
 - The bundle id is `com.ebolax.ecommander`; `scripts/package-macos.sh` builds the
   `.icns` from `crates/rcommander/resources/brand/eCommander-icon.png` with
-  `scripts/lib/icns.py`.
+  `scripts/lib/icns.py` and signs ad hoc. Portable mode is refused on macOS, so the
+  bundle it stages is a user install.
 
 Data folder (`rc-db/src/location.rs`): `~/Library/Application Support/com.ebolax.eCommander`
 for a user install, or `data/` beside the program when the `ecommander.portable` marker
-is present. It holds `ecommander.db`, `ecommander.json`, one JSON file per moved table
-(see above), and `shell-integration/`. `plugins/` and `plugin-cache/` may still be there from
-before the plugin removal; nothing reads them.
+is present. It holds `ecommander.db`, `ecommander.json` and one JSON file per moved table.
+`plugins/` and `plugin-cache/` may still be there from before the plugin removal; nothing
+reads them, and there is no `backups/` folder.
 
 ## Conventions
 
 - Comments and doc comments are English only (`repo_lints::no_german`).
-- Every user-visible text is an `i18n` key in `crates/rcommander/locales/en.json`, the one
-  catalogue: eCommander is English only, so there is no `Lang`, no language setting and no system
-  language lookup (RC-100-47 retired, owner 2026-12-03). A count that agrees with a word is still
-  the `{count}` of a `key.one`/`key.other` pair (`repo_lints::counted_texts`).
+- Every user-visible text is an `i18n` key in `crates/rcommander/locales/en.json`; a count that
+  agrees with a word is the `{count}` of a `key.one`/`key.other` pair
+  (`repo_lints::counted_texts`). `error.`, `keys.`, `menubar.`, `setting.` and the status-code
+  prefixes are exempt from the "every key is used" half of `i18n_keys`, because they are looked
+  up by code at run time - and the tests that used to hold those lists against the catalogue are
+  gone with the app crate's unit tests.
 - Files are kept under 500 lines (`repo_lints::file_length`); a subsystem that outgrows it
   splits into submodules re-exported where the old path was public.
 - A poisoned lock or a joined panic is never taken silently
@@ -226,10 +253,10 @@ before the plugin removal; nothing reads them.
 - `repo_lints::focus_ring` and `field_labels` require every dialog control to be a focus
   stop with a visible label.
 - Tests live next to the code as `<module>_tests.rs` and are attached with
-  `#[cfg(test)] #[path = "..."] mod tests;`.
-- `docs/` currently holds `ARCHITECTURE.md` and `PROJECT_STATE.md` only. Upstream's
-  design notes (`docs/design.md`, `docs/performance.md`, `docs/plugins.md`,
-  `docs/readme.md`, `docs/security/`) were not carried into this fork, yet about forty
-  code comments still cite them; treat those citations as historical identifiers rather
-  than links. `CHANGELOG.md` and `RELEASE-NOTES.md` are maintained per release and still
-  carry upstream's wording.
+  `#[cfg(test)] #[path = "..."] mod tests;`. `rcommander` itself has none: its only test
+  target is `tests/repo_lints/`.
+- `docs/` holds `ARCHITECTURE.md` and `PROJECT_STATE.md` only. Upstream's design notes
+  (`docs/design.md`, `docs/performance.md`, `docs/plugins.md`, `docs/readme.md`,
+  `docs/security/`) were not carried into this fork, yet comments in about 35 files still cite
+  them; treat those citations as historical identifiers rather than links. `CHANGELOG.md` and
+  `RELEASE-NOTES.md` are maintained per release and still carry upstream's wording.

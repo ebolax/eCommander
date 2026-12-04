@@ -316,4 +316,3 @@ pub fn start_menu_has_keys(ini: &Ini) -> bool {
         })
     })
 }
-

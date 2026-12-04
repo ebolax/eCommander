@@ -471,4 +471,3 @@ fn endpoint(raw: &str) -> (Result<ConnectionKind, TcSkip>, String, Option<u16>) 
     };
     (kind, host.trim().to_owned(), port.ok().flatten())
 }
-

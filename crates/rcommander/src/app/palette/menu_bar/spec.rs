@@ -104,6 +104,8 @@ pub const MENUS: &[Menu] = &[
             Entry("panel.toggle_terminal"),
             Separator,
             Entry("queue.window"),
+            Separator,
+            Slot::Dialog("commands.execute_internal", Dialog::InternalCommand),
         ],
     },
     Menu {
@@ -166,8 +168,6 @@ pub const MENUS: &[Menu] = &[
             Slot::Dialog("settings.plugins", Dialog::Page(Page::Plugins)),
             Entry("vault.lock"),
             Separator,
-            Slot::Dialog("import.total_commander", Dialog::TcImport),
-            Slot::Dialog("import.remote_desktop_manager", Dialog::RdmImport),
             Slot::Dialog("import.ssh_config", Dialog::SshConfigImport),
             Separator,
             Entry("usercmd.manager"),

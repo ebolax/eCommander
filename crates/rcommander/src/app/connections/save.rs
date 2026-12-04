@@ -212,9 +212,7 @@ impl ConnectionManager {
                     AfterVault::TakeKeys(keys) => {
                         vec![Effect::Connections(ConnJob::TakeKeys(keys))]
                     }
-                    AfterVault::TcPasswords(command) => {
-                        vec![run(Then::TcPasswords, *command)]
-                    }
+
                     AfterVault::Nothing => {
                         self.close = self.prompt_only;
                         self.note = Some((t!("connections.vault.unlocked").to_owned(), false));

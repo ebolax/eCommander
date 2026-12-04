@@ -9,10 +9,8 @@
 //! (`tree_edit.rs`, RC-100-63); the mouse adds clicks and dragging (`drop.rs`).
 //! Secrets are typed into fields that never show a stored value; the master password is asked
 //! only when one is about to be stored (`vault.rs`). The ssh_config import of RC-050-06 is a
-//! page of the dialog (`import.rs`), as is the import from Remote Desktop Manager (`rdm_import.rs`,
-//! RC-050-11); so is the Total Commander import, which the settings open (`tc_import.rs`,
-//! RC-050-10). Shared credentials (RC-050-12) are rows of the tree with a form of their own
-//! (`credentials.rs`), offered while the setting `vault.shared_credentials` is on.
+//! page of the dialog (`import.rs`). Shared credentials (RC-050-12) are rows of the tree with a
+//! form of their own (`credentials.rs`), offered while the setting `vault.shared_credentials` is on.
 
 mod arrange;
 mod credentials;
@@ -26,12 +24,10 @@ mod jobs;
 mod keys;
 mod open;
 mod preview;
-mod rdm_import;
 mod remote;
 mod save;
 mod session;
 mod start;
-mod tc_import;
 mod tree;
 mod tree_actions;
 mod tree_edit;
@@ -52,13 +48,11 @@ pub use self::jobs::ConnJob;
 pub use self::keys::Focus;
 #[cfg(test)]
 pub(super) use self::view::TREE_STOP_ID;
-pub(super) use self::{form::Edit, import::ImportMsg, rdm_import::RdmImportMsg, tc_import::TcImportMsg, view::{FILTER_FIELD, VAULT_FIELD, body, layer, prompt_body, prompt_title, title},
+pub(super) use self::{form::Edit, import::ImportMsg, view::{FILTER_FIELD, VAULT_FIELD, body, layer, prompt_body, prompt_title, title},
 };
 use self::{form::{Field, Form},
     import::ImportDialog,
     jobs::Then,
-    rdm_import::RdmImportDialog,
-    tc_import::TcImportDialog,
     tree::TreeState,
     vault::VaultPrompt,
 };
@@ -120,12 +114,6 @@ pub struct ConnectionManager {
     pub busy: bool,
     /// The import page, while it is shown.
     pub import: Option<ImportDialog>,
-    /// The page of the import from Total Commander, while it is shown.
-    pub tc_import: Option<TcImportDialog>,
-    /// The page of the import from Remote Desktop Manager (RC-050-11), while it is shown.
-    pub rdm_import: Option<RdmImportDialog>,
-    /// Opened by the settings for that import alone: leaving its page closes the manager.
-    pub import_only: bool,
     /// A key or Escape asked to close the dialog.
     pub close: bool,
     /// The row the cursor was on when the manager closed last in this run (RC-050-15).
@@ -186,10 +174,6 @@ pub enum ConnMsg {
     VaultSubmit,
     VaultCancel,
     Import(ImportMsg),
-    /// The page of the import from Total Commander (RC-050-09).
-    TcImport(TcImportMsg),
-    /// The page of the import from Remote Desktop Manager (RC-050-11).
-    RdmImport(RdmImportMsg),
     /// Test, open or close a stored connection (`connections.test`, `.connect`, `.disconnect`).
     Test(ConnectionId),
     Connect(ConnectionId),
@@ -234,7 +218,6 @@ impl App {
                 };
                 manager.open_import(wsl)
             }
-            ConnMsg::TcImport(TcImportMsg::Open) => self.open_tc_import(),
             message => {
                 let Some(manager) = self.connections.as_mut() else {
                     return Vec::new();
@@ -357,8 +340,6 @@ impl ConnectionManager {
             ConnMsg::ForgetCertificate(id) => self.forget_certificate(id),
             ConnMsg::Forward(message) => self.on_forward(message),
             ConnMsg::Import(message) => self.on_import(message),
-            ConnMsg::TcImport(message) => self.on_tc_import(message),
-            ConnMsg::RdmImport(message) => self.on_rdm_import(message),
             message => self.form_message(message),
         }
     }
@@ -411,12 +392,6 @@ impl ConnectionManager {
             (Then::Certificates, Ok(Outcome::TrustedCertificates { certificates })) => {
                 self.certificates = certificates;
             }
-            (Then::TcPreview(_) | Then::TcImported | Then::TcPasswords, result) => {
-                return self.tc_import_answer(then, result);
-            }
-            (Then::RdmPreview(_) | Then::RdmImported, result) => {
-                return self.rdm_import_answer(then, result);
-            }
             (Then::Forwards | Then::ForwardDone | Then::ForwardsLan, result) => {
                 return self.forward_answer(then, result);
             }
@@ -432,4 +407,3 @@ impl ConnectionManager {
         self.favourites.contains(&id)
     }
 }
-

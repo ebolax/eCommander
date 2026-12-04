@@ -19,7 +19,7 @@
 //! field of the form types, a choice changes with Left, Right or Space; Enter saves. On a button
 //! Enter and Space press it. Escape closes the dialog from every stop (RC-080-15); a question in
 //! the tree, the master-password prompt and an import page take it first. In the
-//! master-password prompt and on the import pages Tab and Shift+Tab walk their own ring. An
+//! master-password prompt and on the import page Tab and Shift+Tab walk their own ring. An
 //! access key (`theme::mnemonic`) moves the ring as Tab does: the keys follow it the same way.
 
 use iced::widget::{Id, operation};
@@ -54,25 +54,15 @@ impl ConnectionManager {
     /// A key; `captured` when a text field used it already.
     pub(super) fn key(&mut self, chord: &Chord, captured: bool) -> Vec<Effect> {
         let escape = chord.key == "Escape";
-        // The master-password prompt and the import pages: Tab walks their fields (the tree and
+        // The master-password prompt and the import page: Tab walks their fields (the tree and
         // the form walk their own below).
-        if (self.prompt.is_some()
-            || self.import.is_some()
-            || self.tc_import.is_some()
-            || self.rdm_import.is_some()
-            )
+        if (self.prompt.is_some() || self.import.is_some())
             && let Some(effects) = field_walk::walk_key(chord)
         {
             return effects;
         }
         if self.import.is_some() {
             return self.import_key(chord, captured);
-        }
-        if self.tc_import.is_some() {
-            return self.tc_import_key(chord, captured);
-        }
-        if self.rdm_import.is_some() {
-            return self.rdm_import_key(chord, captured);
         }
         if self.prompt.is_some() {
             if escape {
@@ -355,4 +345,3 @@ pub(super) fn cycle<T: Copy + PartialEq>(all: &[T], current: T, by: isize) -> T 
     let len = all.len() as isize;
     all[(at as isize + by).rem_euclid(len) as usize]
 }
-

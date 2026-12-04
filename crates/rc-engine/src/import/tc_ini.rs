@@ -175,4 +175,3 @@ pub fn parse(text: &str) -> Ini {
     }
     ini
 }
-

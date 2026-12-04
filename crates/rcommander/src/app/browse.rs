@@ -16,7 +16,7 @@ use super::{
     App, Effect, Message,
     button_bar::{BbMsg, WinMsg},
     checksum::ChecksumMsg,
-    connections::{ConnMsg, Edit, ImportMsg, RdmImportMsg, TcImportMsg},
+    connections::{ConnMsg, Edit, ImportMsg},
     multi_rename::{Field, MrMsg, NamesMsg},
     palette::lists::ListDialog,
     quick_connect::QuickMsg,
@@ -41,11 +41,6 @@ pub enum PathField {
     Setting(&'static SettingSpec),
     /// The import's `ssh_config` file.
     SshConfig,
-    /// The two files of the import from Total Commander.
-    Wincmd,
-    WcxFtp,
-    /// The export of the import from Remote Desktop Manager.
-    RdmExport,
     /// The multi-rename log file.
     RenameLog,
     /// The folder split and combine write into.
@@ -133,39 +128,6 @@ impl PathField {
             Self::Setting(_) | Self::ChecksumTarget => (Kind::Folder, Vec::new(), Fallback::Dialog),
             // An ssh_config file has no ending of its own.
             Self::SshConfig => (Kind::Open, vec![all], Fallback::SshFolder),
-            Self::Wincmd => (
-                Kind::Open,
-                vec![
-                    Filter {
-                        label: t!("browse.filter.wincmd"),
-                        spec: "wincmd.ini",
-                    },
-                    all,
-                ],
-                Fallback::Dialog,
-            ),
-            Self::WcxFtp => (
-                Kind::Open,
-                vec![
-                    Filter {
-                        label: t!("browse.filter.wcx_ftp"),
-                        spec: "wcx_ftp.ini",
-                    },
-                    all,
-                ],
-                Fallback::Dialog,
-            ),
-            Self::RdmExport => (
-                Kind::Open,
-                vec![
-                    Filter {
-                        label: t!("browse.filter.rdm"),
-                        spec: "*.rdm",
-                    },
-                    all,
-                ],
-                Fallback::Dialog,
-            ),
             Self::ThemeFile => (
                 Kind::Open,
                 vec![
@@ -227,9 +189,6 @@ impl PathField {
             Self::QuickKey => Message::QuickConnect(QuickMsg::KeyPath(path)),
             Self::Setting(spec) => Message::Settings(SettingsMessage::Edit(spec.key, path)),
             Self::SshConfig => Message::Connections(ConnMsg::Import(ImportMsg::Path(path))),
-            Self::Wincmd => Message::Connections(ConnMsg::TcImport(TcImportMsg::Wincmd(path))),
-            Self::WcxFtp => Message::Connections(ConnMsg::TcImport(TcImportMsg::Ftp(path))),
-            Self::RdmExport => Message::Connections(ConnMsg::RdmImport(RdmImportMsg::Path(path))),
             Self::RenameLog => Message::MultiRename(MrMsg::Text(Field::LogPath, path)),
             Self::RenameNames => Message::MultiRename(MrMsg::Names(NamesMsg::File(path))),
             Self::ChecksumTarget => Message::Checksum(ChecksumMsg::Target(path)),

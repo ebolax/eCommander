@@ -119,4 +119,3 @@ pub(crate) fn reveal(value: &str) -> Option<SecretString> {
     }
     Some(SecretString::from(text.as_str()))
 }
-

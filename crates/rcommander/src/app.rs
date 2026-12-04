@@ -71,6 +71,7 @@ mod terminal_image;
 mod terminal_maximize;
 mod terminal_pane;
 mod terminal_view;
+mod internal_command;
 mod thumbnails;
 mod tools;
 mod tree;
@@ -205,6 +206,8 @@ pub struct App {
     thumbnails: thumbnails::Thumbnails,
     /// The button bars, their menus and their window (RC-100-87).
     button_bar: button_bar::ButtonBarUi,
+    /// The internal command selector dialog (Execute Internal Command).
+    internal_command: Option<internal_command::InternalCommandDialog>,
 }
 
 impl App {
@@ -269,6 +272,7 @@ impl App {
             tools: tools::ToolsUi::default(),
             thumbnails: thumbnails::Thumbnails::default(),
             button_bar: button_bar::ButtonBarUi::default(),
+            internal_command: None,
         }
     }
 
@@ -446,6 +450,7 @@ impl App {
             Message::Associations(message) => return self.on_associations(message),
             Message::Tools(message) => return self.on_tools(message),
             Message::ButtonBar(message) => return self.on_button_bar(message),
+            Message::InternalCommand(message) => return self.on_internal_command(message),
             // The intercept closes the editor; without one open there is nothing to close;
             // `Refocus` is the queue's.
             Message::CloseLoginScripts | Message::Refocus(_) => {}

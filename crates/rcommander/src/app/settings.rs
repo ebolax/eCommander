@@ -367,14 +367,7 @@ impl App {
     /// `None` for a message the dialog does not take.
     pub(super) fn settings_intercept(&mut self, message: &Message) -> Option<Vec<Effect>> {
         let busy = self.settings.as_ref()?.busy;
-        // The import the Import page opened is over the dialog and has the keys.
-        if self
-            .connections
-            .as_ref()
-            .is_some_and(|manager| manager.over_settings())
-        {
-            return None;
-        }
+
         // The Host keys page's own keys: its rows and the question before a removal; the Themes
         // tab's context menu (RC-110-09).
         if let Message::Key(chord) = message

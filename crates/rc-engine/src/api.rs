@@ -45,9 +45,9 @@ pub use crate::registry::{
     COMMANDS, ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest, CombineRequest,
     Command, CommandClass, CommandSpec, CursorStep, CursorTarget, DeleteRequest, DuplicatesRequest,
     ErrorLogRequest, ImportKeyRequest, MaskRequest, MoveConnectionRequest, MoveFolderRequest,
-    QuickConnectRequest, RdmImportRequest, RetentionRequest, SaveConnectionRequest, SaveFields,
+    QuickConnectRequest, RetentionRequest, SaveConnectionRequest, SaveFields,
     SearchRequest, SecretChange, SplitRequest, SshConfigImportRequest, SshExecRequest,
-    TcImportRequest, TcPasswordsRequest, TransferRequest, ZoomStep, spec,
+    TransferRequest, ZoomStep, spec,
 };
 pub use crate::remote::{
     FTP_SCHEME, ftp_location,

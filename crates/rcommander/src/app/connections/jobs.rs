@@ -36,16 +36,6 @@ pub enum Then {
     /// `certificates.list`: the trusted FTPS certificates.
     Certificates,
     /// The preview of the import from Total Commander (a dry run), by the number of its read.
-    TcPreview(u32),
-    /// The import from Total Commander itself.
-    TcImported,
-    /// Its passwords taken into the vault.
-    TcPasswords,
-    /// The preview of the import from Remote Desktop Manager (a dry run), by the number of its
-    /// read.
-    RdmPreview(u32),
-    /// The import from Remote Desktop Manager itself.
-    RdmImported,
     /// `credentials.save` of the form: the shared credential as saved (RC-050-12).
     CredentialSaved,
     /// `settings.get` of `vault.shared_credentials`: whether credentials are offered.

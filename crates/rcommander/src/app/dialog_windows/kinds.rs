@@ -13,6 +13,7 @@ use crate::{
         settings, ssh_exec, tabs,
         tools::{disk_usage_view, select_duplicates_view},
         tree, user_commands, workspaces,
+        internal_command,
     },
     i18n::t,
     theme::{Tokens, layout},
@@ -34,7 +35,7 @@ impl App {
         let books = &self.dialog_windows;
         let own = books.own;
         let manager = self.connections.as_ref().is_some_and(|manager| {
-            !manager.prompt_only && !(manager.over_settings() && self.settings.is_some())
+            !manager.prompt_only
         });
         let archive = self.archive.as_ref().is_some_and(archive_ops::windowed);
         let checksum_form = self
@@ -95,6 +96,10 @@ impl App {
                 DialogWindow::ButtonBar,
                 own && self.button_bar.window.is_some(),
             ),
+            (
+                DialogWindow::InternalCommand,
+                own && self.internal_command.is_some(),
+            ),
         ];
         let open = open
             .into_iter()
@@ -125,7 +130,6 @@ impl App {
                     .chain(
                         self.connections
                             .as_ref()
-                            .filter(|manager| manager.over_settings())
                             .map(|manager| connections::layer(manager, tokens)),
                     )
                     .collect(),
@@ -230,6 +234,10 @@ impl App {
                 .window
                 .as_ref()
                 .map(|window| button_bar::window_body(window, &self.button_bar.bars, tokens)),
+            DialogWindow::InternalCommand => self
+                .internal_command
+                .as_ref()
+                .map(|dialog| internal_command::body(dialog, tokens)),
         };
         body.map(|body| layout::window_body(body, tokens))
             .into_iter()
@@ -281,6 +289,7 @@ impl App {
             DialogWindow::SelectDuplicates => select_duplicates_view::title(),
             DialogWindow::DiskUsage => disk_usage_view::title(),
             DialogWindow::ButtonBar => t!("button_bar.title"),
+            DialogWindow::InternalCommand => t!("internal_cmd.title"),
         };
         title.to_owned()
     }
@@ -307,6 +316,7 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
         DialogWindow::Commands => Some(user_commands::FILTER_FIELD),
         DialogWindow::Associations => Some(associations::FILTER_FIELD),
         DialogWindow::ButtonBar => Some(button_bar::NAME_FIELD),
+        DialogWindow::InternalCommand => Some(internal_command::FILTER_FIELD),
         DialogWindow::Settings
         | DialogWindow::Queue
         | DialogWindow::Search
