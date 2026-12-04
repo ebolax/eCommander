@@ -18,7 +18,9 @@ workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for th
   one-off file I/O in the app layer.
 - Keep macOS ARM compatibility; it is the only supported target.
 - Bump the workspace version only when the owner asks; use `scripts/set-version.sh`, which
-  brings `Cargo.lock` along, and check it with `scripts/set-version.sh --check`.
+  brings `Cargo.lock` along, and check it with `scripts/set-version.sh --check`. The owner bumps it
+  in the working tree between commits, so `git add -A` sweeps their uncommitted bump into your
+  commit - check `git diff --cached Cargo.toml` before you commit.
 - Explain your changes and any remaining limitation when you finish.
 - **Never delete `YAPILACAK.md`** — it is the owner's personal task list (Turkish for "TODO"). It lives in the repo root and is not part of the build.
 
@@ -42,13 +44,33 @@ workspace with an Iced 0.14 GUI, English only. See `docs/ARCHITECTURE.md` for th
   `recover.rs` (`lock_or_recover`, `log_panic`).
 - Every new setting is a row in `rc-engine/src/settings/schema/<area>.rs` on an existing
   `SettingPage`; every schema page must be a dialog page. Eight schema pages, eleven dialog
-  pages, 281 rows.
+  pages, 189 rows in `SETTINGS` (nothing checks the count; the older "281 rows" figure matches
+  nothing in the source).
 - Every command is a group row plus a variant plus a dispatch arm, all keyed by the same
   id, driven from the single `command_groups!` list in `rc-engine/src/registry.rs`
-  (44 groups, ~300 ids).
+  (44 groups, 296 ids). A menu slot that only opens a window (`Slot::Dialog`) may carry a name
+  that is not a registry id, as `palette`, `load_list` and `commands.execute_internal` do.
 - Every checkbox, toggler, pick list, radio, slider and hand-drawn button in a dialog is
   a focus-ring stop, and every text field has a visible label.
 - A spawn must request no console window (`rc-process::NoConsoleWindow`).
+
+## Keys and the pasteboard on macOS
+
+- `Chord` (`rc-engine/src/keymap.rs`) carries `ctrl`, `shift`, `alt` and **`meta`**. Cmd is Meta
+  and Ctrl is Control - they are separate modifiers and never merged. The setting
+  `keys.macos_cmd_as_ctrl` and `keymap::set_cmd_as_ctrl` are **gone** (owner, 2026-12-04), so do
+  not reintroduce them.
+- A new standard binding goes into `crates/rc-engine/keymap/default.json`, written with
+  `Ctrl+`/`Meta+`/`Shift+`/`Alt+` prefixes (`Meta+C` parses and prints as Cmd on macOS).
+- `Keymap::locked` exempts `Alt` with a letter on macOS: there Option types a character, it does
+  not open a menu. Keep that `cfg` branch when touching the lock rules.
+- The system pasteboard is touched **only** in `crates/rcommander/src/platform/clipboard_files.rs`
+  (`arboard` on macOS, `CF_HDROP` on Windows). A paste of files that already lie in the target
+  folder duplicates them (`name (2).ext`); a drop does nothing. `Origin` in
+  `app/drag/dropped.rs` is what tells the two apart.
+- `libsandbox` prints `sandbox_extension_consume failed` to stderr when the pasteboard's file
+  list is **read** by this unsandboxed app. It is the system's line, not ours, and the read
+  succeeds; do not chase it.
 
 ## Build commands
 
@@ -63,7 +85,7 @@ scripts/set-version.sh [--check] [X.Y.Z]    # the one version, and Cargo.lock wi
 scripts/package-macos.sh --profile release-test   # the bundle, into artifacts/macos/
 ```
 
-- Run tests only for affected crates; the full suite takes minutes (1841 tests).
+- Run tests only for affected crates; the full suite takes minutes (1853 passed, 26 ignored).
 - Never run a release build during development; use `cargo check`. For a quick
   optimized package use `cargo build --profile release-test` or
   `scripts/package-macos.sh --profile release-test`.
@@ -102,11 +124,14 @@ actually rewrote. Treat fixing the stale declarations as separate work.
 - `repo_lints` (`crates/rcommander/tests/repo_lints/`) is the ruleset: file length, catalogue
   shape, i18n keys, counted texts, focus ring, field labels, poison, console windows, command ids.
   Run it with `cargo test -p ecommander --test repo_lints` (39 tests).
-- The `rcommander` crate has **no** `*_tests.rs` files: `repo_lints` is its only test target, and
-  25 test modules the comments still cite (`i18n_tests`, `app/settings_tests`,
-  `app/palette_tests`, `app/palette/reach`…) are gone. So `error.`/`keys.`/`menubar.`/`setting.`
-  catalogue keys, `reach.json` rows and the tabs-to-schema mapping are not machine-checked; keep
-  them consistent by hand (see `docs/PROJECT_STATE.md`, Known issues 17).
+- The `rcommander` crate has three unit test files of its own now -
+  `app/internal_command_tests.rs` (iced layout through the headless renderer),
+  `app/drag/dropped_tests.rs` and `app/tabs/new_tab_tests.rs` (both on `app/harness.rs`, which
+  drives `App::apply` without a window). Prefer that shape for new app tests.
+- The 25 test modules the old comments cite (`i18n_tests`, `app/settings_tests`,
+  `app/palette_tests`, `app/palette/reach`…) are still gone. So `error.`/`keys.`/`menubar.`/
+  `setting.` catalogue keys, `reach.json` rows and the tabs-to-schema mapping are not
+  machine-checked; keep them consistent by hand (see `docs/PROJECT_STATE.md`, Known issues 2).
 - A test that needs a folder as an older build left it - the moved tables still in the
   database - uses `Db::open_an_older_folder(path)`; every real `Db::open` finishes the
   move and drops those tables.
@@ -182,5 +207,7 @@ removed the export and import of settings.
   2026-12-03: RC-080-19 and backup/restore retired). The only copy the program can make is
   portable mode's data move (`rc_db::Db::copy_data_to`), which carries the database,
   `ecommander.json` and every table file beside them; nothing in the window asks for it any more
-  (`app.make_portable` has no button). Imports of *other* programs' configurations stayed: Total
-  Commander, Remote Desktop Manager and an OpenSSH config.
+  (`app.make_portable` has no button). Of the imports of *other* programs, only the OpenSSH config
+  (`connections.import_ssh_config`) and the button bar import from Total Commander's
+  `wincmd.ini`/`usercmd.ini` are left: the Total Commander and Remote Desktop Manager imports were
+  removed by the owner on 2026-12-04 (see `docs/PROJECT_STATE.md`).

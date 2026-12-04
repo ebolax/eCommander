@@ -1,32 +1,35 @@
 # Project State
 
-Snapshot: 2026-12-03, commit `e559bfc` (`release: 0.0.5`). Workspace version 0.0.5. Git history
-starts at `deb3092`; the earlier fork changes are in that first commit rather than in individual
-commits, and 0.0.4 was set and packaged without ever being committed (the version goes 0.0.3 →
-0.0.5 in `e559bfc`).
+Snapshot: 2026-12-04, commit `1bfb901` (`tabs: a double click beside the tabs opens a new tab`).
+The working tree carries the owner's uncommitted `Cargo.toml`/`Cargo.lock` bump to **0.0.8** and
+their edits to `YAPILACAK.md`; both are theirs, not part of any task. Committed version is 0.0.7.
+Git history starts at `deb3092`; `docs/` was last written against `e559bfc` (release 0.0.5), and
+`a6ce155` (imports removed, internal-command dialog) landed after that snapshot.
 
-Counts, for orientation: 15 crates (`crates/*`, the binary's package is `ecommander`), 44 command
-groups with ~300 command ids, 32 migration files (up to 0034), 8 settings-schema pages / 11 dialog
-pages / 281 rows, 5 retained tables, 3426 keys in the single `locales/en.json`, 13 JSON table
-files beside `eCommander.db`, 15 tables in a live database, 108 files in `app/`.
+Counts, verified from the source: 15 crates (`crates/*`; the binary's package is `ecommander`, the
+crate directory is still `crates/rcommander`), 44 command groups with **296** command ids, 32
+migration files (up to 0034, all pinned), 8 settings-schema pages / 11 dialog pages / **189** rows
+in `SETTINGS`, 5 retained tables, **3444** keys in the single `locales/en.json`, 13 JSON table
+file names beside `eCommander.db`, 15 tables in a live database, 374 files under `app/`, 29
+`DialogWindow` places, 250 `reach.json` rows (19 stale), 39 `repo_lints` tests.
 
 Verified current state:
 
 ```
-cargo check --workspace --all-targets         → 0 errors, 0 code warnings
-cargo test --workspace                        → 1841 passed, 0 failed
-cargo test -p ecommander --test repo_lints    → 39 passed, 0 failed
-cargo run --bin ecommander                    → window opens, error log stays empty
-scripts/package-macos.sh --profile release-test
-                                              → artifacts/macos/ecommander-0.0.5-macos-aarch64/
+cargo check --workspace --all-targets        → 0 errors, 0 code warnings
+                                            (1 manifest warning: rc-engine's unused roxmltree)
+cargo test --workspace                       → 1853 passed, 0 failed, 26 ignored
+cargo test -p ecommander --test repo_lints   → 39 passed, 0 failed
+cargo run --bin ecommander                   → window opens; the error log holds only the three
+                                               clipboard rows an earlier build wrote, none since
 ```
 
 ## What this fork is
 
 A macOS Apple Silicon-only fork of rCommander, rebranded to eCommander, English-only and stripped
-of the subsystems the owner does not use. The upstream release the fork branched from was 0.28.0;
-a copy of that source is at `/Users/ebolax/Google Drive/Temp/rCommander-0.28.0.zip` (the only
-remaining reference for deleted subsystems).
+of the subsystems the owner does not use. The upstream release it branched from was 0.28.0; a copy
+of that source is at `/Users/ebolax/Google Drive/Temp/rCommander-0.28.0.zip` (the only remaining
+reference for deleted subsystems).
 
 ## Modifications to the upstream codebase
 
@@ -43,192 +46,156 @@ remaining reference for deleted subsystems).
 | **Self-update** (`535ead9`) | Crate `rc-update`, `rc-engine/src/updates*`, `registry/update.rs`, `app/update_ui*`, the `update_cli` subcommand, the status-bar notice, the Updates page, `EngineEvent::Update*`, and the `wasmtime`/`ed25519-dalek`/`semver`/`toml`/`reqwest`/`wit-*` dependencies. Portable-mode code was **kept**, moved to `rc-engine/src/installation/`. |
 | **Inventories, secret sources, structure compare** (`535ead9`) | `rc-engine/src/{inventory,secret_sources}`, `compare/structure.rs`, their registry groups, dispatch arms, schema rows and app modules, `rc-db/src/{inventory,secret_sources,plugins}.rs`. Tables dropped by migration 0034. `SettingKind::Source`/`Proxy` removed. |
 | **Settings to JSON** | Settings moved from the SQLite `settings` table to `ecommander.json` beside the database. |
-| **Backup and restore** (owner, 2026-12-03) | `rc-db/src/{backup,restore}*.rs` and their tests, `Db::backup_to`/`restore_from`, `apply_pending_restore`, `prune_backups`, `BACKUP_DIR`, `DataLocation::backups()`, the internal settings rows API; engine `commands/database.rs`, `registry/backup.rs`, its dispatch arm and schema row, `Outcome::DatabaseBackup`/`RestoreStaged`, `EngineError::Backup`; app `backup_cli.rs`, `console.rs`, the `ecommander backup` subcommand, the dialog's Backup and Restore tabs, the start-up restore step; 32 keys. Kept and renamed: `backup/private_file.rs` → `rc-db/src/private_file.rs`. |
-| **Languages other than English** (owner, 2026-12-03, retires RC-100-47) | `locales/{de,fr,es}.json` (3544 keys each) and `src/locale.rs` (`Lang`, `of_tag`/`find`/`of_setting`, the `CHOSEN` setting, the POSIX and `sys_locale` desktop lookup); `i18n.rs`'s per-language catalogues, `fill_in`, language-aware plural rule and `t!(in lang; …)` arm; `Counted`'s language field and `Counted::now()` (the frames are `Counted::<name>(…)` now); `format::{marks,count_in}`; the `appearance.language` row (`settings/schema/language.rs`, `LANGUAGE_KEY`, the `SETTINGS` entry, `startup.rs`'s `choose_language`) and its seven keys; `repo_lints/typography.rs` (French punctuation). Kept: the key machinery, the plural pairs, `format::date_pattern` and `platform/locale_format.rs` (system **region**, not app language), `sys-locale`, and `repo_lints/no_german.rs` (sources). |
-| **Settings export and import** (owner, 2026-12-03, retires RC-080-19) | `rc-engine/src/exchange.rs` + `exchange/`, the ten `commands/exchange_*.rs`, `config.export`/`config.import` with their requests, dispatch arms, samples, `Outcome::ConfigExported`/`ConfigImported`, `EngineError::Exchange`; the five `exchange.export.*` rows (`EXPORT_*_KEY`) and `SettingPage::Exchange`; `rc-vault/src/envelope.rs` (+tests), `KdfParams::IMPORT_MAX`, `checked_import`, `above`; the app's `database_dialog*` (1366 lines: both exchange tabs, their view, the portable-mode offer), `Message::Database`, `Effect::Database`, `DialogWindow::Database`, `BrowseTarget::{ConfigExport,ConfigImport}` and the `.rcexport` filter, the palette's `Surface::Database`/`Action::Exchange` and its three entries, the Configuration menu's Database/Export/Import entries, and Settings → Import/Export (`Page::Import`) with its `tc_import` section; 111 keys. Kept: the imports of Total Commander / Remote Desktop Manager / an ssh_config, the `exchange.installation` origin marker and stored `rcexport:` sources, `private_file`, and portable mode's data move (`app.make_portable`, `Db::copy_data_to`) with no button in the window (`portable::offered`, `Icon::Portable` carry `#[allow(dead_code)]`). |
+| **Backup and restore** (2026-12-03) | `rc-db/src/{backup,restore}*.rs` and their tests, `Db::backup_to`/`restore_from`, `apply_pending_restore`, `prune_backups`, `BACKUP_DIR`, `DataLocation::backups()`, the internal settings rows API; engine `commands/database.rs`, `registry/backup.rs`, its dispatch arm and schema row, `Outcome::DatabaseBackup`/`RestoreStaged`, `EngineError::Backup`; app `backup_cli.rs`, `console.rs`, the `ecommander backup` subcommand, the dialog's Backup and Restore tabs, the start-up restore step; 32 keys. Kept and renamed: `backup/private_file.rs` → `rc-db/src/private_file.rs`. |
+| **Languages other than English** (2026-12-03, retires RC-100-47) | `locales/{de,fr,es}.json` and `src/locale.rs` (`Lang`, the `appearance.language` row, the POSIX and `sys_locale` lookup); `i18n.rs`'s per-language catalogues, `fill_in`, the language-aware plural rule; `Counted`'s language field; `format::{marks,count_in}`; `repo_lints/typography.rs`. Kept: the key machinery, the plural pairs, `format::date_pattern`, `platform/locale_format.rs` (system **region**), `sys-locale`, `repo_lints/no_german.rs`. |
+| **Settings export and import** (2026-12-03, retires RC-080-19) | `rc-engine/src/exchange.rs` + `exchange/`, the ten `commands/exchange_*.rs`, `config.export`/`config.import`, `Outcome::ConfigExported`/`ConfigImported`, `EngineError::Exchange`, `SettingPage::Exchange`, `rc-vault/src/envelope.rs`, the app's `database_dialog*` (1366 lines), `Message::Database`, `Effect::Database`, `DialogWindow::Database`, `Surface::Database`/`Action::Exchange`, Settings → Import/Export; 111 keys. Kept: portable mode's data move (`Db::copy_data_to`, `app.make_portable`, no button for it), the `exchange.installation` origin marker, `private_file`. |
+| **Total Commander and Remote Desktop Manager imports** (`a6ce155`, 2026-12-04) | `commands/{tc_import,rdm_import}.rs`, `import/{rdm,rdm_report,total_commander_{load,apply,look,look_apply,commands_apply,commands,report}}.rs`, the `import.*` registry commands and their dispatch arms, the two Configuration menu entries, the button bar's browse fields for `wincmd.ini`/`wcx_ftp.ini`/`.rdm`, three `reach.json` rows and 86 keys. Kept: `connections.import_ssh_config`, and `import/{tc_ini,tc_password,total_commander,total_commander_commands,total_commander_path}.rs` - the button bar import (`button_bars/import.rs`) and `%VAR%` expansion (`user_commands/run.rs`) still use them, with `#[allow(dead_code)]` on what nothing calls (`tc_password::{DelphiRandom,decode_bytes,reveal}`, `tabs/imported::add_imported_tabs`). |
 | **UI trims** | Toolbar Quick View button removed from the default button bar, the glyph table and migration 0033's stored bar. The inactive panel's cursor outline removed (`theme::row`). |
+| **`keys.macos_cmd_as_ctrl`** (2026-12-04) | The setting, `MACOS_CMD_AS_CTRL_KEY`, `SettingPage::Keyboard`'s row, `rcommander::keymap::{set_cmd_as_ctrl,CMD_AS_CTRL,cmd_as_ctrl}` and its two keys. Cmd is a modifier of its own now; see the next section. |
+
+### Added: macOS-native keys, pasteboard and file operations (2026-12-04)
+
+- **`Chord.meta`.** `rc-engine/src/keymap.rs` gained `meta`, read from `modifiers.logo()` in
+  `rcommander/src/keymap.rs::chord`. It parses from `Meta+`/`Cmd+`, prints as `Meta+`, and is part
+  of equality, hashing, `matches()` and `is_plain()`. `mac_label(text)` lost its `cmd` parameter and
+  now prints ⌃ for `Ctrl+` and ⌘ for `Meta+`, in Apple's order ⌃⌥⇧⌘.
+- **`keymap/default.json`** binds `Meta+C/X/V` (clipboard window keys), `Meta+A`, `Meta+T`,
+  `Meta+W`, `Meta+Shift+P` (palette) and `Meta+F` (connection manager); the Total Commander
+  bindings keep `Ctrl+`. The file is one list for all platforms - on a Windows/Linux build those
+  mean the Windows key (macOS ARM is the only supported target).
+- **`Keymap::locked`** no longer treats `Alt`+letter as a window access key on macOS, where Option
+  types a character; the `cfg!(target_os = "macos")` branch in `keymap/edit.rs` holds it.
+- **The clipboard answers Meta as well as Ctrl** (`app/drag/clipboard.rs::clipboard_key`), and Meta
+  never types a character into the command line or the quick search (`app/cmdline/keys.rs`:
+  `typed_text`, `start_search`, `line_key`).
+- **`platform/clipboard_files.rs` is the only pasteboard code**: `arboard` on macOS, `CF_HDROP` on
+  Windows, nothing on Linux. `AVAILABLE` is true on both Windows and macOS. It hands arboard **plain
+  paths** - the macOS backend canonicalizes them and builds the `NSURL`s itself, so a `file://`
+  prefix makes every path fail and the write returns `ConversionFailure`. `arboard`'s builder carries
+  one format per operation and `Set::text` clears the contents, so a cut cannot be marked on the
+  pasteboard: `last_cut()` remembers what this app cut and a paste moves only those same paths. A
+  cut made in the Finder therefore pastes as a copy.
+- **A paste of files that already lie in the target folder duplicates them** as `name (2).ext`
+  (`8d83644`). `app/drag/dropped.rs::Origin` tells a drop (a file dropped where it lies is nothing,
+  as in the Explorer) from a paste; a paste keeps the same-folder sources and submits `ops.copy_to`
+  into that folder with `ConflictChoice::Rename`. `rc-ops`'s `check_placement` takes a `duplicates`
+  argument for exactly that case (`queue/placement.rs`, threaded from `Queue::check`); a move onto
+  itself and a directory into itself stay refused.
+- **A double click on the empty strip beside a panel's tabs opens a new tab** (`1bfb901`):
+  `TabsMessage::NewTab(PanelId)` → `app/tabs/new_tab.rs::new_tab`, which activates that panel and
+  runs its `tabs.open`. The strip is the row's last child, so it holds only what the tabs leave. The
+  row is only drawn with two tabs or more, so with a single tab there is no strip to click.
+- **`app/internal_command.rs`** (`a6ce155`): the Execute Internal Command dialog, `DialogWindow::
+  InternalCommand`, menu slot `commands.execute_internal`, listing the 77 `cm_*` names of
+  `user_commands/tc_names.rs`; running one dispatches the Command of the keymap row it maps to.
+  `COMMANDS.md` documents the table.
+- Earlier additions stand: `crates/rc-text`, `rc-db/src/settings.rs`, `json_store.rs` + `migrate.rs`
+  + `timestamp.rs`, migration 0034, `app/zoom_strip.rs`, `EngineError::PortableRefused`,
+  `Engine::get_json_prefix`, `scripts/target-diet.sh`.
 
 ### Storage split: files beside the database
 
-The owner settled this on 2026-12-03: what a person makes and edits, and what the program rewrites
-while it runs, is one JSON file per table beside `ecommander.db`; what is relational,
-secret-bearing or written in bulk stays in SQLite. Thirteen table names crossed over
-(`themes`, `button_bars`, `column_sets`, `workspaces`, `tabs`, `dir_history`, `dir_frequent`,
-`hotlist`, `known_hosts`, `revoked_host_keys`, `tls_certificates`, `user_commands`,
-`start_menu_items`) as twelve `migrate::Tables` groups; `Tabs` covers `tabs` and `dir_history`
-because one save writes both whole. `ecommander.json` holds user settings and nothing else. Each
-file is `{ "version": 1, "rows": [...], "next": n }`, written atomically and privately (0600)
-through `private_file::write_private_file`. A table with no rows writes no file, so a fresh folder
-shows only the ones in use - the live folder here holds `button_bars.json`, `dir_frequent.json`,
-`workspaces.json`.
-
-- `rc-db/src/json_store.rs` is the store: one file per table, an in-memory cache behind one lock,
-  ids from a per-table counter that never reuses one (what `AUTOINCREMENT` did), and a table file
-  that does not parse moved aside as `<table>.json.rejected` rather than deleted. The format is
-  `json_store/file.rs` (the 500-line rule). `replace_numbered` numbers a whole list in the order it
-  is given, which is what the panels' tabs need.
-- `rc-db/src/migrate.rs`: `Tables::ALL`, `is_file_backed`, and `cross_over`, which runs at every
-  open - copy an older folder's rows into the file first (only while the file is absent, so a hand
-  edit wins), then `DROP TABLE` the ones that moved. The drop is deliberately not a migration
-  (Known issues 14).
-- The `CHECK` constraints those tables had are enforced in Rust in each table's module
-  (`DbError::BadRow`, `NameTaken`, `BadIdentifier`); `JsonStore` checks only shape and uniqueness.
-- `retention/prune.rs` prunes a file-backed table in memory (`prune_file`) instead of in SQL
-  batches, in the same order either way.
-- `themes` no longer has the SQL foreign key that cleared a deleted theme off the connections, so
-  `delete_theme` updates `connections.theme_light`/`theme_dark` itself.
+Unchanged from the 2026-12-03 decision. Thirteen table names crossed over (`themes`, `button_bars`,
+`column_sets`, `workspaces`, `tabs`, `dir_history`, `dir_frequent`, `hotlist`, `known_hosts`,
+`revoked_host_keys`, `tls_certificates`, `user_commands`, `start_menu_items`) as twelve
+`migrate::Tables` groups; `Tabs` covers `tabs` and `dir_history`. Each file is
+`{ "version": 1, "rows": [...], "next": n }`, written atomically and privately (0600) through
+`private_file::write_private_file`; a table with no rows writes no file. `json_store.rs` is the
+store, `json_store/file.rs` the format, `migrate.rs` the move and the drop, `retention/prune.rs`
+the sweep of both sides.
 
 Still in SQLite, by decision: `connections`, `connection_folders`, `connection_forwards`,
-`connection_session_prefs`, `credentials`, `vault_meta`, `saved_queues`, `saved_queue_entries`,
-`transfer_jobs`, `login_scripts`, `login_script_secrets`, `rename_log`, `error_log`, and the
-`settings` table's one marker row. Why: a connection with its secrets, forwards and preferences
-only holds together in one database with one writer and one transaction, and the logs and the undo
-log grow to hundreds of thousands of rows, which a whole-file rewrite cannot serve.
-`migrate::Tables` is the whole of the split; no further table is scheduled to cross over.
-Encrypted columns stay base64 ciphertext wherever they are read (RC-080-11).
+`connection_session_prefs`, `credentials`, `saved_queues`, `saved_queue_entries`, `transfer_jobs`,
+`login_scripts`, `login_script_secrets`, `rename_log`, `error_log`, `vault_meta`, and the `settings`
+table (its `db.settings_migrated` marker; the live folder here holds no row at all).
 
-### Added
+## Completed on 2026-12-04, verified
 
-- `crates/rc-text` — BOM/UTF-8/UTF-16/Windows-1252 streaming decoder (`detect`, `Decoder`).
-- `crates/rc-db/src/settings.rs` — the JSON settings store, atomic private writes, the one-time
-  move out of the `settings` table, `settings_path_for`.
-- `crates/rc-db/src/json_store.rs` (+ `json_store/file.rs`), `migrate.rs`, `timestamp.rs` — the
-  per-table file store, the move out of the database, and the UTC text the old
-  `strftime('%Y-%m-%dT%H:%M:%fZ','now')` columns wrote. Tests: `json_store_tests.rs`,
-  `timestamp_tests.rs`, an adoption test per moved table, `migrate_tests.rs` for the drop.
-- `crates/rc-db/migrations/0034_drop_plugins_and_updates.sql` — drops the 7 tables of the removed
-  subsystems.
-- `crates/rcommander/src/app/zoom_strip.rs` — double-click on the window's top band zooms or
-  restores it (`window::is_maximized` → `window::maximize`), installed only when
-  `theme::mac_look()`; it takes the height the view used to pad, so nothing shifts.
-- `rc-engine` `EngineError::PortableRefused`, `Engine::get_json_prefix`, `settings_path_for`, and
-  `Db` settings accessors that no longer touch SQL.
-- `scripts/target-diet.sh` (+ `scripts/tests/target-diet.sh`, 44 assertions) — prunes cargo's
-  superseded unit trees: groups `build/<pkg>/<hash>` trees by the unit their fingerprints name and
-  `deps`/`incremental`/`examples` entries by name with the unit hash stripped, keeps the newest
-  `--keep` of each group, and offers `--report`, `--dry-run`, `--days`, `--fresh`, `--incremental`,
-  `--all`, `--target-dir`. It refuses a directory that is no cargo target (exit 3) and leaves a
-  tree written within `--fresh` minutes alone. `Cargo.toml`'s `[profile.dev]` is
-  `incremental = false`.
-
-### Completed on 2026-12-03, verified
-
-- Settings → Shortcuts is its own page in the left list (`Page::Shortcuts`, `tabs::SHORTCUTS`).
-- Thirteen tables moved out of SQLite and their tables dropped, verified by the `rc-db` tests
-  including the adoption tests, the retention sweep and `migrate_tests.rs`.
-- Backup and restore removed; the storage rules written into `AGENTS.md`,
-  `docs/ARCHITECTURE.md` and this file.
-- English only; the language setting, `locale.rs` and the three catalogues removed;
-  `locales/en.json` holds 3426 keys and `catalogues` refuses a second file.
-- Settings export and import removed with the database dialog and Settings → Import/Export; the
-  settings-file opener moved to the Retention page; 111 keys and two commands went.
-- `repo_lints` now 39 tests: `strict_params` (MCP schemas), `plugin_catalogues` (bundled plugins)
-  and `typography` (French punctuation) retired with what they guarded.
-- Workspace total 1841 tests passing, 0 failed; `cargo check --workspace --all-targets` has no
-  code warning; the app starts against the real data folder with an empty error log.
-- Inactive-panel cursor frame gone; toolbar Quick View gone; Settings→Updates gone.
-- Icon font families fixed: `theme::icon::FAMILY` / `theme::symbols::FAMILY` must stay
-  `rCommander Icons` / `rCommander Symbols`, because the embedded `.ttf` name tables were never
-  renamed. Renaming them broke every toolbar glyph. **Do not rename these two constants** without
-  regenerating the fonts.
-- 62 build warnings → 0 code warnings; rc-remote's flaky test fixed (`5fa4ad7`); ~180 dead locale
-  keys removed (before the catalogues went).
-- `target/` 73 GB → ~9 GB with `scripts/target-diet.sh`, and kept down by `[profile.dev]
-  incremental = false`; `cargo check --workspace --all-targets` over a pruned cache takes about a
-  minute and a repeat check 30 s.
-- Version 0.0.5 set with `scripts/set-version.sh`; `scripts/package-macos.sh --profile
-  release-test` staged `artifacts/macos/ecommander-0.0.5-macos-aarch64/eCommander.app`
-  (codesign ad hoc verifies, `arm64`, `--version` names 0.0.5 and its commit).
+- `internal_command.rs`'s row layout made proportional (4:3:4) with a headless-renderer layout test
+  (`app/internal_command_tests.rs`) - the first unit test the `rcommander` crate has had in this fork.
+- Seven more app tests: `app/drag/dropped_tests.rs` (five, drop versus paste) and
+  `app/tabs/new_tab_tests.rs` (two, the double-click strip), both on `app/harness.rs`.
+- rc-engine's five `dead_code` warnings silenced with `#[allow(dead_code)]` and a reason naming
+  what kept the code (`import/tc_password.rs`, `tabs/imported.rs`).
+- `AGENTS.md` corrected and extended: real counts, the tests section, a Keys-and-pasteboard block,
+  the OpenSSH-only import sentence, and the rule that `YAPILACAK.md` is never deleted.
+- macOS keymap and pasteboard work as above; `cargo run --bin ecommander` is free of our own
+  warnings, and `cargo test --workspace` is green.
 
 ## Known issues
 
-1. **`cargo fmt --all` fails.** 24 modules are declared `mod windows;` / `mod x11_dialog;` behind
-   `cfg(windows)` / `cfg(all(unix, not(target_os = "macos")))` but their files were deleted with
-   the platform removal. The build is unaffected; rustfmt resolves mods regardless of cfg. It also
-   walks a file's `mod` children, so formatting one module rewrites neighbours - revert them.
-   Fix: delete the stale `mod` declarations, or add empty stub files.
-2. **The `rcommander` crate has no unit tests.** 0 `*_tests.rs` files; `tests/repo_lints/` is its
-   only test target. 25 test modules the comments still cite are gone (`i18n_tests`,
-   `app/settings_tests`, `app/palette_tests`, `app/palette/menu_bar_tests`, `reach_tests`,
-   `tabs_tests`, `keymap_tests`, …). Consequences that are live now: `error.`/`keys.`/`menubar.`/
-   `setting.` catalogue keys are exempt from the "every key is used" lint with nothing else holding
-   them, `app/palette/reach.json` is not checked against the registry, the Appearance tab list in
-   `app/settings/tabs.rs` is not checked against the schema, and dialog focus/label lints are the
-   only guard on dialog code. Either restore the tests or trust the lints and the running app.
-3. **`reach.json` carries 19 rows for commands that no longer exist** (`mcp.*`, `plugins.*`,
-   `inventory.*`, `secrets.source*`), from the subsystems removed before. Rows for a missing
-   command are ignored at run time; nothing fails. The rows for the removed exchange are gone.
-4. **Vestigial Settings → Plugins page.** `Page::Plugins` and `SettingPage::Plugins` still exist and
-   the Configuration menu still opens `settings.plugins`, but the page has zero schema rows, so it
-   renders empty; `tabs.rs` still lists a `Tab::Installed` group.
-5. **Dead platform scaffolding remains.** 144 `cfg(windows)` / `cfg(not(windows))` blocks,
-   `crates/rc-term/src/wsl*.rs`, `crates/rc-vfs/src/wsl.rs`, `rc-engine/src/secret_sources/wincred*`
-   remnants, `rc-ops` Windows `trash`/`zone`/`attributes` branches and Windows paths in `rc-vfs`; the
-   Configuration menu still offers `wsl.refresh`. They compile out on macOS.
-6. **CI and scripts still reference removed work.** `.github/workflows/ci.yml` has a
-   wasm32/clippy job for `-p rc-plugin-types -p rc-plugin-text -p rc-plugin-api`, `release.yml`
-   references plugin packaging, and `scripts/cargo.sh` documents an `xwin … windows-msvc` example.
-   `scripts/tests/package.sh` and `scripts/tests/plugin-sdk.sh` test scripts this fork deleted
-   (`package-windows.sh`, `package-linux.sh`, `build-plugins.sh`), so they cannot pass; comments
-   elsewhere still cite `check.sh`, `licenses.sh`, `keyboard-reference.sh`, `run-windows.sh`,
-   `release-assets.sh` and `sign-update.sh`, none of which exist.
-7. **`package-macos.sh` still stages an empty `Contents/Resources/plugins/` folder**
-   (`scripts/lib/package.sh`), left from the plugin payload.
-8. **`app.make_portable` has no entry point.** The database dialog carried the offer; the command,
-   `rc-engine/src/commands/portable.rs` and `Db::copy_data_to` stayed (with
-   `#[allow(dead_code)]` on `portable::offered` and `Icon::Portable`). On this target portable mode
-   is refused anyway, so the marker beside the program is the only way in.
-9. **Non-code build warnings.** Dev builds print `ld: __eh_frame section too large` (the dev
-   profile's debug settings; release and release-test are clean) and `block v0.1.6`
-   future-incompat (a transitive `objc` dependency, not our code).
-10. **`rust-toolchain.toml` lists 5 targets** although the fork is macOS-ARM-only
-    (`aarch64-apple-darwin`, `aarch64-unknown-linux-gnu`, `wasm32-unknown-unknown`,
-    `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`).
-11. **Stale prose in manifests and docs.** Several `Cargo.toml` `description` fields still say
-    "rCommander", `rc-cert` says "for the built-in viewer", `rc-term` lists a WSL back end, and the
-    dependency list keeps comments about `rmcp` and the wasm guest. Comments in about 35 files cite
-    `docs/{design,performance,plugins,readme}.md` and `docs/security/remote.md`, none of which came
-    into this fork; treat the `RC-nnn-nn` identifiers as useful and the paths as dead links.
-    `CHANGELOG.md` and `RELEASE-NOTES.md` still describe upstream releases - and `CHANGELOG.md`
-    currently carries the owner's uncommitted note that it is to become English-only.
-12. **Leftover data directories.** `plugins/` and `plugin-cache/` may still exist under
-    `~/Library/Application Support/com.ebolax.eCommander`; nothing reads them.
-13. **Atomicity note on the files.** A connection save that also updates a derived setting
-    (`rc-db/src/connections/save.rs`) writes the file after `tx.commit()`, and a save that touches
-    two table files is two writes rather than one transaction, so a crash between them can leave a
-    row in the old shape. One file is always whole: `write_private_file` never leaves half a file at
-    the target name.
-14. **The moved tables are dropped at open, and that is a one-way door for the folder.**
-    `migrate::cross_over` copies the rows out and then runs `DROP TABLE IF EXISTS` for them. They
-    are not dropped by a migration: the migrations still create and seed them (0033's bar
-    "Default"), and a `DROP TABLE` migration would run before `adopt` reads them, losing the data
-    of a folder that upgrades. Once this build has opened a folder, an older build finds no tables
-    there and reverting this code does not bring them back.
-15. **The `settings` table now holds one marker row** (`db.settings_migrated`); the restore digests
-    that also lived there went with the restore feature.
-16. **`scripts/migration-pin.sh` does not exist.** `tests/migration_checksums.rs` and
-    `rc-db/src/lib.rs` name it as the only writer of `migrations.sha384`; a new migration has to be
-    pinned by hand (`shasum -a 384`, one line `<hash>  <NNNN_name.sql>`) or the test fails with a
-    command that cannot be run.
+1. **`cargo fmt --all` still fails.** 24 `mod windows;` / `mod x11_dialog;` declarations remain for
+   files deleted with the platform support, and rustfmt resolves `mod` regardless of `cfg`. It also
+   rewrites a module's children: a `--check` over `app/tabs.rs` reports trailing-newline nits in
+   seven child files that are in `HEAD` as they are. Format leaf files only, and use
+   `rustfmt --edition 2024`.
+2. **The app crate is barely tested.** Three `*_tests.rs` exist now (see Completed); the 25 modules
+   the old comments cite are still gone. `error.`/`keys.`/`menubar.`/`setting.` catalogue keys,
+   `reach.json` and the Appearance tab list in `app/settings/tabs.rs` are not machine-checked.
+3. **`reach.json` carries 19 rows for commands that no longer exist** - verified:
+   `inventory.*` (4), `mcp.*` (2), `plugins.*` (8), `secrets.*` (5). Rows for a missing command are
+   ignored at run time.
+4. **Vestigial Settings → Plugins page.** `Page::Plugins`, `SettingPage::Plugins`, the
+   `settings.plugins` menu slot and `Tab::Installed` remain; the page has zero schema rows.
+5. **Dead platform scaffolding.** ~142 `cfg(windows)` / `cfg(not(windows))` blocks,
+   `rc-term/src/wsl*.rs`, `rc-vfs/src/wsl.rs`, `rc-ops` Windows branches, and the Configuration
+   menu's `wsl.refresh` slot; the Settings Themes page still has `themes_page/wsl.rs` and
+   `schema/wsl_themes.rs`. They compile out on macOS.
+6. **CI and scripts still reference removed work.** `.github/workflows/ci.yml` has a wasm32/clippy
+   job for `-p rc-plugin-*`, `release.yml` references plugin packaging, `scripts/cargo.sh` documents
+   an `xwin windows-msvc` example, `scripts/tests/{package.sh,plugin-sdk.sh}` test scripts this fork
+   deleted, and `scripts/lib/package.sh` still stages an empty `Contents/Resources/plugins/`.
+7. **`app.make_portable` has no entry point.** The command, `commands/portable.rs` and
+   `Db::copy_data_to` stayed with `#[allow(dead_code)]` markers; portable mode is refused on macOS.
+8. **Non-code build warnings.** Dev builds print `ld: __eh_frame section too large`; `block v0.1.6`
+   is a future-incompat from a transitive `objc` dependency; `rc-engine/Cargo.toml` declares
+   `roxmltree` unused since the XML import code went.
+9. **`rust-toolchain.toml` lists 5 targets** although only `aarch64-apple-darwin` is supported.
+10. **Stale prose.** Several `Cargo.toml` `description` fields still say "rCommander", `rc-cert`
+    says "for the built-in viewer", comments in ~35 files cite `docs/{design,performance,plugins,
+    readme}.md` and `docs/security/remote.md`, none of which came into this fork. `CHANGELOG.md` is
+    currently the owner's three-line Turkish scratch list, `RELEASE-NOTES.md` still describes
+    upstream releases.
+11. **The moved tables are dropped at open - a one-way door for the folder.** See `migrate.rs` and
+    AGENTS.md; not a migration on purpose (a `DROP TABLE` migration would run before `adopt` reads
+    the rows).
+12. **`scripts/migration-pin.sh` does not exist** although `tests/migration_checksums.rs` and
+    `rc-db/src/lib.rs` name it. Pin by hand with `shasum -a 384`.
+13. **Two shortcuts per command is not implemented** (the owner's "2 kısayol olacak"). An attempt on
+    2026-12-04 that gave `KeymapRow` a `primary_key`/`secondary_key` pair and reshaped the Shortcuts
+    tab was **reverted at the owner's request** (`git reset --hard` before `fcf6942`), so
+    `KeymapRow.keys` is still one chord and the tab still shows one row per key binding. The engine
+    already binds several chords to one name; only the tab's presentation and its buttons assume one
+    key per row. Re-start from `rc-engine/src/keymap/edit.rs::rows()` and
+    `app/settings/shortcuts{,_view}.rs`.
+14. **A macOS cut is not visible to other programs.** `clipboard_files::last_cut` is process state,
+    so the Finder and other apps always see a copy, and a paste of a cut made elsewhere copies.
+15. **`libsandbox` writes `sandbox_extension_consume failed: 1 (Operation not permitted)` to stderr**
+    when the file list is read back from the pasteboard in this unsandboxed, ad-hoc-signed build.
+    Verified to come from the read, not the write, and from the system, not from `arboard`. The read
+    succeeds. Only visible when the app is started from a terminal.
 
 ## Architectural decisions taken
 
 - **Disable rather than delete** was used for the Lister/Quick View: `viewer_intercept`
-  short-circuits and `app/viewer/` remains dormant, with `#[allow(dead_code)]` and a reason on
-  dead items, so pane-internal viewing can be re-enabled. Only the four files with no live
-  caller at all were deleted (`viewer/{cert,cert_words,credentials,exif}.rs`).
+  short-circuits and `app/viewer/` remains dormant, with `#[allow(dead_code)]` and a reason. Only
+  the four files with no live caller at all were deleted (`viewer/{cert,cert_words,credentials,exif}.rs`).
 - **`Db`'s settings API was kept unchanged** (`get`/`set`/`delete`/`get_json_many`); only its
   implementation moved to the file, so no engine or app call site changed.
-- **`ecommander.json` is settings only.** Every table that changes at run time gets its own file,
-  so editing a setting cannot race a state write and vice versa.
-- **The file store keeps no transactions.** A call answers what is on disk by then, and a change
-  that touches two tables is two writes; none of the thirteen tables needs a multi-row
-  all-or-nothing change, and the ones that do stayed in SQLite.
-- **English only, and no settings exchange** (owner, 2026-12-03). The `t!` machinery stays because
-  a user-visible text is never a literal in code; `catalogues` makes a second catalogue fail.
-- **`incremental = false` for dev builds** and `scripts/target-diet.sh` for the rest: cargo keeps
-  one tree per compilation unit and never collects a superseded one, so the cache is maintained by
-  a script rather than by a `cargo clean`.
+- **`ecommander.json` is settings only**; every table that changes at run time gets its own file, so
+  editing a setting cannot race a state write.
+- **The file store keeps no transactions.** A change touching two tables is two writes; the ones
+  that need all-or-nothing stayed in SQLite.
+- **English only, and no settings exchange** (owner, 2026-12-03). `catalogues` makes a second
+  catalogue fail.
+- **Cmd is Meta, not Ctrl** (owner, 2026-12-04). The `cmd_as_ctrl` translation was removed rather
+  than kept behind a setting, so `Chord` grew a field and the standard map changed for the common
+  editing commands. `default.json` is one map for every platform; a Windows or Linux build would
+  need its own, and macOS ARM is the only supported target.
+- **The pasteboard stays behind one module** (`platform/clipboard_files.rs`), so `arboard` never
+  reaches the app layer, and the cut mark it cannot store is kept in that module rather than in
+  engine state.
+- **`incremental = false` for dev builds** and `scripts/target-diet.sh` for the rest.
 - **Step 2 of the cleanup was declined by the owner.** Login scripts, port forwarding, the queue
   window, saved selections, the error log, retention and multi-rename undo all stay.
 - **Releases are the owner's.** Version bumps happen when the owner asks, via
@@ -236,29 +203,23 @@ Encrypted columns stay base64 ciphertext wherever they are read (RC-080-11).
 
 ## Recommended next steps
 
-1. Delete the stale `mod windows;` / `mod x11_dialog;` declarations (or add stubs) so
+1. The owner's open list in `YAPILACAK.md` (do not delete that file): macOS native drag & drop,
+   Finder Get Info and Open With, terminal improvements, folder comparison.
+2. Two shortcuts per command in Settings → Shortcuts (Known issues 13): the engine needs no change,
+   the tab's row model and buttons do.
+3. Delete the stale `mod windows;` / `mod x11_dialog;` declarations (or add stubs) so
    `cargo fmt --all` and `cargo clippy --all-targets` work again (Known issues 1).
-2. Clean CI and scripts: drop the wasm32/plugin job and plugin packaging steps, delete or rewrite
-   `scripts/tests/{package.sh,plugin-sdk.sh}`, and drop the Windows cross-build examples
-   (Known issues 6). Also drop the empty `plugins/` staging (`scripts/lib/package.sh`).
-3. Trim `rust-toolchain.toml` to `aarch64-apple-darwin` (keep `x86_64-apple-darwin` only for a
-   notarized universal build).
-4. Remove the vestigial Settings → Plugins page, `SettingPage::Plugins`, its menu entry,
-   `Tab::Installed` and the `wsl.refresh` slot; the WSL and `cfg(windows)` scaffolding is a
-   behaviour-visible decision, so ask first.
-5. Decide what to do about the app crate's missing tests (Known issues 2): restore a small
-   `tests/repo_lints`-style check for `error.`/`keys.`/`menubar.`/`setting.` keys, `reach.json`
-   and the tabs-to-schema mapping, or state that the lints alone are the contract. Either way,
-   prune the 19 stale `reach.json` rows.
-6. Either delete `app.make_portable`, `rc-engine/src/commands/portable.rs`, `Db::copy_data_to`
-   and `rc-db/src/copy.rs` (plus `rc-vault/tests/data_copy.rs` and AGENTS.md's sentence about it),
-   or re-home the portable offer somewhere in the window (Known issues 8).
-7. Fix the stale `Cargo.toml` descriptions, the dead dependency comments and the `docs/*.md`
-   citations, and rewrite `CHANGELOG.md` in English only (the owner started this; their note is
-   uncommitted).
-8. Add `scripts/migration-pin.sh`, or drop the name from the test and the crate docs so a new
-   migration can be pinned the way the error message says (Known issues 16).
-9. Optionally remove the dormant `app/viewer/` subsystem - visible behaviour, confirm first.
-10. Only if the owner accepts that folders already moved can never be read by an older build
-    again: replace the programmatic drop with migration 0035 and delete the thirteen tables from
-    `RETAINED_TABLES`/`DURABLE_TABLES` (Known issues 14).
+4. Clean CI and scripts, and drop the empty `plugins/` staging (Known issues 6).
+5. Drop `roxmltree` from `rc-engine/Cargo.toml` - the only build warning that is ours (Known 8).
+6. Trim `rust-toolchain.toml` to `aarch64-apple-darwin` (Known issues 9).
+7. Remove the vestigial Settings → Plugins page and its slot (Known issues 4); the WSL and
+   `cfg(windows)` scaffolding is behaviour-visible, so ask first (Known issues 5).
+8. Decide what holds the app's untested lists: restore a `repo_lints`-style check for
+   `error.`/`keys.`/`menubar.`/`setting.` keys and `reach.json`, or state that the lints alone are
+   the contract. Either way prune the 19 stale `reach.json` rows (Known issues 2, 3).
+9. Either delete `app.make_portable`, `commands/portable.rs`, `Db::copy_data_to` and `rc-db/src/copy.rs`,
+   or re-home the portable offer (Known issues 7).
+10. Add `scripts/migration-pin.sh`, or drop the name from the test and the crate docs (Known 12).
+11. Fix the stale manifests, dead dependency comments and `docs/*.md` citations, and rewrite
+    `CHANGELOG.md` in English (Known issues 10).
+12. Optionally remove the dormant `app/viewer/` subsystem - visible behaviour, confirm first.

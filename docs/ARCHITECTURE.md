@@ -73,7 +73,7 @@ key/click  ->  App::apply(Message)            (crates/rcommander/src/app.rs)
 - The job queue (`app/message.rs`, `app/subscription.rs`) is one stream: commands
   reach the engine in key order; piled-up cursor steps coalesce (`app/coalesce.rs`).
 - Command groups are listed once in `command_groups!` in `rc-engine/src/registry.rs`
-  (44 groups, ~300 ids). Adding a command means: a variant in `registry/<group>.rs`'s
+  (44 groups, 296 ids). Adding a command means: a variant in `registry/<group>.rs`'s
   `commands!`, a row in its `COMMANDS`, and an arm in `dispatch/arms/<group>.rs`.
   `scripts/update-schema-change.sh` and `repo_lints` hold these against each other.
 - A new setting is a row in `rc-engine/src/settings/schema/<area>.rs` and a page in
@@ -109,7 +109,7 @@ after the database file: `<data dir>/ecommander.db` → `<data dir>/ecommander.j
   SQLite `settings` table holds now.
 - `Db::get/set/delete/get_json_many/get_json_prefix` are the settings API; the engine's
   typed layer is `rc-engine/src/settings.rs`, its schema `settings/schema/<area>.rs`
-  (281 rows on 8 pages, drawn on 11 dialog pages - `app/settings/page.rs`).
+  (189 rows on 8 pages, drawn on 11 dialog pages - `app/settings/page.rs`).
 
 ### One file per table
 
@@ -170,14 +170,22 @@ never as plain text.
 - Connections imported earlier keep their origin (`connections/origin.rs`, the
   `exchange.installation` marker and a source such as `rcexport:abc`): that is data a person sees,
   not the removed feature.
-- The imports that stayed are of *other programs*: Total Commander, Remote Desktop Manager and an
-  OpenSSH config (`import.*`, `connections.import_ssh_config`), each with its own window, opened
-  from the Configuration menu.
+- The imports that stayed are of *other programs*: an OpenSSH config
+  (`connections.import_ssh_config`) and Total Commander's **button bars and own commands**
+  (`button_bars/import.rs`, `user_commands/import.rs`, read from `wincmd.ini`/`usercmd.ini`). The
+  Total Commander connection/hotlist/tabs import and the Remote Desktop Manager import were removed
+  by the owner on 2026-12-04; `import/tc_ini.rs`, `import/tc_password.rs`,
+  `import/total_commander*.rs` and `tabs/imported.rs` stay because the button bar import and
+  `%VAR%` expansion still use them, with `#[allow(dead_code)]` on the parts nothing calls.
+- `Commands → Execute internal command…` (`app/internal_command.rs`, `DialogWindow::InternalCommand`,
+  menu slot `commands.execute_internal`) is a searchable list of the `cm_*` names in
+  `rc-engine/src/user_commands/tc_names.rs` (77 rows, table in `COMMANDS.md`); running one dispatches
+  the Command of the keymap row it maps to, so a person can fire any bound action by name.
 
 ## Interface language: English only
 
 - RC-100-47 is retired (owner, 2026-12-03). `crates/rcommander/src/i18n.rs` compiles one catalogue
-  in, `crates/rcommander/src/locales/en.json` (3426 keys); a key it lacks shows itself.
+  in, `crates/rcommander/src/locales/en.json` (3444 keys); a key it lacks shows itself.
   `locale.rs`, the `Lang` enum, the system-language lookup and the `appearance.language` setting
   are gone, as are `locales/{de,fr,es}.json`.
 - The plural pair stays, because English agrees a word with a count: `t!("key", count = n)` picks
@@ -194,7 +202,9 @@ never as plain text.
   program, what is opened and ordered before the first frame.
 - `crates/rcommander/src/app.rs`, `app/message.rs`, `app/effects.rs`,
   `app/subscription.rs`, `app/intercepts.rs`: messages, effects, the engine stream, keys.
-- `crates/rcommander/src/app/dialog_windows.rs` and `app/dialog_windows/`: the dialog places.
+- `crates/rcommander/src/app/dialog_windows.rs` and `app/dialog_windows/`: the dialog places
+  (`dialog_windows/dialog_window.rs` is the `DialogWindow` enum - 29 places, each with its own-window
+  support, title and size).
 - `crates/rcommander/src/app/settings/`: the settings dialog - `page.rs` (the 11 pages),
   `tabs.rs` (their tabs), `view.rs` (the rows), `draft.rs`/`save.rs` (the edit).
 - `crates/rcommander/src/app/palette.rs` and `app/palette/`: the command palette, the native menu
@@ -209,6 +219,12 @@ never as plain text.
 - `crates/rc-db/src/migrate.rs`: the tables that crossed over and the drop that finishes it.
 - `crates/rc-db/src/settings.rs`, `private_file.rs`, `location.rs`, `private_dir.rs`: the
   settings file, private writes, the data folder and its owner-only modes.
+- `crates/rc-engine/src/keymap.rs`, `keymap/<edit,overrides,physical,…}.rs` and
+  `crates/rc-engine/keymap/default.json`: the `Chord` (with `meta`), the standard bindings, the
+  person's deviations in `keys.overrides`, and which keys the window keeps (`Keymap::locked`).
+- `crates/rcommander/src/platform/clipboard_files.rs`: the only place the system pasteboard is
+  touched; `app/drag.rs` and `app/drag/{clipboard,dropped}.rs` run drop and paste through it.
+- `crates/rcommander/src/app/internal_command.rs`: the Execute Internal Command dialog.
 - `scripts/`: `package-macos.sh`, `set-version.sh`, `cargo.sh` (build lock), `target-diet.sh`
   (cache pruner), `update-schema-change.sh`, with tests in `scripts/tests/`.
 
@@ -224,8 +240,20 @@ macOS specifics:
   when the Mac look is on (`theme::mac_look`), so the content reaches the top edge;
   `view.rs` leaves 30 px free for the traffic lights and `app/zoom_strip.rs` turns a
   double click on that band into a window zoom.
-- `appearance.macos_look` and `appearance.macos_cmd_as_ctrl` are the two macOS-only
-  settings; `keymap::set_cmd_as_ctrl` maps Cmd to Ctrl.
+- `appearance.macos_look` is the macOS-only setting (`theme::mac_look`). Cmd is **not** mapped to
+  Ctrl any more: `keys.macos_cmd_as_ctrl`, `MACOS_CMD_AS_CTRL_KEY` and `keymap::set_cmd_as_ctrl`
+  were removed on 2026-12-04.
+- Keys (`rc-engine/src/keymap.rs`, `rcommander/src/keymap.rs`): `Chord` has `ctrl`, `shift`, `alt`
+  and `meta`; the logo key - Cmd - sets `meta`, `rcommander::keymap::chord` reads it from
+  `modifiers.logo()`. `mac_label` prints ⌃⌥⇧⌘ in Apple's order, ⌘ for `Meta+` and ⌃ for `Ctrl+`.
+  `keymap/default.json` gives the common actions `Meta+…` (copy, cut, paste, select all, new tab,
+  close tab, palette, connection manager) and keeps `Ctrl+…` for the Total Commander bindings.
+  `Keymap::locked` exempts `Alt`+letter on macOS, where Option types a character. Quick search and
+  the command line never take a character typed with Meta (`app/cmdline/keys.rs`).
+- The file pasteboard is `platform/clipboard_files.rs` (`arboard`): plain paths in and out, since
+  the macOS backend builds the `NSURL`s itself. `app/drag/clipboard.rs` answers `Meta+C/X/V` as
+  well as `Ctrl+C/X/V`. Reading a file list back prints `sandbox_extension_consume failed` on
+  stderr in this unsandboxed build; the read succeeds and the line is the system's.
 - The bundle id is `com.ebolax.ecommander`; `scripts/package-macos.sh` builds the
   `.icns` from `crates/rcommander/resources/brand/eCommander-icon.png` with
   `scripts/lib/icns.py` and signs ad hoc. Portable mode is refused on macOS, so the
@@ -234,8 +262,8 @@ macOS specifics:
 Data folder (`rc-db/src/location.rs`): `~/Library/Application Support/com.ebolax.eCommander`
 for a user install, or `data/` beside the program when the `ecommander.portable` marker
 is present. It holds `ecommander.db`, `ecommander.json` and one JSON file per moved table.
-`plugins/` and `plugin-cache/` may still be there from before the plugin removal; nothing
-reads them, and there is no `backups/` folder.
+`plugins/` and `plugin-cache/` are gone from it now; nothing reads them, and there is no
+`backups/` folder.
 
 ## Conventions
 
@@ -253,9 +281,11 @@ reads them, and there is no `backups/` folder.
 - `repo_lints::focus_ring` and `field_labels` require every dialog control to be a focus
   stop with a visible label.
 - Tests live next to the code as `<module>_tests.rs` and are attached with
-  `#[cfg(test)] #[path = "..."] mod tests;`. `rcommander` itself has none: its only test
-  target is `tests/repo_lints/`.
-- `docs/` holds `ARCHITECTURE.md` and `PROJECT_STATE.md` only. Upstream's design notes
+  `#[cfg(test)] #[path = "..."] mod tests;`. In `rcommander` three exist
+  (`app/internal_command_tests.rs`, `app/drag/dropped_tests.rs`, `app/tabs/new_tab_tests.rs`);
+  the last two drive the app without a window through `app/harness.rs`.
+- `docs/` holds `ARCHITECTURE.md` and `PROJECT_STATE.md` only; `COMMANDS.md` at the repo root lists
+  the `cm_*` to keymap-row mappings. Upstream's design notes
   (`docs/design.md`, `docs/performance.md`, `docs/plugins.md`, `docs/readme.md`,
   `docs/security/`) were not carried into this fork, yet comments in about 35 files still cite
   them; treat those citations as historical identifiers rather than links. `CHANGELOG.md` and
