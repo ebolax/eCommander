@@ -72,11 +72,11 @@ impl Keymap {
     pub fn locked(chord: &Chord) -> Option<Lock> {
         let one_alphanumeric =
             chord.key.chars().count() == 1 && chord.key.chars().all(char::is_alphanumeric);
-        if chord.key == "Tab" && !chord.ctrl && !chord.alt {
+        if chord.key == "Tab" && !chord.ctrl && !chord.alt && !chord.meta {
             Some(Lock::Focus)
-        } else if chord.key == "Escape" {
+        } else if chord.key == "Escape" && !chord.meta {
             Some(Lock::Escape)
-        } else if chord.alt && !chord.ctrl && one_alphanumeric {
+        } else if chord.alt && !chord.ctrl && !chord.meta && one_alphanumeric {
             Some(Lock::AccessKey)
         } else if Self::shared_standard()
             .window()

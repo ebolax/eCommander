@@ -12,7 +12,7 @@ use iced::{Task, system, window};
 use rc_db::Db;
 use rc_engine::{
     Engine, EngineError, Keymap, VfsPath,
-    settings::{MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY, THEME_KEY, stored_bool, stored_setting},
+    settings::{MACOS_LOOK_KEY, THEME_KEY, stored_bool, stored_setting},
 };
 use rc_vault::Vault;
 
@@ -131,16 +131,12 @@ async fn prepare() -> Result<Setup, EngineError> {
         );
         notice = notice.or_else(|| Some(t!("status.portable_ignored", reason = error_text(code))));
     }
-    // The Mac's look and its Cmd key (RC-100-49), before the first text and the first key; then
+    // The Mac's look (RC-100-49), before the first text and the first key; then
     // the accent colour, found off the UI thread.
-    let (mac_look, cmd_as_ctrl) = match &db {
-        Some(db) => (
-            stored_bool(db, MACOS_LOOK_KEY).await,
-            stored_bool(db, MACOS_CMD_AS_CTRL_KEY).await,
-        ),
-        None => (true, true),
+    let mac_look = match &db {
+        Some(db) => stored_bool(db, MACOS_LOOK_KEY).await,
+        None => true,
     };
-    crate::keymap::set_cmd_as_ctrl(cmd_as_ctrl);
     theme::init(mac_look);
     // The colour themes before the window opens, so its first frame has them (RC-100-50).
     if let Some(db) = &db {

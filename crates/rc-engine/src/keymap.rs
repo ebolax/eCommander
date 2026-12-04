@@ -101,6 +101,8 @@ pub struct Chord {
     pub ctrl: bool,
     pub shift: bool,
     pub alt: bool,
+    /// The Cmd/Meta modifier (macOS Cmd, Windows key).
+    pub meta: bool,
     /// The code of the key pressed, when a chord can name that key by place: the window sets it,
     /// so a binding on `[Semicolon]` finds the key whatever character the layout gives it. Never
     /// read from text nor printed.
@@ -116,14 +118,15 @@ impl Chord {
             ctrl: false,
             shift: false,
             alt: false,
+            meta: false,
             physical: None,
         })
     }
 
-    /// No modifier held: neither Ctrl, Shift nor Alt.
+    /// No modifier held: neither Ctrl, Shift, Alt nor Meta.
     #[must_use]
     pub fn is_plain(&self) -> bool {
-        !(self.ctrl || self.shift || self.alt)
+        !(self.ctrl || self.shift || self.alt || self.meta)
     }
 
     /// How a chord spells `key`: a named key and a key named by place as they are, one
@@ -151,6 +154,7 @@ impl FromStr for Chord {
                 "ctrl" => chord.ctrl = true,
                 "shift" => chord.shift = true,
                 "alt" => chord.alt = true,
+                "meta" | "cmd" => chord.meta = true,
                 _ => return Err(wrong()),
             }
         }
@@ -164,6 +168,7 @@ impl fmt::Display for Chord {
             (self.ctrl, "Ctrl+"),
             (self.shift, "Shift+"),
             (self.alt, "Alt+"),
+            (self.meta, "Meta+"),
         ] {
             if held {
                 formatter.write_str(name)?;

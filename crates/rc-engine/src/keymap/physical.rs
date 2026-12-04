@@ -67,7 +67,7 @@ impl Chord {
         *self == *pressed
             || (self.code().is_some()
                 && self.code() == pressed.physical
-                && (self.ctrl, self.shift, self.alt) == (pressed.ctrl, pressed.shift, pressed.alt))
+                && (self.ctrl, self.shift, self.alt, self.meta) == (pressed.ctrl, pressed.shift, pressed.alt, pressed.meta))
     }
 
     /// The key press `self` as the keymap editor stores it: by place when the layout decides its
@@ -115,8 +115,8 @@ impl Chord {
 /// A chord is its key and its modifiers: the code a key press carries is no part of it.
 impl PartialEq for Chord {
     fn eq(&self, other: &Self) -> bool {
-        (&self.key, self.ctrl, self.shift, self.alt)
-            == (&other.key, other.ctrl, other.shift, other.alt)
+        (&self.key, self.ctrl, self.shift, self.alt, self.meta)
+            == (&other.key, other.ctrl, other.shift, other.alt, other.meta)
     }
 }
 
@@ -124,6 +124,6 @@ impl Eq for Chord {}
 
 impl Hash for Chord {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        (&self.key, self.ctrl, self.shift, self.alt).hash(state);
+        (&self.key, self.ctrl, self.shift, self.alt, self.meta).hash(state);
     }
 }

@@ -72,7 +72,7 @@ pub use keys::{
     UNDERLINE_ACCESS_KEYS_KEY,
 };
 pub use lookup::{is_protected, setting};
-pub use macos::{MACOS_CMD_AS_CTRL_KEY, MACOS_LOOK_KEY};
+pub use macos::MACOS_LOOK_KEY;
 pub use mouse::{CLICK_CLEARS_MARKS_KEY, TAB_DRAG_KEY};
 pub use quick_search::{
     QUICK_SEARCH_ANYWHERE_KEY, QUICK_SEARCH_CASE_KEY, QUICK_SEARCH_FILTERS_KEY,
@@ -307,7 +307,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     keys::UNDERLINE_ACCESS_KEYS,
     keys::CONTEXT_MENU_KEYS,
     keys::CONNECTIONS_FOCUS_LIST,
-    macos::MACOS_CMD_AS_CTRL,
     keys::KEYMAP,
     vault::IDLE_LOCK,
     vault::MAX_UNLOCKED,

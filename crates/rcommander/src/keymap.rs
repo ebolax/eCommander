@@ -14,12 +14,9 @@
 //! keypad's grey keys are `NumAdd`, `NumSubtract`, `NumMultiply` and `NumDivide`, apart from `+`,
 //! `-`, `*` and `/` elsewhere; the `+` of the main block is `Plus`, as `+` joins a chord's parts
 //! (RC-020-12). AltGr with a letter it types nothing for is Ctrl+Alt with it ([`pressed`]).
-//! A person reads a key named by place as the active layout prints it ([`label`]). On macOS Cmd is
-//! the keymap's Ctrl and keys show as the Mac writes them, while `keys.macos_cmd_as_ctrl` is on
-//! (RC-100-49, [`set_cmd_as_ctrl`]); off, Cmd is left to the system as the Windows key is
-//! elsewhere, and Ctrl shows as the Mac's Control symbol.
-
-use std::sync::atomic::{AtomicBool, Ordering};
+//! A person reads a key named by place as the active layout prints it ([`label`]). On macOS Cmd
+//! is the keymap's Meta: `Meta+C` copies, `Meta+R` refreshes; Ctrl stays Ctrl and shows as
+//! the Mac's Control symbol.
 
 use iced::keyboard::{
     Key, Modifiers,
@@ -29,38 +26,8 @@ use rc_engine::Chord;
 
 use crate::platform::key_label;
 
-/// `keys.macos_cmd_as_ctrl`, read at the start and after every change (`settings/apply.rs`).
-static CMD_AS_CTRL: AtomicBool = AtomicBool::new(true);
-
-/// Whether Cmd is the keymap's Ctrl on macOS, as the setting says.
-pub fn set_cmd_as_ctrl(on: bool) {
-    CMD_AS_CTRL.store(on, Ordering::Relaxed);
-}
-
-/// Whether a press with Cmd counts as Ctrl: on macOS while `keys.macos_cmd_as_ctrl` is on.
-fn cmd_as_ctrl() -> bool {
-    cfg!(target_os = "macos") && CMD_AS_CTRL.load(Ordering::Relaxed)
-}
-
-/// The chord of a key press; `None` for a key no chord can name (a modifier on its own) and for
-/// any press with the Windows key, which belongs to the system - or with Cmd, unless it is the
-/// keymap's Ctrl ([`cmd_as_ctrl`]).
+/// The chord of a key press; `None` for a key no chord can name (a modifier on its own).
 pub fn chord(key: &Key, physical: Physical, modifiers: Modifiers) -> Option<Chord> {
-    chord_with(key, physical, modifiers, cmd_as_ctrl())
-}
-
-/// [`chord`], with `cmd_as_ctrl` saying whether the logo key - Cmd - is Ctrl (Cmd+C copies,
-/// Cmd+R refreshes; Ctrl stays Ctrl) or the system's.
-fn chord_with(
-    key: &Key,
-    physical: Physical,
-    modifiers: Modifiers,
-    cmd_as_ctrl: bool,
-) -> Option<Chord> {
-    if modifiers.logo() && !cmd_as_ctrl {
-        return None;
-    }
-    let ctrl = modifiers.control() || modifiers.logo();
     let code = match physical {
         Physical::Code(code) => rc_engine::physical_code(&format!("{code:?}")),
         Physical::Unidentified(_) => None,
@@ -75,13 +42,14 @@ fn chord_with(
         (Key::Character(text), _) if text.as_str() == "+" => "Plus".to_owned(),
         (Key::Character(text), _) => text.to_string(),
         // A dead key: no character, but a place.
-        (Key::Unidentified, _) if ctrl || modifiers.alt() => format!("[{}]", code?),
+        (Key::Unidentified, _) if modifiers.control() || modifiers.alt() || modifiers.logo() => format!("[{}]", code?),
         _ => return None,
     };
     let mut chord = Chord::plain(&name)?;
-    chord.ctrl = ctrl;
+    chord.ctrl = modifiers.control();
     chord.shift = modifiers.shift();
     chord.alt = modifiers.alt();
+    chord.meta = modifiers.logo(); // Cmd on macOS, Windows key on Windows
     chord.physical = code;
     Some(chord)
 }
@@ -91,17 +59,16 @@ fn chord_with(
 pub fn label(chord: &Chord) -> String {
     let text = chord.label(key_label::character);
     if cfg!(target_os = "macos") {
-        mac_label(&text, cmd_as_ctrl())
+        mac_label(&text)
     } else {
         text
     }
 }
 
 /// A label as a Mac shows keys: the modifiers as symbols in Apple's order, Control, Option,
-/// Shift, Command, with no plus signs. The keymap's Ctrl is Command while `cmd` is on
-/// ([`chord`]): `Ctrl+Shift+F` is ⇧⌘F; off, it is Control: ⌃⇧F.
-pub fn mac_label(text: &str, cmd: bool) -> String {
-    let (mut ctrl, mut shift, mut alt) = (false, false, false);
+/// Shift, Command, with no plus signs. The keymap's Meta is Command (⌘), Ctrl is Control (⌃).
+pub fn mac_label(text: &str) -> String {
+    let (mut ctrl, mut shift, mut alt, mut meta) = (false, false, false, false);
     let mut rest = text;
     loop {
         if let Some(after) = rest.strip_prefix("Ctrl+") {
@@ -112,6 +79,9 @@ pub fn mac_label(text: &str, cmd: bool) -> String {
             rest = after;
         } else if let Some(after) = rest.strip_prefix("Alt+") {
             alt = true;
+            rest = after;
+        } else if let Some(after) = rest.strip_prefix("Meta+") {
+            meta = true;
             rest = after;
         } else {
             break;
@@ -137,7 +107,7 @@ pub fn mac_label(text: &str, cmd: bool) -> String {
         other => other,
     };
     let mut label = String::new();
-    if ctrl && !cmd {
+    if ctrl {
         label.push('⌃');
     }
     if alt {
@@ -146,7 +116,7 @@ pub fn mac_label(text: &str, cmd: bool) -> String {
     if shift {
         label.push('⇧');
     }
-    if ctrl && cmd {
+    if meta {
         label.push('⌘');
     }
     label.push_str(key);
@@ -185,10 +155,9 @@ pub fn pressed(
     let mut chord = chord(key, physical, modifiers)?;
     let alphanumeric = matches!(key, Key::Character(text)
         if text.chars().count() == 1 && text.chars().all(char::is_alphanumeric));
-    if alphanumeric && matches!(modified_key, Key::Unidentified) && !chord.ctrl && !chord.alt {
+    if alphanumeric && matches!(modified_key, Key::Unidentified) && !chord.ctrl && !chord.alt && !chord.meta {
         chord.ctrl = true;
         chord.alt = true;
     }
     Some(chord)
 }
-

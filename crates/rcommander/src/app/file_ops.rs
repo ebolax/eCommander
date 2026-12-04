@@ -457,6 +457,7 @@ impl App {
             ctrl: modifiers.control(),
             shift: modifiers.shift(),
             alt: modifiers.alt(),
+            meta: false,
             physical: None,
         }
     }
