@@ -102,6 +102,9 @@ pub(in crate::app) fn tab_bar<'a>(
         if hidden {
             line = line.push(more_button(panel, font, tokens));
         }
+        // The strip beside the tabs answers a double click with a new tab, as a browser's empty
+        // tab bar does; it takes what is left of the row and no tab lies over it (RC-010-03).
+        let line = line.push(new_tab_strip(panel));
         container(line).width(Length::Fill).clip(true).into()
     })
     .height(Length::Shrink);
@@ -129,6 +132,16 @@ fn drop_marker<'a>(tokens: &'static Tokens) -> Element<'a, Message> {
             background: Some(tokens.accent.into()),
             ..container::Style::default()
         })
+        .into()
+}
+
+/// The empty part of the tab row, as tall as the tabs: a double click there opens a new tab.
+/// It is the row's last child, so it holds only what the tabs leave; a click on a tab is the
+/// tab's, which is higher in the row and takes it first.
+fn new_tab_strip<'a>(panel: PanelId) -> Element<'a, Message> {
+    // focus-ring: pointer only (the empty strip of a tab bar, which no key runs)
+    mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
+        .on_double_click(wrap(TabsMessage::NewTab(panel)))
         .into()
 }
 

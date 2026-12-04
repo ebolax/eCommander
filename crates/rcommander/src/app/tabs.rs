@@ -20,6 +20,7 @@
 mod close_all;
 pub(super) mod editor;
 mod history_search;
+mod new_tab;
 mod overflow;
 pub(super) mod popup;
 mod popup_views;
@@ -92,6 +93,8 @@ pub enum TabsMessage {
     Menu(PanelId, TabId),
     /// A click on `»` of a row too wide for its panel: the list of all its tabs.
     List(PanelId),
+    /// A double click on the empty strip beside a panel's tabs: a new tab (RC-010-03).
+    NewTab(PanelId),
     /// A tab pressed, dragged, dropped (RC-010-24).
     Drag(DragMsg),
     /// `tabs.drag_reorder` and `keys.context_menu_shortcuts`, read.
@@ -286,6 +289,7 @@ impl App {
                 self.tabs.popup = Some(Popup::tab_menu(panel, tab, locked, key_of));
                 Vec::new()
             }
+            TabsMessage::NewTab(panel) => self.new_tab(panel),
             TabsMessage::List(panel) => {
                 self.tabs.popup = Some(Popup::tabs(panel, &self.tabs.strips[panel.index()]));
                 self.popup_in_view()
