@@ -24,11 +24,15 @@ pub(in crate::app) fn key_message(chord: Chord, text: Option<&str>) -> Message {
     }
 }
 
-/// The text a key press typed: a printable character without Ctrl or Alt, or with both (AltGr is
-/// Ctrl+Alt on Windows) when it is not the key's own letter - `@` from AltGr+Q is typed,
-/// Ctrl+Alt+Q is a quick search.
+/// The text a key press typed: a printable character without Ctrl, Alt, or Meta,
+/// or with both Ctrl and Alt (AltGr on Windows) when it is not the key's own letter -
+/// `@` from AltGr+Q is typed, Ctrl+Alt+Q is a quick search. Meta (Cmd on macOS) never types.
 pub(in crate::app) fn typed_text(chord: &Chord, text: Option<&str>) -> Option<String> {
     let text = text.filter(|text| !text.is_empty() && !text.chars().any(char::is_control))?;
+    // Meta (Cmd) never produces typed text for the command line/quick search
+    if chord.meta {
+        return None;
+    }
     let typed = match (chord.ctrl, chord.alt) {
         (false, false) => true,
         (true, true) => text.to_lowercase() != chord.key,
@@ -191,7 +195,7 @@ impl App {
             && self.cmdline.text.is_empty()
             && !self.cmdline.focused;
         let text = match typed {
-            Some(typed) if letters && !chord.ctrl && !chord.alt => typed.to_owned(),
+            Some(typed) if letters && !chord.ctrl && !chord.alt && !chord.meta => typed.to_owned(),
             None if self.search_chord(chord) => letter(chord)?,
             _ => return None,
         };
@@ -327,12 +331,12 @@ impl App {
             return takes.then(|| self.type_into_line(&typed));
         }
         let has_text = !self.cmdline.text.trim().is_empty();
-        let (ctrl, shift, alt) = (chord.ctrl, chord.shift, chord.alt);
+        let (ctrl, shift, alt, meta) = (chord.ctrl, chord.shift, chord.alt, chord.meta);
         match chord.key.as_str() {
-            "Enter" if !ctrl && !alt && has_text && enabled => Some(self.run_line(shift)),
-            "Enter" if ctrl && !alt && enabled => Some(self.insert_name(shift)),
-            "p" if ctrl && !shift && !alt && enabled => Some(self.insert_folder()),
-            "F8" if alt && !ctrl && !shift && enabled => Some(self.open_list()),
+            "Enter" if !ctrl && !alt && !meta && has_text && enabled => Some(self.run_line(shift)),
+            "Enter" if ctrl && !alt && !meta && enabled => Some(self.insert_name(shift)),
+            "p" if ctrl && !shift && !alt && !meta && enabled => Some(self.insert_folder()),
+            "F8" if alt && !ctrl && !shift && !meta && enabled => Some(self.open_list()),
             "Escape"
                 if chord.is_plain() && (!self.cmdline.text.is_empty() || self.cmdline.focused) =>
             {
