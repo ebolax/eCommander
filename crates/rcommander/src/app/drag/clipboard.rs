@@ -21,9 +21,12 @@ use crate::{
 };
 
 impl App {
-    /// Ctrl+C, Ctrl+X and Ctrl+V in a file list; `None` for any other key.
+    /// Ctrl+C/X/V (Windows/Linux) or Meta+C/X/V (macOS Cmd) in a file list; `None` for any other key.
     pub(in crate::app) fn clipboard_key(&mut self, chord: &Chord) -> Option<Vec<Effect>> {
-        if !chord.ctrl || chord.shift || chord.alt || !clipboard_files::AVAILABLE {
+        // Accept Ctrl (Win/Linux) or Meta (macOS Cmd), but not both, and not Shift/Alt
+        let is_ctrl = chord.ctrl && !chord.meta;
+        let is_meta = chord.meta && !chord.ctrl;
+        if !(is_ctrl || is_meta) || chord.shift || chord.alt || !clipboard_files::AVAILABLE {
             return None;
         }
         let panel = self.active;
