@@ -28,6 +28,8 @@ open.workspace = true
 jpeg-decoder.workspace = true
 # The thumbnail a camera embeds in a JPEG's EXIF block, found for the file's tile (RC-110-67).
 kamadak-exif.workspace = true
+# Cross-platform clipboard with file support (RC-080-01, macOS).
+arboard = { workspace = true, features = ["image"] }
 # The native menu bar (RC-080-18): built everywhere, attached on macOS.
 muda.workspace = true
 # The certificate viewer's report, put into words and a tree (`app/viewer/cert.rs`, RC-110-08).

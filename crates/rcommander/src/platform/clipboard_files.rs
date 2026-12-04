@@ -1,15 +1,16 @@
-//! Files on the clipboard the way the Explorer puts them there (RC-080-01): Ctrl+C and Ctrl+X
-//! write the panel's files as `CF_HDROP` with a "Preferred DropEffect" of copy or move, Ctrl+V
-//! reads the files the Explorer copied or cut (`dropfiles.rs` makes and reads the bytes). The
-//! system clipboard is Windows' (`windows/clipboard.rs`); elsewhere [`write`] and [`read`] have
-//! none and the keys do nothing.
+//! Files on the clipboard as in Total Commander and the Explorer (RC-080-01): Copy/Cut writes
+//! the panel's files to the clipboard, Paste reads them and copies/moves the files into the
+//! active panel's folder through the operations queue. Remote entries are fetched first and can
+//! only be copied.
+//!
+//! Windows: uses `CF_HDROP` with "Preferred DropEffect" (see `windows/clipboard.rs`).
+//! macOS: uses `NSPasteboard` with `NSFilenamesPboardType` via `arboard`.
+//! Linux: not implemented (returns None).
 
 use std::path::PathBuf;
 
 use iced::Task;
-
-/// Whether this system has files on its clipboard at all.
-pub const AVAILABLE: bool = cfg!(windows);
+use arboard::Clipboard;
 
 /// Files on the clipboard, and whether they were cut (to be moved) rather than copied.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +18,9 @@ pub struct ClipboardFiles {
     pub paths: Vec<PathBuf>,
     pub cut: bool,
 }
+
+/// Whether this system has files on its clipboard at all.
+pub const AVAILABLE: bool = cfg!(windows) || cfg!(target_os = "macos");
 
 /// Puts `files` on the clipboard; whether it took them. `None` where the system has no such
 /// clipboard.
@@ -27,7 +31,33 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
 
 /// Puts `files` on the clipboard; whether it took them. `None` where the system has no such
 /// clipboard.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
+    let paths = files.paths;
+    let cut = files.cut;
+    Some(Task::future(async move {
+        let mut clipboard = match Clipboard::new() {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        let urls: Vec<String> = paths
+            .iter()
+            .map(|p| format!("file://{}", p.to_string_lossy()))
+            .collect();
+        match clipboard.set().file_list(&urls) {
+            Ok(()) => {
+                // Store cut/copy info separately since arboard doesn't expose drop effect
+                let _ = clipboard.set().text(if cut { "cut" } else { "copy" });
+                true
+            }
+            Err(_) => false,
+        }
+    }))
+}
+
+/// Puts `files` on the clipboard; whether it took them. `None` where the system has no such
+/// clipboard.
+#[cfg(all(not(windows), not(target_os = "macos")))]
 pub fn write(_files: ClipboardFiles) -> Option<Task<bool>> {
     None
 }
@@ -39,7 +69,32 @@ pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
 }
 
 /// The files on the clipboard, if it holds any. `None` where the system has no such clipboard.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
+    Some(Task::future(async {
+        let mut clipboard = match Clipboard::new() {
+            Ok(c) => c,
+            Err(_) => return None,
+        };
+        match clipboard.get().file_list() {
+            Ok(files) if !files.is_empty() => {
+                // Check if it was a cut operation
+                let cut = clipboard.get().text().map(|t| t == "cut").unwrap_or(false);
+                let paths = files
+                    .into_iter()
+                    .filter_map(|url| {
+                        Some(url.strip_prefix("file://").ok()?.into())
+                    })
+                    .collect();
+                Some(ClipboardFiles { paths, cut })
+            }
+            _ => None,
+        }
+    }))
+}
+
+/// The files on the clipboard, if it holds any. `None` where the system has no such clipboard.
+#[cfg(all(not(windows), not(target_os = "macos")))]
 pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
     None
 }
