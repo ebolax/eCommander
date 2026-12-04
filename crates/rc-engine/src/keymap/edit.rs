@@ -76,6 +76,10 @@ impl Keymap {
             Some(Lock::Focus)
         } else if chord.key == "Escape" && !chord.meta {
             Some(Lock::Escape)
+        } else if cfg!(target_os = "macos") {
+            // On macOS, Alt/Option + letter produces special characters, not menu access.
+            // Menu access uses Ctrl+F2 or the menu bar directly. So Alt+Letter is not locked.
+            None
         } else if chord.alt && !chord.ctrl && !chord.meta && one_alphanumeric {
             Some(Lock::AccessKey)
         } else if Self::shared_standard()
