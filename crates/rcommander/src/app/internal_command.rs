@@ -147,7 +147,6 @@ fn describe_row(row: &str) -> String {
         "workspaces.manager" => t!("internal_cmd.desc.workspaces").to_owned(),
         "settings" => t!("internal_cmd.desc.settings").to_owned(),
         "settings.host_keys" => t!("internal_cmd.desc.host_keys").to_owned(),
-        "settings.plugins" => t!("internal_cmd.desc.plugins").to_owned(),
         "vault.lock" => t!("internal_cmd.desc.vault_lock").to_owned(),
         "import.ssh_config" => t!("internal_cmd.desc.import_ssh").to_owned(),
         "usercmd.manager" => t!("internal_cmd.desc.usercmd").to_owned(),

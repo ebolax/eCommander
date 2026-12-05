@@ -163,8 +163,6 @@ pub const MENUS: &[Menu] = &[
         slots: &[
             Entry("settings"),
             Slot::Dialog("settings.host_keys", Dialog::Page(Page::HostKeys)),
-            // The settings on the Plugins page, tab Installed (RC-100-20); TC keeps plugins here too.
-            Slot::Dialog("settings.plugins", Dialog::Page(Page::Plugins)),
             Entry("vault.lock"),
             Separator,
             Slot::Dialog("import.ssh_config", Dialog::SshConfigImport),

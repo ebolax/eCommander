@@ -18,12 +18,10 @@ pub enum Page {
     Programs,
     /// Copies and moves: buffer and how many run at once (RC-060-05).
     Transfers,
-    /// The installed plugins and their switches (RC-100-09).
-    Plugins,
 }
 
 impl Page {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 10] = [
         Self::Appearance,
         Self::Folders,
         Self::Keyboard,
@@ -34,6 +32,5 @@ impl Page {
         Self::Retention,
         Self::Programs,
         Self::Transfers,
-        Self::Plugins,
     ];
 }

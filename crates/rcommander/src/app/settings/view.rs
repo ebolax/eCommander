@@ -170,7 +170,6 @@ fn page_title(page: Page) -> &'static str {
         Page::Retention => t!("settings.page.retention"),
         Page::Programs => t!("settings.page.programs"),
         Page::Transfers => t!("settings.page.transfers"),
-        Page::Plugins => t!("settings.page.plugins"),
     }
 }
 
@@ -186,7 +185,6 @@ fn schema_page(page: Page) -> Option<SettingPage> {
         Page::Retention | Page::HostKeys => None,
         Page::Programs => Some(SettingPage::Programs),
         Page::Transfers => Some(SettingPage::Transfers),
-        Page::Plugins => Some(SettingPage::Plugins),
     }
 }
 
@@ -202,7 +200,6 @@ pub(super) fn dialog_page(page: SettingPage) -> Page {
         SettingPage::Vault => Page::Vault,
         SettingPage::Programs => Page::Programs,
         SettingPage::Transfers => Page::Transfers,
-        SettingPage::Plugins => Page::Plugins,
     }
 }
 

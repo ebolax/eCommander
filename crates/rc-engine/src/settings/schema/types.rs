@@ -14,8 +14,6 @@ pub enum SettingPage {
     Transfers,
     /// What keys do beyond the keymap: F10 (RC-080-17); and the keymap's deviations (RC-100-21).
     Keyboard,
-    /// Plugins: the master switch, suspension, output limits, associations (RC-100-09).
-    Plugins,
 }
 
 /// One choice of a [`SettingKind::Choice`].

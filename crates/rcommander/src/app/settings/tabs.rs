@@ -1,11 +1,9 @@
-//! The tabs of the settings' Plugins, Appearance, Keyboard and Shortcuts pages (RC-100-20),
-//! drawn with `theme::page_tabs`. The Plugins page shows its installed plugins under one tab and
-//! its schema rows (`plugins.*`) under the other; the Appearance page groups its schema rows by
+//! The tabs of the settings' Appearance, Keyboard and Shortcuts pages (RC-100-20),
+//! drawn with `theme::page_tabs`. The Appearance page groups its schema rows by
 //! what they set ([`APPEARANCE`]); the Keyboard page shows its schema rows (F10, access keys)
 //! under one tab; the Shortcuts page shows the table of keys (RC-100-21, `shortcuts.rs`). The
 //! tab each page shows is kept for the session - across pages and after the window closed - and
-//! never stored, so it is the app's ([`Tabs`]), not the dialog's. The menu's "Plugins..." opens
-//! its page on the first tab, a package's preview turns to it.
+//! never stored, so it is the app's ([`Tabs`]), not the dialog's.
 
 use iced::Element;
 use rc_engine::settings::{SettingKind, SettingSpec};
@@ -24,10 +22,6 @@ mod tests;
 /// A tab of a settings page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
-    /// Plugins: install with the preview, the table, the selected plugin's details.
-    Installed,
-    /// Plugins: the page's schema rows, `plugins.*`.
-    PluginSettings,
     /// Appearance: the look and the parts of the window.
     Window,
     /// Appearance: the fonts of the lists, the terminal and the viewer.
@@ -52,7 +46,6 @@ pub enum Tab {
     Shortcuts,
 }
 
-const PLUGINS: [Tab; 2] = [Tab::Installed, Tab::PluginSettings];
 const APPEARANCE_TABS: [Tab; 7] = [
     Tab::Window,
     Tab::Fonts,
@@ -185,7 +178,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
 /// The tabs of `page`, in their order; none for a page without.
 pub fn of(page: Page) -> &'static [Tab] {
     match page {
-        Page::Plugins => &PLUGINS,
         Page::Appearance => &APPEARANCE_TABS,
         Page::Keyboard => &KEYBOARD,
         Page::Shortcuts => &SHORTCUTS,
@@ -195,8 +187,6 @@ pub fn of(page: Page) -> &'static [Tab] {
 
 fn title(tab: Tab) -> &'static str {
     match tab {
-        Tab::Installed => t!("settings.tab.installed"),
-        Tab::PluginSettings => t!("settings.tab.plugin_settings"),
         Tab::Window => t!("settings.tab.window"),
         Tab::Fonts => t!("settings.tab.fonts"),
         Tab::Lists => t!("settings.tab.lists"),
@@ -212,7 +202,6 @@ fn title(tab: Tab) -> &'static str {
 /// The tab each page with tabs shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tabs {
-    plugins: Tab,
     appearance: Tab,
     keyboard: Tab,
     shortcuts: Tab,
@@ -221,7 +210,6 @@ pub struct Tabs {
 impl Default for Tabs {
     fn default() -> Self {
         Self {
-            plugins: Tab::Installed,
             appearance: Tab::Window,
             keyboard: Tab::Keys,
             shortcuts: Tab::Shortcuts,
@@ -233,7 +221,6 @@ impl Tabs {
     /// The tab `page` shows; none for a page without tabs.
     pub fn chosen(&self, page: Page) -> Option<Tab> {
         match page {
-            Page::Plugins => Some(self.plugins),
             Page::Appearance => Some(self.appearance),
             Page::Keyboard => Some(self.keyboard),
             Page::Shortcuts => Some(self.shortcuts),
@@ -243,9 +230,7 @@ impl Tabs {
 
     /// `tab` shown on its page.
     pub fn choose(&mut self, tab: Tab) {
-        if PLUGINS.contains(&tab) {
-            self.plugins = tab;
-        } else if KEYBOARD.contains(&tab) {
+        if KEYBOARD.contains(&tab) {
             self.keyboard = tab;
         } else if SHORTCUTS.contains(&tab) {
             self.shortcuts = tab;
@@ -277,8 +262,8 @@ pub fn shows(tab: Option<Tab>, spec: &SettingSpec) -> bool {
         return false;
     }
     match tab {
-        None | Some(Tab::PluginSettings | Tab::Keys) => true,
-        Some(Tab::Installed | Tab::Shortcuts) => false,
+        None | Some(Tab::Keys) => true,
+        Some(Tab::Shortcuts) => false,
         Some(tab) => appearance_tab(spec.key) == tab,
     }
 }
