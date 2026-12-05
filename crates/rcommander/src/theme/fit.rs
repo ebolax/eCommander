@@ -26,24 +26,32 @@ pub const TIP_WIDTH: f32 = 420.0;
 
 /// One line at [`TEXT_SIZE`] in the interface font that never wraps: a label, a title, a value.
 pub fn line<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    let typography = super::typography::current();
     text(shown(content))
         .size(TEXT_SIZE)
-        .font(UI_FONT)
+        .font(typography.font(UI_FONT))
+        .shaping(typography.shaping)
         .wrapping(text::Wrapping::None)
 }
 
 /// Prose - an explanation, a note, an error: wraps by word in the width it has.
 pub fn prose<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    let typography = super::typography::current();
     text(shown(content))
         .size(TEXT_SIZE)
-        .font(UI_FONT)
+        .font(typography.font(UI_FONT))
+        .shaping(typography.shaping)
         .wrapping(text::Wrapping::Word)
         .width(Length::Fill)
 }
 
 /// A label beside a control, a line of a question: wraps by word, as wide as its content.
 pub fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
-    text(shown(content)).size(TEXT_SIZE).font(UI_FONT)
+    let typography = super::typography::current();
+    text(shown(content))
+        .size(TEXT_SIZE)
+        .font(typography.font(UI_FONT))
+        .shaping(typography.shaping)
 }
 
 /// `content` with what cannot be seen spelled out; its line breaks stay. Borrowed stays borrowed
@@ -143,7 +151,7 @@ pub fn cut<'a, Message: 'a>(
 ) -> Element<'a, Message> {
     let value = value.into();
     responsive(move |size| {
-        let mut shown = line(value.clone()).font(font);
+        let mut shown = line(value.clone()).font(super::typography::current().font(font));
         if let Some(color) = color {
             shown = shown.color(color);
         }
@@ -270,4 +278,3 @@ fn shortened(value: &str, width: f32) -> Option<String> {
     let shown = middle_ellipsis(value, width, TEXT_SIZE);
     (shown != value).then(|| shown.into_owned())
 }
-

@@ -110,9 +110,39 @@ pub(super) fn control<'a>(
         None => default.font,
     };
     let sample = text(t!("settings.fonts.preview"))
-        .font(font)
+        .font(if key == LIST_FONT_KEY {
+            rendering(draft).font(font)
+        } else {
+            font
+        })
+        .shaping(rendering(draft).shaping)
         .size(preview_size(text_of(draft, size_key), size_key));
     rows.push(sample).into()
+}
+
+fn rendering(draft: &Draft) -> crate::theme::typography::Typography {
+    crate::theme::typography::Typography::from_settings(
+        text_of(draft, rc_engine::settings::TEXT_WEIGHT_KEY),
+        text_of(draft, rc_engine::settings::TEXT_SHAPING_KEY),
+    )
+}
+
+/// Draft-only preview: Apply changes the app, Cancel leaves the active typography alone.
+pub(super) fn rendering_preview<'a>(
+    draft: &'a Draft,
+    tokens: &'static Tokens,
+) -> Element<'a, Message> {
+    let rendering = rendering(draft);
+    iced::widget::column![
+        super::view::label(t!("settings.fonts.rendering_preview")),
+        text(t!("settings.fonts.preview"))
+            .font(rendering.font(crate::theme::UI_FONT))
+            .size(crate::theme::TEXT_SIZE)
+            .shaping(rendering.shaping),
+        hint(t!("settings.fonts.smoothing_note"), tokens),
+    ]
+    .spacing(6)
+    .into()
 }
 
 /// The chosen name for `Font::with_name`, only when it is installed.
@@ -138,4 +168,3 @@ fn text_of<'a>(draft: &'a Draft, key: &str) -> &'a str {
         _ => "",
     }
 }
-

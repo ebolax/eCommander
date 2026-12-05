@@ -214,6 +214,9 @@ pub(super) fn page_view<'a>(
     tokens: &'static Tokens,
 ) -> Column<'a, Message> {
     let mut rows = Column::new().spacing(16);
+    if tab == Some(Tab::Fonts) {
+        rows = rows.push(fonts_page::rendering_preview(draft, tokens));
+    }
     if let Some(schema) = schema_page(page) {
         for spec in SETTINGS
             .iter()

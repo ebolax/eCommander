@@ -17,6 +17,10 @@ use crate::{
     theme::{Tokens, page_tabs},
 };
 
+#[cfg(test)]
+#[path = "tabs_tests.rs"]
+mod tests;
+
 /// A tab of a settings page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -90,6 +94,8 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
     (
         Tab::Fonts,
         &[
+            "appearance.text_weight",
+            "appearance.text_shaping",
             "appearance.list_font",
             "appearance.list_font_size",
             "terminal.font",

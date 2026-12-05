@@ -13,6 +13,10 @@ use super::{
 pub const LIST_FONT_KEY: &str = "appearance.list_font";
 /// The file lists' font size in points.
 pub const LIST_FONT_SIZE_KEY: &str = "appearance.list_font_size";
+/// The stroke weight of standard labels and file lists.
+pub const TEXT_WEIGHT_KEY: &str = "appearance.text_weight";
+/// Character shaping for standard labels and file lists.
+pub const TEXT_SHAPING_KEY: &str = "appearance.text_shaping";
 /// Where a file list's name too long for its column is cut: `end` or `middle`.
 pub const NAME_CUT_KEY: &str = "appearance.name_cut";
 /// How long, in milliseconds, the pointer rests on a shortened file name before its tooltip shows.
@@ -77,6 +81,52 @@ pub(super) const LIST_FONT: SettingSpec = family(
     "setting.appearance.list_font",
     "setting.appearance.list_font.help",
 );
+pub(super) const TEXT_WEIGHT: SettingSpec = SettingSpec {
+    key: TEXT_WEIGHT_KEY,
+    page: SettingPage::Appearance,
+    kind: SettingKind::Choice {
+        choices: &[
+            Choice {
+                value: "regular",
+                label: "setting.appearance.text_weight.regular",
+            },
+            Choice {
+                value: "medium",
+                label: "setting.appearance.text_weight.medium",
+            },
+            Choice {
+                value: "semibold",
+                label: "setting.appearance.text_weight.semibold",
+            },
+        ],
+        default: "regular",
+    },
+    label: "setting.appearance.text_weight",
+    help: "setting.appearance.text_weight.help",
+    protected: false,
+    restart: false,
+};
+pub(super) const TEXT_SHAPING: SettingSpec = SettingSpec {
+    key: TEXT_SHAPING_KEY,
+    page: SettingPage::Appearance,
+    kind: SettingKind::Choice {
+        choices: &[
+            Choice {
+                value: "advanced",
+                label: "setting.appearance.text_shaping.advanced",
+            },
+            Choice {
+                value: "auto",
+                label: "setting.appearance.text_shaping.auto",
+            },
+        ],
+        default: "advanced",
+    },
+    label: "setting.appearance.text_shaping",
+    help: "setting.appearance.text_shaping.help",
+    protected: false,
+    restart: false,
+};
 pub(super) const LIST_FONT_SIZE: SettingSpec = size(
     LIST_FONT_SIZE_KEY,
     "setting.appearance.list_font_size",

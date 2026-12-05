@@ -1,89 +1,94 @@
-//! The Explorer's context menu for entries of a local folder (RC-080-02), where the system has
-//! one: Windows (`windows/context_menu.rs`). Elsewhere [`show`] has none and the window draws
-//! eCommander's own menu (`app/context_menu.rs`) - as it does for more than [`MAX_NAMES`]
-//! entries, which the shell would resolve one by one on the window's thread (RC-110-29).
+//! A native macOS context menu with eCommander's commands and Finder integrations (RC-080-02).
+//! Remote and archive panels, oversized selections and failed native menus keep the drawn menu.
 
-use std::path::PathBuf;
+use std::path::{Component, PathBuf};
 
-use iced::Task;
+use iced::{Task, window};
 
-/// Whether this system has a shell menu at all: the Explorer's is Windows', and macOS' Finder
-/// hands out no menu for another program's items, so the window always draws eCommander's own.
-pub const AVAILABLE: bool = false;
+mod native;
+mod open_with;
+mod services;
 
-/// The most entries the shell's menu is made for: the shell resolves each name against the disk
-/// on the window's thread before the menu opens, which a selection of thousands - or hundreds on
-/// a slow share - holds for seconds. A safety limit, not a setting; past it eCommander's own
-/// menu opens, which acts on the whole selection.
+pub const AVAILABLE: bool = true;
+/// Bound synchronous Launch Services discovery on the UI thread, as the previous shell face did.
 pub const MAX_NAMES: usize = 500;
 
-/// What the shell menu is asked for.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Windows shell menu only")
-)]
 pub struct ShellRequest {
-    /// The folder the entries are in, or whose own menu ("New", "Paste") is wanted.
     pub folder: PathBuf,
-    /// The entries, by name, all in `folder`; none for the folder's own menu.
     pub names: Vec<String>,
-    /// The labels of eCommander's entries above the shell's, in the order of the window's menu.
-    pub own: Vec<String>,
-    /// Where the menu opens.
+    /// All existing commands, in order; native entries supplement them.
+    pub own: Vec<ShellEntry>,
     pub anchor: Anchor,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShellEntry {
+    pub title: String,
+    pub key: Option<rc_engine::Chord>,
+}
+
 impl ShellRequest {
-    /// Whether it names more entries than the shell's menu is made for.
     pub fn too_many(&self) -> bool {
         self.names.len() > MAX_NAMES
     }
+
+    /// Only a local folder and direct entry names become native file URLs.
+    fn paths(&self) -> Option<Vec<PathBuf>> {
+        if !self.folder.is_absolute() || self.too_many() {
+            return None;
+        }
+        if self.names.is_empty() {
+            return Some(vec![self.folder.clone()]);
+        }
+        self.names
+            .iter()
+            .map(|name| {
+                let mut parts = std::path::Path::new(name).components();
+                match (parts.next(), parts.next()) {
+                    (Some(Component::Normal(_)), None) if !name.contains('\0') => {
+                        Some(self.folder.join(name))
+                    }
+                    _ => None,
+                }
+            })
+            .collect()
+    }
 }
 
-/// Where the shell menu opens.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "read by the Windows shell menu only")
-)]
 pub enum Anchor {
-    /// At the mouse pointer: a right click.
     Pointer,
-    /// At this point of the window, in logical pixels: the cursor's row, for the keyboard.
     Window { x: f32, y: f32 },
 }
 
-/// How the shell menu ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "made by the Windows shell menu only")
-)]
 pub enum ShellOutcome {
-    /// It closed without a choice.
     Dismissed,
-    /// One of eCommander's own entries, by its index in [`ShellRequest::own`].
     Run(usize),
-    /// The shell's "Rename": eCommander renames in place instead, as the Explorer's view would.
+    #[allow(
+        dead_code,
+        reason = "the disabled Windows shell supplied Rename; retained for the app's existing handler"
+    )]
     Rename,
-    /// A shell entry ran; files may have changed.
     Invoked,
-    /// No menu could be made (a path the shell does not parse); eCommander's own opens instead.
     Failed,
+    /// A native action was selected but could not run; do not reopen a menu over its error.
+    ActionFailed(String),
 }
 
-/// The shell menu for `request` on the app's window, modal on the window's thread; `None` where
-/// the system has none, and for more entries than [`MAX_NAMES`].
 pub fn show(request: ShellRequest) -> Option<Task<ShellOutcome>> {
-    if request.too_many() {
-        return None;
-    }
-    native(request)
+    request.paths()?;
+    Some(window::oldest().then(move |id| {
+        let Some(id) = id else {
+            return Task::done(ShellOutcome::Failed);
+        };
+        let request = request.clone();
+        window::run(id, move |window| native::show(window, request))
+            .then(|result| Task::perform(result, |result| result.unwrap_or(ShellOutcome::Failed)))
+    }))
 }
 
-/// There is no shell menu to ask (RC-080-02).
-fn native(_request: ShellRequest) -> Option<Task<ShellOutcome>> {
-    None
-}
-
+#[cfg(test)]
+#[path = "shell_menu_tests.rs"]
+mod tests;

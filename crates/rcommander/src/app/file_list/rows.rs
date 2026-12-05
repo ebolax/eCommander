@@ -472,12 +472,13 @@ pub(super) fn sized<'a>(
     font: Font,
     size: f32,
 ) -> text::Text<'a> {
+    let typography = theme::typography::current();
     text(theme::ellipsis::visible_text(
         content.into_fragment(),
         false,
     ))
     .size(size)
-    .font(font)
+    .font(typography.font(font))
+    .shaping(typography.shaping)
     .wrapping(text::Wrapping::None)
 }
-

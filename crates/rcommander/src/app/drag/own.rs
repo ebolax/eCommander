@@ -1,7 +1,6 @@
-//! A drag of local entries that the system runs from its start, as in Total Commander and the
-//! Explorer (RC-080-01): once the pointer passes the threshold, `drag_out` hands the files to the
-//! shell's drag loop, which draws the drag image and the copy and move cursors, follows the
-//! pointer over every window and keeps going through Alt+Tab. A drop back onto rCommander's own
+//! A drag of local entries that AppKit runs from its start (RC-080-01): once the pointer passes
+//! the threshold, `drag_out` hands the files to the native session, which draws the drag image,
+//! follows the pointer over every window and keeps going through Cmd+Tab. A drop back onto our
 //! window comes in as dropped files; when they are the dragged ones, the drop opens the copy
 //! dialog of F5 (the move dialog with Shift) towards the other panel, as a drag inside the window
 //! always did, and a drop on the panel it came from does nothing. Remote entries keep the drag
@@ -32,6 +31,10 @@ pub(super) struct OwnDrag {
     /// When the system's drag loop returned.
     pub(super) ended: Option<Instant>,
 }
+
+#[cfg(test)]
+#[path = "own_tests.rs"]
+mod tests;
 
 impl OwnDrag {
     /// Whether the files `dropped` at `now` are this drag's own: all of them dragged, and the
@@ -105,4 +108,3 @@ impl App {
         Some(self.drop_on_panel(own.from, to, own.names, shift))
     }
 }
-

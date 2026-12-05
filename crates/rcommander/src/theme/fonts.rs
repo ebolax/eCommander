@@ -118,6 +118,7 @@ impl Names {
 /// The fonts of the three areas, and how the lists shorten a name.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fonts {
+    pub typography: super::typography::Typography,
     pub list: AreaFont,
     pub terminal: AreaFont,
     pub viewer: AreaFont,
@@ -131,6 +132,7 @@ impl Fonts {
     /// As before the fonts could be chosen: the interface font in the lists, Cascadia Mono in
     /// the terminal and the viewer, all at 13.
     pub const DEFAULT: Self = Self {
+        typography: super::typography::Typography::DEFAULT,
         list: AreaFont {
             font: UI_FONT,
             size: TEXT_SIZE,
@@ -167,7 +169,9 @@ pub fn set_fonts(fonts: Fonts) {
 
 /// The fonts in force.
 pub fn fonts() -> Fonts {
-    *FONTS.read_or_recover("fonts.fonts")
+    let mut fonts = *FONTS.read_or_recover("fonts.fonts");
+    fonts.list.font.weight = fonts.typography.weight;
+    fonts
 }
 
 /// The file lists' font in force.
@@ -319,4 +323,3 @@ fn families(faces: impl Iterator<Item = (String, bool)>) -> Vec<Family> {
     families.sort_by_cached_key(|family| family.name.to_lowercase());
     families
 }
-

@@ -1,56 +1,50 @@
-//! Dragging files out of eCommander into other programs (RC-080-01): the Explorer, a mail, a
-//! browser's upload. Windows has it (`windows/drag_out.rs`: the shell's data object of the files
-//! and its own drag loop, drag image included); elsewhere [`start`] has nothing and a drag that
-//! leaves the window simply goes on inside it (ADR 0001). [`pointer`] tells where a drop from
-//! another program landed, which the window's file-drop events do not say.
+//! Native file dragging (RC-080-01). AppKit owns the session, drag images and cancellation;
+//! drops back into our window still go through the app's existing operations queue.
 
 use std::path::PathBuf;
 
-use iced::Task;
+use iced::{Task, window};
 
-/// Whether this system lets files be dragged out of the window: not yet, until a macOS drag is
-/// started (the owner's open list).
-pub const AVAILABLE: bool = false;
+mod native;
 
-/// How a drag out of the window ended.
+pub const AVAILABLE: bool = true;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "made by the Windows drag only")
-)]
 pub enum DragOutcome {
-    /// The files were dropped somewhere, or the drag was given up; they may have moved.
+    /// The session finished or was cancelled; refresh in case the destination changed files.
     Ended,
-    /// The mouse button was up already, so no drag started: it would have dropped at once,
-    /// wherever the pointer stood.
+    /// The button was released before the session could start.
     NotHeld,
-    /// The system could not make the files draggable.
+    /// AppKit could not start the session.
     Failed,
 }
 
-/// The pointer over the window when a drop from another program landed.
+/// Position in the content view, normalized from the top left, independent of Retina scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(
-    not(windows),
-    allow(dead_code, reason = "made by the Windows pointer query only")
-)]
 pub struct Pointer {
-    /// Where across the window's width, from 0 (left edge) to 1 (right edge).
     pub across: f32,
-    /// Where down the window's height, from 0 (top edge) to 1 (bottom edge): a drop on a button
-    /// of a bar (RC-100-87).
     pub down: f32,
-    /// Whether Shift is held: a move instead of a copy.
     pub shift: bool,
 }
 
-/// Drags `paths` (absolute, local) out of the window while the mouse button stays down; `None`
-/// here, until a macOS drag is started.
-pub fn start(_paths: Vec<PathBuf>) -> Option<Task<DragOutcome>> {
-    None
+/// Start on Iced's event-loop thread and await AppKit's completion without blocking that thread.
+pub fn start(paths: Vec<PathBuf>) -> Option<Task<DragOutcome>> {
+    Some(window::oldest().then(move |id| {
+        let Some(id) = id else {
+            return Task::done(DragOutcome::Failed);
+        };
+        let paths = paths.clone();
+        window::run(id, move |window| native::start(window, paths)).then(|started| match started {
+            Ok(ended) => Task::perform(ended, |result| result.unwrap_or(DragOutcome::Failed)),
+            Err(outcome) => Task::done(outcome),
+        })
+    }))
 }
 
-/// The pointer over the window and the Shift key, now; `None` where the system does not say.
+/// Read the native pointer because Iced does not receive cursor motion during an AppKit drag.
 pub fn pointer() -> Task<Option<Pointer>> {
-    Task::done(None)
+    window::oldest().then(|id| match id {
+        Some(id) => window::run(id, native::pointer),
+        None => Task::done(None),
+    })
 }

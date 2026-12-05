@@ -1,13 +1,11 @@
 //! The context menu (RC-080-02): a right click on a row or beside the rows, Shift+F10 and the
 //! context-menu key (`panel.context_menu`, at the cursor's row).
 //!
-//! On a local folder under Windows it is the Explorer's menu, with every shell extension
-//! (7-Zip, Git, "Send to", "Open with", "Properties"), and rCommander's copy, rename and
-//! properties, and copying names and full paths to the clipboard, above it
-//! (`platform/shell_menu.rs`). Elsewhere - a server, an archive, Linux and
-//! macOS - and when the shell cannot make a menu for a path, it is rCommander's own, drawn over
-//! the window (`view.rs`) with the keyboard of a Win32 menu. Which entries the menu is for and
-//! what it offers is `menu.rs`.
+//! Local files and folders use a native AppKit menu: eCommander's own commands plus Open With,
+//! Finder reveal and info, sharing and the system Services menu (`platform/shell_menu.rs`).
+//! Servers, archives and oversized selections keep the menu drawn over the window (`view.rs`);
+//! a failed native menu falls back to that same menu. Which entries the menu is for and what it
+//! offers is `menu.rs`.
 //!
 //! Opening goes in two steps: the click or key fixes what the menu is for (and puts the cursor
 //! on the clicked row, dropping a selection it is not part of, in one job), then the panel's list
@@ -33,7 +31,7 @@ use self::menu::{Choice, MenuAction, Target};
 pub(super) use self::menu::{MENU_PADDING, MENU_WIDTH};
 pub(super) use self::view::with_menu;
 use super::{App, Effect, Message, checksum::is_checksum_file, panel::Pane};
-use crate::platform::shell_menu::{self, Anchor, ShellOutcome, ShellRequest};
+use crate::platform::shell_menu::{self, Anchor, ShellEntry, ShellOutcome, ShellRequest};
 
 #[derive(Debug, Clone)]
 pub enum ContextMessage {
@@ -49,7 +47,7 @@ pub enum ContextMessage {
     Pick(Choice),
     /// A click beside rCommander's menu.
     Close,
-    /// The Explorer's menu closed: the menu it was opened for, and how it ended.
+    /// The native menu closed: the menu it was opened for, and how it ended.
     Shell(Box<ContextMenu>, ShellOutcome),
 }
 
@@ -253,9 +251,12 @@ impl App {
         let own = open
             .items
             .iter()
-            .map(|item| match item.key().and_then(keys::of_chord) {
-                Some(key) => format!("{}\t{key}", item.label),
-                None => item.label.to_owned(),
+            .map(|item| ShellEntry {
+                title: item.label.to_owned(),
+                key: item
+                    .key()
+                    .filter(|chord| keys::of_chord(chord).is_some())
+                    .cloned(),
             })
             .collect();
         ShellRequest {
@@ -286,6 +287,11 @@ impl App {
             }
             ShellOutcome::Failed => {
                 self.fall_back(open);
+                Vec::new()
+            }
+            ShellOutcome::ActionFailed(error) => {
+                self.pane_mut(open.panel).error =
+                    Some(crate::i18n::t!("context_menu.native_failed", error = error));
                 Vec::new()
             }
         }
@@ -386,4 +392,3 @@ impl Operation<Option<Rectangle>> for ListBounds {
         Outcome::Some(self.found)
     }
 }
-

@@ -1,4 +1,9 @@
-- Oturum 1: macOS native drag & drop.
-- Oturum 2: Clipboard ve Cmd+C / Cmd+V.
-- Oturum 3: Finder Get Info ve Open With.
-- Oturum 4: Terminal iyileştirmeleri.
+- Finder Get Info ve Open With.
+- Terminal iyileştirmeleri.
+- Compare Folders
+- Shell Execute komutu
+- Ayrı Terminal (Ghostty) penceresi açma
+- User Command Shortcut Keyboard'a gidiyor
+- Settings -> Plugins kaldır
+- Viewer kaldır
+- Copy ve Move'da file mask ve hatırlama

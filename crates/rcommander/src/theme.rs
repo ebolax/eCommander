@@ -23,6 +23,7 @@ pub mod ellipsis;
 pub mod fit;
 pub mod focus;
 pub mod fonts;
+pub mod typography;
 pub mod icon;
 pub mod layout;
 mod light;

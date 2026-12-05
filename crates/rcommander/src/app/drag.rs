@@ -1,7 +1,7 @@
 //! Drag and drop (RC-080-01), after Total Commander: entries dragged from one panel onto the
 //! other open the copy dialog of F5 (with Shift the move dialog of F6) for them; dragged out of
-//! the window they go to the Explorer, a mail or a browser (Windows, `platform::drag_out`);
-//! files the Explorer drops onto a panel are copied into its folder (with Shift moved) by the
+//! the window they go to Finder, a mail app or a browser (AppKit, `platform::drag_out`);
+//! files another application drops onto a panel are copied into its folder (with Shift moved) by the
 //! operations queue, with its progress window and conflict questions. Ctrl+C, Ctrl+X and Ctrl+V
 //! put files on the clipboard and take them from it the same way (`drag/clipboard.rs`).
 //!
@@ -437,4 +437,3 @@ fn start_drag(panel: PanelId, paths: Vec<PathBuf>, fetched: Option<PathBuf>) -> 
         .into_iter()
         .collect()
 }
-

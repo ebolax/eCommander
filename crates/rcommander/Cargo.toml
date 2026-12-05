@@ -32,6 +32,12 @@ kamadak-exif.workspace = true
 arboard = { workspace = true, features = ["image"] }
 # The native menu bar (RC-080-18): built everywhere, attached on macOS.
 muda.workspace = true
+# AppKit's file dragging session; kept behind platform::drag_out (RC-080-01).
+objc2 = "0.6.5"
+block2 = "0.6.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSApplication", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphicsContext", "NSImage", "NSMenu", "NSMenuItem", "NSPasteboard", "NSResponder", "NSRunningApplication", "NSSharingService", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
+raw-window-handle = "0.6"
 # The certificate viewer's report, put into words and a tree (`app/viewer/cert.rs`, RC-110-08).
 rc-cert = { path = "../rc-cert" }
 rc-db = { path = "../rc-db" }

@@ -8,9 +8,8 @@ use iced::{Task, system, theme::Mode as SystemMode};
 use rc_engine::Keymap;
 use rc_engine::settings::{
     ALTERNATE_ROWS_KEY, DOS_TIGHT_LINES_KEY, KEYMAP_KEY, LIST_FONT_KEY, LIST_FONT_SIZE_KEY,
-    MARK_HIDDEN_KEY, MENU_BAR_KEY, NAME_CUT_KEY,
-    NAME_TIP_DELAY_KEY, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY, THEME_KEY, VIEWER_FONT_KEY,
-    VIEWER_FONT_SIZE_KEY,
+    MARK_HIDDEN_KEY, MENU_BAR_KEY, NAME_CUT_KEY, NAME_TIP_DELAY_KEY, TERMINAL_FONT_KEY,
+    TERMINAL_FONT_SIZE_KEY, THEME_KEY, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY,
 };
 
 use super::{SettingsMessage, save, themes_page, wrap};
@@ -145,7 +144,9 @@ impl App {
 
 /// The settings that choose a font or its size (RC-010-17), how the lists shorten a name, and
 /// whether DOS text's lines are as tall as the viewer font's block.
-const FONT_KEYS: [&str; 10] = [
+const FONT_KEYS: [&str; 12] = [
+    rc_engine::settings::TEXT_WEIGHT_KEY,
+    rc_engine::settings::TEXT_SHAPING_KEY,
     DOS_TIGHT_LINES_KEY,
     LIST_FONT_KEY,
     LIST_FONT_SIZE_KEY,

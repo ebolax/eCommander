@@ -20,6 +20,82 @@ use iced::Task;
 
 use crate::recover::LockOrRecover as _;
 
+/// Types supplied to file Services. Legacy names are protocol identifiers required by Finder
+/// and older providers, not UI strings; the general Copy/Cut/Paste path remains arboard's.
+pub(super) const SERVICE_TYPES: [&str; 4] = [
+    "public.file-url",
+    "NSFilenamesPboardType",
+    "public.utf8-plain-text",
+    "NSStringPboardType",
+];
+
+pub(super) fn file_service_type(value: &str) -> bool {
+    SERVICE_TYPES.contains(&value)
+}
+
+pub(super) fn service_types()
+-> objc2::rc::Retained<objc2_foundation::NSArray<objc2_foundation::NSString>> {
+    let names: Vec<_> = SERVICE_TYPES
+        .iter()
+        .map(|name| objc2_foundation::NSString::from_str(name))
+        .collect();
+    objc2_foundation::NSArray::from_retained_slice(&names)
+}
+
+/// A service receives its own pasteboard; never replace the person's general clipboard.
+#[allow(
+    unsafe_code,
+    reason = "Foundation property lists and pasteboard owner require typed native interop"
+)]
+pub(super) fn write_service_files(board: &objc2_app_kit::NSPasteboard, paths: &[PathBuf]) -> bool {
+    use objc2::{rc::Retained, runtime::ProtocolObject};
+    use objc2_app_kit::{NSPasteboard, NSPasteboardWriting};
+    use objc2_foundation::{NSArray, NSString, NSURL};
+    if paths.is_empty() || board == &*NSPasteboard::generalPasteboard() {
+        return false;
+    }
+    let Some(urls): Option<Vec<_>> = paths.iter().map(NSURL::from_file_path).collect() else {
+        return false;
+    };
+    let Some(filenames): Option<Vec<_>> = urls.iter().map(|url| url.path()).collect() else {
+        return false;
+    };
+    let writers: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> = urls
+        .into_iter()
+        .map(ProtocolObject::from_retained)
+        .collect();
+    board.clearContents();
+    if !board.writeObjects(&NSArray::from_retained_slice(&writers)) {
+        return false;
+    }
+    let filenames = NSArray::from_retained_slice(&filenames);
+    // SAFETY: Nil has no owner lifetime; an NSArray of NSString is Finder's filenames plist.
+    let files_written = unsafe {
+        board.addTypes_owner(&service_types(), None);
+        board.setPropertyList_forType(&filenames, &NSString::from_str("NSFilenamesPboardType"))
+    };
+    let text = filenames
+        .iter()
+        .map(|name| name.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let text = NSString::from_str(&text);
+    let modern = board.setString_forType(&text, &NSString::from_str("public.utf8-plain-text"));
+    let legacy = board.setString_forType(&text, &NSString::from_str("NSStringPboardType"));
+    files_written && modern && legacy
+}
+
+/// Finder advertises this built-in service in its Info.plist. It opens real Finder info windows
+/// without shell quoting, AppleScript or an Automation permission request.
+pub(super) fn finder_info(paths: &[PathBuf]) -> bool {
+    use objc2_app_kit::{NSPasteboard, NSPerformService};
+    use objc2_foundation::NSString;
+    let board =
+        NSPasteboard::pasteboardWithName(&NSString::from_str("com.ebolax.ecommander.finder-info"));
+    write_service_files(&board, paths)
+        && NSPerformService(&NSString::from_str("Finder/Show Info"), Some(&board))
+}
+
 /// Files on the clipboard, and whether they were cut (to be moved) rather than copied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClipboardFiles {
@@ -67,9 +143,10 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
         let wrote = Clipboard::new()
             .map_err(|error| tracing::error!(%error, "the clipboard could not be opened"))
             .and_then(|mut clipboard| {
-                clipboard.set().file_list(&resolved).map_err(|error| {
-                    tracing::error!(%error, "the clipboard refused the file list")
-                })
+                clipboard
+                    .set()
+                    .file_list(&resolved)
+                    .map_err(|error| tracing::error!(%error, "the clipboard refused the file list"))
             })
             .is_ok();
         if wrote {
@@ -109,7 +186,9 @@ pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
             }
             cut
         };
-        Some(ClipboardFiles { paths, cut: remembered })
+        Some(ClipboardFiles {
+            paths,
+            cut: remembered,
+        })
     }))
 }
-

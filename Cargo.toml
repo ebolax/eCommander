@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.7"
+version = "0.1.0"
 authors = ["eCommander Contributors"]
 edition = "2024"
 rust-version = "1.100"
@@ -39,7 +39,10 @@ hmac = "0.13"
 # and graphics crates; bump the three together. `image-without-codecs`: the viewer's image widget
 # (RC-020-07), fed decoded pixels, so iced brings no decoder of its own. `markdown`: the viewer's
 # Markdown preview (RC-020-09), iced's own parser and widgets over pulldown-cmark.
-iced = { version = "0.14", features = ["advanced", "canvas", "image-without-codecs", "markdown", "tokio"] }
+# Keep gamma-correct text blending on the native GPU renderer: iced's default `web-colors`
+# disables it and leaves small light glyphs thin on a dark background. Preserve the renderers
+# and runtime features used on macOS explicitly (owner's Double Commander reference).
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "advanced", "canvas", "image-without-codecs", "markdown", "tokio"] }
 # `file.open` (rc-engine): `open` on macOS, which is the only platform.
 open = { version = "5.4", default-features = false }
 iced_core = "0.14"

@@ -8,8 +8,8 @@ use rc_engine::{
     Command, Engine, EngineError, Outcome,
     settings::{
         ALTERNATE_ROWS_KEY, DEFAULT_FONT_SIZE, KEYMAP_KEY, LIST_FONT_KEY, LIST_FONT_SIZE_KEY,
-        TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY, THEME_KEY, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY,
-        is_protected, stored_bool, stored_setting,
+        TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY, THEME_KEY, VIEWER_FONT_KEY,
+        VIEWER_FONT_SIZE_KEY, is_protected, stored_bool, stored_setting,
     },
 };
 
@@ -130,6 +130,8 @@ async fn installed_fonts() -> Vec<fonts::Family> {
 /// The fonts of the lists, the terminal and the viewer (RC-010-17): each family the settings name
 /// when it is installed, the area's default otherwise, at the stored size.
 pub async fn fonts(db: Db) -> Fonts {
+    let weight = stored_setting(&db, rc_engine::settings::TEXT_WEIGHT_KEY).await;
+    let shaping = stored_setting(&db, rc_engine::settings::TEXT_SHAPING_KEY).await;
     let list = chosen(&db, LIST_FONT_KEY, LIST_FONT_SIZE_KEY).await;
     let terminal = chosen(&db, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY).await;
     let viewer = chosen(&db, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY).await;
@@ -140,6 +142,16 @@ pub async fn fonts(db: Db) -> Fonts {
         .collect();
     let is_installed = |name: &str| installed.get(name).copied();
     Fonts {
+        typography: crate::theme::typography::Typography::from_settings(
+            weight
+                .as_ref()
+                .and_then(|value| value.as_str())
+                .unwrap_or_default(),
+            shaping
+                .as_ref()
+                .and_then(|value| value.as_str())
+                .unwrap_or_default(),
+        ),
         list: fonts::resolve(
             &list.0,
             list.1,
@@ -170,7 +182,10 @@ async fn chosen(db: &Db, name_key: &str, size_key: &str) -> (String, i64) {
     let name = stored_setting(db, name_key).await;
     let size = stored_setting(db, size_key).await;
     (
-        name.as_ref().and_then(|v| v.as_str()).unwrap_or_default().to_owned(),
+        name.as_ref()
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned(),
         size.as_ref()
             .and_then(|v| v.as_i64())
             .unwrap_or(DEFAULT_FONT_SIZE),

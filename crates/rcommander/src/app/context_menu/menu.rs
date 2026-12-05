@@ -28,6 +28,10 @@ use crate::{
     theme,
 };
 
+#[cfg(test)]
+#[path = "menu_tests.rs"]
+mod tests;
+
 /// The width of rCommander's own menu, in logical pixels.
 pub const MENU_WIDTH: f32 = 280.0;
 /// The space above and below the menu's entries inside its card.
@@ -76,7 +80,8 @@ impl Action {
         Self::Properties,
     ];
     /// Above the Explorer's entries: what Total Commander does better than the shell.
-    const OVER_SHELL: [Self; 3] = [Self::Copy, Self::Rename, Self::Properties];
+    // The macOS menu supplements our commands; it does not supply the missing Windows verbs.
+    const OVER_SHELL: [Self; 8] = Self::FOR_ENTRIES;
     /// The menu of the folder without the Explorer's.
     const FOR_FOLDER: [Self; 2] = [Self::NewFolder, Self::Refresh];
 
@@ -175,8 +180,7 @@ pub fn items(
     key: impl Fn(&Chord) -> Option<Chord>,
 ) -> Vec<Item> {
     let actions: &[Action] = match (target, over_shell) {
-        (Target::Folder, true) => &[],
-        (Target::Folder, false) => &Action::FOR_FOLDER,
+        (Target::Folder, _) => &Action::FOR_FOLDER,
         (Target::Entries(_), true) => &Action::OVER_SHELL,
         (Target::Entries(_), false) => &Action::FOR_ENTRIES,
     };
@@ -262,7 +266,7 @@ pub struct ContextMenu {
     pub cursor: usize,
     /// The panel's list in the window, once measured; the menu is drawn from then on.
     pub list: Option<Rectangle>,
-    /// The Explorer's menu is wanted (a local folder on Windows); rCommander's is the fallback.
+    /// The native macOS menu is wanted for a local folder; the drawn menu is the fallback.
     pub shell: bool,
 }
 
@@ -362,4 +366,3 @@ pub fn place(entries: usize, pane: &Pane, row: usize, list: Rectangle) -> Point 
         .max(0.0);
     Point::new(list.x + x, list.y + y)
 }
-
