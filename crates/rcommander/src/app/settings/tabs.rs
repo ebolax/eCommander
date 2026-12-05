@@ -129,6 +129,7 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
             "appearance.name_cut",
             "appearance.name_tip_delay",
             "appearance.mark_hidden",
+            "appearance.row_height_padding",
             "columns.ext_width",
             "columns.size_width",
             "columns.packed_width",

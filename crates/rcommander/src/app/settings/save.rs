@@ -9,7 +9,7 @@ use rc_engine::{
     settings::{
         ALTERNATE_ROWS_KEY, DEFAULT_FONT_SIZE, KEYMAP_KEY, LIST_FONT_KEY, LIST_FONT_SIZE_KEY,
         TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY, THEME_KEY, VIEWER_FONT_KEY,
-        VIEWER_FONT_SIZE_KEY, is_protected, stored_bool, stored_setting,
+        VIEWER_FONT_SIZE_KEY, ROW_HEIGHT_PADDING_KEY, is_protected, stored_bool, stored_setting,
     },
 };
 
@@ -135,6 +135,7 @@ pub async fn fonts(db: Db) -> Fonts {
     let list = chosen(&db, LIST_FONT_KEY, LIST_FONT_SIZE_KEY).await;
     let terminal = chosen(&db, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY).await;
     let viewer = chosen(&db, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY).await;
+    let row_height_padding = stored_setting(&db, ROW_HEIGHT_PADDING_KEY).await;
     let installed: BTreeMap<String, bool> = installed_fonts()
         .await
         .into_iter()
@@ -175,6 +176,10 @@ pub async fn fonts(db: Db) -> Fonts {
         ),
         names: Names::DEFAULT,
         dos_block: None,
+        row_height_padding: row_height_padding
+            .as_ref()
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0) as i8,
     }
 }
 

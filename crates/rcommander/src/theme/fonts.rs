@@ -46,18 +46,23 @@ pub const MAX_NAMES: usize = 64;
 /// ([`super::symbols`]), no fonts to read text in.
 const ICON_FAMILIES: [&str; 3] = ["Iced-Icons", super::icon::FAMILY, super::symbols::FAMILY];
 
-/// The font of one area: its iced font, its size in points and whether it is monospaced.
+/// The font of one area: its iced font, its size in points, whether it is monospaced, and
+/// extra vertical padding for file list rows (RC-080-20).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AreaFont {
     pub font: Font,
     pub size: f32,
     pub mono: bool,
+    /// Extra vertical padding for file list rows, in pixels. Default 0; negative values reduce
+    /// the row height, positive values increase it. The font and icon sizes stay the same.
+    pub row_height_padding: i8,
 }
 
 impl AreaFont {
     /// A file list row's height: the text's line and room around it; 24 at the default 13.
+    /// Includes `row_height_padding` (RC-080-20).
     pub fn row_height(self) -> f32 {
-        (self.size * 1.3 + 7.0).round()
+        (self.size * 1.3 + 7.0).round() + self.row_height_padding as f32
     }
 
     /// A viewer line's height; 18 at the default 13.
@@ -126,6 +131,10 @@ pub struct Fonts {
     /// How tall the viewer font's full block draws, as a share of its size, while
     /// `viewer.dos_tight_lines` is on: DOS text draws its lines that tall ([`block_height`]).
     pub dos_block: Option<f32>,
+    /// Extra vertical padding for file list rows, in pixels (RC-080-20). Default 0; negative
+    /// values reduce the row height, positive values increase it. The font and icon sizes stay
+    /// the same.
+    pub row_height_padding: i8,
 }
 
 impl Fonts {
@@ -137,19 +146,23 @@ impl Fonts {
             font: UI_FONT,
             size: TEXT_SIZE,
             mono: false,
+            row_height_padding: 0,
         },
         terminal: AreaFont {
             font: MONO_FONT,
             size: TEXT_SIZE,
             mono: true,
+            row_height_padding: 0,
         },
         viewer: AreaFont {
             font: MONO_FONT,
             size: TEXT_SIZE,
             mono: true,
+            row_height_padding: 0,
         },
         names: Names::DEFAULT,
         dos_block: None,
+        row_height_padding: 0,
     };
 }
 
@@ -171,6 +184,7 @@ pub fn set_fonts(fonts: Fonts) {
 pub fn fonts() -> Fonts {
     let mut fonts = *FONTS.read_or_recover("fonts.fonts");
     fonts.list.font.weight = fonts.typography.weight;
+    fonts.list.row_height_padding = fonts.row_height_padding;
     fonts
 }
 
@@ -204,6 +218,7 @@ pub fn resolve(
             font: Font::with_name(name),
             size,
             mono,
+            row_height_padding: default.row_height_padding,
         },
         None => fallback,
     }

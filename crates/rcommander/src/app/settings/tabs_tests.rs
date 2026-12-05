@@ -1,5 +1,5 @@
 use super::*;
-use rc_engine::settings::{TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY, setting};
+use rc_engine::settings::{ROW_HEIGHT_PADDING_KEY, TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY, setting};
 
 #[test]
 fn text_appearance_choices_are_visible_only_on_the_fonts_tab() {
@@ -20,4 +20,28 @@ fn text_appearance_choices_are_visible_only_on_the_fonts_tab() {
         }
         assert!(spec.check(&serde_json::json!("invalid")).is_err());
     }
+}
+
+#[test]
+fn row_height_padding_is_on_the_lists_tab() {
+    let key = ROW_HEIGHT_PADDING_KEY;
+    let spec = setting(key).expect("registered setting");
+    assert_eq!(spec.page, rc_engine::settings::SettingPage::Appearance);
+    assert!(here(key));
+    assert!(shows(Some(Tab::Lists), spec));
+    assert!(!shows(Some(Tab::Fonts), spec));
+    assert!(!shows(Some(Tab::Window), spec));
+    assert!(!spec.restart);
+    let SettingKind::Int { min, max, default } = spec.kind else {
+        panic!("int");
+    };
+    assert_eq!(min, -8);
+    assert_eq!(max, 24);
+    assert_eq!(default, 0);
+    assert!(spec.check(&serde_json::json!(0)).is_ok());
+    assert!(spec.check(&serde_json::json!(-5)).is_ok());
+    assert!(spec.check(&serde_json::json!(10)).is_ok());
+    assert!(spec.check(&serde_json::json!(24)).is_ok());
+    assert!(spec.check(&serde_json::json!(-9)).is_err());
+    assert!(spec.check(&serde_json::json!(25)).is_err());
 }

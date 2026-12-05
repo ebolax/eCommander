@@ -192,6 +192,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     layout::AUTO_SWITCH,
     layout::AUTO_DEFAULT,
     layout::PANEL_SPLIT,
+    layout::ROW_HEIGHT_PADDING,
     tree::SEPARATE_TREE,
     tree::TREE_WIDTH,
     drive_line::VOLUME,

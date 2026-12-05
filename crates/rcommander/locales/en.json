@@ -1841,6 +1841,8 @@
   "setting.columns.rights_width.help": "On a server; in pixels at the default font size, 40 to 640.",
   "setting.panels.split_permille": "Left panel's share",
   "setting.panels.split_permille.help": "Of the width of both panels, in tenths of a percent, 100 to 900; 500 is half. Drag the gap between the panels to change it, double-click it for half.",
+  "setting.appearance.row_height_padding": "Row height padding",
+  "setting.appearance.row_height_padding.help": "Extra vertical space inside file list rows, in pixels. Positive values increase row height, negative values decrease it. Font and icon sizes are not affected. Applies to both panels instantly.",
   "keys.center_divider": "Divider to 50 %",
   "menubar.title.file": "&File",
   "menubar.title.mark": "&Mark",

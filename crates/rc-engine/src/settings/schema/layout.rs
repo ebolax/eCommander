@@ -2,7 +2,8 @@
 //! window, stored here, shared by both panels. A width is in pixels at the default list font
 //! size; the window scales it with the chosen size (RC-010-17). The owner column is switched on
 //! here too (RC-060-02), the menu bar off (RC-080-18) and its style (RC-100-66), and the column
-//! sets' automatic switch by folder (RC-100-90). None is protected.
+//! sets' automatic switch by folder (RC-100-90). The row height padding (RC-080-20) adds extra
+//! vertical space to file list rows without changing the font or icon sizes. None is protected.
 
 use super::{Choice, SettingKind, SettingPage, SettingSpec};
 use crate::columns::{AUTO_DEFAULT_KEY, AUTO_SWITCH_KEY};
@@ -23,6 +24,8 @@ pub const OWNER_WIDTH_KEY: &str = "columns.owner_width";
 pub const OWNER_COLUMN_KEY: &str = "columns.owner";
 /// The left panel's share of the panels' width, in per mille.
 pub const PANEL_SPLIT_KEY: &str = "panels.split_permille";
+/// Extra vertical padding for file list rows, in pixels (RC-080-20).
+pub const ROW_HEIGHT_PADDING_KEY: &str = "appearance.row_height_padding";
 /// Whether the menu bar shows at the window's top (RC-080-18).
 pub const MENU_BAR_KEY: &str = "appearance.menu_bar";
 /// Which menu bar Windows shows (RC-100-66): `drawn`, the bar rCommander draws in the theme's
@@ -167,6 +170,23 @@ pub(super) const AUTO_DEFAULT: SettingSpec = SettingSpec {
     },
     label: "setting.columns.auto_default",
     help: "setting.columns.auto_default.help",
+    protected: false,
+    restart: false,
+};
+
+/// Extra vertical padding for file list rows, in pixels (RC-080-20). Default 0; negative
+/// values reduce the row height, positive values increase it. The font and icon sizes stay
+/// the same.
+pub(super) const ROW_HEIGHT_PADDING: SettingSpec = SettingSpec {
+    key: ROW_HEIGHT_PADDING_KEY,
+    page: SettingPage::Appearance,
+    kind: SettingKind::Int {
+        min: -8,
+        max: 24,
+        default: 0,
+    },
+    label: "setting.appearance.row_height_padding",
+    help: "setting.appearance.row_height_padding.help",
     protected: false,
     restart: false,
 };
