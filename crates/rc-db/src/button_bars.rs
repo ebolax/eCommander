@@ -7,7 +7,8 @@
 //! table lives in `button_bars.json` beside the database, like every table that changes while the
 //! program runs ([`crate::JsonStore`]); a folder an older build wrote still has it in the
 //! database, and [`adopt`] copies it out the first time this build reads it - which is also how
-//! the bar "Default" that the migration made arrives.
+//! the bar "Default" that the migration made arrives. An untouched legacy seed is refreshed
+//! after adoption; customized bars keep their exact contents.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,6 +19,95 @@ use crate::{Db, DbError, JsonStore, Result};
 /// The table's file.
 const TABLE: &str = "button_bars";
 
+/// The initial toolbar's command rows; `None` separates command groups.
+pub const DEFAULT_BUTTON_BAR_ROWS: &[Option<&str>] = &[
+    Some("panel.refresh"),
+    None,
+    Some("view_full"),
+    Some("view_brief"),
+    Some("view_thumbnails"),
+    None,
+    Some("panel.select_all"),
+    Some("panel.deselect_all"),
+    Some("panel.select_by_mask"),
+    Some("panel.deselect_by_mask"),
+    Some("panel.invert_selection"),
+    None,
+    Some("archive.pack"),
+    Some("archive.extract"),
+    None,
+    Some("files.find_dialog"),
+    Some("multi_rename.open_dialog"),
+    Some("sync.open_dialog"),
+    None,
+    Some("panel.toggle_terminal"),
+];
+
+// Keep historical seeds independent of later additions so upgrades match only untouched bars.
+const PRE_SELECTION_ROWS: &[Option<&str>] = &[
+    Some("panel.refresh"),
+    None,
+    Some("view_full"),
+    Some("view_brief"),
+    Some("view_thumbnails"),
+    None,
+    Some("panel.invert_selection"),
+    None,
+    Some("archive.pack"),
+    Some("archive.extract"),
+    None,
+    Some("files.find_dialog"),
+    Some("multi_rename.open_dialog"),
+    Some("sync.open_dialog"),
+    None,
+    Some("panel.toggle_terminal"),
+];
+
+fn spec_for_rows(rows: &[Option<&str>]) -> Value {
+    let items: Vec<Value> = rows
+        .iter()
+        .map(|row| match row {
+            Some(command) => serde_json::json!({
+                "type": "button",
+                "action": {"command": {"kind": "internal", "command": command}},
+            }),
+            None => serde_json::json!({"type": "separator"}),
+        })
+        .collect();
+    serde_json::json!({"version": 1, "items": items})
+}
+
+fn legacy_default_spec() -> Value {
+    let mut rows: Vec<_> = PRE_SELECTION_ROWS
+        .iter()
+        .copied()
+        .filter(|row| *row != Some("view_thumbnails"))
+        .collect();
+    rows.swap(2, 3);
+    spec_for_rows(&rows)
+}
+
+/// Update only known untouched seeds, preserving all user customizations.
+pub(crate) fn refresh_default(store: &JsonStore) -> Result<()> {
+    let Some(mut row) = store.one(TABLE, &Value::from(1))? else {
+        return Ok(());
+    };
+    if row.get("name").and_then(Value::as_str) != Some("Default") {
+        return Ok(());
+    }
+    let spec = row
+        .get("spec")
+        .and_then(Value::as_str)
+        .and_then(|text| serde_json::from_str::<Value>(text).ok());
+    if spec.as_ref().is_some_and(|spec| {
+        *spec == legacy_default_spec() || *spec == spec_for_rows(PRE_SELECTION_ROWS)
+    }) {
+        row["spec"] = Value::String(spec_for_rows(DEFAULT_BUTTON_BAR_ROWS).to_string());
+        store.put(TABLE, row)?;
+    }
+    Ok(())
+}
+
 /// The most button bars kept.
 pub const MAX_BUTTON_BARS: usize = 64;
 
@@ -27,7 +117,7 @@ pub const MAX_BUTTON_BAR_NAME: usize = 64;
 /// The largest spec of a bar, in bytes of its JSON.
 pub const MAX_BUTTON_BAR_SPEC: usize = 64 * 1024;
 
-/// One button bar as stored: its spec is the engine's JSON, unread here.
+/// One button bar as stored: its spec is the engine's JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredButtonBar {
     pub id: i64,

@@ -1,6 +1,5 @@
 //! The loader thread: it owns the platform's [`IconProvider`] and answers batches of keys, off
-//! the UI thread. On Windows the shell wants COM on the thread that asks it, so the provider is
-//! made on this thread and never leaves it.
+//! the UI thread. The provider and its AppKit objects never leave this thread.
 //!
 //! The newest batch counts most: while the list scrolls, batches queue up, and the loader
 //! answers the per-file keys of every older one as skipped (the window asks again for those
@@ -101,4 +100,3 @@ pub fn answer(provider: &dyn IconProvider, keys: Vec<IconKey>, newest: bool) -> 
         })
         .collect()
 }
-

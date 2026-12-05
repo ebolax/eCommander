@@ -219,7 +219,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     SettingSpec {
         key: SPACE_MOVES_DOWN_KEY,
         page: SettingPage::Folders,
-        kind: SettingKind::Bool { default: true },
+        kind: SettingKind::Bool { default: false },
         label: "setting.selection.space_moves_down",
         help: "setting.selection.space_moves_down.help",
         protected: false,

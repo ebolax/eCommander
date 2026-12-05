@@ -20,6 +20,7 @@
 //! a change of one of them, which also shows or hides the drive bar, the command line and the
 //! status bar (Configuration > Layout in Total Commander, `view.toggle_bar` from the View menu).
 
+mod activate;
 mod context;
 mod context_view;
 mod drop;
@@ -411,7 +412,7 @@ impl App {
             Some(BarItem::Button(button)) => match &button.action {
                 ButtonAction::Command(_) => {
                     self.button_bar.menu = None;
-                    vec![self.run_button(id, index, Vec::new())]
+                    self.activate_bar_button(id, index)
                 }
                 ButtonAction::SubBar(sub) => {
                     let sub = *sub;
@@ -455,4 +456,3 @@ impl App {
         }
     }
 }
-

@@ -1,7 +1,5 @@
 # eCommander
 
-![eCommander](crates/rcommander/resources/brand/eCommander-logo.png)
-
 A two-panel file manager in the tradition of Total Commander and Double Commander, written in
 Rust. Based on rCommander, with the pane-internal viewer disabled.
 

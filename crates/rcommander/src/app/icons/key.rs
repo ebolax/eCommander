@@ -1,14 +1,10 @@
-//! What an icon is cached by: the extension for ordinary files, the file itself for the few
-//! kinds that carry their own icon, one key for every plain folder.
+//! Local icons are cached by path to preserve Finder custom icons and application bundles.
+//! Nonlocal entries use type icons without accessing their paths on the local filesystem.
 
 use std::path::PathBuf;
 
 use rc_engine::{Entry, VfsPath, extension};
 use rc_vfs::BackendId;
-
-/// The extensions whose files show their own icon: programs, shortcuts, icon files, Internet
-/// shortcuts (as in Explorer).
-const OWN_ICON: &[&str] = &["exe", "lnk", "ico", "url"];
 
 /// The longest extension cached as one; a longer "extension" is part of a name, not a type.
 const MAX_EXT: usize = 16;
@@ -27,31 +23,21 @@ pub enum IconKey {
 impl IconKey {
     /// The key of `entry`, listed in `dir`.
     ///
-    /// Only the local file system gets per-file keys: the inside of an archive and a server's
-    /// files are shown by their extension, so no icon ever opens a file there. A folder with the
-    /// read-only or system attribute may have a `desktop.ini` with an icon of its own, which is
-    /// how Explorer tells them apart too.
+    /// Only local entries get path keys. Archive and server paths must never be passed to
+    /// NSWorkspace as local files, even when a matching path happens to exist.
     pub fn of(entry: &Entry, dir: &VfsPath) -> Self {
-        let local = dir.backend == BackendId::Local;
+        if dir.backend == BackendId::Local {
+            return Self::File(dir.path.join(&entry.name));
+        }
         if entry.is_dir_like() {
-            let custom = entry.attributes.readonly
-                || entry.attributes.windows.is_some_and(|flags| flags.system);
-            return if local && custom {
-                Self::File(dir.path.join(&entry.name))
-            } else {
-                Self::Folder
-            };
+            return Self::Folder;
         }
         let ext = extension(entry);
         if ext.len() > MAX_EXT {
             return Self::Ext("".into());
         }
         let ext = ext.to_ascii_lowercase();
-        if local && OWN_ICON.contains(&ext.as_str()) {
-            Self::File(dir.path.join(&entry.name))
-        } else {
-            Self::Ext(ext.into())
-        }
+        Self::Ext(ext.into())
     }
 
     /// Whether the key names one file, which costs a file access to load.
@@ -60,3 +46,6 @@ impl IconKey {
     }
 }
 
+#[cfg(test)]
+#[path = "key_tests.rs"]
+mod tests;

@@ -26,6 +26,106 @@ async fn the_first_start_has_the_bar_default() {
     assert_eq!(bars.len(), 1);
     assert_eq!(bars[0].name, "Default");
     assert!(bars[0].spec.contains("panel.refresh"));
+    let spec: serde_json::Value = serde_json::from_str(&bars[0].spec).expect("spec");
+    let views: Vec<_> = spec["items"].as_array().expect("items")[2..5]
+        .iter()
+        .map(|item| {
+            item["action"]["command"]["command"]
+                .as_str()
+                .expect("command")
+        })
+        .collect();
+    assert_eq!(views, ["view_full", "view_brief", "view_thumbnails"]);
+    let selection: Vec<_> = spec["items"].as_array().expect("items")[6..11]
+        .iter()
+        .map(|item| {
+            item["action"]["command"]["command"]
+                .as_str()
+                .expect("command")
+        })
+        .collect();
+    assert_eq!(
+        selection,
+        [
+            "panel.select_all",
+            "panel.deselect_all",
+            "panel.select_by_mask",
+            "panel.deselect_by_mask",
+            "panel.invert_selection",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn the_previous_view_seed_is_refreshed_without_overwriting_customizations() {
+    let db = db().await;
+    let previous = super::spec_for_rows(super::PRE_SELECTION_ROWS);
+    db.save_button_bar(Some(1), "Default", &previous.to_string())
+        .await
+        .expect("previous default");
+    super::refresh_default(db.json_store()).expect("refresh");
+    let bar = db.button_bar(1).await.expect("read").expect("default");
+    let spec: serde_json::Value = serde_json::from_str(&bar.spec).expect("spec");
+    assert_eq!(spec, super::spec_for_rows(super::DEFAULT_BUTTON_BAR_ROWS));
+
+    let mut custom = previous;
+    custom["items"][2]["tooltip"] = serde_json::json!("My full view");
+    let bar = db
+        .save_button_bar(Some(1), "Default", &custom.to_string())
+        .await
+        .expect("customize");
+    super::refresh_default(db.json_store()).expect("refresh");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(bar));
+}
+
+#[tokio::test]
+async fn an_untouched_legacy_bar_is_refreshed_on_reopen() {
+    let dir = std::env::temp_dir().join(format!("rc-db-toolbar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    let path = dir.join(crate::DB_FILE);
+    let db = Db::open(&path).await.expect("open");
+    db.save_button_bar(
+        Some(1),
+        "Default",
+        &super::legacy_default_spec().to_string(),
+    )
+    .await
+    .expect("legacy seed");
+    drop(db);
+
+    let db = Db::open(&path).await.expect("reopen");
+    let bar = db.button_bar(1).await.expect("read").expect("default");
+    let spec: serde_json::Value = serde_json::from_str(&bar.spec).expect("spec");
+    assert_eq!(spec, super::spec_for_rows(super::DEFAULT_BUTTON_BAR_ROWS));
+    super::refresh_default(db.json_store()).expect("repeat");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(bar));
+    drop(db);
+    std::fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[tokio::test]
+async fn refreshing_the_default_preserves_customizations() {
+    let db = db().await;
+    let mut custom = super::legacy_default_spec();
+    custom["items"][2]["tooltip"] = serde_json::json!("My brief view");
+    let bar = db
+        .save_button_bar(Some(1), "Default", &custom.to_string())
+        .await
+        .expect("customize");
+    super::refresh_default(db.json_store()).expect("refresh");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(bar));
+
+    let bar = db
+        .save_button_bar(
+            Some(1),
+            "My tools",
+            &super::legacy_default_spec().to_string(),
+        )
+        .await
+        .expect("rename");
+    super::refresh_default(db.json_store()).expect("refresh");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(bar));
 }
 
 #[tokio::test]

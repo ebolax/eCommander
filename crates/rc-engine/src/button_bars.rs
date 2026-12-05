@@ -8,7 +8,7 @@
 //! above it and none nests deeper than [`MAX_SUB_BAR_DEPTH`] (`spec::check_links`); `run.rs` runs
 //! a button for a panel through the own commands' run, with files dropped on it as further
 //! arguments; `import.rs` reads Total Commander's `.bar` files into a preview and imports them
-//! with their sub-bars. The first start's bar "Default" is migration 0033's
+//! with their sub-bars. The first start's bar "Default" uses the store's current seed rows
 //! (`default_bar.rs`).
 
 mod default_bar;
@@ -221,4 +221,3 @@ pub(crate) fn one_of_each() -> Vec<crate::Command> {
         Command::ToggleVerticalButtonBar {},
     ]
 }
-

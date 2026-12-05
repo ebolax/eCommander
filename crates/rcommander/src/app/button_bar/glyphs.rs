@@ -24,7 +24,6 @@ const ROWS: &[(&str, Icon)] = &[
     ("panel.refresh", Icon::Refresh),
     ("view_brief", Icon::BriefView),
     ("view_full", Icon::FullView),
-    ("panel.invert_selection", Icon::InvertSelection),
     ("archive.pack", Icon::Pack),
     ("pack_and_delete", Icon::Pack),
     ("archive.extract", Icon::Unpack),
@@ -51,7 +50,6 @@ const ROWS: &[(&str, Icon)] = &[
     ("parent_folder", Icon::ParentFolder),
     ("history.list", Icon::History),
     ("hotlist.list", Icon::Star),
-    ("panel.select_all", Icon::SelectAll),
     ("archive.test", Icon::Test),
     ("connections.manager", Icon::Connect),
     ("connections.quick_connect", Icon::Connect),
@@ -96,6 +94,18 @@ pub fn collection_among(button: &BarButton, commands: &[UserCommand]) -> Option<
         return glyph_of(&icon.path);
     }
     match &button.action {
+        ButtonAction::Command(action) if action.kind == CommandKind::Internal => {
+            let row = action.rows().first().copied()?;
+            match tc_names::row_of(row).unwrap_or(row) {
+                "view_thumbnails" => glyph_of("rc-symbol:image_multiple"),
+                "panel.select_all" => glyph_of("rc-symbol:select_all_on"),
+                "panel.deselect_all" => glyph_of("rc-symbol:select_all_off"),
+                "panel.select_by_mask" => glyph_of("rc-symbol:checkbox_checked"),
+                "panel.deselect_by_mask" => glyph_of("rc-symbol:checkbox_unchecked"),
+                "panel.invert_selection" => glyph_of("rc-symbol:note"),
+                _ => None,
+            }
+        }
         ButtonAction::Command(action) if action.kind == CommandKind::Own => commands
             .iter()
             .find(|command| command.name.eq_ignore_ascii_case(action.command.trim()))
@@ -110,3 +120,6 @@ pub fn is_collection(icon_path: &str) -> bool {
     symbols::is_reference(icon_path)
 }
 
+#[cfg(test)]
+#[path = "glyphs_tests.rs"]
+mod tests;

@@ -9,6 +9,7 @@ pub mod dialog_window;
 pub mod drag_out;
 pub mod dropfiles;
 pub mod file_dialog;
+pub mod file_icons;
 pub mod gpu_loss;
 pub mod key_label;
 pub mod locale_format;

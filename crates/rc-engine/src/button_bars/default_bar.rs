@@ -1,7 +1,6 @@
 //! The bar "Default" of the first start (RC-100-87, owner 2026-11-07): rows of the standard
-//! keymap, grouped by separators. Migration 0033 writes it once into the database; this is the
-//! same bar as a value, which `default_bar_tests.rs` holds against the migration's JSON and the
-//! keymap's rows. A button without a symbol shows its command's name.
+//! keymap, grouped by separators. The store adopts migration 0033's seed and updates its
+//! untouched view group. Both layers share the rows so new and stored bars agree.
 
 use super::{BarButton, BarItem, BarSpec, ButtonAction, SPEC_VERSION};
 use crate::user_commands::{CommandKind, CommandRef};
@@ -10,23 +9,7 @@ use crate::user_commands::{CommandKind, CommandRef};
 pub const DEFAULT_BAR_NAME: &str = "Default";
 
 /// The keymap rows of the bar, `None` a separator.
-pub const DEFAULT_ROWS: &[Option<&str>] = &[
-    Some("panel.refresh"),
-    None,
-    Some("view_brief"),
-    Some("view_full"),
-    None,
-    Some("panel.invert_selection"),
-    None,
-    Some("archive.pack"),
-    Some("archive.extract"),
-    None,
-    Some("files.find_dialog"),
-    Some("multi_rename.open_dialog"),
-    Some("sync.open_dialog"),
-    None,
-    Some("panel.toggle_terminal"),
-];
+pub const DEFAULT_ROWS: &[Option<&str>] = rc_db::DEFAULT_BUTTON_BAR_ROWS;
 
 /// The bar "Default".
 #[must_use]
@@ -52,3 +35,6 @@ pub fn default_spec() -> BarSpec {
     }
 }
 
+#[cfg(test)]
+#[path = "default_bar_tests.rs"]
+mod tests;

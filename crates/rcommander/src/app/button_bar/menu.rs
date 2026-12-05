@@ -199,7 +199,7 @@ impl App {
             ButtonAction::Command(_) => {
                 self.button_bar.menu = None;
                 self.leave_bar();
-                vec![self.run_button(bar, row, Vec::new())]
+                self.activate_bar_button(bar, row)
             }
             ButtonAction::SubBar(sub) => {
                 let sub = *sub;
@@ -246,4 +246,3 @@ impl App {
         )]
     }
 }
-

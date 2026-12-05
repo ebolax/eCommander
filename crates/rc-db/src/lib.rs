@@ -105,7 +105,8 @@ use tokio::sync::{Mutex, MutexGuard};
 use private_dir::Modes;
 
 pub use button_bars::{
-    ButtonBarStoreError, MAX_BUTTON_BAR_NAME, MAX_BUTTON_BAR_SPEC, MAX_BUTTON_BARS, StoredButtonBar,
+    ButtonBarStoreError, DEFAULT_BUTTON_BAR_ROWS, MAX_BUTTON_BAR_NAME, MAX_BUTTON_BAR_SPEC,
+    MAX_BUTTON_BARS, StoredButtonBar,
 };
 pub use column_sets::StoredColumnSet;
 pub use copy::DataCopy;
@@ -342,6 +343,7 @@ impl Db {
         );
         if move_out {
             migrate::cross_over(&mut writer, &json_store).await?;
+            button_bars::refresh_default(&json_store)?;
         }
         Ok(Self {
             readers,

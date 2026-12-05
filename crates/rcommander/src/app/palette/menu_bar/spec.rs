@@ -123,8 +123,8 @@ pub const MENUS: &[Menu] = &[
     Menu {
         id: "view",
         slots: &[
-            Entry("view_brief"),
             Entry("view_full"),
+            Entry("view_brief"),
             // The thumbnails (RC-100-89).
             Entry("view_thumbnails"),
             Separator,
