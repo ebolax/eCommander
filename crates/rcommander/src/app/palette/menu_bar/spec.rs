@@ -163,7 +163,6 @@ pub const MENUS: &[Menu] = &[
         slots: &[
             Entry("settings"),
             Slot::Dialog("settings.host_keys", Dialog::Page(Page::HostKeys)),
-            Entry("vault.lock"),
             Separator,
             Slot::Dialog("import.ssh_config", Dialog::SshConfigImport),
             Separator,

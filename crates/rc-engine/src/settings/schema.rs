@@ -46,7 +46,6 @@ pub(super) mod totp;
 mod transfers;
 pub(super) mod tree;
 mod types;
-mod vault;
 pub(super) mod viewer;
 pub(super) mod watch;
 pub(super) mod workspaces;
@@ -304,10 +303,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     keys::CONTEXT_MENU_KEYS,
     keys::CONNECTIONS_FOCUS_LIST,
     keys::KEYMAP,
-    vault::IDLE_LOCK,
-    vault::MAX_UNLOCKED,
-    vault::LOCK_ON_SESSION_LOCK,
-    vault::SHARED_CREDENTIALS,
     // Protected: the program that runs on F3 and F4 is a person's choice, never an agent's.
     SettingSpec {
         key: VIEWER_KEY,

@@ -6,7 +6,6 @@ pub enum SettingPage {
     Appearance,
     Folders,
     Terminal,
-    Vault,
     /// The external viewer and editor (RC-010-07), the internal associations (RC-100-91).
     Programs,
     /// Copies and moves: buffer and how many run at once (RC-060-05), retries of a lost

@@ -10,7 +10,6 @@ pub enum Page {
     /// Every key in a table, to change (RC-100-21).
     Shortcuts,
     Terminal,
-    Vault,
     /// The trusted SSH host keys and FTPS certificates (RC-050-07).
     HostKeys,
     Retention,
@@ -21,13 +20,12 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 9] = [
         Self::Appearance,
         Self::Folders,
         Self::Keyboard,
         Self::Shortcuts,
         Self::Terminal,
-        Self::Vault,
         Self::HostKeys,
         Self::Retention,
         Self::Programs,

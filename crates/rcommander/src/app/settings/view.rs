@@ -165,7 +165,6 @@ fn page_title(page: Page) -> &'static str {
         Page::Keyboard => t!("settings.page.keyboard"),
         Page::Shortcuts => t!("settings.page.shortcuts"),
         Page::Terminal => t!("settings.page.terminal"),
-        Page::Vault => t!("settings.page.vault"),
         Page::HostKeys => t!("settings.page.host_keys"),
         Page::Retention => t!("settings.page.retention"),
         Page::Programs => t!("settings.page.programs"),
@@ -181,7 +180,6 @@ fn schema_page(page: Page) -> Option<SettingPage> {
         Page::Keyboard => Some(SettingPage::Keyboard),
         Page::Shortcuts => None,
         Page::Terminal => Some(SettingPage::Terminal),
-        Page::Vault => Some(SettingPage::Vault),
         Page::Retention | Page::HostKeys => None,
         Page::Programs => Some(SettingPage::Programs),
         Page::Transfers => Some(SettingPage::Transfers),
@@ -197,7 +195,6 @@ pub(super) fn dialog_page(page: SettingPage) -> Page {
         SettingPage::Folders => Page::Folders,
         SettingPage::Keyboard => Page::Keyboard,
         SettingPage::Terminal => Page::Terminal,
-        SettingPage::Vault => Page::Vault,
         SettingPage::Programs => Page::Programs,
         SettingPage::Transfers => Page::Transfers,
     }

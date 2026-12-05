@@ -7,4 +7,5 @@
 - Settings -> Plugins kaldır
 - Viewer kaldır
 - Copy ve Move'da file mask ve hatırlama
-- Configuration->Settings->Vault işlevini sil
+- Sistemdeki rar'ı kullan
+- Appearance->Panels File icons macos native
