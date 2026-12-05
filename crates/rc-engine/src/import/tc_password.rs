@@ -16,7 +16,7 @@ use rc_vault::SecretString;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::viewer::{TextEncoding, encoding::decode};
+use crate::file_content::{TextEncoding, encoding::decode};
 
 /// What `wcx_ftp.ini` holds as a connection's password - never the value itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,8 +112,7 @@ pub(crate) fn reveal(value: &str) -> Option<SecretString> {
     }
     let len = bytes.len() - 4;
     decode_bytes(&mut bytes[..len]);
-    // A password's bytes are not a file: no byte-order mark, never UTF-16, so the viewer's
-    // detection is not used here, only its decoding.
+    // A password's bytes are not a file: no byte-order mark, never UTF-16, so use the decoder directly.
     let encoding = if std::str::from_utf8(&bytes[..len]).is_ok() {
         TextEncoding::Utf8
     } else {

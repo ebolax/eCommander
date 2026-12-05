@@ -20,7 +20,6 @@ use super::{
     thumbnails, tools, tree,
     user_commands::UcMsg,
     vault_offer::VaultOfferMsg,
-    viewer,
     window_state::WindowChange,
     workspaces,
 };
@@ -100,9 +99,6 @@ pub enum Message {
     CmdLine(cmdline::CmdLineMsg),
     /// The find-files dialog (RC-020-03).
     Search(search::SearchMsg),
-    /// The viewer: Lister (F3) and Quick View (Ctrl+Q), RC-020-07.
-    Viewer(viewer::ViewerMessage),
-
     /// The archive dialogs: pack, unpack, a password (RC-030-03, RC-030-04).
     Archive(archive_ops::ArchiveMsg),
     /// The checksum, split and combine dialogs and the result list (RC-020-05).

@@ -73,8 +73,7 @@ mod thumbnails;
 mod tree;
 mod vault;
 mod view;
-mod viewer;
-pub(crate) mod viewer_window;
+mod file_read;
 
 pub use archive_ops::default_archive_name;
 pub(crate) use comment::read_descriptions;

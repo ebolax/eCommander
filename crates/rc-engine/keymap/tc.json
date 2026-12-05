@@ -14,7 +14,7 @@
   { "keys": "Ctrl+F9", "kind": "free", "tc": "print the file list", "why": "out of scope (never)" },
   { "keys": "Ctrl+Shift+A", "kind": "differs", "tc": "list of the open tabs", "why": "while the panel shows its terminal it lists the terminal's sessions instead, and it works from inside a terminal too (RC-080-16)" },
   { "keys": "Ctrl+Shift+W", "kind": "differs", "tc": "close all tabs", "why": "the workspaces window (RC-100-68, owner 2026-11-01): both panels' tabs, views and terminals called up at once; closing all tabs is in the tab menu, the menu Commands and the command palette, without a key of its own (owner 2026-11-07, RC-100-92)" },
-  { "keys": "Ctrl+Shift+Q", "kind": "differs", "tc": "Quick View window", "why": "the queue window (RC-010-14): Ctrl+Q shows the Quick View in the other panel, and a separate Quick View window is not planned" },
+  { "keys": "Ctrl+Shift+Q", "kind": "differs", "tc": "Quick View window", "why": "opens the queue window (RC-010-14); eCommander has no Quick View" },
   { "keys": "Alt+Shift+F7", "kind": "free", "tc": "find files in a separate process", "why": "the find dialog searches in the background already" },
   { "keys": "Alt+F11", "kind": "free", "tc": "breadcrumb bar of the left panel", "why": "keyboard access to the path bar is not planned yet (later)" },
   { "keys": "Alt+F12", "kind": "free", "tc": "breadcrumb bar of the right panel", "why": "keyboard access to the path bar is not planned yet (later)" },

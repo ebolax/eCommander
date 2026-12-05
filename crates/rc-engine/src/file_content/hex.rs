@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::FileWindow;
 
-/// Bytes per row, as in `xxd` and Total Commander's Lister.
+/// Bytes per row, as in `xxd`.
 pub const BYTES_PER_ROW: usize = 16;
 
 /// One row of the hex view.

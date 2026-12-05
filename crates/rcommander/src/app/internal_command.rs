@@ -118,7 +118,6 @@ fn describe_row(row: &str) -> String {
         "panel.open_terminal_here" => t!("internal_cmd.desc.terminal_here").to_owned(),
         "panel.filter" => t!("internal_cmd.desc.filter").to_owned(),
         "panel.toggle_hidden" => t!("internal_cmd.desc.toggle_hidden").to_owned(),
-        "panel.toggle_quick_view" => t!("internal_cmd.desc.toggle_quick").to_owned(),
         "view_brief" => t!("internal_cmd.desc.brief").to_owned(),
         "view_full" => t!("internal_cmd.desc.full").to_owned(),
         "view_thumbnails" => t!("internal_cmd.desc.thumbnails").to_owned(),

@@ -8,8 +8,8 @@
 //! and keys are found by their lower-case names (RC-080-47), so a file of many sections costs
 //! one pass, not one per section.
 //!
-//! The text is decoded as the viewer decodes a file: UTF-16 LE with its BOM (Total Commander's
-//! Unicode files), UTF-8 with or without BOM, or else ANSI (Windows-1252); the viewer's UTF-16
+//! The shared decoder handles UTF-16 LE with its BOM (Total Commander's
+//! Unicode files), UTF-8 with or without BOM, or else ANSI (Windows-1252); UTF-16
 //! BE and UTF-16 without a BOM are read too. `wcx_ftp.ini` holds obfuscated passwords, so the
 //! bytes, the text and every value are zeroized when dropped.
 
@@ -138,10 +138,10 @@ pub fn read_file(path: &Path) -> Result<Ini, IniError> {
     Ok(parse(&decode(&bytes)))
 }
 
-/// `bytes` as text, decoded as the viewer decodes a file (`viewer::decode_text`).
+/// `bytes` as text, using the shared decoder (`file_content::decode_text`).
 #[must_use]
 pub fn decode(bytes: &[u8]) -> Zeroizing<String> {
-    Zeroizing::new(crate::viewer::decode_text(bytes).1)
+    Zeroizing::new(crate::file_content::decode_text(bytes).1)
 }
 
 /// The sections and keys of `text`.

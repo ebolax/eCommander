@@ -20,8 +20,7 @@
 //! The cases of RC-080-46 (`scripts/perf.sh --cases`): `perf archive-pack <work folder> <files>`
 //! packs a solid 7z and a `tar.xz` of many small files and `perf archive-unpack <work folder>
 //! <format> <files>` unpacks one of them, each in a process of its own (`perf_cases/archive.rs`);
-//! `perf ftp-viewer <MiB>` reads a large file on the in-process FTP server as the viewer does
-//! (`perf_cases/ftp_viewer.rs`). The case of RC-110-63: `perf dir-sizes <work folder> <folders>`
+//! The case of RC-110-63: `perf dir-sizes <work folder> <folders>`
 //! counts the sizes of many small folders at once, as Alt+Shift+Enter does
 //! (`perf_cases/dir_sizes.rs`).
 
@@ -42,8 +41,6 @@ use rc_vfs::VfsPath;
 mod archive;
 #[path = "perf_cases/dir_sizes.rs"]
 mod dir_sizes;
-#[path = "perf_cases/ftp_viewer.rs"]
-mod ftp_viewer;
 
 const LEFT: Option<PanelId> = Some(PanelId::Left);
 
@@ -101,9 +98,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         let format = args.next().ok_or(usage)?;
         let files = usize::try_from(number(args.next())?)?;
         return archive::unpack(&dir, &format.to_string_lossy(), files).await;
-    }
-    if folder.as_os_str() == "ftp-viewer" {
-        return ftp_viewer::run(number(args.next())?).await;
     }
     if folder.as_os_str() == "dir-sizes" {
         let dir = args

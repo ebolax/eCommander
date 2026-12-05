@@ -86,7 +86,6 @@ pub enum Icon {
     Unpack,
     /// Find files (`document_search`).
     FindFiles,
-    /// Quick View (`eye`).
     /// Synchronize folders (`folder_sync`).
     Synchronize,
     /// View a file (`document_text`).

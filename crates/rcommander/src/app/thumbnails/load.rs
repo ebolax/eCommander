@@ -20,11 +20,9 @@ use super::{
     decode::{self, Tile},
     disk::DiskCache,
     key::{REMOTE_MAX_BYTES, Source, ThumbKey},
+    picture,
 };
-use crate::{
-    app::viewer::picture,
-    recover::{LockOrRecover as _, LogPanic as _},
-};
+use crate::recover::{LockOrRecover as _, LogPanic as _};
 
 /// How many tiles load at once.
 pub const AT_ONCE: usize = 2;
@@ -141,7 +139,7 @@ async fn read_whole(engine: &Engine, key: &ThumbKey) -> Option<Vec<u8>> {
     } else {
         REMOTE_MAX_BYTES
     };
-    let file = engine.open_for_view(&key.path).await.ok()?;
+    let file = engine.open_file_window(&key.path).await.ok()?;
     if file.size() == 0 || file.size() > limit {
         return None;
     }
@@ -159,4 +157,3 @@ async fn blocking<T: Send + 'static>(
         .ok()
         .flatten()
 }
-

@@ -11,8 +11,7 @@ use iced::{
     widget::{Column, pick_list, row, text},
 };
 use rc_engine::settings::{
-    DEFAULT_FONT_SIZE, LIST_FONT_KEY, LIST_FONT_SIZE_KEY, TERMINAL_FONT_KEY,
-    TERMINAL_FONT_SIZE_KEY, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY,
+    DEFAULT_FONT_SIZE, LIST_FONT_KEY, LIST_FONT_SIZE_KEY, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY,
 };
 
 use super::{
@@ -32,14 +31,13 @@ use crate::{
 };
 
 /// Each font setting with its size setting and the area's default.
-const AREAS: [(&str, &str, AreaFont); 3] = [
+const AREAS: [(&str, &str, AreaFont); 2] = [
     (LIST_FONT_KEY, LIST_FONT_SIZE_KEY, Fonts::DEFAULT.list),
     (
         TERMINAL_FONT_KEY,
         TERMINAL_FONT_SIZE_KEY,
         Fonts::DEFAULT.terminal,
     ),
-    (VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY, Fonts::DEFAULT.viewer),
 ];
 
 /// A family in the list; the empty one is the area's default.
@@ -150,8 +148,7 @@ fn intern_installed(name: &str, installed: bool) -> Option<&'static str> {
     if installed { intern(name) } else { None }
 }
 
-/// The size typed into the size field `size_key`, held to its range (8 to 24, the viewer's 6 to
-/// 72); the default while it is not a number.
+/// Clamp the typed size to its setting's range, or use the default for invalid input.
 pub(super) fn preview_size(typed: &str, size_key: &str) -> f32 {
     let sizes = sizes_of(size_key);
     typed

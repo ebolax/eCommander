@@ -94,18 +94,6 @@ pub enum EngineEvent {
     /// The disk-usage window is wanted for a panel's folder (`files.disk_usage_dialog`,
     /// Ctrl+Shift+L, RC-100-98); the window opens it.
     DiskUsage { panel: PanelId },
-    /// A file is to be shown in the window's viewer (`view.open`, F3); `panel` is the one it
-    /// was opened from, whose next and previous files the viewer can step to - all, the marked
-    /// ones or none (`files`, RC-100-91).
-    ViewFile {
-        panel: PanelId,
-        path: VfsPath,
-        #[serde(default)]
-        files: crate::ListerFiles,
-    },
-    /// The Quick View of a panel is to be switched (`panel.toggle_quick_view`, Ctrl+Q): the
-    /// other panel shows the file under this panel's cursor, or its own view again.
-    QuickView { panel: PanelId },
     /// The terminal of a panel is to be laid over both panels, or the two panels shown again
     /// (`terminal.maximize`, Ctrl+A-umlaut, RC-040-05); the panel shows its terminal already.
     /// Which panel is maximized is the window's state.

@@ -5,7 +5,7 @@ use rc_ops::DirUsage;
 use rc_vfs::{Details, Entry, PropertyCapabilities, VfsPath};
 use serde::{Deserialize, Serialize};
 
-use crate::viewer::exif::ExifSummary;
+use crate::file_content::exif::ExifSummary;
 
 /// One entry as the properties dialog shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

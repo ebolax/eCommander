@@ -8,7 +8,7 @@
 use rc_vfs::VfsError;
 
 use super::{PhotoExif, parse};
-use crate::viewer::{FileWindow, ImageFormat};
+use crate::file_content::{FileWindow, ImageFormat};
 
 /// The largest EXIF block read: what JPEG's `APP1` can hold, and what a camera writes into PNG
 /// or WebP too. kamadak-exif copies each field's value out of the block when it is read, so the

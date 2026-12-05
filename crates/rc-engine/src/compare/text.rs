@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use similar::{Algorithm, DiffOp};
 
-use crate::viewer::{
+use crate::file_content::{
     TextEncoding, detect_whole,
     encoding::{decode as decode_as, encode_char},
 };
@@ -78,7 +78,7 @@ pub struct TextFile {
 }
 
 /// `bytes` as text, or `None` for a binary file or one of [`MAX_LINES`] line breaks or more.
-/// The encoding is the viewer's ([`detect_whole`]): a byte order mark, UTF-16 without one, valid
+/// Encoding detection ([`detect_whole`]): a byte order mark, UTF-16 without one, valid
 /// UTF-8, else Windows-1252; a NUL byte in the first 8000 bytes of a file in none of the UTF-16
 /// forms and without a mark makes it binary.
 #[must_use]

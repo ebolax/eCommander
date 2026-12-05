@@ -1,32 +1,16 @@
-//! A picture for the image view: decoded with the `image` crate, off the UI thread, within
-//! limits a crafted file cannot get past.
-//!
-//! A file is read whole only up to [`MAX_FILE_BYTES`]; its dimensions are read from the header
-//! first and refused above [`MAX_SIDE`] or [`MAX_PIXELS`] (a decompression bomb claims billions
-//! of pixels in a few bytes), and the decoder runs under the same limits. A picture with more
-//! pixels than the view shows (`viewer.picture_megapixels`) is scaled down before it reaches the
-//! window, as Total Commander shows it; its own size stays what zoom and status line go by
-//! (owner, 2026-10-19: a 5360 x 32667 JPEG was refused). A damaged file is a message
-//! (`image_broken`), never a crash. GIF shows its first frame; ICO its largest image. A viewer
-//! plugin's raw RGBA raster (RC-100-29) is held to the same limits and scaled the same way.
+//! Bounded image decoding for thumbnail generation.
 
 use std::io::Cursor;
 
 use ::image::{ImageError, ImageFormat as Codec, ImageReader, Limits};
-use rc_engine::viewer::ImageFormat;
+use rc_engine::file_content::ImageFormat;
 
-/// The largest image file read for the image view.
+/// The largest image file read for a thumbnail.
 pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
 /// The most pixels a picture may have: 256 Mi, 768 MiB decoded as RGB.
 pub const MAX_PIXELS: u64 = 256 * 1024 * 1024;
-/// The most pixels the view shows of a picture by default, in millions: 128 MiB as RGBA.
-pub const DEFAULT_SHOWN_MEGAPIXELS: u64 = 32;
 /// The longest side a picture may have.
 pub const MAX_SIDE: u32 = 32 * 1024;
-
-/// The error codes of this module, which the catalogue holds as `error.<code>`.
-#[cfg(test)]
-pub const ALL_CODES: &[&str] = &["image_too_large", "image_broken"];
 
 /// A decoded picture, as RGBA rows - scaled down when it has more pixels than are shown.
 #[derive(Clone, PartialEq, Eq)]
@@ -120,4 +104,3 @@ fn code(error: ImageError) -> &'static str {
         _ => "image_broken",
     }
 }
-

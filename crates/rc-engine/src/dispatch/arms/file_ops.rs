@@ -30,9 +30,8 @@ macro_rules! arms {
                 path,
                 program,
                 create,
-                cursor_only,
             } => {
-                $self.open_external(panel, path.as_deref(), program, (create, cursor_only))
+                $self.open_external(panel, path.as_deref(), program, create)
                     .await
             }
         } }

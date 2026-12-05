@@ -24,12 +24,10 @@ mod tests;
 pub enum Tab {
     /// Appearance: the look and the parts of the window.
     Window,
-    /// Appearance: the fonts of the lists, the terminal and the viewer.
+    /// Appearance: the fonts of the lists and the terminal.
     Fonts,
     /// Appearance: the file lists, their columns, the divider and the drive line.
     Lists,
-    /// Appearance: the Lister's own rows.
-    Viewer,
     /// Appearance: the thumbnails' size, caches and sources, then the disk cache's button
     /// (RC-100-89, `thumbnails_page.rs`).
     Thumbnails,
@@ -46,13 +44,12 @@ pub enum Tab {
     Shortcuts,
 }
 
-const APPEARANCE_TABS: [Tab; 7] = [
+const APPEARANCE_TABS: [Tab; 6] = [
     Tab::Window,
     Tab::Fonts,
     Tab::Themes,
     Tab::Lists,
     Tab::Columns,
-    Tab::Viewer,
     Tab::Thumbnails,
 ];
 const KEYBOARD: [Tab; 1] = [Tab::Keys];
@@ -93,8 +90,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
             "appearance.list_font_size",
             "terminal.font",
             "terminal.font_size",
-            "viewer.font",
-            "viewer.font_size",
         ],
     ),
     (
@@ -149,23 +144,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
         &["columns.auto_switch", "columns.auto_default"],
     ),
     (
-        Tab::Viewer,
-        &[
-            "viewer.markdown_preview",
-            "viewer.markdown_select",
-            "viewer.markdown_code_highlight",
-            "viewer.picture_megapixels",
-            "viewer.dos_extensions",
-            "viewer.dos_tight_lines",
-            "viewer.text_zoom",
-            "viewer.text_zoom_keep",
-            "viewer.exif",
-            "viewer.step_through_selection",
-            "viewer.certificates",
-            "viewer.cert_expiry_warning_days",
-        ],
-    ),
-    (
         Tab::Thumbnails,
         &[
             "thumbnails.size",
@@ -191,7 +169,6 @@ fn title(tab: Tab) -> &'static str {
         Tab::Window => t!("settings.tab.window"),
         Tab::Fonts => t!("settings.tab.fonts"),
         Tab::Lists => t!("settings.tab.lists"),
-        Tab::Viewer => t!("settings.tab.viewer"),
         Tab::Thumbnails => t!("settings.tab.thumbnails"),
         Tab::Columns => t!("settings.tab.columns"),
         Tab::Themes => t!("settings.tab.themes"),

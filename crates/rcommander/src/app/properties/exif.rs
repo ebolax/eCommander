@@ -2,7 +2,7 @@
 //! camera, lens, capture time, exposure, size in pixels and position - each with its label, in
 //! that order; a field the photo does not state is left out.
 
-use rc_engine::viewer::exif::ExifSummary;
+use rc_engine::file_content::exif::ExifSummary;
 
 use crate::i18n::t;
 

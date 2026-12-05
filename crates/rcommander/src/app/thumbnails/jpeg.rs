@@ -11,10 +11,10 @@
 
 use exif::{In, Reader, Tag};
 use jpeg_decoder::{CodingProcess, Decoder, PixelFormat};
-use rc_engine::viewer::ImageFormat;
+use rc_engine::file_content::ImageFormat;
 
 use super::decode::{self, Tile};
-use crate::app::viewer::picture;
+use super::picture;
 
 /// How far an embedded thumbnail's proportions may differ from the photo's, as a fraction: past
 /// it the camera letterboxed it (160 x 120 for a 3:2 photo), or it is no longer this picture.

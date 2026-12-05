@@ -8,8 +8,8 @@ use rc_engine::{
     Command, Engine, EngineError, Outcome,
     settings::{
         ALTERNATE_ROWS_KEY, DEFAULT_FONT_SIZE, KEYMAP_KEY, LIST_FONT_KEY, LIST_FONT_SIZE_KEY,
-        TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY, THEME_KEY, VIEWER_FONT_KEY,
-        VIEWER_FONT_SIZE_KEY, ROW_HEIGHT_PADDING_KEY, is_protected, stored_bool, stored_setting,
+        ROW_HEIGHT_PADDING_KEY, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY, THEME_KEY, is_protected,
+        stored_bool, stored_setting,
     },
 };
 
@@ -127,14 +127,13 @@ async fn installed_fonts() -> Vec<fonts::Family> {
         .unwrap_or_default()
 }
 
-/// The fonts of the lists, the terminal and the viewer (RC-010-17): each family the settings name
+/// The fonts of the lists and the terminal (RC-010-17): each family the settings name
 /// when it is installed, the area's default otherwise, at the stored size.
 pub async fn fonts(db: Db) -> Fonts {
     let weight = stored_setting(&db, rc_engine::settings::TEXT_WEIGHT_KEY).await;
     let shaping = stored_setting(&db, rc_engine::settings::TEXT_SHAPING_KEY).await;
     let list = chosen(&db, LIST_FONT_KEY, LIST_FONT_SIZE_KEY).await;
     let terminal = chosen(&db, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY).await;
-    let viewer = chosen(&db, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY).await;
     let row_height_padding = stored_setting(&db, ROW_HEIGHT_PADDING_KEY).await;
     let installed: BTreeMap<String, bool> = installed_fonts()
         .await
@@ -167,15 +166,7 @@ pub async fn fonts(db: Db) -> Fonts {
             Fonts::DEFAULT.terminal,
             &is_installed,
         ),
-        viewer: fonts::resolve(
-            &viewer.0,
-            viewer.1,
-            fonts::sizes_of(VIEWER_FONT_SIZE_KEY),
-            Fonts::DEFAULT.viewer,
-            &is_installed,
-        ),
         names: Names::DEFAULT,
-        dos_block: None,
         row_height_padding: row_height_padding
             .as_ref()
             .and_then(|v| v.as_i64())

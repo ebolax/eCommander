@@ -1,6 +1,6 @@
 //! The buttons' symbols (RC-100-87), read off the window's thread and kept by file, index and
 //! size. A `.png`, `.ico`, `.bmp`, `.gif`, `.jpg` or `.webp` is decoded everywhere, as the
-//! viewer decodes a picture: at most [`MAX_FILE_BYTES`] of it, at most [`MAX_SIDE`] pixels a
+//! thumbnail decoder reads a picture: at most [`MAX_FILE_BYTES`] of it, at most [`MAX_SIDE`] pixels a
 //! side, scaled to the bars' size. On Windows an `.exe`, a `.dll` or an `.ico` gives the icon at
 //! its index at the bars' size, scaled from its next larger image (`SHDefExtractIconW`,
 //! `app/icons`, RC-110-15), any other file its own icon as Explorer shows it -

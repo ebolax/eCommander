@@ -24,7 +24,7 @@ use crate::{
     PanelId, SecretParam, SessionPrefs, SortKey, TermId, TermSize,
     compare::{ApplyBlocksRequest, ByContentRequest, FileCompareRequest},
     sync::{DirCompareRequest, SyncApplyRequest},
-    viewer::{ReadHexRequest, ReadTextRequest},
+    file_content::{ReadHexRequest, ReadTextRequest},
 };
 // The tab, history and hotlist commands (RC-010-03) keep their parameters in structs.
 use super::{CommandSpec, spec};

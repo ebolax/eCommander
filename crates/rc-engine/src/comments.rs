@@ -2,7 +2,7 @@
 //! line per file - `name comment`, a name with spaces in double quotes. A comment of several
 //! lines is one line with `\n` for each break and the marker U+0004 U+00C2 at its end.
 //!
-//! The file is read as the viewer reads it (`viewer::detect_whole`: a byte-order mark, UTF-16,
+//! The file uses the shared encoding detection (`file_content::detect_whole`: a byte-order mark, UTF-16,
 //! valid UTF-8, else Windows-1252, Total Commander's ANSI) and kept line by line as the bytes it
 //! had (RC-110-24): a changed comment writes its own line anew, in the file's encoding and with
 //! CRLF, and every other line goes back byte for byte - also in a file of a code page that was
@@ -11,7 +11,7 @@
 //! plain ASCII takes UTF-8 with a byte-order mark for such a comment, which changes none of its
 //! bytes.
 
-use crate::viewer::{
+use crate::file_content::{
     TextEncoding, detect_whole,
     encoding::{decode as decode_as, encode_char},
 };

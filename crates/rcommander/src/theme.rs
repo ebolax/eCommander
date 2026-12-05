@@ -56,7 +56,7 @@ use iced::{
     Background, Border, Color, Font, Shadow, Theme,
     font::Weight,
     theme::{Palette, palette::Extended},
-    widget::{button, container, progress_bar, slider, text_input},
+    widget::{button, container, progress_bar, text_input},
 };
 
 /// The colours of one appearance.
@@ -225,7 +225,7 @@ pub fn iced_theme(tokens: &Tokens) -> Theme {
 }
 
 /// iced's own strong background shade of `theme`, before the field border took it
-/// ([`iced_theme`]): the track of a progress bar and the empty part of a slider's rail, where the
+/// ([`iced_theme`]): the track of a progress bar, where the
 /// field border would stand too close to the dark look's light accent (RC-110-77).
 fn track(theme: &Theme) -> Background {
     Background::Color(Extended::generate(theme.palette()).background.strong.color)
@@ -237,14 +237,6 @@ pub fn progress(theme: &Theme) -> progress_bar::Style {
         background: track(theme),
         ..progress_bar::primary(theme)
     }
-}
-
-/// A slider (the viewer's scroll bar): iced's own, the empty part of its rail on iced's own
-/// track.
-pub fn scroll_slider(theme: &Theme, status: slider::Status) -> slider::Style {
-    let mut style = slider::default(theme, status);
-    style.rail.backgrounds.1 = track(theme);
-    style
 }
 
 /// A text field: iced's own, its placeholder moved towards the text until it reads at 4.5:1 on
@@ -275,7 +267,7 @@ pub const UI_FONT_STRONG: Font = Font {
     ..UI_FONT
 };
 
-/// The monospace font: the system's, Menlo with the Mac's look; the terminal's and the viewer's
+/// The monospace font: the system's, Menlo with the Mac's look; the terminal's
 /// until another is chosen ([`fonts`]).
 pub const MONO_FONT: Font = Font::MONOSPACE;
 

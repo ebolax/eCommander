@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use rc_engine::{
-    Command, DeleteMode, DeleteRequest, ErrorPolicy, Outcome, PanelId, viewer::ReadTextRequest,
+    Command, DeleteMode, DeleteRequest, ErrorPolicy, Outcome, PanelId, file_content::ReadTextRequest,
 };
 
 use crate::live::{completed, connect_trusting, connection, engine, finished, workdir};
@@ -89,7 +89,7 @@ async fn the_panel_shows_the_home_navigates_makes_deletes_and_reads() {
     assert_eq!(typed.path.path, Path::new("/srv"), "a typed sftp:// path");
 
     // F7 and F8 on the server's panel: paths on the panel's backend, as the window sends them
-    // (`ops.mkdir`, `ops.delete`, `files.read_text` and `view.open` read no `sftp://` location).
+    // (`ops.mkdir`, `ops.delete`, `files.read_text` read no `sftp://` location).
     let mkdir = job(engine
         .dispatch(Command::OpsMkdir {
             panel: Some(PanelId::Right),
@@ -125,11 +125,4 @@ async fn the_panel_shows_the_home_navigates_makes_deletes_and_reads() {
     };
     let shown = format!("{window:?}");
     assert!(shown.contains("hello"), "{shown}");
-    engine
-        .dispatch(Command::ViewFile {
-            panel: Some(PanelId::Right),
-            path: Some("/home/tester/docs/readme.txt".to_owned()),
-        })
-        .await
-        .expect("F3 opens the viewer");
 }

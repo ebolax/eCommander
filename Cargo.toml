@@ -36,18 +36,16 @@ futures-util = "0.3"
 hex = "0.4"
 hmac = "0.13"
 # rc-term-widget (forked from iced_term 0.8, ADR 0001) is built against iced 0.14 and its core
-# and graphics crates; bump the three together. `image-without-codecs`: the viewer's image widget
-# (RC-020-07), fed decoded pixels, so iced brings no decoder of its own. `markdown`: the viewer's
-# Markdown preview (RC-020-09), iced's own parser and widgets over pulldown-cmark.
+# and graphics crates; bump the three together. Thumbnails use RGBA handles without iced codecs.
 # Keep gamma-correct text blending on the native GPU renderer: iced's default `web-colors`
 # disables it and leaves small light glyphs thin on a dark background. Preserve the renderers
 # and runtime features used on macOS explicitly (owner's Double Commander reference).
-iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "advanced", "canvas", "image-without-codecs", "markdown", "tokio"] }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "advanced", "canvas", "image-without-codecs", "tokio"] }
 # `file.open` (rc-engine): `open` on macOS, which is the only platform.
 open = { version = "5.4", default-features = false }
 iced_core = "0.14"
 iced_graphics = { version = "0.14", default-features = false }
-# The viewer's image mode (rcommander, RC-020-07): decoders for the formats Lister shows, no more.
+# Image decoders for thumbnails and button icons.
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 # Thumbnails of large JPEG photos (rcommander, RC-110-67): decoded at 1/2, 1/4 or 1/8 of their
 # size in the inverse DCT, which zune-jpeg (image's decoder) cannot. Pure Rust, MIT or Apache-2.0,
@@ -67,9 +65,6 @@ notify = { version = "9.0.0", default-features = false, features = ["macos_fseve
 # safe `getpwuid_r`/`getgrgid_r` wrappers; the space of a file system (`statvfs`, RC-080-31).
 # The version zip brings (russh-cryptovec still brings 0.31).
 nix = { version = "0.32", default-features = false, features = ["fs", "user"] }
-# The Markdown preview (rcommander, RC-020-09): the parser iced's `markdown` feature brings, at
-# its version, read directly only to find raw HTML and show it as text; no second parser.
-pulldown-cmark = { version = "0.12", default-features = false }
 # The local pseudo-terminal of rc-term: openpty on macOS.
 portable-pty = "0.9"
 # Property tests only (dev-dependency); without the fork and timeout runners.
@@ -81,10 +76,6 @@ rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 # (rc-engine, RC-020-03): linear time, so a pattern from MCP cannot stall the engine; look-around
 # is not needed.
 regex = "1"
-# The viewer's SVG renderer; it re-exports usvg, tiny-skia and fontdb (0.12 and
-# 0.24 since RC-100-60, beside iced's 0.11). Without system fonts
-# and memory-mapped font files: `text` with the font the file brings, `raster-images` for
-# `data:` PNG, JPEG, GIF, WebP. (The plugin host this came in with is gone; see PROJECT_STATE.md.)
 # rmcp 3.2+: the server macros, stdio, Streamable HTTP server and (for the stdio proxy) client.
 # SSH (rc-remote, rc-term): 0.65 since RC-100-58 (client API unchanged; the testkit server
 # takes `PublicKeyOffer`/`VerifiedPublicKey`); its `keys` re-export ssh-key (fingerprints,
@@ -139,8 +130,7 @@ zip = { version = "9", default-features = false, features = ["aes-crypto", "bzip
 # RC-070-02); the version rcgen already brings into the tree, no features.
 x509-parser = { version = "0.18", default-features = false }
 zeroize = "1.9"
-# EXIF of photos (RC-100-99): the image view's EXIF tree and `file.properties` in the core, and
-# TIFF, HEIC and camera raw files in the media viewer plugin; pure Rust, BSD-2-Clause, the version
+# EXIF metadata for file properties and JPEG thumbnails; the version
 # iced_graphics already brings into the tree.
 kamadak-exif = "0.6"
 

@@ -30,8 +30,6 @@ nix = { workspace = true, features = ["signal", "mount"] }
 # The panels' file watcher (`watch/native.rs`, RC-110-02).
 notify.workspace = true
 open.workspace = true
-# Certificates and keys taken apart and checked for the built-in viewer (`viewer::cert`, RC-110-08).
-rc-cert = { path = "../rc-cert" }
 rc-checksum = { path = "../rc-checksum" }
 rc-db = { path = "../rc-db" }
 rc-ops = { path = "../rc-ops" }

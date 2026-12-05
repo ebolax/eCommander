@@ -1,14 +1,12 @@
-//! A tile's pixels: a picture decoded with the Lister's decoder and its limits
-//! (`viewer/picture.rs`: a file's dimensions read from its header first, a decompression bomb
-//! refused before a byte is decoded), scaled down to fit the tile, proportions kept. A JPEG goes
+//! A tile's pixels: check the image dimensions before decoding (`picture.rs`), then scale the
+//! picture to fit the tile without changing its proportions. A JPEG goes
 //! the shorter way first: its EXIF thumbnail or a decode at a fraction of its size (`jpeg.rs`,
 //! RC-110-67). Blocking: run it off the UI thread.
 
 use ::image::{RgbaImage, imageops};
-use rc_engine::viewer::{ImageFormat, sniff};
+use rc_engine::file_content::{ImageFormat, sniff};
 
-use super::jpeg;
-use crate::app::viewer::picture;
+use super::{jpeg, picture};
 
 /// A tile's pixels, RGBA rows, at most the tile's side either way.
 #[derive(Clone, PartialEq, Eq)]

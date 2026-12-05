@@ -7,7 +7,7 @@
 //! [`App::wanted_windows`] (`dialog_windows/kinds.rs`, with what each window draws): the settings
 //! always, the queue while `queue.window_own` is on (RC-010-14), and while
 //! `appearance.dialog_windows` is on the connection manager, find files, multi-rename,
-//! compare/synchronize, the checksum results, the login-script editor, each Lister and the
+//! compare/synchronize, the checksum results, the login-script editor and the
 //! standalone dialogs - the database dialog, the properties, the quick connection, the network
 //! drive dialogs, packing and unpacking, the checksum forms, the hotlist dialog and "Run
 //! command" (RC-080-23), and the file operations - copy and move, a new folder or text file,
@@ -25,8 +25,7 @@
 //! `platform::dialog_window`), and the main window's own layers take no input then. A modeless
 //! one - every other - leaves it working: the keys go to the window that has the keyboard
 //! (`dialog_windows/own.rs`, `queue_window/own.rs`). The main window owns every dialog's window
-//! but Lister's, which is a window of its own as in Total Commander (`viewer/window.rs`). The
-//! small questions - an MCP call, a host key, a certificate, the vault, quitting, an archive's
+//! on macOS. The small questions - an MCP call, a host key, a certificate, the vault, quitting, an archive's
 //! password, a large fetch, a synchronization - are windows of their own too while
 //! `appearance.dialog_windows` is on (`dialog_windows/questions.rs`); off, they draw over a
 //! modal dialog's window while one is open, else over the window that has the keyboard, so they
@@ -251,7 +250,7 @@ impl App {
     /// A file operation's question (a conflict, an error) in a window of its own comes to the
     /// front with each new question while its window is shown (one opening shows in front). As
     /// a card it draws in the main window: when one appears while a modeless dialog's window has
-    /// the keyboard - the queue's, a Lister's, find files' -, the main window comes to the front
+    /// the keyboard - the queue's or find files', for example - the main window comes to the front
     /// and takes the keyboard, so the question is seen and its keys reach it. A window the main
     /// window owns stays in front of it.
     fn question_to_front(&mut self) -> Task<Message> {
@@ -316,7 +315,7 @@ impl App {
                     let show = self.show_question_window(id, question, since, reused);
                     return vec![Effect::Task(show)];
                 }
-                let main = self.dialog_windows.main().filter(|_| kind.owned());
+                let main = self.dialog_windows.main();
                 // The field the dialog gives the keyboard at its opening, again once its window
                 // is there: the focus asked for with the dialog reached no window yet.
                 let focus = self.opening_focus(kind);

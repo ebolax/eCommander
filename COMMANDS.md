@@ -47,7 +47,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_gotopreviousdir` | `history.back` | Go to previous directory in history |
 | `cm_gotoroot` | `root_folder` | Go to root folder |
 | `cm_leftchangedrive` | `drive_menu_left` | Show drive menu for left panel |
-| `cm_list` | `view_file` | View file (F3) |
+| `cm_list` | `view_file` | View file externally (F3) |
 | `cm_mkdir` | `mkdir` | Create directory (F7) |
 | `cm_multirenamefiles` | `multi_rename.open_dialog` | Open multi-rename dialog (Ctrl+M) |
 | `cm_opendirinnewtab` | `tab_open_cursor` | Open folder under cursor in new tab |
@@ -75,7 +75,6 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_srcbyname` | `sort_name` | Sort by name |
 | `cm_srcbysize` | `sort_size` | Sort by size |
 | `cm_srcfull` | `view_full` | Full view |
-| `cm_srcquickview` | `panel.toggle_quick_view` | Toggle quick view |
 | `cm_switchtonexttab` | `tabs.next` | Switch to next tab (Ctrl+Tab) |
 | `cm_switchtoprevioustab` | `tab_previous` | Switch to previous tab (Ctrl+Shift+Tab) |
 | `cm_syncdirs` | `sync.open_dialog` | Synchronize directories dialog (Alt+Shift+F2) |

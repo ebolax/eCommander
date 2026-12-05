@@ -22,10 +22,7 @@ use crate::scan::{calls, chain_has, code_only, line_of};
 use crate::{files_with, relative, workspace_root};
 
 /// Views whose controls are no dialog's, each with its reason.
-const EXEMPT: &[(&str, &str)] = &[(
-    "crates/rcommander/src/app/viewer/draw.rs",
-    "the Lister's search bar: no dialog card, its keys are the Lister's own",
-)];
+const EXEMPT: &[(&str, &str)] = &[];
 
 /// The marker of a pressed `mouse_area` that is no stop on purpose:
 /// `// focus-ring: pointer only (<reason>)`.

@@ -334,7 +334,6 @@ impl Dialog {
                         path: Some(text.to_owned()),
                         program: ExternalProgram::Editor,
                         create: true,
-                        cursor_only: false,
                     },
                     FollowUp::Cursor(first_part(text)),
                 )

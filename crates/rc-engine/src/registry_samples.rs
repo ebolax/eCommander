@@ -9,7 +9,7 @@ use crate::{
     TermSize,
     compare::FileCompareRequest,
     sync::DirCompareRequest,
-    viewer::{ReadHexRequest, ReadTextRequest, TextEncoding},
+    file_content::{ReadHexRequest, ReadTextRequest, TextEncoding},
 };
 
 /// One command of every variant: a new variant gets a sample here or in

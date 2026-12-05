@@ -30,7 +30,7 @@ impl App {
     /// the hotlist dialog, "Run command" -, the connection manager - not the unlock prompt a
     /// connection asked for alone, nor the Total Commander import the open settings show over
     /// themselves -, find files, compare/synchronize, the checksum results, the login-script
-    /// editor and each Lister while open; last the top small question asked (`questions.rs`).
+    /// editor while open; last the top small question asked (`questions.rs`).
     pub(in crate::app) fn wanted_windows(&self) -> Vec<DialogWindow> {
         let books = &self.dialog_windows;
         let own = books.own;
@@ -107,7 +107,6 @@ impl App {
         self.file_ops_windows()
             .into_iter()
             .chain(open)
-            .chain(self.lister_windows().filter(|_| own))
             .chain(self.small_question().map(DialogWindow::Question))
             .collect()
     }
@@ -158,7 +157,6 @@ impl App {
                 _ => None,
             },
             DialogWindow::LoginScripts => self.login_scripts_body(),
-            DialogWindow::Lister(id) => return self.lister_body(id, tokens).into_iter().collect(),
             DialogWindow::Queue => None,
 
             DialogWindow::Properties => self
@@ -258,7 +256,6 @@ impl App {
             DialogWindow::Compare => self.compare_title(),
             DialogWindow::Checksum => t!("checksum.result.title"),
             DialogWindow::LoginScripts => t!("login_scripts.title"),
-            DialogWindow::Lister(lister) => return self.lister_title(lister),
             DialogWindow::Properties => self.properties.as_ref().map_or("", properties::title),
             DialogWindow::QuickConnect => t!("quick.title"),
             DialogWindow::Network => self
@@ -323,7 +320,6 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
         | DialogWindow::Compare
         | DialogWindow::Checksum
         | DialogWindow::LoginScripts
-        | DialogWindow::Lister(_)
         | DialogWindow::Properties
         | DialogWindow::Hotlist
         | DialogWindow::Delete

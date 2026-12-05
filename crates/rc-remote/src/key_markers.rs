@@ -1,5 +1,5 @@
 //! The one table of text that marks key material (RC-080-43): what the MCP mask hides
-//! (`rc-engine`'s `viewer::secret`), what stops an SSH configuration import (`import::ssh_config`)
+//! (`rc-engine`'s `file_content::secret`), what stops an SSH configuration import (`import::ssh_config`)
 //! and what the key reader starts from ([`crate::private_key`]) all come from here.
 
 /// The end of a PEM private key's armour line, opening or closing: OpenSSH's, PKCS#1's

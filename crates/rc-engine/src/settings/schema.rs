@@ -46,7 +46,6 @@ pub(super) mod totp;
 mod transfers;
 pub(super) mod tree;
 mod types;
-pub(super) mod viewer;
 pub(super) mod watch;
 pub(super) mod workspaces;
 
@@ -63,7 +62,7 @@ pub use file_ops::{COPY_LINKS_KEY, RENAME_SELECTION_DIALOG_KEY, RENAME_UNDO_ON_F
 pub use fonts::{
     DEFAULT_FONT_SIZE, LIST_FONT_KEY, LIST_FONT_SIZE_KEY, MARK_HIDDEN_KEY, MAX_FONT_SIZE,
     MIN_FONT_SIZE, NAME_CUT_KEY, NAME_TIP_DELAY_KEY, TERMINAL_FONT_KEY, TERMINAL_FONT_SIZE_KEY,
-    TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY, VIEWER_FONT_KEY, VIEWER_FONT_SIZE_KEY,
+    TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY,
 };
 pub use keys::{
     CONFIRM_QUIT_KEY, CONNECTIONS_FOCUS_LIST_KEY, CONTEXT_MENU_KEYS_KEY, F10_KEY, KEYMAP_KEY,
@@ -168,20 +167,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     fonts::MARK_HIDDEN,
     fonts::TERMINAL_FONT,
     fonts::TERMINAL_FONT_SIZE,
-    fonts::VIEWER_FONT,
-    fonts::VIEWER_FONT_SIZE,
-    viewer::MARKDOWN_PREVIEW,
-    viewer::MARKDOWN_SELECT,
-    viewer::MARKDOWN_HIGHLIGHT,
-    viewer::PICTURE_MEGAPIXELS,
-    viewer::DOS_EXTENSIONS,
-    viewer::DOS_TIGHT_LINES,
-    viewer::TEXT_ZOOM,
-    viewer::TEXT_ZOOM_KEEP,
-    viewer::EXIF,
-    viewer::STEP_THROUGH_SELECTION,
-    viewer::CERTIFICATES,
-    viewer::CERT_EXPIRY_WARNING_DAYS,
     layout::EXT_WIDTH,
     layout::SIZE_WIDTH,
     layout::PACKED_WIDTH,

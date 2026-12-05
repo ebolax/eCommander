@@ -244,7 +244,6 @@ async fn edit_names(engine: &Engine, path: PathBuf, names: &[String]) -> Result<
         path: Some(path.display().to_string()),
         program: ExternalProgram::Editor,
         create: false,
-        cursor_only: false,
     };
     match engine.dispatch(open).await {
         Ok(_) => Ok(path),

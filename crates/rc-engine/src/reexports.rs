@@ -94,9 +94,8 @@ pub use crate::user_commands::{
     StartItemKind, UserCommand, UserCommandDraft, UserCommandError, UserCommandId,
     UserCommandsOutcome,
 };
-// The internal associations and the Lister's files (RC-100-91).
+// The internal file associations (RC-100-91).
 pub use crate::associations::{AssociationVerb, Associations, FileAssociation};
-pub use crate::commands::viewer_window::ListerFiles;
 
 pub use crate::remote_edit::{
     MAX_REMOTE_EDITS, RemoteEditChange, RemoteEditError, RemoteEditId, RemoteEditInfo,

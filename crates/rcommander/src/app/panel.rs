@@ -337,6 +337,8 @@ impl Pane {
                 self.leave_parent();
                 None
             }
+            // The engine cursor stays on a real entry while the UI highlights `..`.
+            Command::OpenExternal { path: None, .. } if on_parent => None,
             // The `..` row has no properties, size, link or comment (RC-020-06).
             Command::GetProperties { .. }
             | Command::DirSize { .. }

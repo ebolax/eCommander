@@ -58,7 +58,7 @@ impl FileWindow {
     /// # Errors
     ///
     /// The path does not exist, is a directory (`is_a_directory`) or a device, socket or pipe
-    /// (`unsupported`), which a viewer could wait on forever.
+    /// (`unsupported`), which a reader could wait on forever.
     pub async fn open(vfs: Arc<dyn Vfs>, path: impl Into<PathBuf>) -> Result<Self, VfsError> {
         let path = path.into();
         let entry = vfs.stat(&path).await?;

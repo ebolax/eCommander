@@ -1,5 +1,14 @@
 use super::*;
-use rc_engine::settings::{ROW_HEIGHT_PADDING_KEY, TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY, setting};
+use rc_engine::settings::{
+    ROW_HEIGHT_PADDING_KEY, SETTINGS, SettingPage, TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY, VIEWER_KEY,
+    setting,
+};
+
+#[test]
+fn only_the_external_viewer_setting_remains() {
+    assert!(!SETTINGS.iter().any(|spec| spec.key.starts_with("viewer.")));
+    assert_eq!(setting(VIEWER_KEY).unwrap().page, SettingPage::Programs);
+}
 
 #[test]
 fn text_appearance_choices_are_visible_only_on_the_fonts_tab() {

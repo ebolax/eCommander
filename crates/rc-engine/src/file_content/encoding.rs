@@ -1,14 +1,13 @@
 //! Which encoding a file's text is in, and decoding it: the one text decoding of the engine
-//! (RC-080-21). The viewer, the compare window, `descript.ion` comments, the Total Commander
+//! (RC-080-21). Bounded reads, the compare window, `descript.ion` comments, the Total Commander
 //! INI import and the content search's automatic mode all detect and decode here, so the same
 //! bytes read the same everywhere.
 //!
 //! Detection looks at what it is given: a byte-order mark first, then UTF-16 without one
 //! (ASCII-heavy text has a zero in every other byte), then UTF-8 validity; anything else is
 //! Windows-1252, the ANSI code page Total Commander's Lister falls back to. Latin-1 is never
-//! detected, only chosen; CP437 (DOS) is chosen, or taken for a file the setting names as DOS
-//! text ([`detect_dos`], RC-020-11). The viewer detects from a file's head ([`detect`]), a caller
-//! holding the whole file from all of it ([`detect_whole`], [`decode_text`]). Decoding is
+//! detected, only chosen; CP437 (DOS) is chosen, or inferred for DOS text ([`detect_dos`]).
+//! A caller can detect from the file's head ([`detect`]) or from all of its bytes ([`detect_whole`], [`decode_text`]). Decoding is
 //! `encoding_rs` but for Latin-1 and CP437, which it does not have (its `iso-8859-1` is
 //! Windows-1252; CP437 is `cp437.rs`).
 
@@ -20,7 +19,7 @@ use super::cp437;
 /// How many bytes of a file's head [`detect`] wants to see.
 pub const DETECT_BYTES: usize = 64 * 1024;
 
-/// The encodings the viewer decodes.
+/// Supported text encodings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextEncoding {
@@ -149,7 +148,7 @@ pub fn decode_text(bytes: &[u8]) -> (Detected, String) {
     (detected, decode(&bytes[skip..], detected.encoding))
 }
 
-/// The encoding of a DOS text file (`viewer.dos_extensions`) whose first bytes are `head`: as
+/// The encoding of a DOS text file whose first bytes are `head`: as
 /// [`detect`], but CP437 where that answers Windows-1252 or the head is plain ASCII. A mark,
 /// UTF-16 and UTF-8 with characters beyond ASCII keep their own: an `.nfo` written today may be
 /// UTF-8, and box-drawing art in CP437 is hardly ever valid UTF-8.

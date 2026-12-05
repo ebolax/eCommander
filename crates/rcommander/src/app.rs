@@ -80,7 +80,6 @@ mod user_commands;
 mod vault_ask;
 mod vault_offer;
 mod view;
-mod viewer;
 mod window_state;
 mod workspaces;
 mod zoom_strip;
@@ -150,8 +149,6 @@ pub struct App {
     cmdline: cmdline::CmdLine,
     /// The find-files dialog, open or closed with its last search kept.
     pub search: Option<search::SearchDialog>,
-    /// The open Listers and the Quick View.
-    viewers: viewer::Viewers,
     /// The open archive dialog: pack, unpack or a password.
     pub archive: Option<archive_ops::ArchiveDialog>,
     /// A properties dialog, while one is open.
@@ -244,7 +241,6 @@ impl App {
             file_ops: file_ops::FileOps::default(),
             cmdline: cmdline::CmdLine::default(),
             search: None,
-            viewers: viewer::Viewers::default(),
             archive: None,
             properties: None,
             connections: None,
@@ -425,7 +421,6 @@ impl App {
             Message::FileOps(message) => return self.on_file_ops(message),
             Message::CmdLine(message) => return self.on_cmdline(message),
             Message::Search(message) => return self.on_search(message),
-            Message::Viewer(message) => return self.on_viewer(message),
             Message::Archive(message) => return self.on_archive(message),
             Message::Checksum(message) => return self.on_checksum(message),
             Message::Properties(message) => return self.on_properties(message),

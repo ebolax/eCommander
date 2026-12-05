@@ -18,10 +18,10 @@ use std::{
 };
 
 use ::image::{ImageFormat as Codec, RgbaImage};
-use rc_engine::viewer::ImageFormat;
+use rc_engine::file_content::ImageFormat;
 
 use super::{decode::Tile, key::ThumbKey};
-use crate::app::viewer::picture;
+use super::picture;
 
 /// The largest tile file read back: a 512-pixel tile is 1 MiB of pixels before compression.
 const MAX_TILE_FILE: u64 = 4 * 1024 * 1024;

@@ -62,7 +62,7 @@ mod terminal;
 mod theme;
 mod user_commands;
 mod vault;
-mod viewer;
+mod file_read;
 mod workspaces;
 
 pub use checksum::{ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest};
@@ -126,7 +126,7 @@ macro_rules! command_groups {
             ssh_terminal,
             terminal,
             vault,
-            viewer,
+            file_read,
             tabs,
             history,
             hotlist,

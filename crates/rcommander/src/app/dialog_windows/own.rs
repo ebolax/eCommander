@@ -1,7 +1,7 @@
 //! Which window the keys belong to while large dialogs have windows of their own (RC-080-15).
 //!
 //! A modeless dialog's window - the connection manager, find files, compare, the checksum
-//! results, the login-script editor, each Lister - takes the keys and clicks only while it has
+//! results or the login-script editor - takes the keys and clicks only while it has
 //! the keyboard, which the system's focus events tell
 //! (`QueueMsg::Focused`, kept in the books); then the keys go to that dialog alone, never to the
 //! panels ([`App::own_window_intercept`]). While the main window has the keyboard, those dialogs
@@ -81,7 +81,6 @@ impl App {
                 Message::KeyCaptured(chord) => Some(self.checksum_key(chord, true)),
                 _ => None,
             },
-            DialogWindow::Lister(id) => Some(self.lister_input(id, message)),
             DialogWindow::Workspaces => self.workspaces_intercept(message),
             DialogWindow::Commands => self.user_commands_intercept(message),
             DialogWindow::Associations => self.associations_intercept(message),

@@ -61,13 +61,6 @@ impl Counted {
         )
     }
 
-    /// What the quick view shows of a folder.
-    pub fn quick_dir(files: u64, dirs: u64, size: String) -> String {
-        let files = t!("viewer.quick_dir.files", count = Self::n(files));
-        let dirs = t!("viewer.quick_dir.dirs", count = Self::n(dirs));
-        t!("viewer.quick_dir", files = files, dirs = dirs, size = size)
-    }
-
     /// The question before a folder of the connection manager is deleted with what it holds.
     pub fn delete_folder(name: &str, folders: u64, connections: u64) -> String {
         let folders = t!(

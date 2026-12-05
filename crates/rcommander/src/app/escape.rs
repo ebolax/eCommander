@@ -79,7 +79,6 @@ impl App {
             || self.question_with_keys().is_some();
         let compare = self.compare.diff.is_some() || self.compare.sync.is_some();
         let overlays = (compare && self.has_keys(DialogWindow::Compare))
-            || self.lister_has_keys()
             || self.tabs_have_keys()
             || self.drive_bar.menu.is_some()
             || self.drive_bar.context.is_some()

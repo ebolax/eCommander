@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Detected, encoding::TextEncoding};
 
-/// The image formats the viewer shows.
+/// Supported image signatures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImageFormat {
@@ -32,17 +32,6 @@ impl ImageFormat {
             Self::Ico => "ICO",
         }
     }
-}
-
-/// The view modes, numbered as Lister's keys 1 to 4.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ViewMode {
-    Text,
-    /// Fixed-width rows of characters, no line breaks.
-    Binary,
-    Hex,
-    Image,
 }
 
 /// The image format whose signature `head` starts with.
@@ -99,14 +88,3 @@ pub fn looks_binary(head: &[u8], detected: Detected) -> bool {
         .min(head.len());
     head[skip..].contains(&0)
 }
-
-/// The mode a file opens in: an image as one, everything else as text - as Lister does.
-#[must_use]
-pub fn suggest_mode(head: &[u8]) -> ViewMode {
-    if sniff_image(head).is_some() {
-        ViewMode::Image
-    } else {
-        ViewMode::Text
-    }
-}
-

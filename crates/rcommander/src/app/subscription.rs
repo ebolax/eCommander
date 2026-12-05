@@ -108,10 +108,6 @@ impl App {
         if self.resize.grabbing() {
             all.push(event::listen_with(super::resize::pointer_events));
         }
-        // And while Ctrl is held and a viewer shows a file: the wheel sizes its text (RC-020-12).
-        if self.wheel_sizes_text() {
-            all.push(event::listen_with(super::viewer::wheel_events));
-        }
         if self.follow_system {
             all.push(system::theme_changes().map(Message::SystemTheme));
         }

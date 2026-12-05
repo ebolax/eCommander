@@ -1,5 +1,5 @@
 //! What `files.read_text` and `files.read_hex` take and answer: a capped window of a file, for
-//! an agent that reads a file the way the viewer shows it.
+//! bounded file inspection.
 
 use rc_vfs::VfsPath;
 use serde::{Deserialize, Serialize};

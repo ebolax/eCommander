@@ -4,14 +4,9 @@
 //!
 //! CP437's pictures for 0x01-0x1F and 0x7F (smileys, card suits, arrows, the house) are not
 //! used: a DOS text file's line breaks, tabs and its end-of-file mark 0x1A are controls there
-//! too, and the viewer shows a control as a dot, as it does in every other encoding. Which files
-//! open in CP437 is the setting `viewer.dos_extensions`.
+//! too.
 
 use std::path::Path;
-
-use rc_db::Db;
-
-use crate::settings::{DOS_EXTENSIONS_DEFAULT, DOS_EXTENSIONS_KEY, stored_setting};
 
 /// The characters of the bytes 0x80 to 0xFF.
 const HIGH: [char; 128] = [
@@ -69,26 +64,13 @@ pub(crate) fn encode_char(c: char) -> Option<u8> {
         .and_then(|at| u8::try_from(0x80 + at).ok())
 }
 
-/// Whether `path` opens in CP437: its extension is one of the words of `extensions` (the
-/// setting's value), in any case.
+/// Release notes and their descriptions commonly use DOS encoding.
 #[must_use]
-pub fn is_dos_file(path: &Path, extensions: &str) -> bool {
+pub fn is_dos_file(path: &Path) -> bool {
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
         return false;
     };
-    extensions
-        .split_whitespace()
+    ["nfo", "diz"]
+        .iter()
         .any(|word| word.eq_ignore_ascii_case(extension))
 }
-
-/// `viewer.dos_extensions`; its default without a database.
-pub async fn dos_extensions(db: Option<&Db>) -> String {
-    let stored = match db {
-        Some(db) => stored_setting(db, DOS_EXTENSIONS_KEY).await,
-        None => None,
-    };
-    stored
-        .and_then(|value| value.as_str().map(str::to_owned))
-        .unwrap_or_else(|| DOS_EXTENSIONS_DEFAULT.to_owned())
-}
-

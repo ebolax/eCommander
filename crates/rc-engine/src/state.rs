@@ -22,7 +22,7 @@ use crate::{
     properties::{DirSize, PathUsage, PropertiesReport},
     sort::{names_for, sort_entries},
     sync::DirComparison,
-    viewer::{HexWindow, TextWindow},
+    file_content::{HexWindow, TextWindow},
 };
 
 mod file_digest;

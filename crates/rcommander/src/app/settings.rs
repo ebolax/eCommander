@@ -8,7 +8,7 @@
 //! and the token in the database - none of them through anything MCP can call. A change of the
 //! switch, the port or the token restarts the MCP server at once. The theme follows the engine's
 //! [`EngineEvent::SettingChanged`], so a change by an agent shows too; so do the fonts of the
-//! lists, the terminal and the viewer (RC-010-17), which the Appearance page chooses from the
+//! lists and the terminal (RC-010-17), which the Appearance page chooses from the
 //! installed ones (`fonts_page.rs`). The Import page opens the
 //! import from Total Commander (RC-050-10), which the connection manager draws over the dialog.
 //! The Host keys page (RC-050-07, `host_keys.rs`) lists, searches, removes and imports the

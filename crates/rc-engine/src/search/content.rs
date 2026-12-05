@@ -1,7 +1,7 @@
 //! Content search: a text or a regular expression in a file's contents, streamed.
 //!
 //! A file is read in chunks of [`CHUNK`] bytes and decoded once per wanted encoding (UTF-8,
-//! UTF-16 LE/BE, Windows-1252, or automatic: detected from the first chunk as the viewer does -
+//! UTF-16 LE/BE, Windows-1252, or automatic: detected from the first chunk -
 //! a BOM, UTF-16 without one, UTF-8, else Windows-1252), each into a
 //! window that keeps the tail of the text before it, so a match across a chunk boundary is
 //! found. Memory stays bounded by the chunk and the window, whatever the file's size. A plain
@@ -14,10 +14,10 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt as _};
 
 use super::SearchCancel;
-use crate::{EngineError, viewer};
+use crate::{EngineError, file_content};
 
-/// Bytes read per step: the viewer's head size, so the first chunk is what its detection sees.
-pub(crate) const CHUNK: usize = viewer::DETECT_BYTES;
+/// Read at least the detection window in the first step.
+pub(crate) const CHUNK: usize = file_content::DETECT_BYTES;
 /// How much text before a chunk a regular expression sees again.
 pub(crate) const REGEX_OVERLAP: usize = 4096;
 /// How far a match touching a chunk's end is held back to see what follows it.
@@ -29,7 +29,7 @@ const BINARY_PROBE: usize = 8192;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextEncoding {
-    /// Detected from the file's first chunk as the viewer detects it.
+    /// Detected from the file's first chunk.
     Auto,
     Utf8,
     Utf16Le,
@@ -42,7 +42,7 @@ impl TextEncoding {
     /// The decoder for a file whose first chunk is `head`.
     fn decoder(self, head: &[u8]) -> Decoder {
         match self {
-            Self::Auto => viewer::detect(head)
+            Self::Auto => file_content::detect(head)
                 .encoding
                 .codec()
                 // Detection never answers Latin-1, the one encoding without a codec.
@@ -164,7 +164,7 @@ impl ContentMatcher {
                 return Ok(Scan::Cancelled);
             }
             let read = if first {
-                // The whole first chunk, as the viewer's detection sees a file's head.
+                // Fill the detection window even when the backend returns short reads.
                 fill(&mut *reader, buf).await?
             } else {
                 reader.read(buf).await?
@@ -199,8 +199,8 @@ impl ContentMatcher {
         let utf16 = self.encodings.iter().any(|encoding| match encoding {
             TextEncoding::Utf16Le | TextEncoding::Utf16Be => true,
             TextEncoding::Auto => matches!(
-                viewer::detect(chunk).encoding,
-                viewer::TextEncoding::Utf16Le | viewer::TextEncoding::Utf16Be
+                file_content::detect(chunk).encoding,
+                file_content::TextEncoding::Utf16Le | file_content::TextEncoding::Utf16Be
             ),
             TextEncoding::Utf8 | TextEncoding::Windows1252 => false,
         });

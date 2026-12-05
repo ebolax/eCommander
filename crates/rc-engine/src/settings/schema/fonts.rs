@@ -1,13 +1,10 @@
-//! The fonts of the file lists, the terminal and the viewer (RC-010-17): a family and a size for
+//! The fonts of the file lists and the terminal (RC-010-17): a family and a size for
 //! each, on the Appearance page. An empty family is the area's default; a family this machine
 //! does not have falls back to it in the window, which alone knows the installed fonts. Beside
 //! them, how a file name too long for its column is shortened and how long the pointer rests
 //! before its tooltip shows (owner, 2026-10-19).
 
-use super::{
-    Choice, SettingKind, SettingPage, SettingSpec,
-    viewer::{VIEWER_MAX_FONT_SIZE, VIEWER_MIN_FONT_SIZE},
-};
+use super::{Choice, SettingKind, SettingPage, SettingSpec};
 
 /// The file lists' font (both panels, the tabs, the path line); empty for the interface font.
 pub const LIST_FONT_KEY: &str = "appearance.list_font";
@@ -27,10 +24,6 @@ pub const MARK_HIDDEN_KEY: &str = "appearance.mark_hidden";
 pub const TERMINAL_FONT_KEY: &str = "terminal.font";
 /// The terminal's font size in points.
 pub const TERMINAL_FONT_SIZE_KEY: &str = "terminal.font_size";
-/// The viewer's font (text and hex, F3 and Ctrl+Q); empty for Cascadia Mono.
-pub const VIEWER_FONT_KEY: &str = "viewer.font";
-/// The viewer's font size in points, 6 to 72 (`VIEWER_MIN_FONT_SIZE`, `VIEWER_MAX_FONT_SIZE`).
-pub const VIEWER_FONT_SIZE_KEY: &str = "viewer.font_size";
 
 /// The smallest and the largest font size of the lists and the terminal, and the default (the
 /// interface's).
@@ -186,17 +179,4 @@ pub(super) const TERMINAL_FONT_SIZE: SettingSpec = size(
     TERMINAL_FONT_SIZE_KEY,
     "setting.terminal.font_size",
     "setting.terminal.font_size.help",
-);
-pub(super) const VIEWER_FONT: SettingSpec = family(
-    VIEWER_FONT_KEY,
-    "setting.viewer.font",
-    "setting.viewer.font.help",
-);
-/// Wider than the other areas' sizes: the viewer's text size keys reach it (RC-020-12).
-pub(super) const VIEWER_FONT_SIZE: SettingSpec = size_in(
-    VIEWER_FONT_SIZE_KEY,
-    "setting.viewer.font_size",
-    "setting.viewer.font_size.help",
-    VIEWER_MIN_FONT_SIZE,
-    VIEWER_MAX_FONT_SIZE,
 );

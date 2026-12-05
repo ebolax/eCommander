@@ -11,17 +11,11 @@
 //!   otherwise the one source gets it as its new path (copy under a new name, rename). Any
 //!   other wildcard in its last part renames every source by Total Commander's mask
 //!   (`target\*.bak`, RC-110-04, `file_ops_mask.rs`).
-//! - `file.open_external`: F4 hands a file to the editor of the settings (`files.editor`), else
-//!   Notepad or `$VISUAL`/`$EDITOR`; Shift+F4 first creates the file when it is missing. A file
-//!   inside an archive goes as a read-only copy under the temporary folder (RC-030-02). F3 goes
-//!   to an external viewer only when one is set (`files.viewer`, Total Commander's "use external
-//!   viewer"), else to the internal viewer (`view.open`'s Lister, RC-020-07). Both settings are
-//!   protected, so no agent picks the program that runs. Alt+F3 takes the other viewer: Lister
-//!   while `files.viewer` is set, else the system's program (RC-100-91); Shift+F3 shows the file
-//!   under the cursor alone, where F3 with marked files lets Lister step through them
-//!   (`viewer_window.rs`). Neither F3 nor F4 uses the internal associations, as in Total
-//!   Commander. A file on an SFTP or FTP
-//!   server opens through a watched copy whose saves go back up (RC-110-01, `remote_edit.rs`).
+//! - `file.open_external`: F3 uses the configured viewer or the system default; Alt+F3 always
+//!   uses the system default. F4 uses the configured editor or `$VISUAL`/`$EDITOR`; Shift+F4 can
+//!   create a missing file first. These commands bypass eCommander's internal associations.
+//!   Archive entries open as read-only temporary copies; server files use watched copies
+//!   (`remote_edit.rs`).
 
 use std::path::{Path, is_separator};
 
@@ -38,6 +32,10 @@ use crate::{
     remote_edit::OpenRemote,
     settings::{EDITOR_KEY, VIEWER_KEY, stored_setting},
 };
+
+#[cfg(test)]
+#[path = "file_ops_tests.rs"]
+mod tests;
 
 /// A dialog of the file operations, as the window shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -65,13 +63,12 @@ pub enum FileDialog {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExternalProgram {
-    /// F3: `files.viewer` when one is set, else the internal viewer.
+    /// F3: `files.viewer` when set, otherwise the system's default application.
     #[default]
     Viewer,
-    /// F4: `files.editor`, else Notepad on Windows, `$VISUAL` or `$EDITOR` elsewhere.
+    /// F4: `files.editor`, then `$VISUAL` or `$EDITOR`, then the system's default application.
     Editor,
-    /// Alt+F3: the other viewer - the internal one while `files.viewer` is set, else the
-    /// system's program for the file (RC-100-91).
+    /// Alt+F3: bypass the configured viewer. Keep the saved keymap's program id.
     AltViewer,
 }
 
@@ -194,13 +191,13 @@ impl Engine {
 
     /// `file.open_external`: `path` (resolved against the panel's directory), or the file under
     /// the cursor - a directory there opens nothing. With `create`, a missing `path` is made
-    /// as an empty file first; with `cursor_only`, Lister shows that file alone.
+    /// as an empty file first.
     pub(crate) async fn open_external(
         &self,
         panel: Option<PanelId>,
         path: Option<&str>,
         program: ExternalProgram,
-        (create, cursor_only): (bool, bool),
+        create: bool,
     ) -> Result<Outcome, EngineError> {
         let id = self.resolve(panel);
         let (directory, cursor) = {
@@ -216,40 +213,18 @@ impl Engine {
         if path.is_some() {
             self.ensure_file(&target, create).await?;
         }
-        match (program, self.external_program(program).await) {
-            // TC's "use external viewer" is off: F3 is rCommander's own viewer.
-            (ExternalProgram::Viewer, None) => self.view_internally(id, target, cursor_only).await,
-            // Alt+F3 is the other one: Lister beside an external viewer, else the system's.
-            (ExternalProgram::AltViewer, Some(_)) => {
-                self.view_internally(id, target, cursor_only).await
-            }
-            // A server file opens through a watched copy, F3 with an external viewer too, as in
-            // Total Commander (RC-110-01).
-            (_, chosen) if target.backend.is_server() => {
-                let listed = cursor.filter(|_| path.is_none());
-                let how = OpenRemote {
-                    program: chosen,
-                    system: false,
-                    listed,
-                };
-                self.edit_remote(target, how).await?;
-                Ok(Outcome::Panel(self.snapshot(Some(id))))
-            }
-            (ExternalProgram::AltViewer, None) => self.launch_external(id, target, None).await,
-            (_, chosen) => self.launch_external(id, target, chosen).await,
+        let chosen = self.external_program(program).await;
+        if target.backend.is_server() {
+            let how = OpenRemote {
+                system: chosen.is_none(),
+                program: chosen,
+                listed: cursor.filter(|_| path.is_none()),
+            };
+            self.edit_remote(target, how).await?;
+            Ok(Outcome::Panel(self.snapshot(Some(id))))
+        } else {
+            self.launch_external(id, target, chosen).await
         }
-    }
-
-    /// F3 without an external viewer: the internal viewer (Lister), as `view.open` (RC-020-07),
-    /// stepping through the marked files or showing this one alone (`cursor_only`).
-    async fn view_internally(
-        &self,
-        panel: PanelId,
-        target: VfsPath,
-        cursor_only: bool,
-    ) -> Result<Outcome, EngineError> {
-        let files = self.lister_files(panel, cursor_only).await;
-        self.view_target(panel, target, files).await
     }
 
     /// Hands `target` to `program`, or to the system's program for it, without waiting.
@@ -319,8 +294,9 @@ impl Engine {
     /// program for the file.
     async fn external_program(&self, program: ExternalProgram) -> Option<String> {
         let key = match program {
-            ExternalProgram::Viewer | ExternalProgram::AltViewer => VIEWER_KEY,
+            ExternalProgram::Viewer => VIEWER_KEY,
             ExternalProgram::Editor => EDITOR_KEY,
+            ExternalProgram::AltViewer => return None,
         };
         let stored = match self.db() {
             Ok(db) => stored_setting(db, key).await,
@@ -332,8 +308,8 @@ impl Engine {
             .filter(|path| !path.is_empty())
             .map(str::to_owned);
         match program {
-            ExternalProgram::Viewer | ExternalProgram::AltViewer => configured,
             ExternalProgram::Editor => configured.or_else(default_editor),
+            _ => configured,
         }
     }
 }

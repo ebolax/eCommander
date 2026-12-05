@@ -74,7 +74,6 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_srcbyname", "sort_name"),
     ("cm_srcbysize", "sort_size"),
     ("cm_srcfull", "view_full"),
-    ("cm_srcquickview", "panel.toggle_quick_view"),
     ("cm_switchtonexttab", "tabs.next"),
     ("cm_switchtoprevioustab", "tab_previous"),
     ("cm_syncdirs", "sync.open_dialog"),

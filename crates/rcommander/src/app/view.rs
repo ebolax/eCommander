@@ -128,7 +128,6 @@ impl App {
             Some(dialog) => stack![window, multi_rename::overlay(dialog, tokens)].into(),
             None => window,
         };
-        let window = self.with_lister(window, tokens);
         let window = self.compare_layer(window, tokens);
         // So do the standalone dialogs (RC-080-23), and the archive's password as a question.
         let archive = self.archive.as_ref().filter(|_| !self.dialog_windows.own);
@@ -214,8 +213,7 @@ impl App {
     fn panel(&self, side: PanelId, tokens: &'static Tokens) -> Element<'_, Message> {
         let active = side == self.active;
         let body = match self
-            .quick_view_body(side, tokens)
-            .or_else(|| self.terminal_body(side, tokens))
+            .terminal_body(side, tokens)
             .or_else(|| tree::panel_body(self, side, tokens))
         {
             Some(terminal) => terminal,

@@ -1,5 +1,4 @@
-//! The `files.read_*` commands: a capped window of a file as text or hex rows, read the way the
-//! viewer reads it - never the whole file, private keys masked.
+//! `files.read_*` returns bounded text or hex windows with private keys masked.
 
 use std::path::PathBuf;
 
@@ -7,11 +6,12 @@ use rc_vfs::{BackendId, VfsPath};
 
 use super::panel::resolve_path;
 use crate::{
-    Engine, EngineError, Outcome, PanelId, read_guard,
-    viewer::{
+    Engine, EngineError, Outcome, PanelId,
+    file_content::{
         BYTES_PER_ROW, DETECT_BYTES, Detected, FileWindow, HexWindow, ReadHexRequest,
-        ReadTextRequest, TextWindow, decode_window, detect, detect_dos, dos_extensions,
+        ReadTextRequest, TextWindow, decode_window, detect, detect_dos,
         hex::rows as hex_rows,
+        is_dos_file,
         read::{HEX_DEFAULT_BYTES, HEX_MAX_BYTES, TEXT_DEFAULT_BYTES, TEXT_MAX_BYTES},
         secret::{
             KEY_CONTEXT, KEY_FILE_MAX, PLACEHOLDER, has_private_key, inside_key_block,
@@ -19,6 +19,7 @@ use crate::{
         },
         sniff::looks_binary,
     },
+    read_guard,
 };
 
 impl Engine {
@@ -27,7 +28,7 @@ impl Engine {
         let (path, window) = self.open_window(request.panel, &request.path).await?;
         let size = window.size();
         let head = window.read_uncached(0, DETECT_BYTES).await?;
-        let dos = request.encoding.is_none() && self.is_dos_file(&path).await;
+        let dos = request.encoding.is_none() && is_dos_file(&path.path);
         let detected = match request.encoding {
             Some(encoding) => Detected::chosen(encoding, &head),
             None if dos => detect_dos(&head),
@@ -138,10 +139,14 @@ impl Engine {
         }
     }
 
-    /// Whether `path` is DOS text, CP437 unless its bytes say otherwise: its extension is one of
-    /// `viewer.dos_extensions` (RC-020-11), as the viewer has it.
-    async fn is_dos_file(&self, path: &VfsPath) -> bool {
-        crate::viewer::is_dos_file(&path.path, &dos_extensions(self.db().ok()).await)
+    /// Open a bounded reader without fetching the file's contents yet.
+    ///
+    /// # Errors
+    ///
+    /// The backend is unavailable or the path cannot be opened as a file.
+    pub async fn open_file_window(&self, path: &VfsPath) -> Result<FileWindow, EngineError> {
+        let vfs = self.vfs(path)?;
+        Ok(FileWindow::open(vfs, path.path.clone()).await?)
     }
 
     /// The file `target` names, opened for reading: resolved against a panel's directory, or a
@@ -184,4 +189,3 @@ async fn inside_key(
 fn to_len(bytes: u64) -> usize {
     usize::try_from(bytes).unwrap_or(usize::MAX)
 }
-

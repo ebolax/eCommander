@@ -173,10 +173,8 @@ impl DialogWindows {
         (opening, closing)
     }
 
-    /// Where `kind` opens: where another Lister is while one is open - the Listers share one
-    /// place, as Total Commander opens each at the last one's -, else where it was left, else at
-    /// its first size centred over the main window `main` - over the screen while the main
-    /// window's place is unknown or maximized.
+    /// Reuse the geometry of an open window with the same placement key, then the saved
+    /// geometry. Without either, center the default size over the main window if possible.
     pub fn geometry(&self, kind: DialogWindow, main: Geometry) -> Geometry {
         let place = kind.key();
         if let Some(open) = self.open.iter().rev().find(|open| open.kind.key() == place) {

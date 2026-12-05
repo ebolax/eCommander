@@ -115,9 +115,6 @@ impl App {
         {
             return Some(effects);
         }
-        if let Some(effects) = self.viewer_intercept(message) {
-            return Some(effects);
-        }
         if self.reaches(DialogWindow::Search, message)
             && let Some(effects) = self.search_intercept(message)
         {

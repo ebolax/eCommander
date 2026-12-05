@@ -1,7 +1,4 @@
-//! The EXIF of a photo (RC-100-99): the image view's EXIF tree beside the picture and the fields
-//! `file.properties` names. JPEG, PNG and WebP never reach a viewer plugin (`plugins::set`,
-//! `claims`), so their EXIF is read here, with `kamadak-exif`, which `iced_graphics` already
-//! brings into the process (owner, 2026-11-07).
+//! Read EXIF metadata from JPEG, PNG and WebP for file properties.
 //!
 //! Only the EXIF block is read, never the picture: `locate.rs` walks the file's
 //! segments or chunks header by header and reads the one block, at most [`MAX_EXIF_BYTES`]

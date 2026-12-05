@@ -127,7 +127,7 @@ mod transfers;
 pub mod tree;
 pub mod unpacked;
 pub mod user_commands;
-pub mod viewer;
+pub mod file_content;
 mod watch;
 pub mod workspaces;
 mod zone;

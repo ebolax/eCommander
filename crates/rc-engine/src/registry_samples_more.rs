@@ -112,7 +112,6 @@ pub(super) fn more() -> Vec<Command> {
             path: Some("new.txt".into()),
             program: crate::ExternalProgram::Editor,
             create: true,
-            cursor_only: false,
         },
         Command::RunCommandLine {
             panel: None,
@@ -136,11 +135,6 @@ pub(super) fn more() -> Vec<Command> {
             groups: Vec::new(),
         },
         Command::FindFilesDialog { panel: None },
-        Command::ViewFile {
-            panel: None,
-            path: Some("notes.txt".into()),
-        },
-        Command::ToggleQuickView { panel: None },
         Command::MaximizeTerminal {
             panel: Some(PanelId::Right),
         },

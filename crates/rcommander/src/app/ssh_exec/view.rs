@@ -3,22 +3,50 @@
 //! manager, or a window of its own (RC-080-23, `dialog_windows.rs`).
 
 use iced::{
-    Element, Length,
-    widget::{Column, column, row, text::Wrapping, text_editor, text_editor::Content, text_input},
+    Background, Border, Element, Length,
+    keyboard::Key,
+    widget::{Column, column, row, text::Wrapping, text_editor, text_input},
 };
 use rc_engine::ExecOutput;
+use text_editor::{Binding, Content, KeyPress, Status};
 
 use super::{ExecDialog, ExecMsg, Stream};
 use crate::{
-    app::{
-        Message,
-        viewer::{editor_style, read_only},
-    },
+    app::Message,
     i18n::{self, t},
     theme::{self, Tokens, fit::label_or_glyph, icon::Icon, layout},
 };
 
 const STREAM_HEIGHT: f32 = 220.0;
+
+/// Allow copying and selecting the output without allowing edits.
+fn read_only(press: KeyPress) -> Option<Binding<Message>> {
+    if !matches!(press.status, Status::Focused { .. }) || !press.modifiers.command() {
+        return None;
+    }
+    match press.key.as_ref() {
+        Key::Character("c") => Some(Binding::Copy),
+        Key::Character("a") => Some(Binding::SelectAll),
+        _ => None,
+    }
+}
+
+fn editor_style(tokens: &Tokens) -> text_editor::Style {
+    text_editor::Style {
+        background: Background::Color(tokens.surface),
+        border: Border {
+            color: tokens.stroke,
+            width: 1.0,
+            radius: 4.0.into(),
+        },
+        placeholder: tokens.text_secondary,
+        value: tokens.text,
+        selection: iced::Color {
+            a: 0.35,
+            ..tokens.accent
+        },
+    }
+}
 
 /// The command field, which takes the keyboard when the dialog's window opens.
 pub const COMMAND_FIELD: &str = "rcommander.ssh_exec.command";

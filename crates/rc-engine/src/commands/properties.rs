@@ -10,7 +10,7 @@ use rc_ops::{ApplyTo, AttributeReport, DirUsage};
 use rc_vfs::{EntryKind, LinkKind, PropertyCapabilities, PropertyChange, VfsPath};
 
 use super::{ops::sources_of, panel::resolve_path};
-use crate::viewer::exif;
+use crate::file_content::exif;
 use crate::{Engine, EngineError, ItemProperties, Outcome, PanelId, PathUsage, PropertiesReport};
 
 impl Engine {

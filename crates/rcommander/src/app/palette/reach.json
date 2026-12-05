@@ -598,16 +598,11 @@
   },
   {
     "command": "files.read_hex",
-    "shown": "the Lister (F3) in its hex view"
+    "omitted": "bounded hex inspection is an engine API, not a GUI action"
   },
   {
     "command": "files.read_text",
-    "shown": "the Lister (F3) in its text view"
-  },
-  {
-    "command": "view.open",
-    "via": "file.open_external",
-    "how": "F3 opens the Lister when no external viewer is set"
+    "omitted": "bounded text inspection is an engine API, not a GUI action"
   },
   {
     "command": "tabs.copy_to_other",

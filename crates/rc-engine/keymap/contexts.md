@@ -1,5 +1,5 @@
 <!--
-The keys inside dialogs, the viewer, the command line and the terminal: what their widgets
+The keys inside dialogs, the command line and the terminal: what their widgets
 handle themselves, outside the keymap. scripts/keyboard-reference.sh appends this file to the
 generated wiki page reference/keyboard-shortcuts.md; keep it in step with the code of the
 dialog a change touches, then run the script.
@@ -56,32 +56,6 @@ The context menus, the drive menu and the lists of the tabs work as Windows menu
 | Ctrl+Up, Ctrl+Down (in the list of tabs) | Move the tab under the cursor one place left or right in its row (*rC*) |
 
 The drive menu lists every drive, also those behind the drive bar's `»`.
-
-### Lister (F3) and Quick View (Ctrl+Q)
-
-| Key | Action |
-| --- | --- |
-| 1 / 2 / 3 / 4 | Text / binary / hex / image |
-| 5 | A Markdown file: preview or text (TC's 5 shows HTML formatted) |
-| 7 | A viewer plugin's document: its next view - coloured text, tree, ... (*rC*) |
-| A / 6 / 8 | Windows-1252 / UTF-16 LE / UTF-8 |
-| E | Next encoding (*rC*) |
-| W | Wrap lines on or off |
-| T | Tab width 8, 4 or 2 (*rC*) |
-| N / P | Next / previous file of the panel |
-| F2 | Read the file again |
-| F7, Ctrl+F | Search text (with or without case) or hex bytes |
-| F3 / Shift+F3 | Find next / previous |
-| Ctrl+G | Go to an offset (*rC*) |
-| Ctrl+C, Ctrl+A | Copy the selected text, select all - also in the Markdown preview |
-| Num `+` / Num `-` (also `+`, `=` / `-`) | Zoom an image in / out |
-| Ctrl+`+` / Ctrl+`-` (also Ctrl+Num `+` / Ctrl+Num `-`, Ctrl+`=`), Ctrl+wheel | Text a step larger / smaller, 6 to 72 pt; an image zooms (*rC*) |
-| Ctrl+0 | Text back to the viewer font size; an image fits the window (*rC*) |
-| F | Image fit to the window or at 100 % |
-| R / Shift+R | Turn the image right / left |
-| Right / Left (tree) | Unfold a node or step to its first child / fold it or step to its parent, as in the Explorer |
-| Up / Down, PgUp / PgDn, Home / End (tree) | Move through the tree's rows |
-| Esc | Stop a search, close a bar, close the viewer |
 
 ### Connection manager (Ctrl+F)
 

@@ -1,8 +1,7 @@
 //! The app without a window, for the tests: a message goes through [`App::apply`], its jobs run
 //! on the engine one after the other, and what the engine announces comes back as messages until
 //! nothing is left - the loop the window's subscriptions run. The constructors below are the
-//! engines and harnesses the tests share (RC-080-24), the folders they run on and the viewer's
-//! fake document source (RC-080-32).
+//! engines, harnesses and folders shared by tests (RC-080-24).
 
 use std::{collections::VecDeque, fs, path::Path};
 
@@ -15,7 +14,6 @@ use super::{
     App, Effect, Job, Message,
     properties::PropsMsg,
     run_job,
-    viewer::document::{Answer, DocumentSource, Token, TreeNode},
 };
 
 /// A temporary folder holding `entries`, in order: a name ending in `/` is a folder, any other
@@ -35,21 +33,6 @@ pub fn tree(entries: &[(&str, &str)]) -> TempDir {
         fs::write(&path, text).expect("write");
     }
     root
-}
-
-/// A document source that answers nothing - no tokens, no children, no text; the tests answer
-/// for it.
-#[derive(Debug)]
-pub struct FakeSource;
-
-impl DocumentSource for FakeSource {
-    fn tokens(&self, starts: Vec<u64>) -> Answer<Vec<Vec<Token>>> {
-        Box::pin(async move { Ok(vec![Vec::new(); starts.len()]) })
-    }
-
-    fn children(&self, _node: Option<u64>) -> Answer<Vec<TreeNode>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
 }
 
 pub struct Harness {

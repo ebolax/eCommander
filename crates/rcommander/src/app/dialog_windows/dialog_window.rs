@@ -10,8 +10,7 @@ use super::questions::Question;
 /// `queue.window_own` is on (RC-010-14), and while `appearance.dialog_windows` is on the large
 /// dialogs - the connection manager, find files, multi-rename, compare/synchronize (the diff
 /// window over the synchronize dialog, in one window), the checksum results, the login-script
-/// editor and each Lister, by the number of its viewer - and the standalone dialogs as Total
-/// Commander has them (RC-080-23): the database dialog, the properties, the quick connection,
+/// editor and the standalone dialogs as Total Commander has them (RC-080-23): the database dialog, the properties, the quick connection,
 /// the network drive dialogs, packing and unpacking, the checksum forms, the hotlist dialog and
 /// "Run command" -, and the file operations' dialogs (stage 2): copy and move (F5, F6, Shift+F5),
 /// a new folder or text file (F7, Shift+F4), delete (F8, Shift+F8), a job's conflict and error
@@ -30,7 +29,6 @@ pub enum DialogWindow {
     Compare,
     Checksum,
     LoginScripts,
-    Lister(u64),
     Properties,
     QuickConnect,
     Network,
@@ -64,8 +62,8 @@ pub enum DialogWindow {
 }
 
 impl DialogWindow {
-    /// Every kept place once: `Lister(0)` stands for every Lister, which share one.
-    pub const ALL: [Self; 40] = [
+    /// Every kept place once.
+    pub const ALL: [Self; 39] = [
         Self::Settings,
         Self::Queue,
         Self::Connections,
@@ -74,7 +72,6 @@ impl DialogWindow {
         Self::Compare,
         Self::Checksum,
         Self::LoginScripts,
-        Self::Lister(0),
         Self::Properties,
         Self::QuickConnect,
         Self::Network,
@@ -113,9 +110,8 @@ impl DialogWindow {
     /// (owner, 2026-10-18), and the standalone dialogs, modal in Total Commander too; a restore
     /// or an import rewrites the database the panels read (RC-080-23), and the file operations'
     /// dialogs, questions and progress window, whose main window waits in Total Commander too.
-    /// Not the queue, the
-    /// connection manager, find files, compare, the checksum results, the login-script editor
-    /// and Lister, beside which the person works on.
+    /// The queue, connection manager, find files, compare, checksum results and login-script
+    /// editor stay non-modal so the person can keep working.
     pub fn modal(self) -> bool {
         match self {
             Self::Settings
@@ -141,7 +137,6 @@ impl DialogWindow {
             | Self::Compare
             | Self::Checksum
             | Self::LoginScripts
-            | Self::Lister(_)
             | Self::Workspaces
             | Self::Commands
             | Self::Associations
@@ -155,13 +150,6 @@ impl DialogWindow {
     /// Whether it is a small question's window (`questions.rs`), not a dialog's.
     pub fn is_question(self) -> bool {
         matches!(self, Self::Question(_))
-    }
-
-    /// Whether the main window owns it - it stays in front of the main window and minimizes with
-    /// it: every dialog's window but Lister's, which is a window of its own as in Total
-    /// Commander and can lie behind the main window.
-    pub fn owned(self) -> bool {
-        !matches!(self, Self::Lister(_))
     }
 
     /// Whether the small questions (an MCP call, a host key, a certificate, the vault, quitting)
@@ -209,7 +197,6 @@ impl DialogWindow {
             Self::Compare => "window.dialog.compare",
             Self::Checksum => "window.dialog.checksum",
             Self::LoginScripts => "window.dialog.login_scripts",
-            Self::Lister(_) => "window.dialog.lister",
             Self::Properties => "window.dialog.properties",
             Self::QuickConnect => "window.dialog.quick_connect",
             Self::Network => "window.dialog.network_drive",
@@ -246,7 +233,6 @@ impl DialogWindow {
             Self::Compare => Size::new(1100.0, 720.0),
             Self::Checksum => Size::new(760.0, 560.0),
             Self::LoginScripts => Size::new(1000.0, 700.0),
-            Self::Lister(_) => Size::new(900.0, 640.0),
             Self::Properties => Size::new(720.0, 600.0),
             Self::QuickConnect => Size::new(720.0, 540.0),
             Self::Network => Size::new(520.0, 320.0),
@@ -283,7 +269,6 @@ impl DialogWindow {
             Self::Compare => Size::new(720.0, 440.0),
             Self::Checksum => Size::new(520.0, 360.0),
             Self::LoginScripts => Size::new(760.0, 520.0),
-            Self::Lister(_) => Size::new(420.0, 300.0),
             Self::Properties => Size::new(520.0, 380.0),
             Self::QuickConnect => Size::new(520.0, 440.0),
             Self::Network => Size::new(420.0, 260.0),

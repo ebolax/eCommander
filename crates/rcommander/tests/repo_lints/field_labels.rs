@@ -28,10 +28,6 @@ const APP: &str = "crates/rcommander/src/app";
 /// Views whose fields are no dialog's, each with its reason.
 const EXEMPT: &[(&str, &str)] = &[
     (
-        "crates/rcommander/src/app/viewer/draw.rs",
-        "the Lister's search and go-to bars: no dialog, the bar's own keys",
-    ),
-    (
         "crates/rcommander/src/app/palette/view.rs",
         "the command palette: its one field is the whole overlay",
     ),

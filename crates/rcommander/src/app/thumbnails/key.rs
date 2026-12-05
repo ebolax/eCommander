@@ -6,7 +6,7 @@ use rc_engine::{Entry, VfsPath, extension};
 use rc_vfs::BackendId;
 
 use super::settings::ThumbSettings;
-use crate::app::viewer::picture;
+use super::picture;
 
 /// The extensions of the pictures eCommander decodes itself (`picture::decode`): PNG, JPEG,
 /// GIF, WebP, BMP and ICO. The content decides the decoder; a file that is none of them gets

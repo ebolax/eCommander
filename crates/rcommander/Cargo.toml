@@ -17,8 +17,7 @@ anyhow.workspace = true
 blake3.workspace = true
 clap.workspace = true
 directories.workspace = true
-# Raster images for the file icons (RC-010-10) and the viewer (RC-020-07): RGBA handles only,
-# no iced codecs; the viewer decodes through `image` with its own limits.
+# RGBA handles for icons and thumbnails, without iced codecs.
 iced = { workspace = true, features = ["image-without-codecs"] }
 image.workspace = true
 jiff.workspace = true
@@ -38,12 +37,8 @@ block2 = "0.6.2"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSApplication", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphicsContext", "NSImage", "NSMenu", "NSMenuItem", "NSPasteboard", "NSResponder", "NSRunningApplication", "NSSharingService", "NSView", "NSWindow", "NSWorkspace"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 raw-window-handle = "0.6"
-# The certificate viewer's report, put into words and a tree (`app/viewer/cert.rs`, RC-110-08).
-rc-cert = { path = "../rc-cert" }
 rc-db = { path = "../rc-db" }
 rc-engine = { path = "../rc-engine" }
-# Credential files coloured in the built-in viewer (RC-110-07): the bundled viewers' tokenizers,
-# plain Rust libraries linked natively (no plugin runtime); the XML viewer without its component.
 # `fc-match` for the system's font families on Linux, without a console window (RC-100-71).
 rc-recover = { path = "../rc-recover" }
 # Which characters are invisible or turn the direction, shown as escapes (RC-110-62).
@@ -62,8 +57,6 @@ tokio.workspace = true
 tracing.workspace = true
 # The watch for a lost graphics device, a layer of that subscriber (gpu_loss.rs).
 tracing-subscriber.workspace = true
-# The Markdown preview (RC-020-09): raw HTML found and turned into text before iced parses it.
-pulldown-cmark.workspace = true
 
 [dev-dependencies]
 # The error-code lists the i18n test holds against the catalogue.
