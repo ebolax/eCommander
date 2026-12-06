@@ -2,3 +2,5 @@ target/
 artifacts/
 .DS_Store
 *.user
+Cargo_backup.lock
+YAPILACAK.md
