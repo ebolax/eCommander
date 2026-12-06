@@ -345,7 +345,7 @@ impl App {
         match chord {
             Some(chord) => self.on_key(chord, false),
             None => {
-                self.info = Some(t!("user_commands.window_row_unbound", name = name));
+                self.show_info(t!("user_commands.window_row_unbound", name = name));
                 Vec::new()
             }
         }

@@ -1046,11 +1046,6 @@
     "palette": true
   },
   {
-    "command": "panel.load_list",
-    "via": "window:menu",
-    "how": "Commands > Load list file...: the system's open dialog asks for the file"
-  },
-  {
     "command": "tabs.rename",
     "via": "window:tab_list",
     "how": "a tab's menu (a right click on the tab, or Shift+F10 in the list of tabs, Ctrl+Shift+A): Rename tab... asks in the panel"

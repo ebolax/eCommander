@@ -18,6 +18,41 @@ use crate::{
         fit::{self, label_or_glyph},
     },
 };
+use std::time::{Duration, Instant};
+
+const INFO_DURATION: Duration = Duration::from_secs(5);
+
+impl App {
+    pub(super) fn show_info(&mut self, text: String) {
+        self.info = Some(text);
+        self.info_deadline = Some(Instant::now() + INFO_DURATION);
+    }
+
+    pub(super) fn expire_info(&mut self, deadline: Instant) {
+        // A queued timeout for an older message must not clear its replacement.
+        if self.info_deadline == Some(deadline) {
+            self.info = None;
+            self.info_deadline = None;
+        }
+    }
+
+    pub(super) fn info_subscription(&self) -> iced::Subscription<Message> {
+        let Some(deadline) = self.info_deadline else {
+            return iced::Subscription::none();
+        };
+        iced::Subscription::run_with(deadline, |deadline| {
+            let deadline = *deadline;
+            iced::futures::stream::once(async move {
+                tokio::time::sleep_until(deadline.into()).await;
+                Message::InfoExpired(deadline)
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "status_bar_tests.rs"]
+mod tests;
 
 /// One quiet line: a start-up notice (or else the latest news) on the left, cut at its end with
 /// the whole text in a tooltip when it does not fit; port forwards and server-file edits on the

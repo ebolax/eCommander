@@ -220,6 +220,16 @@ impl App {
             return Some(Vec::new());
         }
         ops.rename.as_ref()?;
+        if matches!(
+            self.keymap.lookup(chord, rc_engine::PanelView::Files),
+            Some(Command::FileDialog {
+                dialog: FileDialog::Rename,
+                ..
+            })
+        ) {
+            let panel = ops.rename.as_ref()?.panel;
+            return Some(self.open_file_dialog(panel, FileDialog::Rename));
+        }
         Some(if key("Escape") {
             self.file_ops.rename = None;
             Vec::new()
@@ -234,8 +244,16 @@ impl App {
     /// list (into or inside an archive the archive's, RC-110-05). Nothing opens over another
     /// dialog or where there is nothing to work on.
     pub(super) fn open_file_dialog(&mut self, panel: PanelId, kind: FileDialog) -> Vec<Effect> {
-        if self.file_ops.modal() || self.file_ops.rename.is_some() {
+        if self.file_ops.modal() {
             return Vec::new();
+        }
+        if let Some(rename) = &mut self.file_ops.rename {
+            return if kind == FileDialog::Rename && rename.panel == panel {
+                rename.cycle_selection();
+                vec![focus(RENAME_ID, Some(rename.selected))]
+            } else {
+                Vec::new()
+            };
         }
         if let Some(effects) = self.archive_route(panel, kind) {
             return effects;
@@ -248,7 +266,7 @@ impl App {
         if kind == FileDialog::Rename && inline {
             self.file_ops.rename = InlineRename::open(panel, &state, on_parent);
             return match &self.file_ops.rename {
-                Some(rename) => vec![focus(RENAME_ID, Some((0, rename.selected)))],
+                Some(rename) => vec![focus(RENAME_ID, Some(rename.selected))],
                 None => Vec::new(),
             };
         }
@@ -462,4 +480,3 @@ impl App {
         }
     }
 }
-

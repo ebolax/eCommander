@@ -9,8 +9,6 @@ use rc_engine::{
     FileDialog, JobOptions, PanelId, PanelState, QueueList, QueueListId, check_name,
 };
 
-use super::super::panel;
-
 /// What to do once a job is over.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FollowUp {
@@ -371,8 +369,16 @@ pub struct InlineRename {
     pub index: usize,
     pub original: String,
     pub text: String,
-    /// The characters selected at the start: the name without its extension.
-    pub selected: usize,
+    /// Character offsets selected by the latest Rename in place action.
+    pub selected: (usize, usize),
+    part: RenamePart,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RenamePart {
+    All,
+    Name,
+    Extension,
 }
 
 impl InlineRename {
@@ -382,14 +388,36 @@ impl InlineRename {
             return None;
         }
         let entry = state.cursor_entry()?;
-        let selected = panel::stem(entry).chars().count();
+        let selected = (0, entry.name.chars().count());
         Some(Self {
             panel,
             index: state.cursor,
             original: entry.name.clone(),
             text: entry.name.clone(),
             selected,
+            part: RenamePart::All,
         })
+    }
+
+    /// Cycle over the current draft, so edits never restore the original name.
+    pub fn cycle_selection(&mut self) {
+        let len = self.text.chars().count();
+        let Some(dot) = self.text.rfind('.') else {
+            self.part = RenamePart::All;
+            self.selected = (0, len);
+            return;
+        };
+        let dot = self.text[..dot].chars().count();
+        self.part = match self.part {
+            RenamePart::All => RenamePart::Name,
+            RenamePart::Name => RenamePart::Extension,
+            RenamePart::Extension => RenamePart::All,
+        };
+        self.selected = match self.part {
+            RenamePart::All => (0, len),
+            RenamePart::Name => (0, dot),
+            RenamePart::Extension => (dot + 1, len),
+        };
     }
 
     /// Enter: the move that renames, and the cursor on the new name; `Ok(None)` when the name
@@ -420,3 +448,6 @@ pub fn cursor_on(name: &str) -> CursorTarget {
     CursorTarget::Name(name.to_owned())
 }
 
+#[cfg(test)]
+#[path = "dialog_tests.rs"]
+mod tests;

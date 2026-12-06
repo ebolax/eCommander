@@ -15,7 +15,6 @@ macro_rules! arms {
             Command::DeleteFileFilter { name } => $self.delete_file_filter(&name).await,
             Command::ToggleIgnoreList { enabled } => $self.toggle_ignore_list(enabled).await,
             Command::SaveSelection { panel } => Ok($self.save_selection(panel)),
-            Command::LoadList { panel, path } => $self.load_list(panel, &path).await,
         } }
     };
 }

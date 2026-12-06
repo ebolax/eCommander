@@ -23,7 +23,6 @@ impl SettingSpec {
             | SettingKind::Id { default }
             | SettingKind::Path { default }
             | SettingKind::Font { default }
-            | SettingKind::Extensions { default }
             | SettingKind::Associations { default }
             | SettingKind::Keymap { default }
             | SettingKind::Colour { default }
@@ -116,15 +115,6 @@ impl SettingSpec {
                         "expected a font name of at most {MAX_FONT_NAME} bytes, empty for the default"
                     ))
                 }
-            }
-            SettingKind::Extensions { .. } => {
-                let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
-                extensions(text).map(Value::from).ok_or_else(|| {
-                    format!(
-                        "expected at most {MAX_EXTENSIONS} extensions such as \"nfo diz\", \
-                         letters, digits, '_' or '-', separated by spaces"
-                    )
-                })
             }
             SettingKind::Associations { .. } => {
                 let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
@@ -223,7 +213,6 @@ impl SettingSpec {
             SettingKind::Id { .. } => "id",
             SettingKind::Path { .. } => "path",
             SettingKind::Font { .. } => "font",
-            SettingKind::Extensions { .. } => "extensions",
             SettingKind::Associations { .. } => "associations",
             SettingKind::Keymap { .. } => "keymap",
             SettingKind::Colour { .. } => "colour",

@@ -53,10 +53,6 @@ pub enum SettingKind {
     Font {
         default: &'static str,
     },
-    /// File extensions without dots, separated by spaces; empty for none (RC-020-11).
-    Extensions {
-        default: &'static str,
-    },
     /// Extensions given to a plugin: `csv=<plugin id> tsv=<plugin id>`; empty for none
     /// (RC-100-09).
     Associations {

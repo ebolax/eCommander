@@ -1,25 +1,11 @@
-//! Total Commander's file filters (RC-100-92): Ctrl+F10 shows all files, Ctrl+F11 only programs,
-//! Ctrl+F12 the files a mask matches. A filter applies to files; folders always show. It stays
-//! when the panel moves to another folder and belongs to the tab (or, with
-//! `tabs.filter_per_tab` off, to the panel), so it is kept with the tabs.
-//!
-//! Which extensions are programs is the setting `filters.programs` (`exe com bat cmd pif`, as
-//! Total Commander's help lists them); off Windows a file with an execute bit is one too. The
-//! extensions in force are this process's ([`set_programs`]), as the name order is
-//! (`sort::set_names`): the engine sets them from the setting at the start and on each change.
-
-use std::sync::{Arc, Mutex, OnceLock};
+//! File filters: Ctrl+F10 shows all files and Ctrl+F12 the files a mask matches.
+//! Folders always show. Filters are kept with tabs, or shared within a panel when
+//! `tabs.filter_per_tab` is off.
 
 use rc_vfs::Entry;
 use serde::{Deserialize, Serialize};
 
-use crate::{EngineError, extension, mask::Mask, recover::LockOrRecover as _};
-
-/// The setting that names the programs' extensions.
-pub const PROGRAMS_KEY: &str = "filters.programs";
-
-/// Its default: Total Commander's programs.
-pub const DEFAULT_PROGRAMS: &str = "exe com bat cmd pif";
+use crate::{EngineError, mask::Mask};
 
 /// Whether each tab keeps its own file filter (Total Commander's `DirTabFilters`); off, the tabs
 /// of a panel share one.
@@ -35,8 +21,6 @@ pub enum FileFilter {
     /// Every file (Ctrl+F10).
     #[default]
     All,
-    /// Programs only (Ctrl+F11).
-    Programs,
     /// The files a mask line matches (Ctrl+F12): `*.txt;*.md|read*`, as Num+ takes it.
     Mask(String),
 }
@@ -79,12 +63,7 @@ impl FileFilter {
     pub(crate) fn matcher(&self) -> Option<FileMatcher> {
         match self {
             Self::All => None,
-            Self::Programs => Some(FileMatcher::Programs {
-                extensions: programs(),
-                // macOS: a file is a program when its owner can run it, not by its name alone.
-                execute_bit: true,
-            }),
-            Self::Mask(mask) => Some(FileMatcher::Mask(Mask::parse(mask))),
+            Self::Mask(mask) => Some(FileMatcher(Mask::parse(mask))),
         }
     }
 
@@ -109,14 +88,7 @@ impl FileFilter {
 
 /// A file filter ready to judge entries.
 #[derive(Debug, Clone)]
-pub(crate) enum FileMatcher {
-    /// The extensions of programs, lower case; with `execute_bit` a file with one counts too.
-    Programs {
-        extensions: Arc<[String]>,
-        execute_bit: bool,
-    },
-    Mask(Mask),
-}
+pub(crate) struct FileMatcher(Mask);
 
 impl FileMatcher {
     /// Whether `entry` shows: every folder, and the files the filter takes.
@@ -124,14 +96,8 @@ impl FileMatcher {
         if entry.is_dir_like() {
             return true;
         }
-        match self {
-            Self::Programs {
-                extensions,
-                execute_bit,
-            } => is_program(entry, extensions, *execute_bit),
-            // In a flat view the name carries its folders: the mask judges the file's own name.
-            Self::Mask(mask) => mask.matches(own_name(&entry.name), false),
-        }
+        // In a flat view the name carries its folders; match the file's own name.
+        self.0.matches(own_name(&entry.name), false)
     }
 }
 
@@ -140,35 +106,6 @@ fn own_name(name: &str) -> &str {
     name.rsplit(['\\', '/']).next().unwrap_or(name)
 }
 
-/// Whether `entry` is a program: its extension is one of `extensions` (lower case), or - with
-/// `execute_bit` - it has an execute bit.
-pub(crate) fn is_program(entry: &Entry, extensions: &[String], execute_bit: bool) -> bool {
-    let ext = extension(entry).to_lowercase();
-    (!ext.is_empty() && extensions.contains(&ext))
-        || (execute_bit && entry.attributes.mode.is_some_and(|mode| mode & 0o111 != 0))
-}
-
-fn programs_cell() -> &'static Mutex<Arc<[String]>> {
-    static PROGRAMS: OnceLock<Mutex<Arc<[String]>>> = OnceLock::new();
-    PROGRAMS.get_or_init(|| Mutex::new(split_extensions(DEFAULT_PROGRAMS)))
-}
-
-/// The programs' extensions in force.
-fn programs() -> Arc<[String]> {
-    let programs = programs_cell().lock_or_recover("file_filter.programs");
-    Arc::clone(&*programs)
-}
-
-/// The extensions of `list` (`exe com`, as the setting stores it) are programs from now on, for
-/// the whole process.
-pub fn set_programs(list: &str) {
-    *programs_cell().lock_or_recover("file_filter.programs") = split_extensions(list);
-}
-
-fn split_extensions(list: &str) -> Arc<[String]> {
-    list.split_whitespace()
-        .map(|word| word.trim_start_matches('.').to_lowercase())
-        .filter(|word| !word.is_empty())
-        .collect()
-}
-
+#[cfg(test)]
+#[path = "file_filter_tests.rs"]
+mod tests;

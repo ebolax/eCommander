@@ -287,7 +287,9 @@ impl App {
         app.notice = setup.notice;
         app.mask_history = setup.masks;
         app.drive_bar.layout = setup.drive_layout;
-        app.info = setup.info;
+        if let Some(info) = setup.info {
+            app.show_info(info);
+        }
         // The server copies a last run kept with a change, offered now (RC-110-01).
         app.read_remote_edits();
         // `RC_THEME=dark|light` overrides the setting (screenshots of both looks).
@@ -302,8 +304,8 @@ impl App {
         let icons = Task::batch([app.load_icon_mode(), app.thumbnail_settings_task()]);
         let fkey_bar = app.file_ops_settings_task();
         let stripes = app.stripes_task();
-        // What F10 does (RC-080-17).
-        let f10 = app.f10_task();
+        // What F10 and plain Escape do in the main window.
+        let special_keys = Task::batch([app.f10_task(), app.escape_selection_task()]);
         // Whether the queue opens in a window of its own (RC-010-14).
         let queue = app.queue_own_task();
         // Whether the large dialogs open in windows of their own (RC-080-15).
@@ -357,7 +359,7 @@ impl App {
                 icons,
                 fkey_bar,
                 stripes,
-                f10,
+                special_keys,
                 queue,
                 dialogs,
                 widths,

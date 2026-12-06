@@ -193,7 +193,7 @@ impl App {
         self.forget_own_drag();
         let files = local_paths(&paths);
         if files.len() < paths.len() || files.is_empty() {
-            self.info = Some(t!("button_bar.drop_local_only").to_owned());
+            self.show_info(t!("button_bar.drop_local_only").to_owned());
             if files.is_empty() {
                 return Vec::new();
             }
@@ -216,7 +216,7 @@ impl App {
                 vec![self.run_button(id, index, files)]
             }
             Some(_) => {
-                self.info = Some(t!("button_bar.drop_no_files").to_owned());
+                self.show_info(t!("button_bar.drop_no_files").to_owned());
                 Vec::new()
             }
             None => Vec::new(),
@@ -230,7 +230,7 @@ impl App {
             return Vec::new();
         };
         if bar.spec.items.len() >= MAX_BUTTONS {
-            self.info = Some(t!("button_bar.full").to_owned());
+            self.show_info(t!("button_bar.full").to_owned());
             return Vec::new();
         }
         let mut spec = bar.spec.clone();

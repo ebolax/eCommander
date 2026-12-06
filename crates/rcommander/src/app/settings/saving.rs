@@ -55,7 +55,7 @@ impl App {
         // The dialog that saved; not one opened again since Escape closed it.
         let Some(dialog) = self.settings.as_mut().filter(|dialog| dialog.saving) else {
             if let Some(code) = result.error {
-                self.info = Some(t!("settings.not_saved", error = error_text(code)));
+                self.show_info(t!("settings.not_saved", error = error_text(code)));
             }
             return Vec::new();
         };

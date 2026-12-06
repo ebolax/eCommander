@@ -7,6 +7,98 @@ use super::{FilteredCommand, command_line};
 use crate::{app::Message, theme};
 
 #[tokio::test]
+async fn compare_dirs_internal_command_matches_mark_menu() {
+    use super::InternalCmdMsg;
+    use crate::app::{
+        harness::{Harness, tree},
+        palette::{PaletteMsg, menu_bar::MenuBarMsg},
+    };
+    use rc_engine::{Command, CommandKind, CommandRef, PanelId, UserCommandDraft};
+
+    let left = tree(&[("same.txt", "same"), ("left.txt", "left")]);
+    let right = tree(&[("same.txt", "same"), ("right.txt", "right")]);
+    let command = super::all_commands()
+        .into_iter()
+        .find(|command| command.tc_name == "cm_comparedirs")
+        .expect("Compare Directories internal command");
+    assert_eq!(command.row, "compare.select_differences");
+    assert_eq!(command.description, "Compare Directories");
+
+    for mode in ["menu", "selector", "user_command", "shortcut"] {
+        let mut harness = Harness::open_with_db(left.path(), right.path()).await;
+        // Removing the default key must not disable menu or internal execution.
+        harness
+            .app
+            .keymap
+            .unassign(&"Shift+F2".parse().unwrap())
+            .unwrap();
+        match mode {
+            "menu" => {
+                harness
+                    .send(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                        command.row.into(),
+                    ))))
+                    .await;
+            }
+            "selector" => {
+                harness
+                    .send(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                        "commands.execute_internal".into(),
+                    ))))
+                    .await;
+                for message in [
+                    InternalCmdMsg::Filter("cm_comparedirs".into()),
+                    InternalCmdMsg::Choose(0),
+                    InternalCmdMsg::Run,
+                ] {
+                    harness.send(Message::InternalCommand(message)).await;
+                }
+            }
+            "user_command" => {
+                let engine = harness.app.engine().clone();
+                engine
+                    .dispatch(Command::SaveUserCommand {
+                        id: None,
+                        command: UserCommandDraft {
+                            name: "em_compare".into(),
+                            action: CommandRef {
+                                kind: CommandKind::Internal,
+                                command: "cm_comparedirs".into(),
+                                ..Default::default()
+                            },
+                            ..Default::default()
+                        },
+                    })
+                    .await
+                    .unwrap();
+                engine
+                    .dispatch(Command::RunUserCommand {
+                        name: "em_compare".into(),
+                        panel: None,
+                        params: None,
+                    })
+                    .await
+                    .unwrap();
+                harness.settle().await;
+            }
+            _ => {
+                harness
+                    .app
+                    .keymap
+                    .assign("Meta+Shift+F12".parse().unwrap(), command.row)
+                    .unwrap();
+                harness.press("Meta+Shift+F12").await;
+            }
+        }
+        for (panel, expected) in [(PanelId::Left, "left.txt"), (PanelId::Right, "right.txt")] {
+            let selection = &harness.app.pane(panel).state.selection;
+            assert_eq!(selection.len(), 1, "{mode}: {panel:?}");
+            assert!(selection.contains(expected), "{mode}: {panel:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn internal_save_and_restore_selection_work_across_panels_from_every_entry_point() {
     use super::InternalCmdMsg;
     use crate::app::{

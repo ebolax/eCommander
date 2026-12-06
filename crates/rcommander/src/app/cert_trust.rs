@@ -236,7 +236,7 @@ impl App {
             }
         });
         if let Some(info) = self.cert_trust.finished(id, info, QUESTION_GONE) {
-            self.info = Some(info);
+            self.show_info(info);
         }
         let connect = match answer {
             Ok(answer) => answer != CertificateAnswer::Cancel,

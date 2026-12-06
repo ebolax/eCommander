@@ -31,7 +31,7 @@ pub struct Tab {
     pub cursor: Option<String>,
     /// The name a person gave the tab (`tabs.rename`, RC-100-92); `None` shows its folder's.
     pub title: Option<String>,
-    /// Its file filter (Ctrl+F10, Ctrl+F11, Ctrl+F12; RC-100-92); the panel's own while the tab is
+    /// Its file filter (Ctrl+F10, Ctrl+F12; RC-100-92); the panel's own while the tab is
     /// active.
     pub file_filter: FileFilter,
 }
@@ -327,4 +327,3 @@ impl Tabs {
         }
     }
 }
-

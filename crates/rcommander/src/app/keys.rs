@@ -23,6 +23,8 @@ use rc_engine::{Chord, Command, PanelId, PanelView};
 
 use super::{App, Effect, mru};
 
+mod escape;
+
 /// The id of the prompt's text field, to focus it.
 pub const PROMPT_ID: &str = "rcommander.prompt";
 
@@ -114,6 +116,18 @@ impl App {
         let window_key = self.keymap.window_key(&chord, view).map(str::to_owned);
         if let Some(effects) = window_key.and_then(|name| self.tree_window_key(&name)) {
             return effects;
+        }
+        // Closing a prompt, cancelling work and leaving search/command entry take priority.
+        if !captured
+            && chord.is_plain()
+            && chord.key == "Escape"
+            && view == PanelView::Files
+            && !self.dialog_open()
+            && self.escape_deselects_all
+        {
+            return self.run_bound(Command::DeselectAll {
+                panel: Some(active),
+            });
         }
         let Some(command) = self.keymap.lookup(&chord, view).cloned() else {
             return Vec::new();

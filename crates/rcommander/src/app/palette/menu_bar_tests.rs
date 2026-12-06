@@ -1,6 +1,81 @@
 use super::*;
 
 #[test]
+fn view_programs_is_removed_while_other_filters_remain() {
+    let view = MENUS.iter().find(|menu| menu.id == "view").unwrap();
+    assert!(!view.slots.contains(&Slot::Entry("file_filter_programs")));
+    assert!(view.slots.contains(&Slot::Entry("file_filter_all")));
+    assert!(view.slots.contains(&Slot::Entry("panel.file_filter")));
+    let entries = super::super::entries(&Keymap::standard(), &reach::standard(), false);
+    assert!(
+        !entries
+            .iter()
+            .any(|entry| entry.name == "file_filter_programs")
+    );
+}
+
+#[test]
+fn load_list_file_is_removed_from_commands_and_menus() {
+    assert!(
+        serde_json::from_value::<rc_engine::Command>(serde_json::json!({
+            "command": "panel.load_list",
+            "params": {"path": "list.txt"}
+        }))
+        .is_err()
+    );
+    assert!(MENUS.iter().flat_map(|menu| menu.slots).all(|slot| {
+        !matches!(
+            slot,
+            Slot::Entry("panel.load_list") | Slot::Dialog("load_list", _)
+        )
+    }));
+}
+
+#[test]
+fn mark_menu_copies_names_before_names_with_paths() {
+    use rc_engine::{Command, NameFormat};
+
+    let keymap = Keymap::standard();
+    let entries = super::super::entries(&keymap, &reach::standard(), false);
+    let mark = MENUS.iter().find(|menu| menu.id == "mark").unwrap();
+    let items = items(mark, &keymap, &entries);
+    let names = items
+        .iter()
+        .position(|item| {
+            matches!(
+                item,
+                BarItem::Entry {
+                    id: "copy_names",
+                    ..
+                }
+            )
+        })
+        .expect("Copy names is visible");
+    let BarItem::Entry { text, .. } = &items[names] else {
+        unreachable!()
+    };
+    assert_eq!(text.replace('&', ""), "Copy names");
+    assert!(matches!(
+        items.get(names + 1),
+        Some(BarItem::Entry {
+            id: "copy_full_paths",
+            ..
+        })
+    ));
+    let entry = entries
+        .iter()
+        .find(|entry| entry.name == "copy_names")
+        .unwrap();
+    assert_eq!(
+        entry.action,
+        super::super::Action::Bound(Box::new(Command::CopyNames {
+            panel: None,
+            format: NameFormat::Names,
+        }))
+    );
+}
+
+#[test]
 fn mark_menu_places_save_selection_immediately_before_restore_selection() {
     let mark = MENUS.iter().find(|menu| menu.id == "mark").unwrap();
     let save = mark

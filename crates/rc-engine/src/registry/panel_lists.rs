@@ -1,6 +1,5 @@
-//! Total Commander's smaller panel functions (RC-100-92): the file filters (Ctrl+F10, Ctrl+F11,
-//! Ctrl+F12) and the saved ones, the ignore list's switch, the shared selection saved and restored in
-//! memory and a list file loaded into a panel.
+//! Total Commander's smaller panel functions (RC-100-92): the file filters (Ctrl+F10, Ctrl+F12) and the saved ones, the ignore list's switch, the shared selection saved and restored in
+//! memory.
 
 use super::{CommandClass, CommandSpec};
 
@@ -29,12 +28,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "panel.file_filter",
         class: CommandClass::Read,
-        summary: "Show all files (Ctrl+F10, also lifts the quick filter), only programs (Ctrl+F11) or the files a mask matches (Ctrl+F12); folders always show",
-    },
-    CommandSpec {
-        id: "panel.load_list",
-        class: CommandClass::Read,
-        summary: "Show the paths of a list file in a panel as a flat view, missing ones skipped and counted",
+        summary: "Show all files (Ctrl+F10, also lifts the quick filter) or the files a mask matches (Ctrl+F12); folders always show",
     },
     CommandSpec {
         id: "panel.save_selection",
@@ -53,7 +47,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
 macro_rules! commands {
     ($next:ident, $rest:tt, { $($done:tt)* }) => {
         $next! { $rest, { $($done)*
-            /// Ctrl+F10, Ctrl+F11, Ctrl+F12 in Total Commander: what files the panel shows. It
+            /// Ctrl+F10 and Ctrl+F12 in Total Commander: what files the panel shows. It
             /// stays when the panel shows another folder and belongs to the tab (or, with
             /// `tabs.filter_per_tab` off, to every tab of the panel). `all` also lifts the quick
             /// filter. From a key without a filter (Ctrl+F12) the window asks.
@@ -87,13 +81,6 @@ macro_rules! commands {
             "panel.save_selection" => SaveSelection {
                 #[serde(default)]
                 panel: Option<PanelId>,
-            },
-            /// Total Commander's `LOADLIST`: the absolute paths of a list file on this machine,
-            /// one per line, shown as a flat view below their common folder.
-            "panel.load_list" => LoadList {
-                #[serde(default)]
-                panel: Option<PanelId>,
-                path: String,
             },
         } }
     };

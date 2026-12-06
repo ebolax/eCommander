@@ -47,7 +47,6 @@
   { "keys": "Ctrl+S", "command": "panel.filter" },
   { "keys": "Ctrl+Shift+S", "command": "panel.filter", "name": "filter_last", "params": {"last": true} },
   { "keys": "Ctrl+F10", "command": "panel.file_filter", "name": "file_filter_all", "params": {"filter": {"kind": "all"}} },
-  { "keys": "Ctrl+F11", "command": "panel.file_filter", "name": "file_filter_programs", "params": {"filter": {"kind": "programs"}} },
   { "keys": "Ctrl+F12", "command": "panel.file_filter" },
   { "keys": "Ctrl+Enter", "window": "cmdline_insert_name" },
   { "keys": "Ctrl+Shift+Enter", "window": "cmdline_insert_path" },

@@ -345,7 +345,7 @@ impl App {
             // Bold red on a line of its own; the shell's prompt follows on the next.
             session.show_local(&format!("\r\n\x1b[1;31m{text}\x1b[0m\r\n"));
         }
-        self.info = Some(text);
+        self.show_info(text);
     }
 
     /// Drops the widget of a session that is gone, and a paste waiting for it.

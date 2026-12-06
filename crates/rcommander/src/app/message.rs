@@ -30,6 +30,10 @@ use crate::theme::{
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    /// A transient status message reached its display deadline.
+    InfoExpired(std::time::Instant),
+    /// The Escape selection setting, read at startup and after supported edits.
+    EscapeDeselectsAll(bool),
     /// A key press, spelled for the keymap.
     Key(Chord),
     /// A job of commands finished: the error code of its first failure, if any.

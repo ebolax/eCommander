@@ -77,8 +77,6 @@ pub enum Dialog {
     SaveWorkspace,
     /// The settings' Columns tab: the column sets (RC-100-90).
     ColumnSets,
-    /// A file or the clipboard first, then a selection or list command (RC-100-92).
-    Lists(super::lists::ListDialog),
     /// The internal command selector (Execute Internal Command).
     InternalCommand,
 }
@@ -287,7 +285,6 @@ impl App {
             }
             Dialog::SaveWorkspace => self.apply(Message::Workspaces(WsMsg::SaveCurrentAs)),
             Dialog::ColumnSets => self.configure_columns(),
-            Dialog::Lists(dialog) => self.open_list_dialog(dialog),
             Dialog::InternalCommand => self.open_internal_command(),
         }
     }

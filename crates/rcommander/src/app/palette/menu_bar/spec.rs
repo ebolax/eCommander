@@ -8,7 +8,6 @@
 //! palette does not offer here (the network drives outside Windows) is left out when the menus
 //! are built.
 use super::{Dialog, Menu, Slot};
-use crate::app::palette::lists::ListDialog;
 use crate::app::settings::Page;
 
 use Slot::{Entry, Separator};
@@ -56,6 +55,7 @@ pub const MENUS: &[Menu] = &[
         slots: &[
             Entry("panel.select_by_mask"),
             Entry("panel.deselect_by_mask"),
+            Separator,
             Entry("panel.select_all"),
             Entry("panel.deselect_all"),
             Entry("panel.invert_selection"),
@@ -67,6 +67,7 @@ pub const MENUS: &[Menu] = &[
             Separator,
             Entry("compare.select_differences"),
             Separator,
+            Entry("copy_names"),
             Entry("copy_full_paths"),
         ],
     },
@@ -82,8 +83,6 @@ pub const MENUS: &[Menu] = &[
             Entry("hotlist.list"),
             Entry("history.list"),
             Entry("panel.swap"),
-            // RC-100-92: a list file into the panel, every other tab closed.
-            Slot::Dialog("load_list", Dialog::Lists(ListDialog::LoadList)),
             Entry("tabs.close_all"),
             Separator,
             Entry("terminal.open"),
@@ -123,7 +122,6 @@ pub const MENUS: &[Menu] = &[
             Entry("panel.toggle_hidden"),
             // The file filters and the ignore list (RC-100-92), as Total Commander's Show menu.
             Entry("file_filter_all"),
-            Entry("file_filter_programs"),
             Entry("panel.file_filter"),
             Entry("panel.toggle_ignore_list"),
             // The folder trees (RC-100-88).

@@ -76,16 +76,16 @@ impl App {
             let active = self.active;
             self.pane_mut(active).error = Some(t!("clipboard.failed").to_owned());
         } else if cut {
-            self.info = Some(t!("clipboard.cut", count = count));
+            self.show_info(t!("clipboard.cut", count = count));
         } else {
-            self.info = Some(t!("clipboard.copied", count = count));
+            self.show_info(t!("clipboard.copied", count = count));
         }
     }
 
     /// What Ctrl+V found: files go into the active panel's folder, as a drop there would.
     pub(super) fn pasted(&mut self, files: Option<ClipboardFiles>) -> Vec<Effect> {
         let Some(files) = files.filter(|files| !files.paths.is_empty()) else {
-            self.info = Some(t!("clipboard.no_files").to_owned());
+            self.show_info(t!("clipboard.no_files").to_owned());
             return Vec::new();
         };
         let active = self.active;

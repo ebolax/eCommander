@@ -1,4 +1,4 @@
-//! `panel.file_filter` and the saved filters (`filters.*`), Total Commander's Ctrl+F10, Ctrl+F11
+//! `panel.file_filter` and the saved filters (`filters.*`), Total Commander's Ctrl+F10
 //! and Ctrl+F12 (RC-100-92, `file_filter.rs`); and `panel.toggle_ignore_list`.
 //!
 //! The saved filters are a settings value (`filters.saved`), not a table, as the multi-rename
@@ -225,4 +225,3 @@ impl Engine {
         })
     }
 }
-

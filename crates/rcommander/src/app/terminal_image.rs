@@ -51,17 +51,17 @@ impl App {
     pub(super) fn on_image(&mut self, message: ImageMsg) -> Vec<Effect> {
         match message {
             ImageMsg::Allowed(_, false) => {
-                self.info = Some(t!("terminal.paste_image.off").to_owned())
+                self.show_info(t!("terminal.paste_image.off").to_owned())
             }
             ImageMsg::Allowed(terminal, true) => match clipboard_image::read_png() {
                 Some(read) => {
                     let task = read.map(move |png| wrap(ImageMsg::Read(terminal, png)));
                     return vec![Effect::Task(task)];
                 }
-                None => self.info = Some(t!("terminal.paste_image.unsupported").to_owned()),
+                None => self.show_info(t!("terminal.paste_image.unsupported").to_owned()),
             },
             ImageMsg::Read(_, None) => {
-                self.info = Some(t!("terminal.paste_image.no_image").to_owned())
+                self.show_info(t!("terminal.paste_image.no_image").to_owned())
             }
             ImageMsg::Read(terminal, Some(png)) => {
                 let engine = self.engine.clone();
@@ -82,7 +82,7 @@ impl App {
                 }
             }
             ImageMsg::Placed(_, Err(code)) => {
-                self.info = Some(t!("terminal.paste_image.failed", reason = error_text(code)));
+                self.show_info(t!("terminal.paste_image.failed", reason = error_text(code)));
             }
         }
         Vec::new()

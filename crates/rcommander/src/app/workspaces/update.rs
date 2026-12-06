@@ -262,7 +262,7 @@ impl App {
         let skipped: Vec<String> = calls::field(&outcome, "skipped").unwrap_or_default();
         if !skipped.is_empty() {
             let notes: Vec<String> = skipped.iter().map(|note| skipped_note(note)).collect();
-            self.info = Some(t!("workspaces.skipped", notes = notes.join("; ")));
+            self.show_info(t!("workspaces.skipped", notes = notes.join("; ")));
         }
         Vec::new()
     }

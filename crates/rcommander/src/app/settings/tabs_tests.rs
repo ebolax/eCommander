@@ -5,6 +5,15 @@ use rc_engine::settings::{
 };
 
 #[test]
+fn escape_deselect_setting_is_visible_on_folders() {
+    let spec = setting(rc_engine::settings::ESCAPE_DESELECT_KEY).unwrap();
+    assert_eq!(spec.page, SettingPage::Folders);
+    assert!(here(spec.key));
+    assert!(shows(None, spec));
+    assert!(!spec.restart);
+}
+
+#[test]
 fn only_the_external_viewer_setting_remains() {
     assert!(!SETTINGS.iter().any(|spec| spec.key.starts_with("viewer.")));
     assert_eq!(setting(VIEWER_KEY).unwrap().page, SettingPage::Programs);

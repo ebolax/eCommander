@@ -20,7 +20,7 @@ pub(super) mod disk_usage;
 mod drive_line;
 pub(super) mod drives;
 mod file_ops;
-mod folders;
+pub(super) mod folders;
 mod fonts;
 pub(super) mod ftp;
 pub(super) mod git;
@@ -188,12 +188,12 @@ pub const SETTINGS: &[SettingSpec] = &[
     thumbnails::REMOTE,
     folders::LEFT_START,
     folders::RIGHT_START,
+    folders::ESCAPE_DESELECT,
     workspaces::APPLY_MODE,
     workspaces::ON_START,
     panel_lists::FILTER_PER_TAB,
     panel_lists::CONFIRM_CLOSE_ALL,
     panel_lists::FREQUENT_SHOWN,
-    panel_lists::PROGRAMS,
     panel_lists::IGNORE_ENABLED,
     panel_lists::IGNORE_ENTRIES,
     quick_search::KEYS,
@@ -210,7 +210,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     SettingSpec {
         key: SELECT_FOLDERS_KEY,
         page: SettingPage::Folders,
-        kind: SettingKind::Bool { default: false },
+        kind: SettingKind::Bool { default: true },
         label: "setting.selection.include_folders",
         help: "setting.selection.include_folders.help",
         protected: false,

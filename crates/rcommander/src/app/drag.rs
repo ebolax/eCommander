@@ -367,7 +367,7 @@ impl App {
             }
             // The button came up during the fetch; the copies wait for the next drag.
             DragOutcome::NotHeld if fetched.is_some() => {
-                self.info = Some(t!("drag.fetched_hint").to_owned());
+                self.show_info(t!("drag.fetched_hint").to_owned());
             }
             DragOutcome::NotHeld => {}
             DragOutcome::Failed => {
@@ -402,7 +402,7 @@ impl App {
         }
         let (paths, refused) = dropped::accept(paths);
         if refused > 0 {
-            self.info = Some(t!("drop.refused", count = refused));
+            self.show_info(t!("drop.refused", count = refused));
         }
         let target = self.pane(panel).state.path.clone();
         let other = self.pane(panel.other()).state.path.clone();

@@ -81,7 +81,7 @@ impl App {
             tracing::debug!(%terminal, shown, remote, "a program's copy to the clipboard was dropped");
             return Vec::new();
         }
-        self.info = Some(t!("terminal.osc52.copied", title = info.title.as_str()));
+        self.show_info(t!("terminal.osc52.copied", title = info.title.as_str()));
         vec![Effect::Task(iced::clipboard::write(text))]
     }
 

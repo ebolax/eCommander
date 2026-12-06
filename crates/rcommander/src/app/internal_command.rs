@@ -360,6 +360,7 @@ impl App {
                 | "archive.extract_here"
                 | "panel.save_selection"
                 | "panel.restore_selection"
+                | "compare.select_differences"
         ) && let Some(command) = crate::app::palette::reach::palette_command(row)
         {
             return self.run_bound(command);

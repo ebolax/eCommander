@@ -19,7 +19,7 @@ use crate::{
     state::by_name,
 };
 
-/// A panel's quick filter, and beside it its file filter (Ctrl+F10, Ctrl+F11, Ctrl+F12;
+/// A panel's quick filter, and beside it its file filter (Ctrl+F10, Ctrl+F12;
 /// RC-100-92, `file_filter.rs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct QuickFilter {
@@ -164,4 +164,3 @@ impl Engine {
         Ok(Outcome::Panel(snapshot))
     }
 }
-

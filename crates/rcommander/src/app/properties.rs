@@ -341,7 +341,7 @@ impl App {
     /// The engine's answer, for the open dialog or the clipboard.
     fn properties_finished(&mut self, result: Result<Outcome, &'static str>) -> Vec<Effect> {
         if let Ok(Outcome::ClipboardText { text }) = result {
-            self.info = Some(t!("props.copied", count = text.lines().count()));
+            self.show_info(t!("props.copied", count = text.lines().count()));
             return vec![Effect::Task(iced::clipboard::write(text))];
         }
         let Some(dialog) = self.properties.as_mut() else {
@@ -369,11 +369,11 @@ impl App {
                     Phase::Failed(Counted::attributes_partly(report.changed, report.failed));
             }
             Ok(Outcome::AttributesSet(report)) => {
-                self.info = Some(t!("props.attributes_done", count = report.changed));
+                self.show_info(t!("props.attributes_done", count = report.changed));
                 self.properties = None;
             }
             Ok(Outcome::LinkCreated { link, .. }) => {
-                self.info = Some(t!("props.link_done", link = link.path.display()));
+                self.show_info(t!("props.link_done", link = link.path.display()));
                 self.properties = None;
             }
             // The dialogs' commands answer nothing else.

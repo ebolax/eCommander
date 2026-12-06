@@ -34,8 +34,6 @@ mod hostkeys;
 mod io_cancel;
 #[cfg(test)]
 mod jump_test_support;
-mod list_file;
-mod load_list;
 mod login_scripts;
 mod multi_rename;
 pub(crate) mod multi_rename_presets;
@@ -45,6 +43,7 @@ mod open;
 mod open_connections;
 mod ops;
 mod panel;
+mod panel_list_settings;
 mod panel_listing;
 mod portable;
 mod properties;

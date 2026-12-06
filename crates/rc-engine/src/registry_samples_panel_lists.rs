@@ -25,10 +25,6 @@ pub(super) fn panel_lists() -> Vec<Command> {
             enabled: Some(true),
         },
         Command::SaveSelection { panel: None },
-        Command::LoadList {
-            panel: None,
-            path: "list.txt".into(),
-        },
         Command::RenameTab {
             panel: None,
             tab: Some(TabId(1)),

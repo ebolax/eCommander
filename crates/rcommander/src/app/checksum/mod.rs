@@ -386,10 +386,10 @@ impl App {
             return;
         };
         match shown {
-            Shown::Status(text) => self.info = Some(text),
+            Shown::Status(text) => self.show_info(text),
             Shown::List(section) => match &mut self.checksum {
                 Some(ChecksumWindow::Results(sections)) => sections.push(section),
-                Some(_) => self.info = Some(section.title),
+                Some(_) => self.show_info(section.title),
                 None => self.checksum = Some(ChecksumWindow::Results(vec![section])),
             },
         }

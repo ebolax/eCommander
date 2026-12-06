@@ -39,6 +39,7 @@ pub use schema::drives::{
     DEVICE_TRANSFER_HINT_KEY, FOLLOW_ON_OWN_DRIVE_KEY, FOLLOW_OTHER_PANEL_KEY,
     PORTABLE_DEVICES_KEY, REFRESH_ON_FOCUS_KEY, REFRESH_ON_FOCUS_NETWORK_KEY, SHOW_CONNECTIONS_KEY,
 };
+pub use schema::folders::ESCAPE_DESELECT_KEY;
 pub use schema::ftp::{FTP_ASK_PLAINTEXT_KEY, FTP_RESOLVE_LINKS_KEY};
 pub use schema::git::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_PROGRAM_KEY, GIT_STATUS_KEY};
 pub use schema::layout::{
@@ -342,9 +343,8 @@ impl Engine {
         if spec.key == DECODER_MEMORY_KEY {
             self.read_archive_limits().await;
         }
-        // The ignore list and the programs of the file filters hold at once (RC-100-92): both
-        // panels are read again.
-        if spec.key.starts_with("ignore_list.") || spec.key == crate::file_filter::PROGRAMS_KEY {
+        // Apply ignore-list edits to operations and refresh both panels.
+        if spec.key.starts_with("ignore_list.") {
             self.panel_lists_changed().await;
         }
         // The status bar's count of running forwards follows at once (RC-110-03).

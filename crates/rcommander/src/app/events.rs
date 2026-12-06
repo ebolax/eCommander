@@ -46,7 +46,7 @@ impl App {
             EngineEvent::UserCommandAsk(ref request) => self.ask_params((**request).clone()),
             EngineEvent::WindowRow { ref name } => self.window_row(name),
             EngineEvent::RunAsAdminCancelled => {
-                self.info = Some(t!("user_commands.admin_cancelled").to_owned());
+                self.show_info(t!("user_commands.admin_cancelled").to_owned());
                 Vec::new()
             }
             // The button bars (RC-100-87): read again, their window, the keyboard into a bar.
@@ -64,7 +64,7 @@ impl App {
             EngineEvent::KnownHostsChanged => self.trust_store_changed(&event),
             // Plain FTP sends the password in clear: said each time a session comes up.
             EngineEvent::PlainFtp { ref name, .. } => {
-                self.info = Some(t!("ftp.plain_warning", name = name));
+                self.show_info(t!("ftp.plain_warning", name = name));
                 Vec::new()
             }
             _ => Vec::new(),

@@ -145,10 +145,9 @@ pub(in crate::app) fn with_filter<'a>(
     state: &PanelState,
     tokens: &'static Tokens,
 ) -> Element<'a, Message> {
-    // The file filter (Ctrl+F10, Ctrl+F11, Ctrl+F12; RC-100-92) beside the quick filter.
+    // The file filter (Ctrl+F10, Ctrl+F12; RC-100-92) beside the quick filter.
     let files = match &state.filter.files {
         rc_engine::FileFilter::All => None,
-        rc_engine::FileFilter::Programs => Some(t!("panel.file_filter_programs").to_owned()),
         rc_engine::FileFilter::Mask(mask) => Some(t!("panel.file_filter_mark", mask = mask)),
     };
     let quick = state

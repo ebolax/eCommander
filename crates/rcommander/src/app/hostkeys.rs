@@ -240,7 +240,7 @@ impl App {
             _ => t!("hostkeys.info_cancelled", host = server),
         });
         if let Some(info) = self.host_keys.finished(id, result, QUESTION_GONE) {
-            self.info = Some(info);
+            self.show_info(info);
         }
     }
 }

@@ -18,7 +18,6 @@ use super::{
     checksum::ChecksumMsg,
     connections::{ConnMsg, Edit, ImportMsg},
     multi_rename::{Field, MrMsg, NamesMsg},
-    palette::lists::ListDialog,
     quick_connect::QuickMsg,
     settings::{SettingsMessage, ThemesMsg},
     user_commands::{CmdMsg, OwnMsg, UcMsg},
@@ -50,8 +49,6 @@ pub enum PathField {
     ThemeFile,
     /// The multi-rename tool's file of new names, one per line (RC-100-96).
     RenameNames,
-    /// A list file loaded into a panel (RC-100-92).
-    ListFile,
     /// A button's program, its symbol and a `.bar` file to import (RC-100-87).
     ButtonProgram,
     ButtonIcon,
@@ -137,13 +134,6 @@ impl PathField {
                 ],
                 Fallback::Dialog,
             ),
-            Self::ListFile => {
-                let text = Filter {
-                    label: t!("browse.filter.text"),
-                    spec: "*.txt",
-                };
-                (Kind::Open, vec![text, all], Fallback::Dialog)
-            }
             Self::RenameNames => (
                 Kind::Open,
                 vec![
@@ -186,7 +176,6 @@ impl PathField {
             Self::RenameNames => Message::MultiRename(MrMsg::Names(NamesMsg::File(path))),
             Self::ChecksumTarget => Message::Checksum(ChecksumMsg::Target(path)),
             Self::ThemeFile => Message::Settings(SettingsMessage::Themes(ThemesMsg::File(path))),
-            Self::ListFile => super::palette::lists::picked(ListDialog::LoadList, path),
             Self::ButtonProgram => bar_window(WinMsg::Cmd(CmdMsg::Command(path))),
             Self::ButtonIcon => bar_window(WinMsg::IconPath(path)),
             Self::BarImport => bar_window(WinMsg::ImportPath(path)),

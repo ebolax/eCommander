@@ -1,5 +1,5 @@
 //! Why a command of the tabs, the folder history, the hotlist or the panels' lists (file filters,
-//! selections and list files, RC-100-92) was refused.
+//! selections, RC-100-92) was refused.
 
 use rc_db::HotlistError;
 
@@ -47,15 +47,6 @@ pub enum TabsError {
     SavedFilterInvalid { reason: &'static str },
     #[error("there is no saved file filter named {name}")]
     SavedFilterNotFound { name: String },
-    /// A list file larger than the limit, or with more lines (RC-100-92).
-    #[error("a list file holds at most {max_bytes} bytes and {max_lines} lines")]
-    ListFileTooLarge { max_bytes: u64, max_lines: usize },
-    /// A list file somewhere else than on this machine's disks.
-    #[error("a list file lies on this machine's disks")]
-    ListFileNotLocal,
-    /// A list file without one absolute path to show.
-    #[error("the list file names no absolute path")]
-    ListFileEmpty,
 }
 
 impl TabsError {
@@ -75,10 +66,7 @@ impl TabsError {
         "tab_title_invalid",
         "saved_filter_invalid",
         "saved_filter_not_found",
-        "list_file_too_large",
-        "list_file_not_local",
         "file_exists",
-        "list_file_empty",
     ];
 
     /// The stable code.
@@ -99,9 +87,6 @@ impl TabsError {
             Self::TabTitleInvalid { .. } => "tab_title_invalid",
             Self::SavedFilterInvalid { .. } => "saved_filter_invalid",
             Self::SavedFilterNotFound { .. } => "saved_filter_not_found",
-            Self::ListFileTooLarge { .. } => "list_file_too_large",
-            Self::ListFileNotLocal => "list_file_not_local",
-            Self::ListFileEmpty => "list_file_empty",
         }
     }
 }
@@ -126,4 +111,3 @@ impl From<TabsError> for EngineError {
         Self::Tabs(error)
     }
 }
-

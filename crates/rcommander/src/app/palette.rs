@@ -15,7 +15,6 @@
 //! entries, one each (RC-100-86, `user_commands.rs`).
 
 mod column_sets;
-pub mod lists;
 pub mod menu_bar;
 pub mod reach;
 pub mod themes;
@@ -103,8 +102,6 @@ pub enum PaletteMsg {
     Pick(usize),
     /// The menu bar: its setting read, an entry chosen (RC-080-18).
     MenuBar(menu_bar::MenuBarMsg),
-    /// A menu entry's file or clipboard, read (RC-100-92, `panel_lists.rs`).
-    Lists(lists::ListsMsg),
 }
 
 /// Every row of the palette, by label: one per name of the keymap with all its chords - a
@@ -148,6 +145,14 @@ pub fn entries(keymap: &Keymap, rows: &[ReachRow], network: bool) -> Vec<Entry> 
             ));
         }
     }
+    entries.push(entry(
+        "copy_names",
+        String::new(),
+        Action::Bound(Box::new(Command::CopyNames {
+            panel: None,
+            format: rc_engine::NameFormat::Names,
+        })),
+    ));
     entries.push(entry(
         "settings",
         String::new(),
@@ -340,9 +345,6 @@ impl App {
         if let PaletteMsg::MenuBar(message) = message {
             return self.on_menu_bar(message);
         }
-        if let PaletteMsg::Lists(message) = message {
-            return self.on_lists(message);
-        }
         let Some(palette) = self.palette.as_mut() else {
             return Vec::new();
         };
@@ -353,7 +355,7 @@ impl App {
                     return self.run_palette(action);
                 }
             }
-            PaletteMsg::MenuBar(_) | PaletteMsg::Lists(_) => {}
+            PaletteMsg::MenuBar(_) => {}
         }
         Vec::new()
     }
