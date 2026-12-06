@@ -9,6 +9,9 @@ cargo run --bin ecommander
 
 ./scripts/target-diet.sh
 
+cargo update --dry-run
+cargo update
+
 I am going to start a new session to reduce context size and API costs.
 Before ending this session, create or update the following project documentation files:
 - `AGENTS.md`: Project architecture, development rules, coding conventions, build and testing commands, macOS ARM requirements, and important technical constraints.
