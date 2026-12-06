@@ -1,4 +1,4 @@
-//! The Keyboard page's Shortcuts tab (RC-100-21), after Total Commander's Options > Misc >
+//! The Shortcuts settings page (RC-100-21), after Total Commander's Options > Misc >
 //! Hotkeys: every key rCommander runs in one table - its action, its key, where it applies -
 //! with a search by name or key; for the selected row "Change key" and "Add key" take the next
 //! key pressed, "Remove key" takes it away, "Reset" gives the row its standard keys again and
@@ -21,6 +21,7 @@
 //! workspace..." does the same for a workspace (RC-100-68, `workspace.rs`), "Add key for an own
 //! command..." and "...for a Start menu entry..." for those (RC-100-86, `user_command.rs`).
 
+pub(super) mod internal;
 mod theme;
 mod user_command;
 mod workspace;
@@ -85,6 +86,8 @@ pub struct ShortcutsPage {
     pub adding_workspace: Option<WorkspacePick>,
     /// "Add key for an own command..." or "...for a Start menu entry..." is open (RC-100-86).
     pub adding_command: Option<CommandPick>,
+    /// Internal command name entered before recording its key.
+    pub adding_internal: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +108,7 @@ pub enum ShortcutsMsg {
     Workspace(WorkspaceKeyMsg),
     /// "Add key for an own command..." and "...for a Start menu entry..." (RC-100-86).
     Command(CommandKeyMsg),
+    Internal(internal::InternalKeyMsg),
 }
 
 pub fn page_message(message: ShortcutsMsg) -> Message {
@@ -177,12 +181,15 @@ impl App {
     fn shortcuts_shown(&self) -> bool {
         self.settings
             .as_ref()
-            .is_some_and(|dialog| dialog.page == Page::Keyboard)
-            && self.settings_tabs.chosen(Page::Keyboard) == Some(Tab::Shortcuts)
+            .is_some_and(|dialog| dialog.page == Page::Shortcuts)
+            && self.settings_tabs.chosen(Page::Shortcuts) == Some(Tab::Shortcuts)
     }
 
     /// A message of the tab.
     pub(super) fn shortcuts_message(&mut self, message: ShortcutsMsg) -> Vec<Effect> {
+        if let ShortcutsMsg::Internal(message) = message {
+            return self.internal_key_message(message);
+        }
         if let ShortcutsMsg::Theme(message) = message {
             return self.theme_key_message(message);
         }
@@ -209,6 +216,7 @@ impl App {
                 page.adding = None;
                 page.adding_workspace = None;
                 page.adding_command = None;
+                page.adding_internal = None;
             }
             ShortcutsMsg::Record(recording) => {
                 if page.selected.is_some() && page.asking.is_none() {
@@ -244,6 +252,7 @@ impl App {
                 page.adding = None;
                 page.adding_workspace = None;
                 page.adding_command = None;
+                page.adding_internal = None;
             }
             ShortcutsMsg::Replace => {
                 let asked = page.asking.take();
@@ -262,7 +271,10 @@ impl App {
                 page.asking = None;
                 page.recording = None;
             }
-            ShortcutsMsg::Theme(_) | ShortcutsMsg::Workspace(_) | ShortcutsMsg::Command(_) => {}
+            ShortcutsMsg::Theme(_)
+            | ShortcutsMsg::Workspace(_)
+            | ShortcutsMsg::Command(_)
+            | ShortcutsMsg::Internal(_) => {}
         }
         Vec::new()
     }
@@ -333,6 +345,21 @@ impl App {
                 "Enter" => Some(self.shortcuts_message(ShortcutsMsg::Replace)),
                 "Escape" => Some(self.shortcuts_message(ShortcutsMsg::KeepIt)),
                 _ => Some(Vec::new()),
+            };
+        }
+        if dialog.shortcuts.adding_internal.is_some() {
+            return match key {
+                "Enter" => {
+                    Some(self.shortcuts_message(ShortcutsMsg::Internal(
+                        internal::InternalKeyMsg::Record,
+                    )))
+                }
+                "Escape" => {
+                    Some(self.shortcuts_message(ShortcutsMsg::Internal(
+                        internal::InternalKeyMsg::Cancel,
+                    )))
+                }
+                _ => None,
             };
         }
         if dialog.shortcuts.adding.is_some() {
@@ -427,3 +454,6 @@ fn refused(chord: &Chord, refusal: Refusal) -> String {
     t!("settings.shortcuts.refused", key = key, reason = reason)
 }
 
+#[cfg(test)]
+#[path = "shortcuts_tests.rs"]
+mod tests;

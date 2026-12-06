@@ -8,7 +8,6 @@ macro_rules! arms {
                 $self.archive_list(panel, path.as_deref(), dir.as_deref())
                     .await
             }
-            Command::ArchiveTest { panel, paths } => $self.archive_test(panel, &paths).await,
         } }
     };
 }

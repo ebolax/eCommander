@@ -59,7 +59,7 @@
 //! drive move the panel, any other line starts in the system's shell; the quick search and the
 //! quick filter (`panel.filter`) match names as [`quick_search`] says.
 //! Archives open in a panel like folders (`archives.rs`): each is a read-only backend of its own,
-//! `..` at its root leaves it, and `archive.test` reads every entry through the operations queue.
+//! `..` at its root leaves it.
 //! A file opened from inside one gets a read-only copy in a temporary folder ([`unpacked`]),
 //! which the app removes at exit, or at a later start once its process has ended.
 //! Properties, attributes and times, links, occupied space, `descript.ion` comments and names
@@ -225,6 +225,8 @@ struct State {
     left: PanelState,
     right: PanelState,
     active: PanelId,
+    /// Selection names shared by both panels and all tabs for Save/Restore Selection.
+    remembered_selection: Selection,
     /// Rows per page of each panel, by [`PanelId::index`].
     page_rows: [usize; 2],
     /// Tiles per line of each panel's thumbnails, by [`PanelId::index`] (RC-100-89).
@@ -293,6 +295,7 @@ impl Engine {
                     left,
                     right,
                     active: PanelId::Left,
+                    remembered_selection: Selection::default(),
                     page_rows: [DEFAULT_PAGE_ROWS; 2],
                     page_tiles: [1; 2],
                     show_hidden: false,

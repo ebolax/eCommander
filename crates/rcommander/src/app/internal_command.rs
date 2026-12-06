@@ -79,7 +79,6 @@ fn describe_row(row: &str) -> String {
         "archive.extract" => t!("internal_cmd.desc.extract").to_owned(),
         "archive.pack_here" => t!("internal_cmd.desc.pack_here").to_owned(),
         "archive.extract_here" => t!("internal_cmd.desc.extract_here").to_owned(),
-        "archive.test" => t!("internal_cmd.desc.test_archive").to_owned(),
         "checksum_create" => t!("internal_cmd.desc.checksum_create").to_owned(),
         "checksum_verify" => t!("internal_cmd.desc.checksum_verify").to_owned(),
         "split_file" => t!("internal_cmd.desc.split").to_owned(),
@@ -102,10 +101,10 @@ fn describe_row(row: &str) -> String {
         "copy_full_paths" => t!("internal_cmd.desc.copy_paths").to_owned(),
         "copy_here" => t!("internal_cmd.desc.copy_here").to_owned(),
         "file.properties" => t!("internal_cmd.desc.properties").to_owned(),
-        "file.set_comment" => t!("internal_cmd.desc.comment").to_owned(),
         "file.create_link" => t!("internal_cmd.desc.create_link").to_owned(),
         "panel.select_by_mask" => t!("internal_cmd.desc.select_mask").to_owned(),
         "panel.deselect_by_mask" => t!("internal_cmd.desc.deselect_mask").to_owned(),
+        "panel.save_selection" => t!("internal_cmd.desc.save_sel").to_owned(),
         "panel.restore_selection" => t!("internal_cmd.desc.restore_sel").to_owned(),
         "select_extension" => t!("internal_cmd.desc.select_ext").to_owned(),
         "deselect_extension" => t!("internal_cmd.desc.deselect_ext").to_owned(),
@@ -355,8 +354,13 @@ impl App {
 
     /// Runs a binding through the same UI handling as its menu or keyboard action.
     fn run_keymap_row(&mut self, row: &str) -> Vec<Effect> {
-        if matches!(row, "archive.pack_here" | "archive.extract_here")
-            && let Some(command) = crate::app::palette::reach::palette_command(row)
+        if matches!(
+            row,
+            "archive.pack_here"
+                | "archive.extract_here"
+                | "panel.save_selection"
+                | "panel.restore_selection"
+        ) && let Some(command) = crate::app::palette::reach::palette_command(row)
         {
             return self.run_bound(command);
         }

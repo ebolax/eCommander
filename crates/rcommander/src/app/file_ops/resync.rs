@@ -6,7 +6,7 @@
 //! - the background bar and the open queue window, with the saved lists;
 //! - every job the window follows: one the queue has ended (or forgotten) ends here as its
 //!   `Finished` would have ended it - for the progress window, the panels, the multi-rename
-//!   dialog, a drag's fetch, the checksum list and the archive test's line -, the others take
+//!   dialog, a drag's fetch and the checksum list -, the others take
 //!   the queue's state, progress and open question, so a conflict or a failing file asked
 //!   unheard is asked now;
 //! - the multi-rename dialog's run, should the window follow it no longer;
@@ -31,7 +31,6 @@ impl App {
                 return Vec::new();
             }
         }
-        self.archive_test_result(job, &change);
         self.checksum_result(job, &change);
         let renamed = self.multi_rename_job(job, &change);
         let mut effects = self.drag_job(job, &change);

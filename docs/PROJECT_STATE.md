@@ -1,59 +1,77 @@
 # eCommander project state
 
-Handoff reviewed against source and working diff on 2026-12-06. Source/diff are authoritative; implemented native code is not proof of verified native behavior.
+Reviewed against current source, manifests and working diff on 2026-12-06. Source and diff are authoritative. Automated tests do not establish working native UI behavior.
 
-## Working tree
+## Working tree at handoff review
 
-- Workspace version is `0.1.5`; the manifest/lockfile bump appeared during this documentation review and remains uncommitted owner work. `scripts/set-version.sh --check` passes for it. Nothing is staged; no commit was attempted in this session.
-- Pending tracked work covers archive dialogs/commands, menu/context-menu/toolbar routing, default-toolbar upgrades, aliases/catalogue/tests, Quick Look integration, `COMMANDS.md` and documentation. Preserve the owner's modified `YAPILACAK.md`.
-- New untracked source/tests must accompany their features: `crates/rcommander/src/app/archive_ops/archive_ops_tests.rs`, `app/context_menu_tests.rs`, `app/palette/menu_bar_tests.rs`, `app/user_commands/update_tests.rs`, and `platform/shell_menu/{quick_look,quick_look_tests}.rs` (the shorter paths are relative to `crates/rcommander/src/`).
-- Earlier untracked-icon/selection-toolbar lists are stale; those files are now tracked. Branding is not in the current diff. Recheck Git state before staging anything.
+- Workspace version: `0.1.5`. No current manifest/lockfile diff; version consistency was rechecked during this documentation update. This is the pre-commit handoff snapshot; recheck Git status in a new session. No release was requested.
+- Pending implementation changes cover internal-command shortcuts, Shortcuts navigation, shared Save/Restore Selection, aliases/menu order and the removals below. Earlier archive-dialog, native-icon and Quick Look implementations are already tracked; do not reuse old untracked-file lists.
+- Include these currently untracked files with their features: `crates/rc-engine/src/commands/{archive_tests,selection_tests}.rs`, `crates/rc-engine/src/comments_tests.rs`, `crates/rc-engine/src/keymap/{internal_keys,internal_keys_tests}.rs`, `crates/rcommander/src/app/settings/shortcuts/{internal,internal_tests}.rs`, `crates/rcommander/src/app/settings/shortcuts_tests.rs`.
+- Tracked deletions are intentional: engine `commands/selection_files.rs`, ops `src/archive_test.rs` and `tests/ops/archive_test.rs`. Shared selection behavior now lives in `commands/selection.rs`.
+- Preserve the owner's modified `YAPILACAK.md`; its reports are not verified bugs. Recheck status before staging and avoid blanket staging.
 
-## Product scope
+## Product scope and fork changes
 
-- Retained: dual-panel local/archive/remote file management, queues, FTP/FTPS/SFTP and SSH, local/SSH terminals, login scripts, forwarding, workspaces/tabs/themes, search, ordinary comparison, checksums, multi-rename/undo, saved selections and log retention.
-- This macOS ARM/English fork removed Windows/Linux implementations/packaging, WSL, plugins, self-update, the MCP server/CLI/grant UI, inventory, secret-source and structure-compare subsystems. Migration 0034 drops the removed plugin/inventory/secret-source tables. Historical comments and compatibility helpers still mention removed features.
-- OpenSSH config and Total Commander button-bar/user-command imports remain. TC connection/hotlist/tab and Remote Desktop Manager import UIs are removed; shared parsing helpers are not evidence those features remain. About, Plugins and Vault settings pages are absent; vault storage/locking remains. `rc-cert` is standalone, not an app/engine dependency.
-- Internal Lister/Quick View and viewer settings/fonts/commands were removed. F3 uses `files.viewer` or the macOS default; Alt+F3 always uses the default. Archive temporary files, remote watched-copy/write-back, decoded thumbnails, EXIF properties and bounded file-read commands remain.
+- Retained: dual-panel local/archive/remote management, queues, FTP/FTPS/SFTP and SSH, terminals, login scripts, forwarding, workspaces/tabs/themes, search, ordinary comparison, checksums, multi-rename/undo and log retention.
+- This macOS ARM/English fork removed Windows/Linux implementations/packaging, WSL, plugins, self-update, the MCP server/CLI/grant UI, inventory, secret-source and structure-compare subsystems. Migration 0034 drops removed subsystem tables. Historical comments/helpers still mention them.
+- OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotlist/tab and Remote Desktop Manager import UIs do not. About, Plugins and Vault settings pages are absent; vault locking/storage remains. `rc-cert` is standalone.
+- Internal Lister/Quick View is removed. F3 uses `files.viewer` or the macOS default; Alt+F3 bypasses configuration. Archive temporary copies, remote watched write-back, decoded thumbnails, EXIF properties and bounded file reads remain.
 
-## Current behavior
+## Current implementation
 
-| Action | Internal alias | Initial destination |
+### Shortcuts and internal commands
+
+- Settings > Shortcuts is a standalone page. User Command, Start menu and Workspace Add Key actions open it with the target preselected. Its Enter/Escape/list-key handling checks `Page::Shortcuts`.
+- “Add Key for a Internal Command...” accepts supported `cm_*` aliases or assignable canonical keymap row names. Record key uses the existing locked-key checks, conflict confirmation, Escape cancellation and draft; OK/Apply persist `keys.overrides` and apply the keymap. Unsupported/window-only names are rejected; this is not a general arbitrary-command binder.
+- `keymap/internal_keys.rs` supports no-default-key Save Selection, Pack Here, Unpack Here and toolbar-toggle rows. Standard templates retain their parameters/context.
+- Internal actions accept comma-separated rows and ignore `CommandRef.params`; Program actions own parameters/placeholders and `?` prompting. Keep engine execution, Execute Internal Command and toolbar routing aligned.
+
+### Selection
+
+| Alias | Registry command | Behavior |
 |---|---|---|
-| Pack | `cm_packfiles` → `archive.pack` | Opposite panel |
-| Unpack | `cm_unpackfiles` → `archive.extract` | Opposite panel |
-| Pack Here | `cm_packfileshere` → `archive.pack_here` | Active panel |
-| Unpack Here | `cm_unpackfileshere` → `archive.extract_here` | Active panel |
+| `cm_saveselection` | `panel.save_selection` | Replace the shared in-memory name set |
+| `cm_restoreselection` | `panel.restore_selection` | Restore matching entries in the target/active panel |
 
-- All four use the existing options dialogs and wait for confirmation. Here commands are registered `GuiOnly` actions. Dialogs retain `target_panel`; submitted ordinary pack/extract commands use it to resolve the target backend. Omitting it preserves the engine's opposite-panel default.
-- File menu order is Pack → Pack Here → Unpack → Unpack Here. Default toolbar archive buttons use the Here variants with the existing pack/unpack icons. Exact untouched historical defaults are refreshed on DB open; customized/renamed/other bars stay intact, and migration 0033 is unchanged.
-- Direct/overflow/sub-bar toolbar clicks, Commands → Execute Internal Command, User Commands and internal archive sequences now reach the app's dialog path. Engine internal archive rows emit `WindowRow`; the app handles these through `run_bound`. Direct registry pack/extract calls remain executable operations.
-- Entry context menus offer Pack Here/Unpack Here through the new aliases, without requiring shortcut bindings. Native and drawn fallback menus use the same choices; background menus do not offer them. Right-clicking another panel activates it; an unselected clicked entry replaces the old selection before the dialog opens.
-- Internal `CommandRef.params` is still ignored; parameters/placeholders and `?` prompting apply to Program actions. Internal actions support comma-separated command rows.
-- Existing selection toolbar buttons retain Mark-menu mask prompts. View order is Full → Brief → Thumbnails; selection order is Select All → Unselect All → Select Group → Unselect Group → Invert Selection. `selection.space_moves_down` defaults to false; saved preferences win.
-- Native context menus add Open With, Show in Finder, Finder Get Info, Quick Look, Share and Services to app actions for eligible local paths. Nonlocal/oversized selections or native setup failure use the drawn menu. Native Quick Look is separate from app-decoded thumbnails.
-- Native icons use a bounded worker/cache, real paths locally and type icons remotely/in archives, with Generic/Off fallbacks. Row-height padding and shared text weight/shaping apply live. Iced `web-colors` stays disabled; Cmd/Ctrl are distinct. File clipboard and native drag keep the established same-folder paste/drop behavior.
+- Mark menu places Save Selection immediately before Restore Selection. Both aliases work through Execute Internal Command, User Commands and shortcuts; Save has no invented default key, Restore defaults to NumDivide.
+- One engine `State::remembered_selection` serves both panels/all tabs. It stores exact entry names, not full paths/backend identities; flat-view names may contain relative paths. It is not persisted across application restarts.
+- A nonempty record replaces the target selection with its intersection with current entries; missing names are skipped, and no matches clears the selection. An empty record leaves the target selection alone. Saving an empty selection clears the record.
+- File-operation snapshots can overwrite the same record when sources are implicit and the source selection is nonempty. Panel/tab/folder switches do not own or reset the record.
 
-## Validation recorded this session
+### Removed features
 
-- The test/build results below precede the current `0.1.5` version bump and were recorded on `0.1.4`; only version consistency was rechecked after the bump.
-- Final app test run: `scripts/cargo.sh test -p ecommander --offline` passed **42 app tests + 36 repo lints**, with **1 live icon test ignored**. Covers File-menu order, toolbar/menu/selector/User-Command parity, active-panel destinations on both sides, context-menu native-result/drawn-fallback routing, deferred job submission and an actual same-folder ZIP pack/unpack round trip.
-- DB toolbar tests: **11 passed**, including exact old-default adoption, idempotence and preservation of customized/renamed/other bars. Engine default-spec test: **1 passed** after the default-toolbar change.
-- Full `rc-engine` tests passed **20**, with **24 live SFTP tests ignored**, during the archive implementation. Workspace/all-target checking passed after archive command/target-panel changes, before the final File-menu/default-toolbar/context-menu additions. Do not describe those earlier checks as a full final-workspace run.
-- Version check passes. Existing transitive `block v0.1.6` future-incompatibility warning remains. The wrapper warned that `flock` is unavailable. No release build/package, notarization or CI run was verified.
+- File > Edit Comment: `file.set_comment`, `cm_editcomment`, Ctrl+Z, editor dialog and comment-writing/encoding-preservation code are removed. Existing `descript.ion` comments still display in Properties and comment columns through read-only parsing.
+- File > Test Archives: `archive.test`, `cm_testarchive`, Alt+Shift+F9, `JobKind::TestArchive`, runner/reporting and feature-specific tests are removed. Ordinary archive reading/packing/extraction and their integrity/error handling remain.
+- Mark > Save Selection to File, Load Selection from File and Load Selection from Clipboard: menu/dialog routes, engine commands, selection import/export code and selection-loaded/written results/events are removed. The separate `panel.load_list` command remains; its bounded reader/parser is still needed, but its menu uses the unavailable native file picker.
 
-## Known issues and limits
+### Existing archive/native behavior
 
-- **Quick Look needs live verification.** A JPG preview initially reported unavailable. Current code uses a retained first responder, defers control negotiation to AppKit and no longer rejects the hidden panel prematurely. The command environment could not create a key/main AppKit window; the selector-registration test passes, but JPG display, multiple items, repeat/open/close and focus restoration are unconfirmed. Do not mark the reported failure resolved without a running-app check.
-- IconServices placeholders in this environment do not establish a production icon bug. Finder icon fidelity, scrolling performance and live Native/Generic/Off switching remain interactive checks. Also pending: F3/Alt+F3, native drag cancellation/repeat/remote timing, native menu actions and text rendering.
-- File/folder and colour pickers and image-clipboard access remain stubs; the macOS device hub lists no portable devices. Quick Look thumbnail generation is absent. Clipboard cuts are process-local; Finder-origin cuts paste as copies. System copy may fall back to streaming.
-- `WindowRow` carries only a name and uses the app's active panel at delivery. Publishing a UI action does not suspend a multi-row internal sequence until dialog confirmation. Execute Internal Command still does nothing for window-key-only rows outside its explicit handling. Shortcut rows show one chord although engine keymaps support several.
-- `app/palette/reach.json` still contains removed inventory/MCP entries; `fuzz/Cargo.toml` references removed `rc-mcp`. Registry reachability, dynamic catalogue keys and settings-tab coverage are not exhaustive. Release/upstream references need review.
-- Owner backlog reports (terminal/Ghostty, Shell Execute, folder comparison, copy/move masks, User Command shortcuts, external RAR) require reproduction and scope agreement; they are not confirmed regressions.
+| Action | Alias | Initial destination |
+|---|---|---|
+| Pack / Unpack | `cm_packfiles` / `cm_unpackfiles` | Opposite panel |
+| Pack Here / Unpack Here | `cm_packfileshere` / `cm_unpackfileshere` | Active panel |
 
-## Decisions and next steps
+- All four UI actions open options dialogs and retain `target_panel` through submission. File menu archive order: Pack, Pack Here, Unpack, Unpack Here. Direct registry pack/extract operations can enqueue without prompting.
+- Toolbar, internal selector, User Commands and entry context menus route archive UI actions appropriately; engine internal rows publish `WindowRow`. Native/drawn entry menus share Here actions. Background menus do not offer them.
+- Default toolbar uses Here actions; only exact untouched historical Default bars are upgraded. Customized/renamed/other bars remain untouched; migration 0033 is unchanged.
+- Native context-menu actions, worker-loaded file icons, live row padding/text styling, file clipboard and native drag are implemented. Local icon requests use real paths; remote/archive requests use types. Native/Generic/Off fallbacks and disabled Iced `web-colors` remain.
 
-- Keep app → engine → VFS/ops ownership and the SQLite/settings/per-table-JSON split. Adoption must copy JSON rows before dropping legacy tables; older builds cannot reopen adopted data. No backup/restore, settings export/import or portable UI.
-- First verify Quick Look on an unrestricted Apple Silicon Mac, then File/context menus, toolbar defaults and Here dialogs with real selections. Live remote/backend behavior has not been established by the local ZIP test.
-- Before committing, inspect the current diff, include relevant untracked files, preserve owner work and review default upgrades without overwriting custom bars. Git write permission has not been tested here.
-- Pick the next owner-requested feature/reproduced issue. Before a requested release, address relevant stale references and rerun affected tests plus final workspace/all-target checks. Do not package without a request.
+## Validation and limits
+
+Latest implementation validation before this documentation-only edit, on version `0.1.5`:
+
+- `scripts/cargo.sh test -p rc-engine --offline`: **28 passed**, **24 live SFTP tests ignored**.
+- `scripts/cargo.sh test -p ecommander --offline`: **50 app tests + 36 repo lints passed**, **1 live IconServices test ignored**. Includes cross-panel selection, menu order, internal selector/User Command/shortcut parity, shortcut recording/navigation and existing archive round trips.
+- `scripts/cargo.sh check --workspace --all-targets --offline`: passed. `scripts/set-version.sh --check`: passed again during documentation review.
+- Earlier affected ops validation: **166 unit tests passed**; **2 native trash tests failed with permission errors**. Memory-profile tests: **2 passed**. Ops integration: **203 passed, 2 ignored**; **16 FTP/SFTP tests failed because local test-server socket binds were denied**, then were excluded in a passing rerun. This was not an unrestricted full ops-suite pass.
+- The wrapper lacks `flock` here; builds were run sequentially. Existing transitive `block v0.1.6` future-incompatibility warning remains. No release/package, notarization, CI or live app verification was performed in this session.
+
+## Known issues and next steps
+
+- Quick Look's previously reported JPG failure remains unverified. The retained responder/data-source lifecycle is implemented, but selector tests do not prove preview display, multiple items, repeated open/close or focus restoration. Verify on an unrestricted Mac with a usable key/main window.
+- Verify Finder icon fidelity/scrolling/live modes, F3/Alt+F3, native menu actions, drag cancellation/repeat/remote timing and text rendering interactively. IconServices placeholders in the command environment are not proof of a production bug.
+- Native file/folder and colour dialogs and image-clipboard reading remain stubs; the macOS device hub exposes no portable devices. Quick Look thumbnail generation is absent. Cut tracking is process-local; Finder-origin file pastes are copies.
+- `WindowRow` carries only a name; the app uses the active panel at delivery. Multi-row internal execution does not wait for dialog confirmation. Window-key-only rows outside explicit selector handling may do nothing.
+- Stale inventory/MCP entries remain in `app/palette/reach.json`; `fuzz/Cargo.toml` still references removed `rc-mcp`. Historical source comments also mention removed platforms/features. Do not infer active functionality from those references.
+- Backlog items for Terminal/Ghostty, folder comparison, Shell Execute, copy/move masks and external archivers/rclone need reproduction and scoped follow-up. The Add Key-to-Keyboard report is addressed in source/tests even though it remains in the backlog.
+- Next: pick the owner's next feature/reproduced issue, preserve the current diff, include new tests/modules when committing, and perform unrestricted native/network checks before a requested release. Keep the established crate ownership and SQLite/settings/per-table-JSON split.

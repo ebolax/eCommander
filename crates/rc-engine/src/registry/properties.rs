@@ -31,11 +31,6 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         summary: "Change attributes, Unix mode and times of entries, optionally down their folders",
     },
     CommandSpec {
-        id: "file.set_comment",
-        class: CommandClass::Write,
-        summary: "Set or remove an entry's comment in the folder's descript.ion",
-    },
-    CommandSpec {
         id: "files.disk_usage",
         class: CommandClass::Read,
         summary: "What a folder holds by size: its subfolders to a depth, largest first, and its largest files",
@@ -120,16 +115,6 @@ macro_rules! commands {
                 recursive: bool,
                 #[serde(default)]
                 apply_to: ApplyTo,
-            },
-            /// Ctrl+Z: without `comment` the window asks for it; an empty one removes it.
-            "file.set_comment" => SetComment {
-                #[serde(default)]
-                panel: Option<PanelId>,
-                /// The entry, absolute or relative; the one under the cursor when `None`.
-                #[serde(default)]
-                path: Option<String>,
-                #[serde(default)]
-                comment: Option<String>,
             },
             // RC-100-98: the disk-usage analysis.
             "files.disk_usage" => DiskUsage {

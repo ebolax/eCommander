@@ -1,7 +1,5 @@
-//! The text files of the panels' lists (RC-100-92): what `panel.selection_from_file`,
-//! `panel.selection_from_text` and `panel.load_list` read, and where `panel.selection_to_file`
-//! writes. Only files on this machine's disks: a relative path is the panel's folder's when the
-//! panel shows this machine, any other place is refused.
+//! Bounded list-file reading and line parsing for panel.load_list.
+//! Relative file paths use the local panel folder; remote list files are refused.
 //!
 //! A file is read whole, at most [`MAX_LIST_BYTES`] and [`MAX_LIST_LINES`] lines, through the one
 //! bounded reader (`import::bounded_read`): UTF-8 or UTF-16 by its byte-order mark, else UTF-8
@@ -18,10 +16,10 @@ use crate::{
     recover::LogPanic as _,
 };
 
-/// The most bytes a selection or list file (or a text) may have: 16 MiB.
+/// The most bytes a list file may have: 16 MiB.
 pub const MAX_LIST_BYTES: u64 = 16 * 1024 * 1024;
 
-/// The most lines a selection or list file may have: a flat view's most entries.
+/// The most lines a list file may have: a flat view's most entries.
 pub const MAX_LIST_LINES: usize = MAX_FLAT_ENTRIES;
 
 fn too_large() -> EngineError {
@@ -38,7 +36,7 @@ fn too_large() -> EngineError {
 /// # Errors
 ///
 /// [`TabsError::ListFileTooLarge`] past [`MAX_LIST_BYTES`] or [`MAX_LIST_LINES`].
-pub(crate) fn list_lines(text: &str) -> Result<Vec<String>, EngineError> {
+fn list_lines(text: &str) -> Result<Vec<String>, EngineError> {
     if text.len() as u64 > MAX_LIST_BYTES {
         return Err(too_large());
     }
@@ -62,7 +60,7 @@ pub(crate) fn list_lines(text: &str) -> Result<Vec<String>, EngineError> {
 }
 
 /// `bytes` as text: by a byte-order mark, else UTF-8 when valid, else Windows-1252.
-pub(crate) fn decoded(bytes: &[u8]) -> String {
+fn decoded(bytes: &[u8]) -> String {
     let (encoding, bom) = detect(bytes, Encoding::Windows1252);
     let mut text = String::with_capacity(bytes.len());
     let mut decoder = Decoder::new(encoding);
@@ -77,7 +75,7 @@ impl Engine {
     /// # Errors
     ///
     /// [`TabsError::ListFileNotLocal`] for a place elsewhere (a server, an archive, a device).
-    pub(crate) fn local_list_file(&self, id: PanelId, path: &str) -> Result<PathBuf, EngineError> {
+    fn local_list_file(&self, id: PanelId, path: &str) -> Result<PathBuf, EngineError> {
         let current = self.state().panel(id).path.clone();
         let target = resolve_path(&current, path.trim());
         if target.backend != BackendId::Local || !target.path.is_absolute() {

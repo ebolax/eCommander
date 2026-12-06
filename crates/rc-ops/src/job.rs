@@ -61,10 +61,6 @@ pub enum JobKind {
     /// Like `CopyAs`, then the source is removed; within one backend it is renamed (F6 with a
     /// new name, Shift+F6).
     MoveAs { source: VfsPath, target: VfsPath },
-    /// Reads every file under `archive` (a location on an archive backend, `/` its root) to
-    /// its end, so the format checks its CRCs and stream checksums; writes nothing. A damaged
-    /// or encrypted entry is a failure with its code, links and special entries are skipped.
-    TestArchive { archive: VfsPath },
     /// Unpacks every archive into the directory `target` (RC-030-03).
     Extract {
         archives: Vec<VfsPath>,
@@ -163,8 +159,6 @@ impl JobKind {
             Self::CopyAs { source, target } | Self::MoveAs { source, target } => {
                 Some(transfer_lane(Some(source), target))
             }
-            // Reads only: it waits for no writer.
-            Self::TestArchive { .. } => None,
             Self::Extract { target, .. } | Self::Pack { target, .. } => Some(target),
             Self::ChecksumCreate { dir, .. } => Some(dir),
             Self::ChecksumVerify { .. } => None,

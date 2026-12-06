@@ -339,11 +339,10 @@ impl Pane {
             }
             // The engine cursor stays on a real entry while the UI highlights `..`.
             Command::OpenExternal { path: None, .. } if on_parent => None,
-            // The `..` row has no properties, size, link or comment (RC-020-06).
+            // The `..` row has no properties, size or link (RC-020-06).
             Command::GetProperties { .. }
             | Command::DirSize { .. }
             | Command::CreateLink { .. }
-            | Command::SetComment { .. }
             | Command::CopyNames { .. }
                 if on_parent && self.state.selection.is_empty() =>
             {

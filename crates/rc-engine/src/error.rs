@@ -276,9 +276,6 @@ pub enum EngineError {
     /// A properties command (RC-020-06) misses what it needs or got what it cannot take.
     #[error("{reason}")]
     PropertyInvalid { reason: &'static str },
-    /// A comment has a character its `descript.ion`'s encoding lacks; nothing is written.
-    #[error("the comment has a character the folder's descript.ion ({encoding}) cannot hold")]
-    CommentNotEncodable { encoding: &'static str },
     /// No SFTP session came about on an SSH connection (no subsystem, a timeout, a lost
     /// channel); keeps the code of its [`SftpError`].
     #[error(transparent)]

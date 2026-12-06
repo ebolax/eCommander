@@ -33,7 +33,6 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_directoryhistory` | `history.list` | Show directory history (Alt+Down) |
 | `cm_directoryhotlist` | `hotlist.list` | Show directory hotlist (Ctrl+D) |
 | `cm_edit` | `edit_file` | Edit file (F4) |
-| `cm_editcomment` | `file.set_comment` | Edit file comment |
 | `cm_editnewfile` | `new_text_file` | Create and edit new text file (Shift+F4) |
 | `cm_exchange` | `panel.swap` | Swap left and right panels |
 | `cm_exchangeselection` | `panel.invert_selection` | Invert selection |
@@ -63,6 +62,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_rereadsource` | `panel.refresh` | Refresh panel (Ctrl+R) |
 | `cm_restoreselection` | `panel.restore_selection` | Restore saved selection |
 | `cm_rightchangedrive` | `drive_menu_right` | Show drive menu for right panel |
+| `cm_saveselection` | `panel.save_selection` | Save selection names for restoring in either panel |
 | `cm_searchfor` | `files.find_dialog` | Find files dialog (Alt+F7) |
 | `cm_selectall` | `panel.select_all` | Select all files (Ctrl+A) |
 | `cm_selectcurrentextension` | `select_extension` | Select files with same extension |
@@ -79,7 +79,6 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_switchtonexttab` | `tabs.next` | Switch to next tab (Ctrl+Tab) |
 | `cm_switchtoprevioustab` | `tab_previous` | Switch to previous tab (Ctrl+Shift+Tab) |
 | `cm_syncdirs` | `sync.open_dialog` | Synchronize directories dialog (Alt+Shift+F2) |
-| `cm_testarchive` | `archive.test` | Test archive integrity |
 | `cm_transferleft` | `transfer_left` | Transfer to left panel |
 | `cm_transferright` | `transfer_right` | Transfer to right panel |
 | `cm_unpackfiles` | `archive.extract` | Unpack archive |

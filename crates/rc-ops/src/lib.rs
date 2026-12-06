@@ -47,7 +47,6 @@
 //! Mark-of-the-Web (`zone.rs`, RC-110-56): its own `Zone.Identifier` stream, its archive's, or the
 //! internet's zone for a file from a server. A stream that cannot be written fails no copy.
 
-mod archive_test;
 mod attributes;
 mod case_rename;
 mod checksum;

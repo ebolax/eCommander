@@ -60,16 +60,6 @@ impl App {
                 self.pane_mut(panel).error = Some(crate::i18n::error_text(code));
                 Vec::new()
             }
-            // A selection read from a file or the clipboard (RC-100-92) says what it found.
-            EngineEvent::SelectionLoaded {
-                selected, missing, ..
-            } => {
-                self.info = Some(crate::i18n::counted::Counted::selection_loaded(
-                    selected as u64,
-                    missing as u64,
-                ));
-                Vec::new()
-            }
             // A key trusted, removed or imported: the settings' Host keys page reads it again.
             EngineEvent::KnownHostsChanged => self.trust_store_changed(&event),
             // Plain FTP sends the password in clear: said each time a session comes up.

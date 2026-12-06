@@ -17,6 +17,18 @@ use crate::{
 };
 
 impl Engine {
+    /// `panel.save_selection`: replace the shared names that either panel can restore.
+    pub(crate) fn save_selection(&self, panel: Option<PanelId>) -> Outcome {
+        let id = self.resolve(panel);
+        let snapshot = {
+            let mut state = self.state();
+            let active = state.active == id;
+            state.remembered_selection = state.panel(id).selection.clone();
+            state.panel(id).snapshot(id, active)
+        };
+        Outcome::Panel(snapshot)
+    }
+
     /// `panel.select_all`.
     pub(crate) fn select_all(&self, panel: Option<PanelId>) -> Outcome {
         self.change_selection(panel, |state| {
@@ -141,20 +153,30 @@ impl Engine {
         }))
     }
 
-    /// `panel.restore_selection`: the remembered names that are still entries; with nothing
-    /// remembered the selection stays.
+    /// `panel.restore_selection`: select the shared names found in the target panel.
+    /// With nothing remembered, the selection stays.
     pub(crate) fn restore_selection(&self, panel: Option<PanelId>) -> Outcome {
-        self.change_selection(panel, |state| {
-            if state.remembered.is_empty() {
-                return;
+        let id = self.resolve(panel);
+        let snapshot = {
+            let mut state = self.state();
+            let remembered = state.remembered_selection.clone();
+            let active = state.active == id;
+            let panel = state.panel_mut(id);
+            if !remembered.is_empty() {
+                panel.selection = panel
+                    .entries
+                    .iter()
+                    .filter(|entry| remembered.contains(&entry.name))
+                    .map(|entry| entry.name.clone())
+                    .collect();
             }
-            state.selection = state
-                .entries
-                .iter()
-                .filter(|entry| state.remembered.contains(&entry.name))
-                .map(|entry| entry.name.clone())
-                .collect();
-        })
+            panel.snapshot(id, active)
+        };
+        self.publish(EngineEvent::Panel {
+            panel: id,
+            change: PanelChange::Selection,
+        });
+        Outcome::Panel(snapshot)
     }
 
     /// Remembers `panel`'s selection for Num / when a file operation takes it, which it does
@@ -162,9 +184,9 @@ impl Engine {
     pub(crate) fn remember_selection(&self, panel: PanelId, named: &[String]) {
         if named.is_empty() {
             let mut state = self.state();
-            let panel = state.panel_mut(panel);
-            if !panel.selection.is_empty() {
-                panel.remembered = panel.selection.clone();
+            let selection = &state.panel(panel).selection;
+            if !selection.is_empty() {
+                state.remembered_selection = selection.clone();
             }
         }
     }
@@ -237,3 +259,6 @@ fn mark<'a>(selection: &mut Selection, entries: impl Iterator<Item = &'a Entry>,
     }
 }
 
+#[cfg(test)]
+#[path = "selection_tests.rs"]
+mod tests;

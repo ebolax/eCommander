@@ -140,7 +140,6 @@ codes! {
         EngineError::ArchiveReadOnly => "archive_read_only",
         EngineError::NotAnArchive { .. } => "not_an_archive",
         EngineError::PropertyInvalid { .. } => "property_invalid",
-        EngineError::CommentNotEncodable { .. } => "comment_not_encodable",
         EngineError::Session(SessionError::SftpConnectionNotFound { .. }) =>
             "sftp_connection_not_found",
         EngineError::Session(SessionError::SftpConnectionAmbiguous { .. }) =>

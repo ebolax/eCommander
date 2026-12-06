@@ -7,6 +7,93 @@ use super::{FilteredCommand, command_line};
 use crate::{app::Message, theme};
 
 #[tokio::test]
+async fn internal_save_and_restore_selection_work_across_panels_from_every_entry_point() {
+    use super::InternalCmdMsg;
+    use crate::app::{
+        harness::{Harness, tree},
+        palette::{PaletteMsg, menu_bar::MenuBarMsg},
+    };
+    use rc_engine::{
+        Command, CommandKind, CommandRef, PanelId, UserCommandDraft, user_commands::tc_names,
+    };
+    let left = tree(&[("beko.zip", "zip")]);
+    let right = tree(&[("beko.zip", "zip"), ("other.rar", "rar")]);
+    for mode in ["selector", "user_command", "shortcut"] {
+        let mut harness = Harness::open_with_db(left.path(), right.path()).await;
+        if mode == "selector" {
+            harness
+                .app
+                .keymap
+                .unassign(&"NumDivide".parse().unwrap())
+                .unwrap();
+        }
+        harness.press("Meta+A").await;
+        for (alias, key) in [
+            ("cm_saveselection", "Meta+Shift+F11"),
+            ("cm_restoreselection", "Meta+Shift+F12"),
+        ] {
+            match mode {
+                "selector" => {
+                    harness
+                        .send(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                            "commands.execute_internal".into(),
+                        ))))
+                        .await;
+                    for message in [
+                        InternalCmdMsg::Filter(alias.into()),
+                        InternalCmdMsg::Choose(0),
+                        InternalCmdMsg::Run,
+                    ] {
+                        harness.send(Message::InternalCommand(message)).await;
+                    }
+                }
+                "user_command" => {
+                    let engine = harness.app.engine().clone();
+                    engine
+                        .dispatch(Command::SaveUserCommand {
+                            id: None,
+                            command: UserCommandDraft {
+                                name: format!("em_{alias}"),
+                                action: CommandRef {
+                                    kind: CommandKind::Internal,
+                                    command: alias.into(),
+                                    ..Default::default()
+                                },
+                                ..Default::default()
+                            },
+                        })
+                        .await
+                        .unwrap();
+                    engine
+                        .dispatch(Command::RunUserCommand {
+                            name: format!("em_{alias}"),
+                            panel: None,
+                            params: None,
+                        })
+                        .await
+                        .unwrap();
+                    harness.settle().await;
+                }
+                _ => {
+                    harness
+                        .app
+                        .keymap
+                        .assign(key.parse().unwrap(), tc_names::row_of(alias).unwrap())
+                        .unwrap();
+                    harness.press(key).await;
+                }
+            }
+            if alias == "cm_saveselection" {
+                harness.press("Tab").await;
+            }
+        }
+        let selection = &harness.app.pane(PanelId::Right).state.selection;
+        assert_eq!(selection.len(), 1, "{mode}");
+        assert!(selection.contains("beko.zip"), "{mode}");
+    }
+}
+
+#[tokio::test]
 async fn execute_internal_archive_commands_match_file_menu_dialogs() {
     use super::InternalCmdMsg;
     use crate::app::{

@@ -52,7 +52,6 @@ const ROWS: &[(&str, Icon)] = &[
     ("parent_folder", Icon::ParentFolder),
     ("history.list", Icon::History),
     ("hotlist.list", Icon::Star),
-    ("archive.test", Icon::Test),
     ("connections.manager", Icon::Connect),
     ("connections.quick_connect", Icon::Connect),
     ("queue.window", Icon::Queue),

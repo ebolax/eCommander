@@ -249,7 +249,7 @@ impl Engine {
         if catalog.decoder_memory.swap(bytes, Ordering::Relaxed) == bytes {
             return;
         }
-        // Unpacking and the archive test read their archives under the same limit.
+        // Archive reads use the same limit as unpacking.
         self.inner.ops.set_archive_limits(catalog.limits());
         let closed: Vec<BackendId> = catalog.lock().drain(..).map(|(id, _)| id).collect();
         for id in closed {

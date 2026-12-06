@@ -56,7 +56,6 @@ mod remote;
 pub(crate) mod search;
 mod secrets;
 mod selection;
-mod selection_files;
 mod sessions;
 mod sessions_chain;
 mod ssh_exec;

@@ -2,7 +2,7 @@
 //!
 //! The work itself is in `walk.rs` (counting), `copy.rs` (copy and move) with `stream_pair.rs`
 //! (a file's two streams at once), `delete.rs` (delete and mkdir), `rename.rs` (the steps of a
-//! multi-rename), `archive_test.rs` (the test of an archive) and `checksum.rs` (checksum files,
+//! multi-rename) and `checksum.rs` (checksum files,
 //! split, combine), each an `impl Runner` block. Every step that can fail goes through
 //! [`attempt!`]: on failure the job asks (or follows `on_error`) and retries, skips or stops.
 
@@ -245,7 +245,6 @@ impl Runner {
                 self.rename_case(source, target).await
             }
             JobKind::MoveAs { source, target } => self.transfer_as(source, target, true).await,
-            JobKind::TestArchive { archive } => self.test_archive(archive).await,
             JobKind::Extract {
                 archives,
                 target,

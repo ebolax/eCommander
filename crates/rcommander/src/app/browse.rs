@@ -50,9 +50,7 @@ pub enum PathField {
     ThemeFile,
     /// The multi-rename tool's file of new names, one per line (RC-100-96).
     RenameNames,
-    /// The selection's file, written or read, and a list file (RC-100-92).
-    SelectionSave,
-    SelectionLoad,
+    /// A list file loaded into a panel (RC-100-92).
     ListFile,
     /// A button's program, its symbol and a `.bar` file to import (RC-100-87).
     ButtonProgram,
@@ -139,17 +137,12 @@ impl PathField {
                 ],
                 Fallback::Dialog,
             ),
-            Self::SelectionSave | Self::SelectionLoad | Self::ListFile => {
-                let kind = if self == Self::SelectionSave {
-                    Kind::Save
-                } else {
-                    Kind::Open
-                };
+            Self::ListFile => {
                 let text = Filter {
                     label: t!("browse.filter.text"),
                     spec: "*.txt",
                 };
-                (kind, vec![text, all], Fallback::Dialog)
+                (Kind::Open, vec![text, all], Fallback::Dialog)
             }
             Self::RenameNames => (
                 Kind::Open,
@@ -193,10 +186,6 @@ impl PathField {
             Self::RenameNames => Message::MultiRename(MrMsg::Names(NamesMsg::File(path))),
             Self::ChecksumTarget => Message::Checksum(ChecksumMsg::Target(path)),
             Self::ThemeFile => Message::Settings(SettingsMessage::Themes(ThemesMsg::File(path))),
-            Self::SelectionSave => super::palette::lists::picked(ListDialog::SelectionToFile, path),
-            Self::SelectionLoad => {
-                super::palette::lists::picked(ListDialog::SelectionFromFile, path)
-            }
             Self::ListFile => super::palette::lists::picked(ListDialog::LoadList, path),
             Self::ButtonProgram => bar_window(WinMsg::Cmd(CmdMsg::Command(path))),
             Self::ButtonIcon => bar_window(WinMsg::IconPath(path)),

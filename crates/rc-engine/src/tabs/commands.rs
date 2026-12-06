@@ -26,8 +26,8 @@ pub(super) fn split(state: &mut State, id: PanelId) -> (&mut PanelState, &mut Ta
     (panel, &mut state.tabs)
 }
 
-/// The state of a panel that shows `path` in another tab: view and remembered selection stay
-/// the panel's, sort and mode are the tab's (`entries` are listed in `sort` order), the cursor
+/// The state of a panel that shows `path` in another tab: view stays the panel's,
+/// sort and mode are the tab's (`entries` are listed in `sort` order), the cursor
 /// returns to `cursor` when that entry is still there.
 pub(super) fn tab_state(
     previous: &PanelState,
@@ -42,7 +42,6 @@ pub(super) fn tab_state(
     next.sort = sort;
     next.mode = mode;
     next.show_hidden = show_hidden;
-    next.remembered = previous.remembered.clone();
     if let Some(index) = cursor.and_then(|name| next.index_of(name)) {
         next.cursor = index;
     }

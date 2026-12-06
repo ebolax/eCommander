@@ -43,7 +43,6 @@ pub fn title(dialog: &PropsDialog) -> &'static str {
         DialogKind::Properties => t!("props.title_properties"),
         DialogKind::Space => t!("props.title_space"),
         DialogKind::Link => t!("props.title_link"),
-        DialogKind::Comment => t!("props.title_comment"),
     }
 }
 
@@ -69,7 +68,6 @@ pub fn body<'a>(dialog: &'a PropsDialog, tokens: &'static Tokens) -> Element<'a,
                 body = body.push(link_fields(link, tokens));
             }
         }
-        (_, DialogKind::Comment) => body = body.push(comment_field(dialog)),
     }
     match &dialog.phase {
         Phase::Running => body = body.push(note(t!("props.running"), tokens)),
@@ -354,29 +352,6 @@ fn link_fields<'a>(link: &'a LinkForm, tokens: &'static Tokens) -> Element<'a, M
     .into()
 }
 
-/// The comment of Ctrl+Z.
-fn comment_field(dialog: &PropsDialog) -> Element<'_, Message> {
-    let name = dialog
-        .report
-        .as_ref()
-        .and_then(|report| report.items.first())
-        .map_or_else(String::new, |item| item.entry.name.clone());
-    column![
-        line(name),
-        layout::captioned(
-            t!("props.comment"),
-            text_input(t!("props.comment_placeholder"), &dialog.comment)
-                .style(theme::text_field)
-                .font(theme::UI_FONT)
-                .size(theme::TEXT_SIZE)
-                .padding([6, 8])
-                .on_input(|text| Message::Properties(PropsMsg::Comment(text))),
-        ),
-    ]
-    .spacing(8)
-    .into()
-}
-
 /// The buttons of the dialog: Count at the left, the confirmation (the primary) and Close.
 fn buttons<'a>(dialog: &PropsDialog) -> Element<'a, Message> {
     let idle = matches!(dialog.phase, Phase::Ready | Phase::Failed(_));
@@ -400,7 +375,6 @@ fn buttons<'a>(dialog: &PropsDialog) -> Element<'a, Message> {
             Some((Icon::Confirm, t!("props.apply")))
         }
         DialogKind::Link => Some((Icon::Add, t!("props.create"))),
-        DialogKind::Comment => Some((Icon::Save, t!("props.save"))),
         DialogKind::Space => None,
     };
     let confirm = confirm

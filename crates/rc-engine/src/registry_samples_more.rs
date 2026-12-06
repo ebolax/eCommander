@@ -144,10 +144,6 @@ pub(super) fn more() -> Vec<Command> {
             path: None,
             dir: Some("/docs".into()),
         },
-        Command::ArchiveTest {
-            panel: None,
-            paths: vec!["backup.7z".into()],
-        },
         Command::ArchiveExtractHere {},
         Command::ArchivePackHere {},
         Command::ArchiveExtract {
@@ -218,11 +214,6 @@ pub(super) fn more() -> Vec<Command> {
                 files: true,
                 dirs: false,
             },
-        },
-        Command::SetComment {
-            panel: None,
-            path: None,
-            comment: Some("note".into()),
         },
         Command::CancelDirSizes { panel: None },
         Command::CountDirContent {

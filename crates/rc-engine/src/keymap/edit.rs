@@ -35,7 +35,7 @@ pub enum Lock {
 pub enum Refusal {
     /// The chord is the window's.
     Locked(Lock),
-    /// The standard keymap has no binding of that name.
+    /// The name has neither a standard binding nor a supported dynamic action.
     UnknownName,
 }
 
@@ -139,7 +139,8 @@ impl Keymap {
 
     /// `chord` runs the standard binding `name` from now on - or the theme key (RC-100-55), the
     /// workspace key (RC-100-68), the own command or the Start menu entry (RC-100-86) `name`
-    /// names -, beside its other keys; whatever ran on it before no longer does, and a
+    /// names, or a parameterless internal action without a default key -, beside its other
+    /// keys; whatever ran on it before no longer does, and a
     /// reservation of it ends.
     ///
     /// # Errors
@@ -161,7 +162,8 @@ impl Keymap {
             },
             None => theme_binding(chord.clone(), name)
                 .or_else(|| workspace_binding(chord.clone(), name))
-                .or_else(|| user_command_binding(chord, name))
+                .or_else(|| user_command_binding(chord.clone(), name))
+                .or_else(|| super::internal_keys::binding(chord, name))
                 .ok_or(Refusal::UnknownName)?,
         };
         self.place(binding);

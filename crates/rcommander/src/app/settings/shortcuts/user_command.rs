@@ -120,6 +120,7 @@ impl App {
         match message {
             CommandKeyMsg::Open(_) | CommandKeyMsg::OpenFor(_) if !idle => {}
             CommandKeyMsg::Open(kind) => {
+                page.adding_internal = None;
                 page.adding = None;
                 page.adding_workspace = None;
                 let commands = crate::app::user_commands::known::commands();
@@ -132,6 +133,7 @@ impl App {
                 dialog.note = None;
             }
             CommandKeyMsg::OpenFor(name) => {
+                page.adding_internal = None;
                 page.adding = None;
                 page.adding_workspace = None;
                 page.adding_command = Some(CommandPick {

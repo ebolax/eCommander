@@ -301,7 +301,6 @@ impl Queue {
                 Ok(((dir.backend.clone(), backend.clone()), backend))
             }
             JobKind::Mkdir { path: dir }
-            | JobKind::TestArchive { archive: dir }
             | JobKind::ChecksumCreate { dir, .. }
             | JobKind::ChecksumVerify { file: dir } => {
                 let backend = self.backend(&dir.backend)?;

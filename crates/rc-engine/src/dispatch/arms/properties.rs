@@ -30,14 +30,6 @@ macro_rules! arms {
                 $self.set_file_attributes(panel, &paths, change, recursive, apply_to)
                     .await
             }
-            Command::SetComment {
-                panel,
-                path,
-                comment,
-            } => {
-                $self.set_comment(panel, path.as_deref(), comment.as_deref())
-                    .await
-            }
             Command::DiskUsage {
                 panel,
                 path,

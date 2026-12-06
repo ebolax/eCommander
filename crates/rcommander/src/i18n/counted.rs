@@ -140,26 +140,6 @@ impl Counted {
         )
     }
 
-    /// What a selection read from a file or the clipboard found.
-    pub fn selection_loaded(selected: u64, missing: u64) -> String {
-        let selected = t!("selection.loaded.selected", count = Self::n(selected));
-        let missing = t!("selection.loaded.missing", count = Self::n(missing));
-        t!("selection.loaded", selected = selected, missing = missing)
-    }
-
-    /// An archive test's result: `[passed, damaged, encrypted]` entries.
-    pub fn archive_test(name: &str, state: &str, entries: [u64; 3]) -> String {
-        let [passed, damaged, encrypted] = entries;
-        t!(
-            "archive.test.result",
-            name = name,
-            state = state,
-            passed = t!("archive.test.result.passed", count = Self::n(passed)),
-            damaged = t!("archive.test.result.damaged", count = Self::n(damaged)),
-            encrypted = t!("archive.test.result.encrypted", count = Self::n(encrypted)),
-        )
-    }
-
     /// What a synchronisation's comparison found: `[equal, different, left_only, right_only]`.
     pub fn sync_found(files: [u64; 4]) -> String {
         let [equal, different, left_only, right_only] = files;

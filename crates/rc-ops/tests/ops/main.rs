@@ -11,7 +11,6 @@
 
 mod support;
 
-mod archive_test;
 mod archive_update;
 mod batch;
 mod case_rename;

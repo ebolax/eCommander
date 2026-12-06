@@ -81,6 +81,7 @@ impl App {
         match message {
             WorkspaceKeyMsg::Open | WorkspaceKeyMsg::OpenFor(_) if !idle => {}
             WorkspaceKeyMsg::Open => {
+                page.adding_internal = None;
                 page.adding = None;
                 page.adding_command = None;
                 page.adding_workspace = Some(WorkspacePick {
@@ -89,6 +90,7 @@ impl App {
                 dialog.note = None;
             }
             WorkspaceKeyMsg::OpenFor(name) => {
+                page.adding_internal = None;
                 page.adding = None;
                 page.adding_command = None;
                 page.adding_workspace = Some(WorkspacePick { name: Some(name) });

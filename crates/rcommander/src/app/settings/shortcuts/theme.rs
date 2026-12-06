@@ -81,6 +81,7 @@ impl App {
             ThemeKeyMsg::Open => {
                 if page.recording.is_none() && page.asking.is_none() {
                     let themes = crate::app::palette::themes::known();
+                    page.adding_internal = None;
                     page.adding = Some(ThemePick {
                         name: first(&themes, dark),
                     });

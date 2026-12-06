@@ -1,6 +1,6 @@
 //! Total Commander's smaller panel functions (RC-100-92): the file filters (Ctrl+F10, Ctrl+F11,
-//! Ctrl+F12) and the saved ones, the ignore list's switch, the selection saved and loaded (in
-//! memory, a file, the clipboard's text) and a list file loaded into a panel.
+//! Ctrl+F12) and the saved ones, the ignore list's switch, the shared selection saved and restored in
+//! memory and a list file loaded into a panel.
 
 use super::{CommandClass, CommandSpec};
 
@@ -39,22 +39,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "panel.save_selection",
         class: CommandClass::Read,
-        summary: "Keep the panel's selection in memory; panel.restore_selection (Num /) brings it back",
-    },
-    CommandSpec {
-        id: "panel.selection_from_file",
-        class: CommandClass::Read,
-        summary: "Select the entries a text file names, one per line (UTF-8, UTF-16 or ANSI); missing names are counted",
-    },
-    CommandSpec {
-        id: "panel.selection_from_text",
-        class: CommandClass::Read,
-        summary: "Select the entries a text names, one per line, as the window reads it from the clipboard",
-    },
-    CommandSpec {
-        id: "panel.selection_to_file",
-        class: CommandClass::Write,
-        summary: "Write the names of the panel's selection to a new text file, one per line (UTF-8)",
+        summary: "Keep selection names in shared memory; panel.restore_selection (Num /) selects matching entries in either panel",
     },
     CommandSpec {
         id: "panel.toggle_ignore_list",
@@ -98,35 +83,10 @@ macro_rules! commands {
                 #[serde(default)]
                 enabled: Option<bool>,
             },
-            /// Total Commander's "Save selection": the selection kept in the panel's memory, which
-            /// Num / (`panel.restore_selection`) brings back.
+            /// Save selection names in shared memory for either panel to restore with Num /.
             "panel.save_selection" => SaveSelection {
                 #[serde(default)]
                 panel: Option<PanelId>,
-            },
-            /// The selected names into a text file on this machine: UTF-8, one per line, in a
-            /// flat view the path below its folder. A file that is there is overwritten only with
-            /// `overwrite`, never over MCP.
-            "panel.selection_to_file" => SelectionToFile {
-                #[serde(default)]
-                panel: Option<PanelId>,
-                /// Relative to the panel's folder when the panel shows this machine's disks.
-                path: String,
-                #[serde(default)]
-                overwrite: bool,
-            },
-            /// Selects the entries a text file on this machine names: one per line, a name in
-            /// double quotes allowed, at most 16 MiB; a name the panel does not list is counted.
-            "panel.selection_from_file" => SelectionFromFile {
-                #[serde(default)]
-                panel: Option<PanelId>,
-                path: String,
-            },
-            /// As `panel.selection_from_file`, for a text the caller read (the clipboard).
-            "panel.selection_from_text" => SelectionFromText {
-                #[serde(default)]
-                panel: Option<PanelId>,
-                text: String,
             },
             /// Total Commander's `LOADLIST`: the absolute paths of a list file on this machine,
             /// one per line, shown as a flat view below their common folder.

@@ -158,13 +158,6 @@ pub enum EngineEvent {
     /// A listing shown before its end broke off (RC-060-02): the panel keeps what arrived, the
     /// window says why. `code` is the error's code, as a failed command answers it.
     ListingFailed { panel: PanelId, code: String },
-    /// A selection was read from a file or a text (RC-100-92): how many names it selected and
-    /// how many named entries the panel does not list, for the status line.
-    SelectionLoaded {
-        panel: PanelId,
-        selected: usize,
-        missing: usize,
-    },
     /// The self-update's state changed (RC-100-05): a check ended, a download started or ended,
     /// the update was handed to the updater, a notice was put away; `update.status` has it.
     Update,

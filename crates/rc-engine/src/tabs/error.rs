@@ -47,15 +47,12 @@ pub enum TabsError {
     SavedFilterInvalid { reason: &'static str },
     #[error("there is no saved file filter named {name}")]
     SavedFilterNotFound { name: String },
-    /// A selection or list file larger than the limit, or with more lines (RC-100-92).
+    /// A list file larger than the limit, or with more lines (RC-100-92).
     #[error("a list file holds at most {max_bytes} bytes and {max_lines} lines")]
     ListFileTooLarge { max_bytes: u64, max_lines: usize },
-    /// A selection or list file somewhere else than on this machine's disks.
-    #[error("a selection or list file lies on this machine's disks")]
+    /// A list file somewhere else than on this machine's disks.
+    #[error("a list file lies on this machine's disks")]
     ListFileNotLocal,
-    /// The selection file is there already; over MCP it is never overwritten.
-    #[error("the file exists already")]
-    ListFileExists,
     /// A list file without one absolute path to show.
     #[error("the list file names no absolute path")]
     ListFileEmpty,
@@ -104,7 +101,6 @@ impl TabsError {
             Self::SavedFilterNotFound { .. } => "saved_filter_not_found",
             Self::ListFileTooLarge { .. } => "list_file_too_large",
             Self::ListFileNotLocal => "list_file_not_local",
-            Self::ListFileExists => "file_exists",
             Self::ListFileEmpty => "list_file_empty",
         }
     }

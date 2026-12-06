@@ -1,6 +1,6 @@
 //! The properties dialogs (RC-020-06): Alt+Enter shows an entry's properties with Total
 //! Commander's "Change attributes" in the same card, Ctrl+L the occupied space of the selection,
-//! Ctrl+Shift+F5 the link dialog, Ctrl+Z the comment of the entry under the cursor; Ctrl+Shift+C
+//! Ctrl+Shift+F5 the link dialog; Ctrl+Shift+C
 //! copies the full paths of the selection to the clipboard, and Escape stops the size column's
 //! count. This is eCommander's own dialog on every platform; the shell's comes with its context
 //! menu (RC-080-02).
@@ -32,7 +32,6 @@ pub enum DialogKind {
     Properties,
     Space,
     Link,
-    Comment,
 }
 
 /// Where a dialog stands.
@@ -71,8 +70,6 @@ pub struct PropsDialog {
     /// The occupied space, once counted.
     pub space: Option<DirUsage>,
     pub link: Option<LinkForm>,
-    /// The comment dialog's text.
-    pub comment: String,
     /// The running job; dropping it aborts the job.
     task: Option<task::Handle>,
 }
@@ -87,7 +84,6 @@ impl PropsDialog {
             form: AttributeForm::default(),
             space: None,
             link: None,
-            comment: String::new(),
             task: None,
         }
     }
@@ -114,7 +110,6 @@ pub enum PropsMsg {
     Count,
     LinkKind(LinkKind),
     LinkPath(String),
-    Comment(String),
     Confirm,
     Close,
 }
@@ -171,14 +166,6 @@ impl App {
                 self.open_link_dialog(panel);
                 return Some(Vec::new());
             }
-            Command::SetComment { comment: None, .. } => (
-                PropsDialog::new(DialogKind::Comment, panel, Phase::Loading),
-                Command::GetProperties {
-                    panel: Some(panel),
-                    paths: self.cursor_path(panel).into_iter().collect(),
-                    count: false,
-                },
-            ),
             Command::CopyNames { format, .. } => {
                 return Some(job(Command::CopyNames {
                     panel: Some(panel),
@@ -206,14 +193,6 @@ impl App {
             };
             vec![Effect::Dispatch(self.active, vec![cancel])]
         })
-    }
-
-    /// The entry under `panel`'s cursor as an absolute path; none on an empty panel.
-    fn cursor_path(&self, panel: PanelId) -> Option<String> {
-        let state = &self.pane(panel).state;
-        state
-            .cursor_entry()
-            .map(|entry| state.path.path.join(&entry.name).display().to_string())
     }
 
     /// The link dialog for the entry under the cursor, the link proposed in the other panel's
@@ -288,11 +267,6 @@ impl App {
                     link.link = path;
                 }
             }
-            PropsMsg::Comment(text) => {
-                if let Some(dialog) = self.editable_dialog() {
-                    dialog.comment = text;
-                }
-            }
         }
         Vec::new()
     }
@@ -321,7 +295,7 @@ impl App {
             .filter(|dialog| !matches!(dialog.phase, Phase::Loading | Phase::Running))
     }
 
-    /// Enter or the confirm button: apply the attributes, create the link, save the comment;
+    /// Enter or the confirm button: apply the attributes or create the link;
     /// a dialog that only shows closes.
     fn confirm_properties(&mut self) -> Vec<Effect> {
         let Some(dialog) = self.editable_dialog() else {
@@ -350,11 +324,6 @@ impl App {
                 target: Some(link.target.path.display().to_string()),
                 link: Some(link.link.trim().to_owned()),
                 kind: Some(link.kind),
-            }),
-            DialogKind::Comment => Some(Command::SetComment {
-                panel,
-                path: dialog.paths().into_iter().next(),
-                comment: Some(dialog.comment.clone()),
             }),
         };
         match command {
@@ -385,8 +354,7 @@ impl App {
         dialog.task = None;
         match result {
             Ok(Outcome::Properties(report)) => {
-                if let Some(first) = report.items.first() {
-                    dialog.comment = first.comment.clone().unwrap_or_default();
+                if !report.items.is_empty() {
                     dialog.form = AttributeForm::from_report(&report);
                 }
                 dialog.report = Some(report);
@@ -406,10 +374,6 @@ impl App {
             }
             Ok(Outcome::LinkCreated { link, .. }) => {
                 self.info = Some(t!("props.link_done", link = link.path.display()));
-                self.properties = None;
-            }
-            Ok(Outcome::CommentSet { .. }) => {
-                self.info = Some(t!("props.comment_done").to_owned());
                 self.properties = None;
             }
             // The dialogs' commands answer nothing else.

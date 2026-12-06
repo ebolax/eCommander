@@ -1,0 +1,24 @@
+//! Bind internal commands without inventing default shortcuts. Standard rows retain their
+//! parameters and context; only known, parameterless internal actions use this fallback.
+
+use super::{Binding, Chord, KeyContext};
+use crate::{BarKind, Command};
+
+pub(super) fn binding(chord: Chord, name: &str) -> Option<Binding> {
+    let command = match name {
+        "panel.save_selection" => Command::SaveSelection { panel: None },
+        "archive.pack_here" => Command::ArchivePackHere {},
+        "archive.extract_here" => Command::ArchiveExtractHere {},
+        _ => BarKind::of_toggle_row(name)?.toggle_command(),
+    };
+    Some(Binding {
+        chord,
+        name: name.to_owned(),
+        when: KeyContext::Files,
+        command,
+    })
+}
+
+#[cfg(test)]
+#[path = "internal_keys_tests.rs"]
+mod tests;

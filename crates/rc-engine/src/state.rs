@@ -60,8 +60,6 @@ pub struct PanelState {
     pub columns: crate::columns::PanelColumns,
     /// Whether the entries include hidden and system ones (one switch for both panels).
     pub show_hidden: bool,
-    /// The selection before the last file operation, which Num / brings back.
-    pub remembered: Selection,
     /// The quick filter (Ctrl+S): while it is in force `entries` hold only what it matches.
     pub filter: QuickFilter,
     /// The flat view (Ctrl+B, or search hits fed to the panel) while the panel shows one:
@@ -102,7 +100,6 @@ impl PanelState {
             mode: ListMode::default(),
             columns: crate::columns::PanelColumns::default(),
             show_hidden: false,
-            remembered: Selection::default(),
             filter: QuickFilter::default(),
             flat: None,
             archive: None,
@@ -113,7 +110,7 @@ impl PanelState {
     }
 
     /// The state after this one when the panel shows `path` with `entries`, listed in `sort`
-    /// order with `show_hidden`: view, sort, mode and the remembered selection stay, and the
+    /// order with `show_hidden`: view, sort and mode stay, and the
     /// quick filter and the comments in the same directory. Entries listed in another order than
     /// the panel has by now are sorted again.
     pub(crate) fn next(
@@ -133,7 +130,6 @@ impl PanelState {
             mode: self.mode,
             columns: self.columns.next(same_folder),
             show_hidden,
-            remembered: self.remembered.clone(),
             ..Self::showing(path, entries)
         };
         if same_folder {
@@ -412,11 +408,6 @@ pub enum Outcome {
         items: Vec<PathUsage>,
         total: rc_ops::DirUsage,
     },
-    /// A comment after the change; `None` once removed.
-    CommentSet {
-        path: VfsPath,
-        comment: Option<String>,
-    },
     /// Text for the clipboard, one line per entry.
     ClipboardText { text: String },
     /// The trusted FTPS certificates (`certificates.list`).
@@ -457,15 +448,6 @@ pub enum Outcome {
     FileFilters {
         saved: Vec<crate::commands::file_filters::SavedFilter>,
     },
-    /// A selection read from a file or a text (RC-100-92): the panel after it, how many names
-    /// it selected and how many it named that the panel does not list.
-    SelectionLoaded {
-        panel: PanelSnapshot,
-        selected: usize,
-        missing: usize,
-    },
-    /// The selection written to a file (RC-100-92): where, and how many names.
-    SelectionWritten { path: VfsPath, names: usize },
     /// What a `button_bar.*` command answers (RC-100-87).
     ButtonBars(Box<crate::ButtonBarsOutcome>),
 }

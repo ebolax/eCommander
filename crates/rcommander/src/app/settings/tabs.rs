@@ -40,7 +40,7 @@ pub enum Tab {
     Themes,
     /// Keyboard: the page's schema rows - F10, the access keys, the menus' keys.
     Keys,
-    /// Keyboard: every key in a table, to change (RC-100-21).
+    /// Shortcuts: every key in a table, to change (RC-100-21).
     Shortcuts,
 }
 

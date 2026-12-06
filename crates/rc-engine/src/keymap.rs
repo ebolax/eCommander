@@ -23,6 +23,7 @@
 //! menu entry as `start:<id>` (RC-100-86, `user_command_keys.rs`).
 
 mod edit;
+mod internal_keys;
 mod overrides;
 mod physical;
 mod theme_keys;

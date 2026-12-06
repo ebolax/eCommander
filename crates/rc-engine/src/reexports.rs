@@ -57,7 +57,7 @@ pub use crate::archives::{ArchiveInfo, archive_file, shown_path};
 pub use crate::certs::{
     CertificateAnswer, CertificateError, CertificateQuestion, CertificateQuestionKind,
 };
-pub use crate::comments::{DESCRIPTION_FILE, MAX_COMMENT};
+pub use crate::comments::DESCRIPTION_FILE;
 pub use crate::hotlist::HotlistEntry;
 // The workspaces (RC-100-68).
 pub use crate::keymap::{

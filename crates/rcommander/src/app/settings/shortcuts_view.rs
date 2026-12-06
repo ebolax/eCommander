@@ -11,6 +11,7 @@ use rc_engine::{KeyContext, KeymapRow};
 
 use super::{
     draft::Draft,
+    shortcuts::internal::{self, InternalKeyMsg},
     shortcuts::{
         CommandKeyKind, CommandKeyMsg, CommandOption, Recording, Selected, ShortcutsMsg,
         ShortcutsPage, ThemeKeyMsg, ThemeOption, WorkspaceKeyMsg, WorkspaceOption, command_options,
@@ -127,6 +128,9 @@ pub fn view<'a>(
     if let Some(adding) = &page.adding_command {
         let options: Vec<CommandOption> = command_options(adding.kind, &lists.0, &lists.1);
         body = body.push(command_panel(adding, options, tokens));
+    }
+    if let Some(input) = &page.adding_internal {
+        body = body.push(internal::panel(input, tokens));
     }
     let entries = command_options(CommandKeyKind::Start, &[], &lists.1);
     let any = [
@@ -331,7 +335,8 @@ fn buttons<'a>(
         && page.asking.is_none()
         && page.adding.is_none()
         && page.adding_workspace.is_none()
-        && page.adding_command.is_none();
+        && page.adding_command.is_none()
+        && page.adding_internal.is_none();
     let add_command = |any: bool, kind| {
         (idle && any).then(|| page_message(ShortcutsMsg::Command(CommandKeyMsg::Open(kind))))
     };
@@ -395,6 +400,11 @@ fn buttons<'a>(
             ),
         ]
         .spacing(layout::BUTTON_SPACING),
+        layout::secondary_icon_button(
+            Icon::Shortcut,
+            t!("settings.shortcuts.add_internal"),
+            idle.then(|| page_message(ShortcutsMsg::Internal(InternalKeyMsg::Open))),
+        ),
     ]
     .spacing(6)
     .into()

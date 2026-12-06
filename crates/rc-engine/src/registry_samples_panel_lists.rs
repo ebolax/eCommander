@@ -25,19 +25,6 @@ pub(super) fn panel_lists() -> Vec<Command> {
             enabled: Some(true),
         },
         Command::SaveSelection { panel: None },
-        Command::SelectionToFile {
-            panel: None,
-            path: "selection.txt".into(),
-            overwrite: false,
-        },
-        Command::SelectionFromFile {
-            panel: Some(PanelId::Right),
-            path: "selection.txt".into(),
-        },
-        Command::SelectionFromText {
-            panel: None,
-            text: "a.txt\nb.txt".into(),
-        },
         Command::LoadList {
             panel: None,
             path: "list.txt".into(),

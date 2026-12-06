@@ -1046,21 +1046,6 @@
     "palette": true
   },
   {
-    "command": "panel.selection_to_file",
-    "via": "window:menu",
-    "how": "Mark > Save selection to file...: the system's save dialog asks for the file"
-  },
-  {
-    "command": "panel.selection_from_file",
-    "via": "window:menu",
-    "how": "Mark > Load selection from file...: the system's open dialog asks for the file"
-  },
-  {
-    "command": "panel.selection_from_text",
-    "via": "window:menu",
-    "how": "Mark > Load selection from clipboard: the window reads the clipboard's text"
-  },
-  {
     "command": "panel.load_list",
     "via": "window:menu",
     "how": "Commands > Load list file...: the system's open dialog asks for the file"

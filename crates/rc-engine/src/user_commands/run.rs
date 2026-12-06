@@ -382,6 +382,11 @@ fn row_command(name: &str) -> Option<RowCommand> {
     if let Some(binding) = standard.bindings().iter().find(|b| b.name == name) {
         return Some(RowCommand::Binding(Box::new(binding.command.clone())));
     }
+    if name == "panel.save_selection" {
+        return Some(RowCommand::Binding(Box::new(Command::SaveSelection {
+            panel: None,
+        })));
+    }
     if let Some(bar) = crate::BarKind::of_toggle_row(name) {
         return Some(RowCommand::Binding(Box::new(bar.toggle_command())));
     }
