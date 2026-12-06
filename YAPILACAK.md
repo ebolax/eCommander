@@ -1,4 +1,3 @@
-- External Terminal (Ghostty) penceresi açma
 - Copy ve Move'da file mask ve hatırlama
 - Sistemdeki rar'ı kullan
 - rclone.sh çalıştırmaya bak
