@@ -3,6 +3,8 @@
 - rclone.sh çalıştırmaya bak
 - external zip rar ve 7zip olaylarına bak
 - overwrite older 2 saniye fark
+- zip oluştururken parçalı oluşturma
+- %D gibi file list falan parametlerini çıkart ve kontrol et
 
 cargo run --bin ecommander
 
@@ -12,6 +14,8 @@ cargo run --bin ecommander
 
 cargo update --dry-run
 cargo update
+
+./scripts/cargo.sh add -p rc-vfs unrar-rs@0.16.11 --no-default-features --features crypto-rust
 
 I am going to start a new session to reduce context size and API costs.
 Before ending this session, create or update the following project documentation files:

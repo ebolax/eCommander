@@ -59,6 +59,7 @@ pub(crate) struct Member {
 
 /// One archive to write.
 pub(crate) struct Spec {
+    pub password: Option<secrecy::SecretString>,
     pub members: Vec<Member>,
     pub format: PackFormat,
     /// 0 to 9.
@@ -249,10 +250,21 @@ pub(crate) fn write(spec: &Spec, feed: &Feed) -> io::Result<()> {
         .open(&spec.temp)?;
     let level = u32::from(spec.level);
     let file = match spec.format {
-        PackFormat::Zip => zip::write(BufWriter::new(file), &spec.members, level, feed)?,
-        PackFormat::SevenZ => {
-            sevenz::write(BufWriter::new(file), &spec.members, level, spec.solid, feed)?
-        }
+        PackFormat::Zip => zip::write(
+            BufWriter::new(file),
+            &spec.members,
+            level,
+            spec.password.as_ref(),
+            feed,
+        )?,
+        PackFormat::SevenZ => sevenz::write(
+            BufWriter::new(file),
+            &spec.members,
+            level,
+            spec.solid,
+            spec.password.as_ref(),
+            feed,
+        )?,
         PackFormat::TarZst => zst(file, spec, feed)?,
         format => tar::write_compressed(BufWriter::new(file), format, level, &spec.members, feed)?,
     };

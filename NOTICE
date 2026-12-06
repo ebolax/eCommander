@@ -7,6 +7,9 @@ program and those of the bundled plugins (plugins/*.rcplug) - are listed with th
 the About page of the settings, and their licence texts are in THIRD-PARTY-LICENSES beside this
 file. The further material is named below.
 
+RAR decoding uses unrar-rs 0.16.11. Its Apache-2.0 license and additional UnRAR engine
+condition are included in unrar-rs-LICENSE, shipped beside this notice.
+
 Fluent UI System Icons
 ----------------------
 

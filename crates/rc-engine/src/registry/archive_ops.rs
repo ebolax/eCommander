@@ -28,7 +28,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "archive.pack",
         class: CommandClass::Write,
-        summary: "Pack files and folders into a new zip, 7z or tar archive (gz, xz, bz2, zst) as a queued job",
+        summary: "Pack files and folders into a new zip, 7z or tar archive (gz, xz, bz2, zst) as a queued job; ZIP and 7z optionally use password encryption",
     },
     CommandSpec {
         id: "archive.pack_here",
@@ -102,6 +102,9 @@ macro_rules! commands {
             /// Alt+F5, Alt+Shift+F5 with `delete_sources` (RC-030-04). From a key without `target`
             /// the window first opens its dialog.
             "archive.pack" => ArchivePack {
+                /// Ephemeral encryption secret; never written to serialized commands or jobs.
+                #[serde(default, skip_serializing)]
+                password: Option<SecretParam>,
                 #[serde(default)]
                 panel: Option<PanelId>,
                 /// The destination backend; omitted uses the opposite panel as before.

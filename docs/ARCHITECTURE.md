@@ -39,6 +39,8 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 | Inline rename | App `app/file_ops.rs`, `file_ops/dialog.rs::InlineRename`, `file_ops/window.rs::focus_task`, `file_ops/view.rs::rename_editor` |
 | Transient status | App `app/status_bar.rs::{show_info,expire_info,info_subscription}`, `app/subscription.rs`, `Message::InfoExpired` |
 | Archive UI/operations | App `app/archive_ops/{mod,add,password,view}.rs`; engine `registry/archive_ops.rs`, `commands/archive_ops.rs`; ops `job.rs`, `extract/`, `pack/`, `update/` |
+| RAR reading | `rc-vfs/src/archive/rar_format.rs`: RAR4/RAR5 over seekable VFS sources, bounded entry pipe, shared safety budget and password errors; no external unpacker, writer or volume discovery |
+| Pack encryption | App `archive_ops/pack_edit.rs` validates optional password confirmation; engine `archive.pack` has an ephemeral `password` command field, passed to `Queue::submit_with_pack_password` in task setup rather than serialized settings; ZIP AES-256 and 7z content/header encryption |
 | Menus/toolbars | App `app/palette/menu_bar{.rs,/spec.rs}`, `palette/reach.json`, `context_menu{.rs,/menu.rs,/view.rs}`, `button_bar/`; `rc-db/src/button_bars.rs` |
 | Settings/shortcuts | `rc-engine/src/settings/schema/`; app `app/settings/{page,tabs,draft,save,apply,view,shortcuts,shortcuts_view}.rs`, `shortcuts/internal.rs` |
 | Panels/images | App `app/{panel,file_list,icons,thumbnails}.rs` and submodules; `platform/file_icons.rs` |

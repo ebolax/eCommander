@@ -3,6 +3,7 @@ use super::{ExtractSettings, folder_name};
 #[test]
 fn the_own_folder_drops_the_archive_endings() {
     assert_eq!(folder_name("photos.zip"), "photos");
+    assert_eq!(folder_name("photos.RAR"), "photos");
     assert_eq!(folder_name("site.tar.gz"), "site");
     assert_eq!(folder_name("Backup.TAR.ZST"), "Backup");
     assert_eq!(folder_name("v1.2.7z"), "v1.2");

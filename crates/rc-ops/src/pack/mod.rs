@@ -331,6 +331,7 @@ impl Runner {
             .map_err(|error| OpsError::from_io(error, &group.dest))?;
         let grown = feed.grown();
         let spec = Spec {
+            password: self.pack_password.clone(),
             members,
             format: settings.format,
             level: settings.level.min(9),

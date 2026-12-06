@@ -1,4 +1,4 @@
-//! The archive backend: the inside of a zip, 7z or tar file (plain or compressed with gzip, xz,
+//! The archive backend: the inside of a zip, 7z, rar or tar file (plain or compressed with gzip, xz,
 //! bzip2 or zstd) and of a single compressed file, read-only, as a [`Vfs`] of its own.
 //!
 //! The archive file lies on any other backend and is read through it - zip and 7z with
@@ -22,6 +22,7 @@ mod decode;
 mod detect;
 mod password;
 mod pipe;
+mod rar_format;
 mod read;
 pub(crate) mod safety;
 mod session;
@@ -69,6 +70,8 @@ use crate::{
 pub enum ArchiveFormat {
     Zip,
     SevenZ,
+    /// Read-only RAR4 and RAR5 archives.
+    Rar,
     /// A tar file, plain or inside a compressed stream.
     Tar {
         compression: Option<Compression>,
@@ -363,6 +366,7 @@ impl Scan {
         match format {
             ArchiveFormat::Zip => zip_format::scan(&source, &settings),
             ArchiveFormat::SevenZ => sevenz_format::scan(&source, &settings, password.as_ref()),
+            ArchiveFormat::Rar => rar_format::scan(&source, &settings, password.as_ref()),
             ArchiveFormat::Tar { compression } => tar_format::scan(&source, compression, &settings),
             ArchiveFormat::Single { compression } => {
                 single::scan(&source, compression, &settings, &outer)

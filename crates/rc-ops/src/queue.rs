@@ -14,6 +14,7 @@ mod placement;
 mod restore;
 mod setup;
 mod shared;
+mod submit;
 mod task;
 
 use std::{
@@ -194,18 +195,7 @@ impl Queue {
         journal: Option<Arc<dyn StepJournal>>,
         list: QueueListId,
     ) -> Result<JobSnapshot, OpsError> {
-        let spec = self.marked(spec);
-        let (setup_src, setup_dst) = self.check(&spec.kind, spec.options.on_conflict)?;
-        let job = self.accept(&spec, list, None)?;
-        let snapshot = job.snapshot();
-        let lane = self.enter_lane(&job, &spec.kind);
-        let resume = Resumption {
-            store: self.hooks().store,
-            ..Resumption::default()
-        };
-        let setup = self.setup(&job, spec.options, (setup_src, setup_dst), journal, resume);
-        tokio::spawn(run(job, spec.kind, lane, setup));
-        Ok(snapshot)
+        self.submit_with_pack_password(spec, journal, list, None)
     }
 
     /// A new job of `spec` in the list `list` - held while the list is stopped -, one of `batch`,

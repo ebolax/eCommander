@@ -10,6 +10,7 @@ use std::{
 };
 
 use jiff::{Timestamp, tz::TimeZone};
+use secrecy::{ExposeSecret as _, SecretString};
 use zip::{CompressionMethod, DateTime, ZipWriter, write::SimpleFileOptions};
 
 use super::write::{Feed, Member, MemberKind};
@@ -19,11 +20,12 @@ pub(super) fn write(
     out: BufWriter<File>,
     members: &[Member],
     level: u32,
+    password: Option<&SecretString>,
     feed: &Feed,
 ) -> io::Result<File> {
     let mut zip = ZipWriter::new(out);
     for member in members {
-        add_member(&mut zip, member, level, feed)?;
+        add_member_encrypted(&mut zip, member, level, password, feed)?;
     }
     zip.finish()?
         .into_inner()
@@ -38,7 +40,23 @@ pub(crate) fn add_member<W: Write + Seek>(
     level: u32,
     feed: &Feed,
 ) -> io::Result<()> {
-    let options = options(member, level);
+    add_member_encrypted(zip, member, level, None, feed)
+}
+
+fn add_member_encrypted<W: Write + Seek>(
+    zip: &mut ZipWriter<W>,
+    member: &Member,
+    level: u32,
+    password: Option<&SecretString>,
+    feed: &Feed,
+) -> io::Result<()> {
+    let mut options = options(member, level);
+    // ZIP keeps filenames visible, while file/link contents use AES-256.
+    if member.kind != MemberKind::Dir
+        && let Some(password) = password
+    {
+        options = options.with_aes_encryption(zip::AesMode::Aes256, password.expose_secret());
+    }
     match &member.kind {
         MemberKind::Dir => zip.add_directory(member.name.as_str(), options)?,
         MemberKind::Link(target) => {

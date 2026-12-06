@@ -32,6 +32,9 @@ pub(crate) fn sniff<R: Read + 'static>(
     if head.starts_with(SEVEN_Z) {
         return Ok(Some(ArchiveFormat::SevenZ));
     }
+    if head.starts_with(b"Rar!\x1a\x07\x00") || head.starts_with(b"Rar!\x1a\x07\x01\x00") {
+        return Ok(Some(ArchiveFormat::Rar));
+    }
     if let Some(compression) = compression(&head) {
         let whole = Cursor::new(head).chain(reader);
         let tar = match decode::decoder(compression, whole, limits) {

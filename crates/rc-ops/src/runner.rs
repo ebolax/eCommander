@@ -93,6 +93,7 @@ pub(crate) use attempt;
 
 /// Fixed for the life of the job.
 pub(crate) struct Setup {
+    pub(crate) pack_password: Option<secrecy::SecretString>,
     pub(crate) job: Arc<JobShared>,
     pub(crate) options: JobOptions,
     pub(crate) buffer_size: usize,
@@ -128,6 +129,7 @@ pub(crate) struct Resumption {
 }
 
 pub(crate) struct Runner {
+    pub(crate) pack_password: Option<secrecy::SecretString>,
     pub(crate) job: Arc<JobShared>,
     pub(crate) options: JobOptions,
     pub(crate) buffer_size: usize,
@@ -182,6 +184,7 @@ pub(crate) struct Runner {
 impl Runner {
     pub(crate) fn new(setup: Setup) -> Self {
         Self {
+            pack_password: setup.pack_password,
             job: setup.job,
             options: setup.options,
             buffer_size: setup.buffer_size.max(1),

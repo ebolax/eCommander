@@ -117,6 +117,7 @@ impl Engine {
         target: Option<&str>,
         settings: PackSettings,
         options: JobOptions,
+        password: Option<&SecretParam>,
     ) -> Result<Outcome, EngineError> {
         let list = self.tool_list().await;
         let id = self.resolve(panel);
@@ -145,11 +146,16 @@ impl Engine {
             target,
             settings,
         };
-        Ok(Outcome::job(self.inner.ops.submit_into(
-            JobSpec { kind, options },
-            None,
-            list,
-        )?))
+        Ok(Outcome::job(
+            self.inner.ops.submit_with_pack_password(
+                JobSpec { kind, options },
+                None,
+                list,
+                password
+                    .filter(|secret| !secret.is_empty())
+                    .map(|secret| secret.secret().clone()),
+            )?,
+        ))
     }
 
     /// `archive.add` (RC-110-05): the sources of `panel` into the archive `target` names - a
@@ -274,4 +280,3 @@ impl Engine {
         Ok(Outcome::job(self.inner.ops.answer_password(job, password)?))
     }
 }
-

@@ -155,6 +155,7 @@ pub(super) fn more() -> Vec<Command> {
             options: JobOptions::default(),
         },
         Command::ArchivePack {
+            password: None,
             target_panel: None,
             panel: Some(PanelId::Left),
             sources: vec!["docs".into()],
@@ -254,7 +255,6 @@ pub(super) fn more() -> Vec<Command> {
             name: "Photos".into(),
             new_name: "Pictures".into(),
         },
-
         Command::OpenDiff {},
         Command::CompareByContent(crate::compare::ByContentRequest {
             left: Some(rc_vfs::VfsPath::local("/a/left.txt")),
@@ -321,7 +321,6 @@ pub(super) fn more() -> Vec<Command> {
         },
         Command::QueueStart { list: 1 },
         Command::CancelIo { panel: None },
-
         // A secret parameter serializes as the placeholder, so only the placeholder round-trips.
         Command::SaveConnection(crate::SaveConnectionRequest {
             fields: crate::SaveFields::Update {

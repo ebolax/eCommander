@@ -19,13 +19,13 @@ use rc_vfs::{
 };
 use secrecy::SecretString;
 
-fn fixture(name: &str) -> PathBuf {
+pub(super) fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../rc-vfs/tests/fixtures/archives")
         .join(name)
 }
 
-fn extract(archives: &[PathBuf], target: &Path, settings: ExtractSettings) -> JobSpec {
+pub(super) fn extract(archives: &[PathBuf], target: &Path, settings: ExtractSettings) -> JobSpec {
     JobSpec {
         kind: JobKind::Extract {
             archives: archives.iter().map(VfsPath::local).collect(),
@@ -55,7 +55,7 @@ fn files(root: &Path) -> Vec<String> {
     found
 }
 
-fn codes(snapshot: &rc_ops::JobSnapshot) -> Vec<&str> {
+pub(super) fn codes(snapshot: &rc_ops::JobSnapshot) -> Vec<&str> {
     snapshot.failures.iter().map(|f| f.code.as_str()).collect()
 }
 

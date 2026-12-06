@@ -38,6 +38,7 @@ zip.workspace = true
 # User and group names of the owner column (`local/unix.rs`); the space of a file system
 # (`local/space.rs`); a macOS-only build still pulls the shared workspace features.
 nix.workspace = true
+unrar-rs = { version = "0.16.11", default-features = false, features = ["crypto-rust"] }
 
 [dev-dependencies]
 proptest.workspace = true

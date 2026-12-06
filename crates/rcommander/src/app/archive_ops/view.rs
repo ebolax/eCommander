@@ -4,7 +4,7 @@
 
 use iced::{
     Alignment, Element,
-    widget::{column, pick_list, row, text_input},
+    widget::{column, pick_list, row, scrollable, text_input},
 };
 use rc_vault::ExposeSecret as _;
 
@@ -166,6 +166,45 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
         options,
     ]
     .spacing(10);
+    if super::pack_edit::supports_password(pack) {
+        let label = t!("archive_ops.pack_password");
+        let confirm_label = t!("archive_ops.pack_password_confirm");
+        let mut password = text_input("", pack.password.expose_secret())
+            .font(theme::UI_FONT)
+            .size(theme::TEXT_SIZE)
+            .padding([6, 8])
+            .secure(true);
+        // field-label: the Confirm password caption and keyed field below name this input.
+        let mut password_confirm = text_input("", pack.password_confirm.expose_secret())
+            .font(theme::UI_FONT)
+            .size(theme::TEXT_SIZE)
+            .padding([6, 8])
+            .secure(true);
+        if editing {
+            password = password.on_input(|text| wrap(ArchiveMsg::PackPassword(Typed::from(text))));
+            password_confirm = password_confirm
+                .on_input(|text| wrap(ArchiveMsg::PackPasswordConfirm(Typed::from(text))));
+        }
+        body = body.push(
+            column![
+                layout::caption(label, None),
+                layout::keyed(focus::Stop::field(password, label), label),
+                layout::caption(confirm_label, None),
+                layout::keyed(
+                    focus::Stop::field(password_confirm, confirm_label),
+                    confirm_label
+                ),
+                prose(t!("archive_ops.pack_password_note")).color(tokens.text_secondary),
+            ]
+            .spacing(6),
+        );
+        if !super::pack_edit::passwords_match(pack)
+            && !pack.password_confirm.expose_secret().is_empty()
+        {
+            body = body
+                .push(prose(t!("archive_ops.pack_password_mismatch")).color(tokens.status.danger));
+        }
+    }
     let confirm = match pack.step {
         PackStep::Editing if pack.adding => t!("archive_ops.add_ok"),
         PackStep::Editing => t!("archive_ops.pack_ok"),
@@ -183,11 +222,12 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             t!("archive_ops.confirm_yes")
         }
     };
-    body.push(buttons(
+    scrollable(body.push(buttons(
         Icon::Pack,
         confirm,
-        pack.step != PackStep::Checking,
-    ))
+        pack.step != PackStep::Checking && super::pack_edit::passwords_match(pack),
+    )))
+    .height(iced::Length::Shrink)
     .into()
 }
 

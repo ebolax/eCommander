@@ -13,6 +13,7 @@ use crate::pack::write::panicked;
 fn only_zip_7z_and_a_plain_tar_are_changed() {
     assert_eq!(Kind::of(ArchiveFormat::Zip), Some(Kind::Zip));
     assert_eq!(Kind::of(ArchiveFormat::SevenZ), Some(Kind::SevenZ));
+    assert_eq!(Kind::of(ArchiveFormat::Rar), None);
     assert_eq!(
         Kind::of(ArchiveFormat::Tar { compression: None }),
         Some(Kind::Tar)

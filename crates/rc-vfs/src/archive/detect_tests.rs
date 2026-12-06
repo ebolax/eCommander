@@ -15,6 +15,8 @@ fn every_fixture_is_told_by_its_bytes() {
         ("zip64.zip", Some(ArchiveFormat::Zip)),
         ("encrypted-aes.zip", Some(ArchiveFormat::Zip)),
         ("tree.7z", Some(ArchiveFormat::SevenZ)),
+        ("stored-rar4.rar", Some(ArchiveFormat::Rar)),
+        ("solid-rar5.rar", Some(ArchiveFormat::Rar)),
         ("encrypted-header.7z", Some(ArchiveFormat::SevenZ)),
         ("tree.tar", tar(None)),
         ("unsafe.tar", tar(None)),

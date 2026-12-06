@@ -27,6 +27,7 @@ impl App {
                         "panel.select_by_mask" => Some(Command::SelectByMask(request)),
                         "panel.deselect_by_mask" => Some(Command::DeselectByMask(request)),
                         "archive.pack" => Some(Command::ArchivePack {
+                            password: None,
                             panel: None,
                             target_panel: None,
                             sources: Vec::new(),

@@ -50,6 +50,17 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 
 ### Archive and native behavior
 
+- New ZIP/7z packing offers optional password and confirmation fields. ZIP uses AES-256
+  with visible filenames; 7z encrypts content and headers. Passwords travel through
+  `SecretParam` and task-only queue setup, never serialized commands, job specs or settings.
+  Switching to a TAR format clears the password draft. Existing-archive Add is unchanged.
+
+- RAR4/RAR5 reading uses `unrar-rs` with the Rust crypto backend, without an external
+  unpacker. Unpack/Unpack Here use the existing queue, password questions, target backend,
+  masks and path/link guards; `.rar` also opens in a panel with Enter. Solid RAR5 and encrypted
+  content/headers have regression fixtures. RAR writing/updating and multi-volume discovery
+  are unsupported. The decoder license is bundled as `unrar-rs-LICENSE`.
+
 - External terminal support: Settings > Terminal has an application path and native `.app` picker, defaulting to macOS Terminal.app (empty also uses the default). `cm_externalterminal` / `terminal.external` opens the active local panel folder through Launch Services; remote/archive/device folders are rejected. The app must support opening folders. Settings are read on each invocation; selector, palette, user commands, toolbar and assigned shortcuts are wired without a default key. Headless tests cover folder selection, settings changes, literal arguments, failures and routing; live application/picker behavior remains to be verified.
 
 - `cm_shellexecute` maps to `file.shell_execute`: the cursor entry is handed to macOS, so local `.app` bundles launch rather than being entered. Internal associations and archive browsing are bypassed; normal Enter behavior is unchanged. Available through the internal selector, palette, User Commands, toolbar and assigned shortcuts, with no default key. Archive/remote file handling retains existing safeguards; remote/archive directories are unsupported.
@@ -64,6 +75,19 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.
 
 ## Validation
+
+Pack encryption: 72 app tests and 36 repo lints passed (one live IconServices test ignored).
+The pack-related ops filter passed 14 tests, with one external-tools test ignored and one
+SFTP test blocked by the environment's socket-bind permission. Encryption tests cover stored
+and compressed ZIP, solid/non-solid 7z, header protection, wrong/missing passwords, empty
+members, confirmation/format changes, and secret-free command/job serialization. No live
+GUI verification or release packaging was run.
+
+RAR addition: workspace/all-targets check, 212 `rc-vfs` tests, 14 extraction integration
+tests (including three RAR queue tests), and 36 repo lints passed. `rc-ops --lib` passed
+166 tests; two native-trash tests failed because `trashItemAtURL` was denied permission.
+RAR4 stored fixtures and independently compressed solid/encrypted RAR5 fixtures are covered;
+live GUI unpacking and release packaging were not run.
 
 Latest implementation runs before this documentation-only task:
 

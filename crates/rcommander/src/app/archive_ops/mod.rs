@@ -18,6 +18,8 @@
 //! of a message) and becomes a [`SecretParam`](rc_engine::SecretParam) when it is sent.
 
 mod add;
+mod pack_edit;
+use pack_edit::edit_pack;
 mod password;
 mod view;
 
@@ -47,6 +49,8 @@ mod tests;
 /// What the archive dialogs say.
 #[derive(Debug, Clone)]
 pub enum ArchiveMsg {
+    PackPassword(Typed),
+    PackPasswordConfirm(Typed),
     /// Pack: the archive's path.
     Name(String),
     Format(FormatChoice),
@@ -128,6 +132,8 @@ pub enum PackStep {
 
 #[derive(Debug, Clone)]
 pub struct PackDialog {
+    pub password: Typed,
+    pub password_confirm: Typed,
     pub panel: PanelId,
     pub target_panel: PanelId,
     pub sources: Vec<String>,
@@ -243,6 +249,7 @@ impl App {
         };
         let command = match command {
             Command::ArchivePackHere {} => Command::ArchivePack {
+                password: None,
                 panel: Some(panel),
                 target_panel: Some(destination),
                 sources: Vec::new(),
@@ -276,6 +283,8 @@ impl App {
                         .to_string()
                 };
                 Some(ArchiveDialog::Pack(PackDialog {
+                    password: Typed::from(String::new()),
+                    password_confirm: Typed::from(String::new()),
                     panel,
                     target_panel: destination,
                     sources: names,
@@ -379,6 +388,7 @@ impl App {
             return Vec::new();
         };
         match pack.step {
+            PackStep::Editing if !pack_edit::passwords_match(pack) => Vec::new(),
             PackStep::Editing if pack.name.trim().is_empty() => Vec::new(),
             PackStep::Editing => {
                 pack.step = PackStep::Checking;
@@ -413,6 +423,11 @@ impl App {
             return Vec::new();
         };
         let command = Command::ArchivePack {
+            password: {
+                use rc_vault::ExposeSecret as _;
+                (!pack.password.expose_secret().is_empty())
+                    .then(|| rc_engine::SecretParam::from(pack.password.expose_secret()))
+            },
             panel: Some(pack.panel),
             target_panel: Some(pack.target_panel),
             sources: pack.sources,
@@ -447,33 +462,6 @@ impl App {
             },
         };
         vec![job(extract.panel, command)]
-    }
-}
-
-/// An edit in the pack dialog. A new format changes the archive's ending with it.
-fn edit_pack(pack: &mut PackDialog, message: ArchiveMsg) {
-    let settings = &mut pack.settings;
-    match message {
-        ArchiveMsg::Name(name) => pack.name = name,
-        ArchiveMsg::Format(FormatChoice(format)) => {
-            let old = format!(".{}", settings.format.extension());
-            if !settings.each_own_archive
-                && let Some(stem) = pack.name.strip_suffix(&old)
-            {
-                pack.name = format!("{stem}.{}", format.extension());
-            }
-            settings.format = format;
-        }
-        ArchiveMsg::Level(level) => settings.level = level.min(9),
-        ArchiveMsg::Option(option, on) => match option {
-            PackOption::Solid => settings.solid = on,
-            PackOption::Recurse => settings.recurse = on,
-            PackOption::KeepPaths => settings.keep_paths = on,
-            PackOption::EachOwn => settings.each_own_archive = on,
-            PackOption::DeleteSources => settings.delete_sources = on,
-            PackOption::StoreLinks => settings.store_links = on,
-        },
-        _ => {}
     }
 }
 

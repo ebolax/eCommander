@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use super::{
-    ArchiveFormat, ArchiveLimits, ArchivePassword,
+    ArchiveFormat, ArchiveLimits, ArchivePassword, rar_format,
     session::{Feed, Request},
     sevenz_format, single,
     source::Source,
@@ -40,6 +40,7 @@ impl Reading {
         match format {
             ArchiveFormat::Zip => zip_format::serve(&source, password, first, feed),
             ArchiveFormat::SevenZ => sevenz_format::serve(&source, &limits, password, first, feed),
+            ArchiveFormat::Rar => rar_format::serve(&source, &limits, password, first, feed),
             ArchiveFormat::Tar { compression } => {
                 tar_format::serve(&source, compression, limits, first, feed);
             }

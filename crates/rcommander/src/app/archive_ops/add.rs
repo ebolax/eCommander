@@ -83,6 +83,8 @@ impl App {
             ..PackSettings::default()
         };
         self.archive = Some(ArchiveDialog::Pack(PackDialog {
+            password: super::Typed::from(String::new()),
+            password_confirm: super::Typed::from(String::new()),
             panel,
             target_panel: panel.other(),
             sources,
@@ -166,4 +168,3 @@ impl App {
         vec![job(prompt.panel, command)]
     }
 }
-

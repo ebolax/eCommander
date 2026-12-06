@@ -33,6 +33,7 @@ macro_rules! arms {
                 Ok(Outcome::Panel($self.snapshot(None)))
             }
             Command::ArchivePack {
+                password,
                 panel,
                 target_panel,
                 sources,
@@ -40,7 +41,7 @@ macro_rules! arms {
                 settings,
                 options,
             } => {
-                $self.archive_pack(panel, target_panel, &sources, target.as_deref(), settings, options).await
+                $self.archive_pack(panel, target_panel, &sources, target.as_deref(), settings, options, password.as_ref()).await
             }
             Command::ArchivePackHere {} => {
                 $self.publish(crate::EngineEvent::WindowRow { name: "archive.pack_here".into() });

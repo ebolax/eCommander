@@ -37,7 +37,8 @@ const KEEP_OPEN: usize = 8;
 /// File names Enter opens as an archive while `archive.enter_opens` is on; Ctrl+PageDown opens
 /// any file whose content is one. Enter on a `.docx` or a `.jar` (zip inside) goes to the system.
 const ENTER_EXTENSIONS: &[&str] = &[
-    ".zip", ".7z", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz", ".zst",
+    ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz",
+    ".zst",
 ];
 
 /// What an archive says about the entries of one directory, by name: packed size, encrypted,
@@ -289,4 +290,3 @@ impl Engine {
         Ok(None)
     }
 }
-

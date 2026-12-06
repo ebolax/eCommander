@@ -1,4 +1,4 @@
-//! The password of an encrypted zip or 7z (RC-030-03): what a person typed for one job.
+//! The password of an encrypted zip, 7z or rar (RC-030-03): what a person typed for one job.
 //!
 //! It is held as a [`SecretString`] - zeroized when dropped, `[redacted]` in `Debug` - and handed
 //! to the archive crates only inside the blocking task that reads. It is never logged, never part
@@ -19,6 +19,11 @@ use crate::VfsError;
 pub struct ArchivePassword(SecretString);
 
 impl ArchivePassword {
+    /// The typed password for decoders taking UTF-8 text.
+    pub(crate) fn text(&self) -> &str {
+        self.0.expose_secret()
+    }
+
     /// Wraps a typed password.
     #[must_use]
     pub fn new(password: SecretString) -> Self {

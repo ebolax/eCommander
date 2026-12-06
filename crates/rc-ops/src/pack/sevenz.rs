@@ -10,6 +10,7 @@ use std::{
     io::{self, BufReader, BufWriter, Read, Seek, Write},
 };
 
+use secrecy::{ExposeSecret as _, SecretString};
 use sevenz_rust2::{
     ArchiveEntry, ArchiveWriter, EncoderConfiguration, EncoderMethod, NtTime, SourceReader,
     encoder_options::Lzma2Options,
@@ -30,10 +31,21 @@ pub(super) fn write(
     members: &[Member],
     level: u32,
     solid: bool,
+    password: Option<&SecretString>,
     feed: &Feed,
 ) -> io::Result<File> {
     let mut writer = ArchiveWriter::new(out).map_err(seven_error)?;
-    writer.set_content_methods(vec![content_method(level)]);
+    let mut methods = Vec::new();
+    if let Some(password) = password {
+        methods.push(
+            sevenz_rust2::encoder_options::AesEncoderOptions::new(sevenz_rust2::Password::from(
+                password.expose_secret(),
+            ))
+            .into(),
+        );
+    }
+    methods.push(content_method(level));
+    writer.set_content_methods(methods);
     push_members(&mut writer, members, solid, feed)?;
     writer
         .finish()?

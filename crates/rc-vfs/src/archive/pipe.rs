@@ -55,6 +55,22 @@ pub(crate) struct PipeWriter {
 }
 
 impl PipeWriter {
+    /// Push-based decoders use the same bounded chunks and cancellation as pull-based reads.
+    pub(crate) fn write_bytes(&self, bytes: &[u8]) -> io::Result<()> {
+        for part in bytes.chunks(CHUNK) {
+            let mut buffer = self.buffer();
+            buffer[..part.len()].copy_from_slice(part);
+            buffer.truncate(part.len());
+            if !self.send(buffer) {
+                return Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "archive reader closed",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// A chunk of [`CHUNK`] bytes to read into: one the reader gave back, else a new one.
     fn buffer(&self) -> Vec<u8> {
         let kept = self.spare.lock_or_recover("pipe.spare").pop();

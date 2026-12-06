@@ -111,6 +111,7 @@ fn needs_password(error: &OpsError) -> bool {
 pub(crate) fn folder_name(file: &str) -> String {
     const ENDINGS: &[&str] = &[
         ".gz", ".xz", ".bz2", ".zst", ".tgz", ".txz", ".tbz2", ".tzst", ".tar", ".zip", ".7z",
+        ".rar",
     ];
     let mut name = file;
     while let Some(stem) = ENDINGS.iter().find_map(|ending| {
