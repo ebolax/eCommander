@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "ecommander"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4133,7 +4133,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "rc-cert"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.23.1",
  "sha1",
@@ -4143,7 +4143,7 @@ dependencies = [
 
 [[package]]
 name = "rc-checksum"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4165,7 +4165,7 @@ dependencies = [
 
 [[package]]
 name = "rc-db"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "directories",
  "jiff",
@@ -4183,7 +4183,7 @@ dependencies = [
 
 [[package]]
 name = "rc-engine"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4224,7 +4224,7 @@ dependencies = [
 
 [[package]]
 name = "rc-ops"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4254,7 +4254,7 @@ dependencies = [
 
 [[package]]
 name = "rc-recover"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "tokio",
  "tracing",
@@ -4263,7 +4263,7 @@ dependencies = [
 
 [[package]]
 name = "rc-remote"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4297,7 +4297,7 @@ dependencies = [
 
 [[package]]
 name = "rc-rename"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "jiff",
  "proptest",
@@ -4311,7 +4311,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "alacritty_terminal",
  "nix 0.32.0",
@@ -4332,7 +4332,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term-widget"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "alacritty_terminal",
  "iced",
@@ -4344,11 +4344,11 @@ dependencies = [
 
 [[package]]
 name = "rc-text"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "rc-vault"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -4369,7 +4369,7 @@ dependencies = [
 
 [[package]]
 name = "rc-vfs"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "bzip2",

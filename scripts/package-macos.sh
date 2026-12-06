@@ -2,7 +2,7 @@
 #
 # Builds the macOS release on an Apple Silicon Mac and stages it as an app bundle:
 #   artifacts/macos/ecommander-<version>-macos-aarch64/eCommander.app
-#   Contents/Info.plist          bundle id com.ebolax.ecommander, the version from Cargo.toml
+#   Contents/Info.plist          bundle id org.ebolax.ecommander, the version from Cargo.toml
 #   Contents/MacOS/ecommander    the executable
 #   Contents/Resources/          ecommander.icns, README.md, LICENSE, NOTICE,
 #                                THIRD-PARTY-LICENSES and VERSION.txt.
@@ -26,7 +26,7 @@ rc_take_lock "$@"
 source "$ROOT/scripts/lib/package.sh"
 cd "$ROOT"
 
-BUNDLE_ID="com.ebolax.ecommander"
+BUNDLE_ID="org.ebolax.ecommander"
 # The oldest macOS the binary is built for; Rust's own floor for aarch64-apple-darwin.
 MINIMUM_SYSTEM="11.0"
 

@@ -145,7 +145,7 @@ pub fn is_portable() -> bool {
 }
 
 fn project_dirs() -> Option<directories::ProjectDirs> {
-    directories::ProjectDirs::from("com", "ebolax", "eCommander")
+    directories::ProjectDirs::from("org", "ebolax", "ecommander")
 }
 
 #[cfg(test)]

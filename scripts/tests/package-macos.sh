@@ -110,7 +110,7 @@ expect_true "no plugin folder comes back" '! grep -q "Resources/plugins/" <<< "$
 
 plist="$(stage_member "$CONTENTS/Info.plist")"
 expect_true "Info.plist names the bundle id" \
-    'grep -A1 CFBundleIdentifier <<< "$plist" | grep -q "<string>com.ebolax.ecommander</string>"'
+    'grep -A1 CFBundleIdentifier <<< "$plist" | grep -q "<string>org.ebolax.ecommander</string>"'
 expect_true "and the executable" \
     'grep -A1 CFBundleExecutable <<< "$plist" | grep -q "<string>ecommander</string>"'
 expect_true "and the version without its pre-release part" \

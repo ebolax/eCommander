@@ -91,7 +91,7 @@ pub(super) fn finder_info(paths: &[PathBuf]) -> bool {
     use objc2_app_kit::{NSPasteboard, NSPerformService};
     use objc2_foundation::NSString;
     let board =
-        NSPasteboard::pasteboardWithName(&NSString::from_str("com.ebolax.ecommander.finder-info"));
+        NSPasteboard::pasteboardWithName(&NSString::from_str("org.ebolax.ecommander.finder-info"));
     write_service_files(&board, paths)
         && NSPerformService(&NSString::from_str("Finder/Show Info"), Some(&board))
 }

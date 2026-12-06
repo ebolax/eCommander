@@ -97,7 +97,7 @@ Plain Escape deselection is in `app/keys.rs` after prompt, I/O/count cancellatio
 
 ## Persistence
 
-Data folder: `~/Library/Application Support/com.ebolax.eCommander`; app bundle ID: `com.ebolax.ecommander` (casing differs intentionally). `rc-db/src/{lib,location,settings,json_store,migrate,private_file,retention,copy}.rs` own storage.
+Data folder: `~/Library/Application Support/eCommander`; app bundle ID: `org.ebolax.ecommander` (casing differs intentionally). `rc-db/src/{lib,location,settings,json_store,migrate,private_file,retention,copy}.rs` own storage.
 
 | Store | Contents |
 |---|---|

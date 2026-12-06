@@ -2,6 +2,7 @@
 - Sistemdeki rar'ı kullan
 - rclone.sh çalıştırmaya bak
 - external zip rar ve 7zip olaylarına bak
+- overwrite older 2 saniye fark
 
 cargo run --bin ecommander
 
