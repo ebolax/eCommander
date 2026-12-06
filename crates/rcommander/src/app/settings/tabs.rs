@@ -62,7 +62,6 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
         Tab::Window,
         &[
             "appearance.theme",
-            "appearance.connection_themes",
             "appearance.menu_bar",
             "appearance.macos_look",
             "appearance.function_key_bar",

@@ -142,7 +142,6 @@ async fn prepare() -> Result<Setup, EngineError> {
     if let Some(db) = &db {
         let read = super::settings::read_themes(db.clone()).await;
         theme::themes::set_state(&read.state);
-        theme::themes::set_assigned(read.connections);
         theme::colour_rules::set_rules(&read.rules);
     }
     // The engine opens at home; the panels move to the tabs of the last run or their start

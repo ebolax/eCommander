@@ -121,8 +121,6 @@ impl Form {
         draft.default_view = self.view;
         draft.start_directory = optional(&self.start_directory);
         draft.notes = optional(&self.notes);
-        draft.theme_light = self.theme_light.clone();
-        draft.theme_dark = self.theme_dark.clone();
         draft.jump_id = self
             .jump
             .filter(|_| self.kind == rc_engine::ConnectionKind::Ssh);
@@ -148,17 +146,9 @@ impl Form {
             default_view: (self.view != original.default_view).then_some(self.view),
             start_directory: text(&self.start_directory, &original.start_directory),
             notes: text(&self.notes, &original.notes),
-            // Back to Default is sent as `""`, which clears it (RC-100-51).
-            theme_light: text(
-                self.theme_light.as_deref().unwrap_or_default(),
-                &original.theme_light,
-            ),
-            theme_dark: text(
-                self.theme_dark.as_deref().unwrap_or_default(),
-                &original.theme_dark,
-            ),
             // No jump host is sent as 0, which clears it (RC-110-03).
             jump_id: (self.jump != original.jump_id).then(|| self.jump.map_or(0, |jump| jump.0)),
+            // Legacy theme columns stay untouched; rendering always uses the application theme.
             ..ConnectionPatch::default()
         }
     }

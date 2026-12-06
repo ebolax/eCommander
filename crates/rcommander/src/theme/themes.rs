@@ -6,7 +6,7 @@
 //! of - and its tokens laid over it, a token it lacks keeping the fixed set's. A look is built
 //! once and kept for the rest of the run like every look (`&'static`): a theme chosen again, or a
 //! pause of the editor on colours seen before, takes the look made then ([`look`]). Only looks
-//! chosen, asked for ([`tokens_of`], a connection's panels, `connections.rs`, RC-100-51) or
+//! chosen, asked for ([`tokens_of`]) or
 //! edited are built - the editor asks for one per pause, never per key
 //! (`app/settings/themes_page/editor.rs`).
 //!
@@ -14,7 +14,6 @@
 //! with it, the main window included; Cancel takes it away and the chosen look is back. The
 //! active workspace's theme of a mode comes before the chosen one (RC-100-68, `workspace.rs`).
 
-mod connections;
 mod slots;
 mod workspace;
 
@@ -26,7 +25,6 @@ use std::sync::{
 use iced::Color;
 use rc_engine::settings::themes::{Theme, ThemeAccent, ThemesState};
 
-pub use connections::{Assigned, of_connection, of_path, set_assigned};
 pub use slots::{KEYS, flatten, hex_of, seen, slot};
 
 use super::{Tokens, builtin, colours::parse_hex, dark, light, status};
@@ -211,4 +209,3 @@ pub fn of_mode(dark: bool) -> Vec<Theme> {
         })
         .unwrap_or_default()
 }
-

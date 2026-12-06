@@ -48,9 +48,13 @@ pub use self::jobs::ConnJob;
 pub use self::keys::Focus;
 #[cfg(test)]
 pub(super) use self::view::TREE_STOP_ID;
-pub(super) use self::{form::Edit, import::ImportMsg, view::{FILTER_FIELD, VAULT_FIELD, body, layer, prompt_body, prompt_title, title},
+pub(super) use self::{
+    form::Edit,
+    import::ImportMsg,
+    view::{FILTER_FIELD, VAULT_FIELD, body, layer, prompt_body, prompt_title, title},
 };
-use self::{form::{Field, Form},
+use self::{
+    form::{Field, Form},
     import::ImportDialog,
     jobs::Then,
     tree::TreeState,
@@ -163,9 +167,6 @@ pub enum ConnMsg {
     Auth(AuthMethod),
     View(DefaultView),
     Script(Option<i64>),
-    /// The theme of the light or the dark mode, by id; `None` for Default (RC-100-51).
-    ThemeLight(Option<String>),
-    ThemeDark(Option<String>),
     Toggle(Field),
     Reveal(bool),
     Save,

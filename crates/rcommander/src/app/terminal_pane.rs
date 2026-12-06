@@ -371,7 +371,7 @@ impl App {
                 return Task::none();
             };
             let reserved = term::reserved_keys(&self.keymap);
-            let tokens = terminal_tokens(&self.engine, terminal, self.dark);
+            let tokens = theme::tokens(self.dark);
             let settings = term::settings(tokens, reserved, self.terms.copy);
             self.terms
                 .widgets
@@ -395,13 +395,12 @@ impl App {
         }
     }
 
-    /// The terminals in the light or dark look the window just took; an SSH terminal in its
-    /// connection's theme (RC-100-51). The
+    /// The terminals in the light or dark look the window just took. The
     /// sessions stay.
     pub(super) fn restyle_terminals(&mut self) {
-        let (engine, dark) = (&self.engine, self.dark);
-        for (terminal, widget) in &mut self.terms.widgets {
-            let palette = theme::terminal_palette(terminal_tokens(engine, *terminal, dark));
+        let dark = self.dark;
+        for widget in self.terms.widgets.values_mut() {
+            let palette = theme::terminal_palette(theme::tokens(dark));
             widget.set_palette(&palette);
         }
     }
@@ -414,17 +413,3 @@ impl App {
         }
     }
 }
-
-/// The look `terminal` draws with: its SSH connection's theme for the mode (RC-100-51), else the
-/// window's - a shell of this machine always takes the window's.
-fn terminal_tokens(
-    engine: &rc_engine::Engine,
-    terminal: TermId,
-    dark: bool,
-) -> &'static theme::Tokens {
-    match engine.terminal_connection(terminal) {
-        Some(connection) => theme::themes::of_connection(Some(connection.0), dark),
-        None => theme::tokens(dark),
-    }
-}
-

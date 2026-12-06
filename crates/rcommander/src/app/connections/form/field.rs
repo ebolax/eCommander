@@ -24,9 +24,6 @@ pub enum Field {
     View,
     StartDirectory,
     Notes,
-    /// The theme of its panel and SSH terminal in the light and in the dark mode (RC-100-51).
-    ThemeLight,
-    ThemeDark,
     Favourite,
     /// The seed of the one-time codes the SSH login answers with (RC-060-08).
     TotpSeed,
@@ -58,8 +55,6 @@ impl Field {
             Self::Forget(SecretKind::TotpSeed) => "rcommander.connections.forget_totp_seed",
             Self::Script => "rcommander.connections.script",
             Self::View => "rcommander.connections.view",
-            Self::ThemeLight => "rcommander.connections.theme_light",
-            Self::ThemeDark => "rcommander.connections.theme_dark",
             Self::Favourite => "rcommander.connections.favourite",
             Self::TotpSeed => "rcommander.connections.totp_seed",
             Self::Jump => "rcommander.connections.jump",
@@ -76,8 +71,6 @@ impl Field {
             "auth_unsupported" => Self::Auth,
             "credential_not_found" => Self::Credential,
             "view_unsupported" => Self::View,
-            // The engine names no mode: the light one's list stands first (RC-100-51).
-            "theme_unknown" | "theme_wrong_mode" => Self::ThemeLight,
             "secret_empty" => Self::Password,
             "key_format_unknown" | "key_file_unreadable" | "key_path_refused" => Self::KeyPath,
             "key_passphrase_needed" | "key_passphrase_wrong" => Self::Passphrase,

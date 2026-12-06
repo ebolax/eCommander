@@ -22,8 +22,6 @@ pub(super) fn field_label(shown: Field) -> &'static str {
         Field::View => t!("connections.field.view"),
         Field::StartDirectory => t!("connections.field.start_directory"),
         Field::Notes => t!("connections.field.notes"),
-        Field::ThemeLight => t!("connections.field.theme_light"),
-        Field::ThemeDark => t!("connections.field.theme_dark"),
         Field::TotpSeed => t!("connections.field.totp_seed"),
         Field::Jump => t!("connections.field.jump"),
     }

@@ -8,18 +8,15 @@
 //!
 //! The same form edits a shared credential (RC-050-12, [`Subject::Credential`]): its name, its
 //! user and its secrets. A connection that points at one shows the choice instead of secret
-//! fields of its own. A connection chooses a colour theme for each mode (RC-100-51): Default (the
-//! window's) or a theme of that mode.
+//! fields of its own.
 
 mod field;
 mod jump;
 mod plan;
-mod themes;
 mod totp;
 
 pub use field::{Field, NO_FIELD};
 pub use jump::{chain_text, jump_choices};
-pub use themes::theme_choices;
 pub use totp::{secret_field, totp_hint};
 
 use rc_engine::{
@@ -76,9 +73,6 @@ pub struct Form {
     pub view: DefaultView,
     pub start_directory: String,
     pub notes: String,
-    /// The theme id of the light and of the dark mode; `None` for the window's (RC-100-51).
-    pub theme_light: Option<String>,
-    pub theme_dark: Option<String>,
     pub favourite: bool,
     /// The saved SSH connection it connects through (RC-110-03); `None` connects directly.
     pub jump: Option<ConnectionId>,
@@ -122,8 +116,6 @@ impl Form {
             view: DefaultView::default(),
             start_directory: String::new(),
             notes: String::new(),
-            theme_light: None,
-            theme_dark: None,
             favourite: folder.is_none(),
             jump: None,
             stored: SecretFlags::default(),
@@ -194,8 +186,6 @@ impl Form {
             view: connection.default_view,
             start_directory: connection.start_directory.clone().unwrap_or_default(),
             notes: connection.notes.clone().unwrap_or_default(),
-            theme_light: connection.theme_light.clone(),
-            theme_dark: connection.theme_dark.clone(),
             favourite,
             jump: connection.jump_id,
             stored: connection.secrets,
@@ -354,8 +344,6 @@ impl Form {
             Field::View,
             Field::StartDirectory,
             Field::Notes,
-            Field::ThemeLight,
-            Field::ThemeDark,
             Field::Favourite,
         ]);
         fields
@@ -405,4 +393,3 @@ impl Form {
         self.dirty = false;
     }
 }
-

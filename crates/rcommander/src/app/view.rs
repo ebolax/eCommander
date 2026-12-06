@@ -89,9 +89,7 @@ impl App {
             bottom = bottom.push(status_bar::status_bar(self, tokens));
         }
         // The menu bar rCommander draws where no system menu is attached (RC-080-33).
-        let mut parts: Vec<Element<'_, Message>> = zoom_strip::band()
-            .into_iter()
-            .collect();
+        let mut parts: Vec<Element<'_, Message>> = zoom_strip::band().into_iter().collect();
         parts.extend(button_bar::horizontal(self, tokens));
         parts.extend(drive_bar::above_panels(self, tokens));
         parts.push(panels);
@@ -198,16 +196,9 @@ impl App {
             .into()
     }
 
-    /// The look of `side`'s panel: the theme of the connection whose
-    /// terminal it shows, else of the server it stands on; the
-    /// window's on this machine (RC-100-51).
-    pub(super) fn panel_tokens(&self, side: PanelId) -> &'static Tokens {
-        if let Some(terminal) = self.shown_terminal(side) {
-            if let Some(connection) = self.engine.terminal_connection(terminal) {
-                return theme::themes::of_connection(Some(connection.0), self.dark);
-            }
-        }
-        theme::themes::of_path(&self.pane(side).state.path, self.dark)
+    /// Every panel follows the application theme, including remote panels and terminals.
+    pub(super) fn panel_tokens(&self, _side: PanelId) -> &'static Tokens {
+        theme::tokens(self.dark)
     }
 
     fn panel(&self, side: PanelId, tokens: &'static Tokens) -> Element<'_, Message> {

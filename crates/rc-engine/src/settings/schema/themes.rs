@@ -12,9 +12,6 @@ pub const THEME_KEY: &str = "appearance.theme";
 pub const THEME_LIGHT_KEY: &str = "appearance.theme_light";
 /// The theme of the dark mode.
 pub const THEME_DARK_KEY: &str = "appearance.theme_dark";
-/// Whether a connection's panel and SSH terminal draw with the connection's own theme
-/// (RC-100-51); off, every panel draws with the window's, the themes stay assigned.
-pub const CONNECTION_THEMES_KEY: &str = "appearance.connection_themes";
 
 pub(super) const THEME: SettingSpec = SettingSpec {
     key: THEME_KEY,
@@ -49,16 +46,6 @@ pub(super) const THEME_DARK: SettingSpec = SettingSpec {
     },
     label: "setting.appearance.theme_dark",
     help: "setting.appearance.theme_dark.help",
-    protected: false,
-    restart: false,
-};
-
-pub(super) const CONNECTION_THEMES: SettingSpec = SettingSpec {
-    key: CONNECTION_THEMES_KEY,
-    page: SettingPage::Appearance,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.appearance.connection_themes",
-    help: "setting.appearance.connection_themes.help",
     protected: false,
     restart: false,
 };
