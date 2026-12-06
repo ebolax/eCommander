@@ -33,6 +33,30 @@ pub const DEFAULT_BUTTON_BAR_ROWS: &[Option<&str>] = &[
     Some("panel.deselect_by_mask"),
     Some("panel.invert_selection"),
     None,
+    Some("archive.pack_here"),
+    Some("archive.extract_here"),
+    None,
+    Some("files.find_dialog"),
+    Some("multi_rename.open_dialog"),
+    Some("sync.open_dialog"),
+    None,
+    Some("panel.toggle_terminal"),
+];
+
+// Keep the previous opposite-panel archive actions recognizable without changing custom bars.
+const PRE_HERE_ROWS: &[Option<&str>] = &[
+    Some("panel.refresh"),
+    None,
+    Some("view_full"),
+    Some("view_brief"),
+    Some("view_thumbnails"),
+    None,
+    Some("panel.select_all"),
+    Some("panel.deselect_all"),
+    Some("panel.select_by_mask"),
+    Some("panel.deselect_by_mask"),
+    Some("panel.invert_selection"),
+    None,
     Some("archive.pack"),
     Some("archive.extract"),
     None,
@@ -100,7 +124,9 @@ pub(crate) fn refresh_default(store: &JsonStore) -> Result<()> {
         .and_then(Value::as_str)
         .and_then(|text| serde_json::from_str::<Value>(text).ok());
     if spec.as_ref().is_some_and(|spec| {
-        *spec == legacy_default_spec() || *spec == spec_for_rows(PRE_SELECTION_ROWS)
+        *spec == legacy_default_spec()
+            || *spec == spec_for_rows(PRE_SELECTION_ROWS)
+            || *spec == spec_for_rows(PRE_HERE_ROWS)
     }) {
         row["spec"] = Value::String(spec_for_rows(DEFAULT_BUTTON_BAR_ROWS).to_string());
         store.put(TABLE, row)?;

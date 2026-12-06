@@ -10,6 +10,7 @@
 //! follows it like a copy (progress, questions, failures, both panels read again). Before an
 //! archive is replaced or the sources are deleted the dialog asks once more; whether the archive
 //! exists is asked off the window's thread.
+//! The `*_here` actions reuse these dialogs with the active panel as the initial destination.
 //!
 //! The password prompt opens on the job's password question and answers it with
 //! `archive.password`, one job at a time and over no other archive dialog (`password.rs`); the
@@ -38,6 +39,10 @@ use super::{
     file_ops::{FollowUp, Preset, Submit},
 };
 use crate::i18n::t;
+
+#[cfg(test)]
+#[path = "archive_ops_tests.rs"]
+mod tests;
 
 /// What the archive dialogs say.
 #[derive(Debug, Clone)]
@@ -124,6 +129,7 @@ pub enum PackStep {
 #[derive(Debug, Clone)]
 pub struct PackDialog {
     pub panel: PanelId,
+    pub target_panel: PanelId,
     pub sources: Vec<String>,
     /// The archive (or with "each its own archive" the directory), as typed.
     pub name: String,
@@ -138,6 +144,7 @@ pub struct PackDialog {
 #[derive(Debug, Clone)]
 pub struct ExtractDialog {
     pub panel: PanelId,
+    pub target_panel: PanelId,
     pub archives: Vec<String>,
     pub target: String,
     pub mask: String,
@@ -222,7 +229,38 @@ impl App {
         if names.is_empty() {
             return Vec::new();
         }
-        let other = self.pane(panel.other()).state.path.clone();
+        let destination = match &command {
+            Command::ArchivePackHere {} | Command::ArchiveExtractHere {} => panel,
+            Command::ArchivePack {
+                target_panel: Some(target),
+                ..
+            }
+            | Command::ArchiveExtract {
+                target_panel: Some(target),
+                ..
+            } => *target,
+            _ => panel.other(),
+        };
+        let command = match command {
+            Command::ArchivePackHere {} => Command::ArchivePack {
+                panel: Some(panel),
+                target_panel: Some(destination),
+                sources: Vec::new(),
+                target: None,
+                settings: Default::default(),
+                options: Default::default(),
+            },
+            Command::ArchiveExtractHere {} => Command::ArchiveExtract {
+                panel: Some(panel),
+                target_panel: Some(destination),
+                archives: Vec::new(),
+                target: None,
+                settings: Default::default(),
+                options: Default::default(),
+            },
+            command => command,
+        };
+        let other = self.pane(destination).state.path.clone();
         self.archive = match command {
             Command::ArchivePack { settings, .. } => {
                 let sources: Vec<VfsPath> =
@@ -239,6 +277,7 @@ impl App {
                 };
                 Some(ArchiveDialog::Pack(PackDialog {
                     panel,
+                    target_panel: destination,
                     sources: names,
                     name,
                     settings,
@@ -250,6 +289,7 @@ impl App {
             Command::ArchiveExtract { settings, .. } => {
                 Some(ArchiveDialog::Extract(ExtractDialog {
                     panel,
+                    target_panel: destination,
                     archives: names,
                     target: other.path.display().to_string(),
                     mask: settings.mask,
@@ -374,6 +414,7 @@ impl App {
         };
         let command = Command::ArchivePack {
             panel: Some(pack.panel),
+            target_panel: Some(pack.target_panel),
             sources: pack.sources,
             target: Some(pack.name.trim().to_owned()),
             settings: PackSettings {
@@ -392,6 +433,7 @@ impl App {
         let target = extract.target.trim();
         let command = Command::ArchiveExtract {
             panel: Some(extract.panel),
+            target_panel: Some(extract.target_panel),
             archives: extract.archives,
             target: (!target.is_empty()).then(|| target.to_owned()),
             settings: ExtractSettings {
@@ -445,4 +487,3 @@ fn edit_extract(extract: &mut ExtractDialog, message: ArchiveMsg) {
         _ => {}
     }
 }
-

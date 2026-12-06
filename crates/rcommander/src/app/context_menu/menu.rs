@@ -15,6 +15,7 @@
 //! which have no key of their own there (`clipboard.copy_names`). Checksum files only also get
 //! "Verify checksums", Ctrl+Shift+F10's check (RC-020-10). Above all of them stand the commands
 //! of the file's internal association, each "(internal)", as in Total Commander (RC-100-91).
+//! Pack Here and Unpack Here run their internal commands without requiring shortcut bindings.
 
 use iced::{Point, Rectangle};
 use rc_engine::{Chord, NameFormat, PanelId};
@@ -126,6 +127,8 @@ impl Action {
 pub enum Choice {
     /// What this key runs, as if pressed.
     Key(Chord),
+    /// A named internal action, independent of the person's shortcut bindings.
+    Internal(&'static str),
     /// The names or full paths of the selection, or of the entry under the cursor, to the
     /// clipboard, one line each.
     CopyNames(NameFormat),
@@ -145,7 +148,7 @@ impl Item {
     pub fn key(&self) -> Option<&Chord> {
         match &self.choice {
             Choice::Key(chord) => Some(chord),
-            Choice::CopyNames(_) | Choice::Association { .. } => None,
+            Choice::Internal(_) | Choice::CopyNames(_) | Choice::Association { .. } => None,
         }
     }
 }
@@ -201,7 +204,21 @@ pub fn items(
         label: copy_label(format).to_owned(),
         choice: Choice::CopyNames(format),
     });
-    keys.chain(copies).collect()
+    let archives = matches!(target, Target::Entries(_)).then(|| {
+        [
+            Item {
+                label: t!("context_menu.pack_here").to_owned(),
+                choice: Choice::Internal("cm_packfileshere"),
+            },
+            Item {
+                label: t!("context_menu.unpack_here").to_owned(),
+                choice: Choice::Internal("cm_unpackfileshere"),
+            },
+        ]
+    });
+    keys.chain(archives.into_iter().flatten())
+        .chain(copies)
+        .collect()
 }
 
 /// The label of a clipboard entry.

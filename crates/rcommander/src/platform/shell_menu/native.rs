@@ -21,7 +21,7 @@ use raw_window_handle::RawWindowHandle;
 use tokio::sync::oneshot;
 
 use super::{
-    Anchor, ShellEntry, ShellOutcome, ShellRequest, open_with,
+    Anchor, ShellEntry, ShellOutcome, ShellRequest, open_with, quick_look,
     services::{FileResponder, ServicesScope},
 };
 use crate::{i18n::t, platform::clipboard_files};
@@ -35,6 +35,7 @@ enum Action {
     Own(usize),
     Reveal,
     Info,
+    QuickLook,
     OpenWith(Retained<NSURL>),
     Share,
 }
@@ -112,6 +113,14 @@ pub(super) fn show(
         &mut actions,
     );
 
+    add(
+        &menu,
+        &source,
+        &entry(t!("context_menu.quick_look")),
+        Action::QuickLook,
+        &mut actions,
+    );
+
     let sharing_items: Vec<&objc2::runtime::AnyObject> = urls
         .iter()
         .map(|url| -> &objc2::runtime::AnyObject { url })
@@ -170,6 +179,11 @@ pub(super) fn show(
             ShellOutcome::ActionFailed(t!("context_menu.finder_info_unavailable").to_owned())
         }),
         Some(Action::OpenWith(application)) => open_with::launch(&urls, application),
+        Some(Action::QuickLook) => ready(if quick_look::show(&native_window, &urls, mtm) {
+            ShellOutcome::Invoked
+        } else {
+            ShellOutcome::ActionFailed(t!("context_menu.quick_look_unavailable").to_owned())
+        }),
         Some(Action::Share) => {
             picker.showRelativeToRect_ofView_preferredEdge(
                 NSRect::new(at, NSSize::new(1.0, 1.0)),

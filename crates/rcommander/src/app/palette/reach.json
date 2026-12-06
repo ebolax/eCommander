@@ -1,5 +1,13 @@
 [
   {
+    "command": "archive.extract_here",
+    "palette": true
+  },
+  {
+    "command": "archive.pack_here",
+    "palette": true
+  },
+  {
     "command": "agent.list_identities",
     "omitted": "a read-out for MCP: the connection form offers the agent as a way to log in and needs no list of its keys"
   },

@@ -1,4 +1,4 @@
-//! Selection-group buttons need the same UI-owned mask prompt as the Mark menu.
+//! Toolbar commands that need UI-owned prompts follow the same path as menu commands.
 
 use rc_engine::{ButtonAction, ButtonBarId, Command, CommandKind, MaskRequest};
 
@@ -26,12 +26,31 @@ impl App {
                     match row {
                         "panel.select_by_mask" => Some(Command::SelectByMask(request)),
                         "panel.deselect_by_mask" => Some(Command::DeselectByMask(request)),
+                        "archive.pack" => Some(Command::ArchivePack {
+                            panel: None,
+                            target_panel: None,
+                            sources: Vec::new(),
+                            target: None,
+                            settings: Default::default(),
+                            options: Default::default(),
+                        }),
+                        "archive.extract" => Some(Command::ArchiveExtract {
+                            panel: None,
+                            target_panel: None,
+                            archives: Vec::new(),
+                            target: None,
+                            settings: Default::default(),
+                            options: Default::default(),
+                        }),
+                        "archive.pack_here" => Some(Command::ArchivePackHere {}),
+                        "archive.extract_here" => Some(Command::ArchiveExtractHere {}),
                         _ => None,
                     }
                 }
                 _ => None,
             });
         // The engine's mask-less commands intentionally default to *.*; asking is the UI's job.
+        // Archive commands likewise need the menu's options dialog before submitting a job.
         // Keep programs and command sequences on their existing engine execution path.
         match command {
             Some(command) => self.run_bound(command),

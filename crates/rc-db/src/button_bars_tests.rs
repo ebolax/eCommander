@@ -54,6 +54,50 @@ async fn the_first_start_has_the_bar_default() {
             "panel.invert_selection",
         ]
     );
+    let archives: Vec<_> = spec["items"].as_array().expect("items")[12..14]
+        .iter()
+        .map(|item| {
+            item["action"]["command"]["command"]
+                .as_str()
+                .expect("archive command")
+        })
+        .collect();
+    assert_eq!(archives, ["archive.pack_here", "archive.extract_here"]);
+}
+
+#[tokio::test]
+async fn the_previous_archive_seed_is_refreshed_without_overwriting_customizations() {
+    let db = db().await;
+    let previous = super::spec_for_rows(super::PRE_HERE_ROWS);
+    db.save_button_bar(Some(1), "Default", &previous.to_string())
+        .await
+        .expect("old default");
+    let other = db
+        .save_button_bar(None, "Other", &previous.to_string())
+        .await
+        .expect("other bar");
+    super::refresh_default(db.json_store()).expect("refresh");
+    let refreshed = db.button_bar(1).await.expect("read").expect("default");
+    let spec: serde_json::Value = serde_json::from_str(&refreshed.spec).expect("spec");
+    assert_eq!(spec, super::spec_for_rows(super::DEFAULT_BUTTON_BAR_ROWS));
+    super::refresh_default(db.json_store()).expect("repeat");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(refreshed));
+    assert_eq!(db.button_bar(other.id).await.expect("read"), Some(other));
+
+    let mut custom = previous.clone();
+    custom["items"][12]["tooltip"] = serde_json::json!("Pack to the other panel");
+    let customized = db
+        .save_button_bar(Some(1), "Default", &custom.to_string())
+        .await
+        .expect("customize");
+    super::refresh_default(db.json_store()).expect("keep custom");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(customized));
+    let renamed = db
+        .save_button_bar(Some(1), "My tools", &previous.to_string())
+        .await
+        .expect("rename");
+    super::refresh_default(db.json_store()).expect("keep renamed");
+    assert_eq!(db.button_bar(1).await.expect("read"), Some(renamed));
 }
 
 #[tokio::test]

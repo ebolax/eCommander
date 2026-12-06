@@ -54,6 +54,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_opendirinnewtabother` | `tab_open_cursor_other` | Open folder under cursor in new tab in other panel |
 | `cm_opennewtab` | `tabs.open` | Open new tab |
 | `cm_packfiles` | `archive.pack` | Pack files into archive |
+| `cm_packfileshere` | `archive.pack_here` | Open Pack with the active folder as the destination |
 | `cm_pastefromclipboard` | `clipboard_paste_files` | Paste files from clipboard |
 | `cm_properties` | `file.properties` | Show file properties (Alt+Enter) |
 | `cm_quickfilter` | `panel.filter` | Quick filter |
@@ -82,6 +83,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_transferleft` | `transfer_left` | Transfer to left panel |
 | `cm_transferright` | `transfer_right` | Transfer to right panel |
 | `cm_unpackfiles` | `archive.extract` | Unpack archive |
+| `cm_unpackfileshere` | `archive.extract_here` | Open Unpack with the active folder as the destination |
 | `cm_unselectcurrentextension` | `deselect_extension` | Deselect files with same extension |
 | `cm_verifychecksums` | `checksum_verify` | Verify checksums |
 | `cm_visbuttonbar` | `toggle_bar.button_bar` | Toggle button bar visibility |

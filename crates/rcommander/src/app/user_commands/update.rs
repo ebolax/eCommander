@@ -328,9 +328,15 @@ impl App {
         effects
     }
 
-    /// A row of an own command that only the window runs (a `"window"` row of the keymap, such
-    /// as the command line's): run as its key would be; a row without a key says so.
+    /// UI-owned archive actions use their menu command; other window rows use their key.
     pub(in crate::app) fn window_row(&mut self, name: &str) -> Vec<Effect> {
+        if matches!(
+            name,
+            "archive.pack" | "archive.extract" | "archive.pack_here" | "archive.extract_here"
+        ) && let Some(command) = crate::app::palette::reach::palette_command(name)
+        {
+            return self.run_bound(command);
+        }
         let chord = self
             .keymap
             .window()
@@ -346,6 +352,10 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "update_tests.rs"]
+mod tests;
 
 /// The cursor of the tab shown to `id`, its form read as stored.
 fn select(

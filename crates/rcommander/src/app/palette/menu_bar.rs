@@ -16,6 +16,10 @@
 
 mod spec;
 
+#[cfg(test)]
+#[path = "menu_bar_tests.rs"]
+mod tests;
+
 use iced::{
     Subscription, Task,
     futures::{Stream, StreamExt},

@@ -53,6 +53,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_opendirinnewtabother", "tab_open_cursor_other"),
     ("cm_opennewtab", "tabs.open"),
     ("cm_packfiles", "archive.pack"),
+    ("cm_packfileshere", "archive.pack_here"),
     ("cm_pastefromclipboard", "clipboard_paste_files"),
     ("cm_properties", "file.properties"),
     ("cm_quickfilter", "panel.filter"),
@@ -81,6 +82,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_transferleft", "transfer_left"),
     ("cm_transferright", "transfer_right"),
     ("cm_unpackfiles", "archive.extract"),
+    ("cm_unpackfileshere", "archive.extract_here"),
     ("cm_unselectcurrentextension", "deselect_extension"),
     ("cm_verifychecksums", "checksum_verify"),
     // No key runs these in Total Commander either: the rows of the palette and the View menu
@@ -99,4 +101,3 @@ pub fn row_of(name: &str) -> Option<&'static str> {
         .ok()
         .map(|at| TC_NAMES[at].1)
 }
-

@@ -24,5 +24,34 @@ fn moving_an_existing_shortcut_is_respected_by_the_native_menu() {
         |key| (key == &rename_chord()).then(|| moved.clone()),
     );
     assert_eq!(native[0].key(), Some(&moved));
-    assert_eq!(native.len(), 3, "rename plus name and full-path copy");
+    assert_eq!(
+        native.len(),
+        5,
+        "rename, archive actions, name and full-path copy"
+    );
+}
+
+#[test]
+fn here_actions_are_available_without_shortcuts_for_entries_only() {
+    for native in [false, true] {
+        let entries = items(
+            &Target::Entries(vec!["file.zip".into()]),
+            native,
+            false,
+            |_| None,
+        );
+        let archives: Vec<_> = entries
+            .iter()
+            .filter(|item| matches!(item.choice, Choice::Internal(_)))
+            .collect();
+        assert_eq!(archives.len(), 2);
+        assert_eq!(archives[0].choice, Choice::Internal("cm_packfileshere"));
+        assert_eq!(archives[1].choice, Choice::Internal("cm_unpackfileshere"));
+        assert!(archives.iter().all(|item| item.key().is_none()));
+        assert!(
+            !items(&Target::Folder, native, false, |_| None)
+                .iter()
+                .any(|item| matches!(item.choice, Choice::Internal(_)))
+        );
+    }
 }

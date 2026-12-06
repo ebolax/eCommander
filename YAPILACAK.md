@@ -1,11 +1,13 @@
 - Terminal iyileştirmeleri
+- Ayrı Terminal (Ghostty) penceresi açma
 - Compare Folders
 - Shell Execute komutu
-- Ayrı Terminal (Ghostty) penceresi açma
 - User Command Shortcut Keyboard'a gidiyor
 - Copy ve Move'da file mask ve hatırlama
 - Sistemdeki rar'ı kullan
-- Context menu'ye quick look ekle
+- rclone.sh çalıştırmaya bak
+- Context menu pack here unpack here
+- Shortcuts'a yeni shortcut ekleme
 
 cargo run --bin ecommander
 

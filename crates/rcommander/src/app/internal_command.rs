@@ -77,6 +77,8 @@ fn describe_row(row: &str) -> String {
         "disconnect" => t!("internal_cmd.desc.disconnect").to_owned(),
         "archive.pack" => t!("internal_cmd.desc.pack").to_owned(),
         "archive.extract" => t!("internal_cmd.desc.extract").to_owned(),
+        "archive.pack_here" => t!("internal_cmd.desc.pack_here").to_owned(),
+        "archive.extract_here" => t!("internal_cmd.desc.extract_here").to_owned(),
         "archive.test" => t!("internal_cmd.desc.test_archive").to_owned(),
         "checksum_create" => t!("internal_cmd.desc.checksum_create").to_owned(),
         "checksum_verify" => t!("internal_cmd.desc.checksum_verify").to_owned(),
@@ -351,12 +353,17 @@ impl App {
         Vec::new()
     }
 
-    /// Finds the keymap binding by name and dispatches its command.
+    /// Runs a binding through the same UI handling as its menu or keyboard action.
     fn run_keymap_row(&mut self, row: &str) -> Vec<Effect> {
+        if matches!(row, "archive.pack_here" | "archive.extract_here")
+            && let Some(command) = crate::app::palette::reach::palette_command(row)
+        {
+            return self.run_bound(command);
+        }
         // Find the binding with this name in the keymap
         if let Some(binding) = self.keymap.bindings().iter().find(|b| b.name == row) {
-            let panel = self.active;
-            return vec![Effect::Dispatch(panel, vec![binding.command.clone()])];
+            let command = binding.command.clone();
+            return self.run_bound(command);
         }
         // Also check window keys
         if let Some(_wk) = self.keymap.window().iter().find(|w| w.name == row) {

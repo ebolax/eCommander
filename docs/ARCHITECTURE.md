@@ -1,89 +1,97 @@
 # eCommander architecture
 
-Rust 2024 workspace, pinned toolchain in `rust-toolchain.toml`. The Iced 0.14 app is `ecommander`, in `crates/rcommander`. Supported target: `aarch64-apple-darwin`.
+Rust 2024 workspace; Rust 1.100.0 is pinned in `rust-toolchain.toml`. Iced 0.14 app package/binary: `ecommander`, directory `crates/rcommander`. Supported target: `aarch64-apple-darwin` only. Source/manifests override historical comments.
 
 ## Workspace ownership
 
 | Crate | Responsibility |
 |---|---|
-| `ecommander` (`rcommander/`) | Iced app, dialogs, views, themes, i18n, native macOS bridges. |
-| `rc-engine` | GUI-independent panels, sessions, command dispatch, settings schema, coordination of backends and persistence. |
-| `rc-vfs` / `rc-ops` | Paths, entries and local/archive/device backends; queued file operations, progress, conflicts, cancellation and verification over VFS. |
-| `rc-remote` | FTP/FTPS/SFTP, SSH/agents, host-key/certificate trust, login scripts. |
-| `rc-term` / `rc-term-widget` | Local PTY and SSH terminals, shell/folder synchronization; Iced terminal widget. |
-| `rc-db` / `rc-vault` | SQLite and JSON persistence; encryption, vault lock/rekey. Vault uses `rc-db`. |
-| `rc-rename` / `rc-checksum` | Rename masks, preview, conflicts and undo; checksums and split/combine over VFS. |
-| `rc-text` / `rc-recover` | Streaming text decoding; shared lock and joined-panic recovery. |
-| `rc-cert` | Standalone certificate/key parser, no longer a dependency of the app or engine. |
+| `ecommander` (`rcommander/`) | Iced windows, views, dialogs, i18n, themes and native macOS bridges |
+| `rc-engine` | GUI-independent state, panels/sessions, registry/dispatch, settings, backend and persistence coordination |
+| `rc-vfs` / `rc-ops` | Paths/entries and local/archive/device backends; queued file operations, conflicts, cancellation, verification |
+| `rc-remote` | FTP/FTPS/SFTP, SSH/agents, trust and login scripts |
+| `rc-term` / `rc-term-widget` | PTYs/SSH terminals and shell/folder synchronization; Iced terminal rendering |
+| `rc-db` / `rc-vault` | SQLite and per-table JSON persistence; encryption, lock/rekey (vault uses DB) |
+| `rc-rename` / `rc-checksum` | Rename preview/execution/undo; checksums and split/combine over VFS |
+| `rc-text` / `rc-recover` | Streaming decoding; shared lock/panic recovery |
+| `rc-cert` | Standalone certificate/key parser, not linked by app/engine |
 
-Use manifests for the exact dependency graph. Core file operations stay below the app; lower crates do not depend on the engine.
+Lower crates do not depend on the engine. File operations stay below the app. Check manifests for exact dependencies; removed MCP/plugin subsystems may still appear in stale comments.
 
-## Event flow and entry points
+## Event flow and source map
 
-1. `rcommander/src/main.rs` chooses the data location. `app/startup.rs` opens persistence, restores state and starts the Iced daemon.
-2. Keys, widgets, platform events and async results become `Message`s. `App::apply` runs the intercept chain (`app/intercepts.rs`) and returns `Vec<Effect>`.
-3. `app/effects.rs` executes effects. `JobQueue` and the subscription stream serialize engine work (`app/message.rs`, `app/subscription.rs`); cursor moves can coalesce.
-4. `Engine::dispatch` updates engine state and emits `EngineEvent`s. They come back as `Message::Engine`; `Pane`s hold UI snapshots and presentation state, such as scrolling and the synthetic `..` row.
+1. `rcommander/src/main.rs` parses the minimal CLI, chooses data location through `portable.rs`, and runs the app. `app/startup.rs` opens stores, restores state and starts Iced's daemon.
+2. Input, native callbacks and async results become `Message`s. `App::apply` / `app/intercepts.rs` route UI work and return `Vec<Effect>`.
+3. `app/effects.rs`, `app/message.rs` and `app/subscription.rs` execute effects and serialize engine jobs; cursor moves can coalesce. `Engine::dispatch` returns outcomes and publishes `EngineEvent`s, fed back as `Message::Engine`.
+4. `Pane`s hold UI snapshots plus scrolling/presentation state, including the synthetic `..` row. Confirmed archive dialogs submit `Effect::Ops` and use normal queue progress/conflict/refresh handling.
 
-Paths below are relative to `crates/`:
+Paths below are relative to `crates/` unless stated otherwise.
 
 | Area | Entry points |
 |---|---|
-| Commands | `rc-engine/src/registry.rs::command_groups!`, `registry/<group>.rs`, `dispatch/arms/<group>.rs`, `commands/` |
-| Engine state and events | `rc-engine/src/{state,dispatch,event}.rs` |
-| Keyboard | `rc-engine/keymap/default.json`, `rc-engine/src/keymap{.rs,/edit.rs}`; app `src/keymap.rs`, `app/keys.rs` |
-| Panels, icons and thumbnails | `rcommander/src/app/{panel,file_list,icons,thumbnails}.rs` and adjacent submodules; native icon adapter in `app/icons/native.rs` |
-| Dialogs | `rcommander/src/app/dialog_windows/`: window identity and behavior in `dialog_window.rs`, `kinds.rs`, `own.rs` and related tables |
-| Settings and appearance | `rc-engine/src/settings/schema/`; app `app/settings/{page,tabs,view,draft,save,apply}.rs`; `theme/{fonts,typography,fit}.rs` |
-| Menus | `rcommander/src/app/context_menu/`, `app/palette/menu_bar/spec.rs`, `platform/menu_bar.rs`, `platform/shell_menu/` |
-| Toolbars | Defaults/upgrades: `rc-db/src/button_bars.rs`; engine specs/execution: `rc-engine/src/button_bars/`; UI: `rcommander/src/app/button_bar{.rs,/view.rs,/glyphs.rs,/activate.rs,/menu.rs}` |
-| File inspection | `rc-engine/src/file_content/` for bounded reads, decoding, EXIF and image signatures; `commands/file_read.rs` exposes file reads and `open_file_window` for thumbnails |
-| External viewing/editing | `rc-engine/src/commands/file_ops.rs`, `rc-engine/src/remote_edit/` |
-| Native bridges | `rcommander/src/platform/{mod,file_icons,clipboard_files,drag_out,shell_menu,menu_bar}.rs` and adjacent submodules |
-| Tests | Adjacent `*_tests.rs`, `rcommander/src/app/harness.rs`, `rcommander/tests/repo_lints/`, `rc-engine/tests/live/` |
+| Commands | `rc-engine/src/registry.rs::command_groups!`, `registry/<group>.rs`, `dispatch/arms/<group>.rs`, `registry_samples*.rs` |
+| State/events | `rc-engine/src/{state,dispatch,event}.rs`; app `app/events.rs` |
+| Keyboard/UI routing | `rc-engine/keymap/default.json`, `rc-engine/src/keymap/`; app `src/keymap.rs`, `app/keys.rs::run_bound` |
+| Internal commands | `rc-engine/src/user_commands/{model,run,tc_names}.rs`; app `app/internal_command.rs`, `app/user_commands/update.rs` |
+| Archive actions | `rc-engine/src/registry/archive_ops.rs`, `commands/archive_ops.rs`; app `app/archive_ops/{mod,add,password,view}.rs` |
+| Toolbars | `rc-db/src/button_bars.rs`; `rc-engine/src/button_bars/`; app `app/button_bar/{activate,menu,view,glyphs}.rs` |
+| Menus | App `app/context_menu{.rs,/menu.rs,/view.rs}`, `app/palette/menu_bar{.rs,/spec.rs}`, `app/palette/reach.json` |
+| Settings | `rc-engine/src/settings/schema/`; app `app/settings/{page,tabs,draft,save,apply,view}.rs` |
+| Panels/images | App `app/{panel,file_list,icons,thumbnails}.rs` and submodules; `platform/file_icons.rs` |
+| File inspection/viewing | `rc-engine/src/file_content/`, `commands/{file_read,file_ops}.rs`, `remote_edit/` |
+| Native bridges | App `platform/{mod,clipboard_files,file_icons,drag_out,shell_menu,menu_bar}.rs` and submodules |
+| Tests | Adjacent `*_tests.rs`, app `app/harness.rs`, `rcommander/tests/repo_lints/`, `rc-engine/tests/live/` |
 
-The engine schema has six `SettingPage` variants: Appearance, Folders, Terminal, Programs, Transfers and Keyboard. GUI `Page::ALL` additionally includes Shortcuts, Host Keys and Retention with their own views. Appearance tabs: Window, Fonts, Themes, Lists, Columns and Thumbnails; no Viewer tab. `settings/schema/layout.rs` owns `appearance.row_height_padding`. English strings compile from `rcommander/locales/en.json`.
+Engine settings pages: Appearance, Folders, Terminal, Programs, Transfers, Keyboard. App `Page::ALL` also has Shortcuts, Host Keys and Retention. Appearance tabs: Window, Fonts, Themes, Lists, Columns, Thumbnails; no Viewer tab. `settings/schema/layout.rs` owns row-height padding. English strings compile from `rcommander/locales/en.json`.
 
-## Menus and toolbars
+## Commands, archive dialogs and menus
 
-`app/palette/menu_bar/spec.rs::MENUS` determines menu order. `rc-db/src/button_bars.rs::DEFAULT_BUTTON_BAR_ROWS` determines initial toolbar order (`None` separates groups); the engine's `button_bars/default_bar.rs` builds its typed spec from the same rows. `Db::open` runs `refresh_default` after JSON adoption. Only id 1 named `Default` with the exact migration-0033 seed or pre-selection-button seed is rewritten; renamed, edited and other bars remain intact. Applied SQL migrations are unchanged.
+| Internal alias | Registry ID | Default target |
+|---|---|---|
+| `cm_packfiles` | `archive.pack` | Opposite panel |
+| `cm_unpackfiles` | `archive.extract` | Opposite panel |
+| `cm_packfileshere` | `archive.pack_here` | Active panel |
+| `cm_unpackfileshere` | `archive.extract_here` | Active panel |
 
-Toolbar view buttons and the View menu start Full → Brief → Thumbnails. Selection buttons are Select All → Unselect All → Select Group → Unselect Group → Invert Selection. `app/button_bar/view.rs` prefers an explicit button icon, then command glyphs; `glyphs.rs` resolves the selection commands through the existing symbol font:
+- Ordinary pack/extract commands are executable operations. `App::run_bound` intercepts those without a target to open the options dialog. Here variants are `GuiOnly` dialog actions: engine dispatch publishes `WindowRow`; direct app routing opens the same dialogs.
+- `app/archive_ops/mod.rs` fixes the selection/cursor sources, chooses the destination, and retains its `target_panel`. Confirmation submits ordinary `ArchivePack`/`ArchiveExtract` commands with that panel and the edited path. `commands/archive_ops.rs` resolves the path/backend against `target_panel`, defaulting to the opposite panel when omitted. Operations still run through `rc-ops`.
+- Toolbar `activate.rs` sends recognized single-row selection/archive actions (including TC aliases) through `run_bound`, for direct, overflow and sub-bar picks. Programs and multi-row actions use engine execution. The engine's internal archive resolver emits `WindowRow`; app `user_commands/update.rs` handles the four archive IDs without requiring a shortcut.
+- Commands → Execute Internal Command has its own routing in `internal_command.rs`; bound commands use `run_bound`, and Here actions have explicit handling because they have no default key. Keep this path aligned when adding UI-owned commands.
+- Context-menu `menu.rs` adds `Choice::Internal` aliases for Pack Here/Unpack Here on entry selections, not folder-background targets. `context_menu.rs` resolves aliases through `tc_names::row_of` and the app's `window_row`. Native menu indices and drawn picks use the same choices. Right-click setup activates the panel and adjusts selection/cursor first.
+- `WindowRow` has a name but no panel or dialog-completion token. UI handling uses the active panel at event delivery; internal sequence execution does not wait for a published dialog to finish. Program parameters/placeholders are separate: Internal actions split command names on commas and ignore `CommandRef.params`.
 
-| Command | Collection symbol |
-|---|---|
-| `panel.select_all` | `select_all_on` |
-| `panel.deselect_all` | `select_all_off` |
-| `panel.select_by_mask` | `checkbox_checked` |
-| `panel.deselect_by_mask` | `checkbox_unchecked` |
-| `panel.invert_selection` | `note` |
+`app/palette/menu_bar/spec.rs::MENUS` owns menu order. The File archive group is Pack → Pack Here → Unpack → Unpack Here → Test archives. `palette/reach.json` registers both Here actions for the palette; labels use `keys.*` / `menubar.*` catalogue keys.
 
-Thumbnails uses `image_multiple`. The small action font (`theme/icon.rs`) and larger collection (`theme/symbols.rs`, engine `user_commands/symbols.tsv`) are distinct. An explicit stored button icon overrides these defaults.
+`rc-db::DEFAULT_BUTTON_BAR_ROWS` is the single toolbar seed, consumed by engine `default_bar.rs`. Default archive buttons use Here actions. `Db::open` runs `refresh_default` after JSON adoption; only id 1 named `Default` matching the exact migration-0033, `PRE_SELECTION_ROWS` or `PRE_HERE_ROWS` seed is refreshed. Customized/renamed/other bars remain intact; applied migrations are unchanged.
 
-Direct toolbar clicks and overflow/sub-bar picks use `button_bar/activate.rs`. For a single internal group-selection row (including its Total Commander alias), it calls `App::run_bound` in `app/keys.rs`, opening the same mask prompt as the Mark menu. Prompt submission dispatches the entered mask to the engine. Direct engine calls with no mask intentionally apply `*.*`; programs and multi-row sequences still use `button_bar.run`. `selection.space_moves_down` defaults to false in the engine schema; an existing saved value overrides it.
+View order: Full → Brief → Thumbnails. Selection order: Select All → Unselect All → Select Group → Unselect Group → Invert Selection. An explicit stored icon overrides command glyphs. `glyphs.rs` maps both archive variants to the existing Pack/Unpack icons; selection collection symbols are `select_all_on`, `select_all_off`, `checkbox_checked`, `checkbox_unchecked`, `note`. Thumbnails uses `image_multiple`. Small action and collection fonts remain separate (`theme/icon.rs`, `theme/symbols.rs`).
 
 ## Persistence
 
-Default data directory: `~/Library/Application Support/com.ebolax.eCommander`. The app bundle identifier is `com.ebolax.ecommander`; preserve the casing distinction. `rc-db` alone owns persistence (`lib.rs`, `settings.rs`, `json_store.rs`, `migrate.rs`, `private_file.rs`, `retention.rs`, `copy.rs`).
+Default data folder: `~/Library/Application Support/com.ebolax.eCommander`; bundle ID: `com.ebolax.ecommander` (preserve casing). `rc-db` alone owns store access/caches: `lib.rs`, `settings.rs`, `json_store.rs`, `migrate.rs`, `private_file.rs`, `retention.rs`, `copy.rs`.
 
 | Store | Contents |
 |---|---|
-| `ecommander.json` | Settings only, read at startup. UI edits use live-apply paths where supported; no watcher. SQLite's legacy `settings` table records adoption. |
-| Per-table JSON | `themes.json`, `button_bars.json`, `column_sets.json`, `workspaces.json`, `tabs.json`, `dir_history.json`, `dir_frequent.json`, `hotlist.json`, `known_hosts.json`, `revoked_host_keys.json`, `tls_certificates.json`, `user_commands.json`, `start_menu_items.json`. |
-| `ecommander.db` (SQLite) | Connections and related folders/forwards/session preferences/credentials, vault metadata, saved queues and transfer jobs, login scripts/secrets, rename/error logs and legacy settings marker. |
+| `ecommander.json` | Settings, loaded at startup; supported UI edits apply live, manual edits require restart; no watcher |
+| Per-table JSON | `themes`, `button_bars`, `column_sets`, `workspaces`, `tabs`, `dir_history`, `dir_frequent`, `hotlist`, `known_hosts`, `revoked_host_keys`, `tls_certificates`, `user_commands`, `start_menu_items` (each `.json`) |
+| `ecommander.db` | Connections/credentials/session preferences/forwards, vault metadata, queues/transfer jobs, login scripts/secrets, rename/error logs and legacy settings-adoption marker |
 
-Settings and table caches belong to `rc-db`; do not add parallel persistence caches in the app or engine. `JsonStore` caches rows and writes private (`0600`) atomic replacements. Table format is `{ "version": 1, "rows": [...], "next": n }`; omitted `next` is recovered from rows. Table modules own validation and ordering. Malformed files are moved aside as `.rejected` and fall back to defaults/empty state. Separate writes are not a multi-table transaction. Retention dispatches through `is_file_backed`.
+`JsonStore` caches rows and atomically writes private (`0600`) files. Format: `{ "version": 1, "rows": [...], "next": n }`; omitted `next` is recovered from rows. Table modules own validation/order. Malformed files are moved to `.rejected` and defaults/empty state used. Separate table writes are not a multi-table transaction.
 
-SQL migrations, pinned in `rc-db/migrations.sha384`, precede `migrate::cross_over`. Adoption copies legacy rows, defers to existing JSON files, then drops the moved tables children-first. Do not add a SQL migration to drop them. `Db::copy_data_to` is internal copying without overwriting destinations, not a backup feature.
+SQL migrations are pinned in `migrations.sha384` and precede `migrate::cross_over`. Adoption respects existing JSON, copies legacy rows, then drops moved SQLite tables children-first. These drops must not become SQL migrations; older builds cannot read an adopted folder. Retention dispatches through `is_file_backed`. `Db::copy_data_to` is internal copying without overwriting destinations, not a restored backup feature; macOS portable mode is refused.
 
 ## macOS integrations
 
-- **AppKit lifecycle:** `objc2`/Foundation/AppKit, `block2` and raw-window-handle bridge the existing Iced window. `window::run` keeps window/menu/drag work on the event-loop thread; the icon provider separately uses a worker without windows or views. `muda` provides the system menu bar. The transparent title bar's double-click zoom is in `app/zoom_strip.rs`. Cmd maps to Meta; Option+letters type characters.
-- **Clipboard and drag:** `platform/clipboard_files.rs` uses `arboard` and plain paths, plus separate Service pasteboards. `platform/drag_out/native.rs` provides URL-backed AppKit items, a retained source and a completion callback. A separate legacy aggregate filename payload supports inbound winit drops. `app/drag/own.rs` handles returning selections and `app/drag/dropped.rs` distinguishes drops from pastes. External drag offers copy only.
-- **Context menu:** `platform/shell_menu/native.rs` composes app commands and native actions. `open_with.rs` intersects compatible applications; `services.rs` temporarily installs and restores the selection responder/menu. Finder Get Info calls the built-in `Finder/Show Info` Service, not AppleScript. Native setup failure and ineligible selections fall back to the drawn menu.
-- **External programs:** F3 uses `files.viewer` if configured, otherwise macOS's default application. Alt+F3 bypasses the configured viewer. Archive entries open as read-only temporary copies; server entries use watched local copies with the existing remote write-back controls and system-launch guard. No in-app viewer. Thumbnail decoding is in `app/thumbnails/picture.rs`; it is not Quick Look.
-- **Panel icons:** `app/icons.rs` requests visible rows through a 1,024-entry LRU and `icons/loader.rs` worker; `icons/native.rs` adapts the platform output. `platform/file_icons.rs` obtains NSWorkspace icons and converts a Core Graphics representation through PNG into straight 32×32 RGBA for 16-point rows. Local keys use paths, including folders and app bundles; nonlocal keys use extensions or `public.folder`, never local paths. AppKit objects stay on the worker inside autorelease pools; only owned pixels return. Generic icons cover loading/failure. Startup and the `FILE_ICONS_KEY` event arm in `app.rs` load/apply the mode live.
-- **Rendering:** Iced defaults are off to keep `web-colors` disabled. `appearance.text_weight` and `appearance.text_shaping` affect shared labels and lists through app typography helpers, not terminal fonts. This is Iced rendering, not CoreText rasterization.
-- **Terminals and drives:** `rc-term/src/{shell_paths,cwd_sync,osc,shells,integration}.rs` and `local_pty/` handle local/SSH sessions, absolute macOS shell paths and OSC 7 local-host validation. Local shutdown escalates SIGHUP → SIGTERM → SIGKILL. Existing macOS drive integration mounts/unmounts network shares.
+- **Lifecycle:** `objc2`, Foundation/AppKit, `block2` and raw-window-handle bridge Iced's windows. Window/menu/drag/Quick Look work uses `window::run` on the event-loop thread without replacing winit delegates/views. `muda` owns the menu bar; title-bar double-click zoom is `app/zoom_strip.rs`. Cmd is Meta; Option+letters type characters.
+- **Context menu:** `platform/shell_menu/native.rs` combines app entries with Open With, Finder reveal/Get Info, Quick Look, Share and Services. `open_with.rs` intersects compatible applications. `services.rs` temporarily installs/restores the file-selection responder. Get Info uses Finder's Show Info Service; Service pasteboards are separate from the general clipboard. Eligibility is local direct-entry paths and at most 500 names; failures/nonlocal selections use the drawn menu.
+- **Quick Look:** `platform/shell_menu/quick_look.rs` links QuickLookUI directly and uses the shared `QLPreviewPanel`. A retained `PreviewResponder` supplies retained NSURLs and accepts first-responder/preview control; begin/end callbacks set/clear the unretained data source. `ACTIVE` holds the scope beyond menu tracking. Replacing a session detaches the old chain and updates control while the old data source is alive. Presentation requires a usable key/main AppKit window. There is no remote/archive preview path or Quick Look thumbnail generator; live preview behavior remains unverified.
+- **Clipboard/drag:** `platform/clipboard_files.rs` handles file/Service pasteboards; cut state is process-local. `platform/drag_out/native.rs` retains its source and exposes URL-backed items plus a legacy aggregate payload for inbound winit drops. External drag advertises copy only. `app/drag/own.rs` handles returning drags; `dropped.rs::Origin` distinguishes drop from paste. Same-folder paste duplicates; same-folder drop does nothing.
+- **Icons/thumbnails:** `app/icons.rs` requests visible rows through a 1,024-entry LRU/loader worker; `icons/native.rs` calls `platform/file_icons.rs`. NSWorkspace/Core Graphics/PNG conversion produces straight 32×32 RGBA for 16-point rows. Local paths include folders/app bundles; nonlocal keys use types. AppKit objects stay on the worker; owned pixels return. Generic/Off and failure fallbacks remain, with startup/live mode changes. App thumbnail decoding is `app/thumbnails/picture.rs`, separate from Quick Look.
+- **External programs/rendering:** F3 uses `files.viewer` or the default app; Alt+F3 bypasses configuration. Archive copies are temporary/read-only; remote copies retain watched write-back and launch guards. Shared text weight/shaping uses Iced typography helpers, not terminal fonts/CoreText. Iced defaults and `web-colors` stay off.
+- **Terminals/drives:** `rc-term/src/{shell_paths,cwd_sync,osc,shells,integration}.rs` and `local_pty/` handle shells, local/SSH sessions and OSC 7 validation. Local shutdown escalates SIGHUP → SIGTERM → SIGKILL. Network-share mounts/unmounts remain. `rc-vfs/src/device.rs::system_hub` exposes no portable devices on macOS. File/colour pickers and image clipboard remain stubs in `platform/`.
 
-`scripts/cargo.sh` applies build-lock/job settings (serialization requires `flock`), `set-version.sh` maintains version consistency, and `target-diet.sh` diagnoses cache duplication. `resources/brand/eCommander-icon.png` is embedded by `app/settings/logo.rs` and converted by `scripts/lib/icns.py` for packaging. `package-macos.sh` ad-hoc signs a staged `.app` under `artifacts/macos/`; no zip or notarization.
+## Build and assets
+
+`scripts/cargo.sh` applies lock/job settings (serialization needs `flock`); `set-version.sh` checks/updates versions; `target-diet.sh` reports cache usage. Dev incremental compilation is disabled. See `AGENTS.md` for commands and release restrictions.
+
+The brand PNG is **`crates/rcommander/resources/brand/eCommander-icon.png`**, embedded by `app/settings/logo.rs`. Packaging converts it through `scripts/lib/icns.py`. `scripts/package-macos.sh` stages and ad-hoc signs `.app` bundles under `artifacts/macos/`; no zip or notarization.

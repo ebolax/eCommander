@@ -7,6 +7,84 @@ use super::{FilteredCommand, command_line};
 use crate::{app::Message, theme};
 
 #[tokio::test]
+async fn execute_internal_archive_commands_match_file_menu_dialogs() {
+    use super::InternalCmdMsg;
+    use crate::app::{
+        archive_ops::ArchiveDialog,
+        harness::{Harness, tree},
+        palette::{PaletteMsg, menu_bar::MenuBarMsg},
+    };
+
+    let left = tree(&[("left.txt", "left"), ("left.zip", "not yet extracted")]);
+    let right = tree(&[("right.txt", "right"), ("right.zip", "not yet extracted")]);
+    for (row, alias) in [
+        ("archive.pack", "cm_packfiles"),
+        ("archive.extract", "cm_unpackfiles"),
+    ] {
+        for right_active in [false, true] {
+            let mut harness = Harness::open(left.path(), right.path()).await;
+            if right_active {
+                harness.press("Tab").await;
+            }
+            harness.press("Meta+A").await;
+            harness
+                .send(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                    row.into(),
+                ))))
+                .await;
+            let menu = harness
+                .app
+                .archive
+                .take()
+                .expect("File menu archive dialog");
+            harness
+                .send(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                    "commands.execute_internal".into(),
+                ))))
+                .await;
+            assert!(harness.app.internal_command.is_some());
+            for message in [
+                InternalCmdMsg::Filter(alias.into()),
+                InternalCmdMsg::Choose(0),
+                InternalCmdMsg::Run,
+            ] {
+                harness.send(Message::InternalCommand(message)).await;
+            }
+            assert!(harness.app.internal_command.is_none());
+            let dialog = harness
+                .app
+                .archive
+                .as_ref()
+                .expect("Execute Internal Command archive dialog");
+            match (menu, dialog) {
+                (ArchiveDialog::Pack(menu), ArchiveDialog::Pack(internal)) => {
+                    assert_eq!(internal.panel, menu.panel);
+                    assert_eq!(internal.sources, menu.sources);
+                    assert_eq!(internal.name, menu.name);
+                    assert_eq!(internal.settings, menu.settings);
+                    assert_eq!(internal.step, menu.step);
+                    assert_eq!(internal.adding, menu.adding);
+                }
+                (ArchiveDialog::Extract(menu), ArchiveDialog::Extract(internal)) => {
+                    assert_eq!(internal.panel, menu.panel);
+                    assert_eq!(internal.archives, menu.archives);
+                    assert_eq!(internal.target, menu.target);
+                    assert_eq!(internal.mask, menu.mask);
+                    assert_eq!(internal.own_folder, menu.own_folder);
+                    assert_eq!(internal.keep_paths, menu.keep_paths);
+                    assert_eq!(internal.conflict, menu.conflict);
+                }
+                _ => panic!("{alias} must open the File menu's archive dialog"),
+            }
+            assert!(
+                harness.app.engine().ops().jobs().is_empty(),
+                "wait for confirmation"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn columns_align_for_different_text_lengths_and_widths() {
     let renderer =
         <iced::Renderer as Headless>::new(Font::DEFAULT, Pixels(13.0), Some("tiny-skia"))

@@ -7,6 +7,7 @@ use iced::{Task, window};
 
 mod native;
 mod open_with;
+mod quick_look;
 mod services;
 
 pub const AVAILABLE: bool = true;

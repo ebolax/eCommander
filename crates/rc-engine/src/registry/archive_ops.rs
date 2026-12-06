@@ -21,9 +21,19 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         summary: "Unpack archives into a directory as a queued job: each into its own folder, by mask, with or without paths",
     },
     CommandSpec {
+        id: "archive.extract_here",
+        class: CommandClass::GuiOnly,
+        summary: "Open the unpack dialog with the active panel's folder as the destination",
+    },
+    CommandSpec {
         id: "archive.pack",
         class: CommandClass::Write,
         summary: "Pack files and folders into a new zip, 7z or tar archive (gz, xz, bz2, zst) as a queued job",
+    },
+    CommandSpec {
+        id: "archive.pack_here",
+        class: CommandClass::GuiOnly,
+        summary: "Open the pack dialog with the active panel's folder as the destination",
     },
     CommandSpec {
         id: "archive.password",
@@ -72,6 +82,9 @@ macro_rules! commands {
             "archive.extract" => ArchiveExtract {
                 #[serde(default)]
                 panel: Option<PanelId>,
+                /// The destination backend; omitted uses the opposite panel as before.
+                #[serde(default, skip_serializing_if = "Option::is_none")]
+                target_panel: Option<PanelId>,
                 /// Absolute, or relative to the panel's directory. Empty: the selection, else the
                 /// cursor.
                 #[serde(default)]
@@ -84,11 +97,16 @@ macro_rules! commands {
                 #[serde(default)]
                 options: JobOptions,
             },
+            /// The normal unpack options, initially targeting the active panel's folder.
+            "archive.extract_here" => ArchiveExtractHere {},
             /// Alt+F5, Alt+Shift+F5 with `delete_sources` (RC-030-04). From a key without `target`
             /// the window first opens its dialog.
             "archive.pack" => ArchivePack {
                 #[serde(default)]
                 panel: Option<PanelId>,
+                /// The destination backend; omitted uses the opposite panel as before.
+                #[serde(default, skip_serializing_if = "Option::is_none")]
+                target_panel: Option<PanelId>,
                 /// Absolute, or relative to the panel's directory. Empty: the selection, else the
                 /// cursor.
                 #[serde(default)]
@@ -102,6 +120,8 @@ macro_rules! commands {
                 #[serde(default)]
                 options: JobOptions,
             },
+            /// The normal pack options, initially targeting the active panel's folder.
+            "archive.pack_here" => ArchivePackHere {},
             /// The password of an encrypted archive an extraction asks for; `None` skips its
             /// encrypted entries.
             "archive.password" => ArchivePassword {

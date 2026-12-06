@@ -153,7 +153,9 @@ impl App {
             }
             // Alt+F5 and Alt+F9 ask in their dialog first (RC-030-03, RC-030-04).
             Command::ArchivePack { target: None, .. }
-            | Command::ArchiveExtract { target: None, .. } => {
+            | Command::ArchiveExtract { target: None, .. }
+            | Command::ArchivePackHere {}
+            | Command::ArchiveExtractHere {} => {
                 return self.open_archive_dialog(active, command);
             }
             // Ctrl+N asks for the server first (RC-060-02).

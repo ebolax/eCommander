@@ -20,21 +20,31 @@ macro_rules! arms {
             } => $self.archive_delete(panel, &entries, options).await,
             Command::ArchiveExtract {
                 panel,
+                target_panel,
                 archives,
                 target,
                 settings,
                 options,
             } => {
-                $self.archive_extract(panel, &archives, target.as_deref(), settings, options).await
+                $self.archive_extract(panel, target_panel, &archives, target.as_deref(), settings, options).await
+            }
+            Command::ArchiveExtractHere {} => {
+                $self.publish(crate::EngineEvent::WindowRow { name: "archive.extract_here".into() });
+                Ok(Outcome::Panel($self.snapshot(None)))
             }
             Command::ArchivePack {
                 panel,
+                target_panel,
                 sources,
                 target,
                 settings,
                 options,
             } => {
-                $self.archive_pack(panel, &sources, target.as_deref(), settings, options).await
+                $self.archive_pack(panel, target_panel, &sources, target.as_deref(), settings, options).await
+            }
+            Command::ArchivePackHere {} => {
+                $self.publish(crate::EngineEvent::WindowRow { name: "archive.pack_here".into() });
+                Ok(Outcome::Panel($self.snapshot(None)))
             }
             Command::ArchivePassword { job, password } => {
                 $self.archive_password(job, password.as_ref())

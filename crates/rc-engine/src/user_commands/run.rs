@@ -364,13 +364,20 @@ pub fn expand_variables(text: &str) -> String {
 enum RowCommand {
     /// A binding: the command it runs (boxed: a command is far larger than a name).
     Binding(Box<Command>),
-    /// A key the window handles itself, by its name.
+    /// A row needing UI handling, by its menu or window-key name.
     Window(String),
 }
 
-/// The standard keymap's row `name`, or a bar's palette row (`toggle_bar.button_bar`), which no
-/// key runs (RC-110-15).
+/// Resolve archive dialogs, standard keymap rows and bar palette rows (RC-110-15).
 fn row_command(name: &str) -> Option<RowCommand> {
+    // Internal pack/extract rows represent menu actions: the app owns their options dialogs.
+    // Direct registry calls with explicit parameters keep the normal engine execution path.
+    if matches!(
+        name,
+        "archive.pack" | "archive.extract" | "archive.pack_here" | "archive.extract_here"
+    ) {
+        return Some(RowCommand::Window(name.to_owned()));
+    }
     let standard = Keymap::shared_standard();
     if let Some(binding) = standard.bindings().iter().find(|b| b.name == name) {
         return Some(RowCommand::Binding(Box::new(binding.command.clone())));

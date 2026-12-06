@@ -76,6 +76,7 @@ impl Engine {
     pub(crate) async fn archive_extract(
         &self,
         panel: Option<PanelId>,
+        target_panel: Option<PanelId>,
         archives: &[String],
         target: Option<&str>,
         settings: ExtractSettings,
@@ -86,10 +87,11 @@ impl Engine {
         self.remember_selection(id, archives);
         let (archives, target) = {
             let state = self.state();
-            let other = &state.panel(id.other()).path;
+            let destination = target_panel.unwrap_or(id.other());
+            let other = &state.panel(destination).path;
             // The folders the MCP write guard judged against (RC-080-42).
             check_mcp_pin(id, &state.panel(id).path)?;
-            check_mcp_pin(id.other(), other)?;
+            check_mcp_pin(destination, other)?;
             let target = target.map_or_else(|| other.clone(), |path| resolve_path(other, path));
             (sources_of(state.panel(id), archives)?, target)
         };
@@ -110,6 +112,7 @@ impl Engine {
     pub(crate) async fn archive_pack(
         &self,
         panel: Option<PanelId>,
+        target_panel: Option<PanelId>,
         sources: &[String],
         target: Option<&str>,
         settings: PackSettings,
@@ -121,9 +124,10 @@ impl Engine {
         let (sources, target) = {
             let state = self.state();
             let from = state.panel(id);
-            let other = &state.panel(id.other()).path;
+            let destination = target_panel.unwrap_or(id.other());
+            let other = &state.panel(destination).path;
             check_mcp_pin(id, &from.path)?;
-            check_mcp_pin(id.other(), other)?;
+            check_mcp_pin(destination, other)?;
             let sources = sources_of(from, sources)?;
             let target = match target {
                 Some(path) => resolve_path(other, path),

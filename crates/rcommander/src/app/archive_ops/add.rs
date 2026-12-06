@@ -84,6 +84,7 @@ impl App {
         };
         self.archive = Some(ArchiveDialog::Pack(PackDialog {
             panel,
+            target_panel: panel.other(),
             sources,
             name: shown_path(target).display().to_string(),
             settings,

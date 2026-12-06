@@ -148,7 +148,10 @@ pub(super) fn more() -> Vec<Command> {
             panel: None,
             paths: vec!["backup.7z".into()],
         },
+        Command::ArchiveExtractHere {},
+        Command::ArchivePackHere {},
         Command::ArchiveExtract {
+            target_panel: None,
             panel: None,
             archives: Vec::new(),
             target: None,
@@ -156,6 +159,7 @@ pub(super) fn more() -> Vec<Command> {
             options: JobOptions::default(),
         },
         Command::ArchivePack {
+            target_panel: None,
             panel: Some(PanelId::Left),
             sources: vec!["docs".into()],
             target: Some("docs.7z".into()),

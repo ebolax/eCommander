@@ -190,8 +190,8 @@ pub enum EngineEvent {
     /// A program whose parameters begin with `?` waits for the person: the window shows them to
     /// change, then runs the command again with them, or drops it.
     UserCommandAsk(Box<crate::AskRequest>),
-    /// A row of an own command that only the window runs (a `"window"` row of the keymap, such
-    /// as the command line's); the window runs it as if its key was pressed.
+    /// A row of an own command needing UI handling: a window key or archive options dialog.
+    /// The app runs the corresponding menu action or window key.
     WindowRow { name: String },
     /// The person said no to Windows' question for a start as administrator: nothing started,
     /// which the status line says - no error.

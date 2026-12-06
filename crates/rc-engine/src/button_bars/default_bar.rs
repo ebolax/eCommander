@@ -1,6 +1,6 @@
 //! The bar "Default" of the first start (RC-100-87, owner 2026-11-07): rows of the standard
-//! keymap, grouped by separators. The store adopts migration 0033's seed and updates its
-//! untouched view group. Both layers share the rows so new and stored bars agree.
+//! keymap and UI actions, grouped by separators. The store refreshes recognized untouched
+//! historical seeds. Both layers share the rows so new and stored bars agree.
 
 use super::{BarButton, BarItem, BarSpec, ButtonAction, SPEC_VERSION};
 use crate::user_commands::{CommandKind, CommandRef};

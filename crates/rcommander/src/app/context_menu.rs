@@ -17,6 +17,10 @@ pub(super) mod keys;
 mod menu;
 mod view;
 
+#[cfg(test)]
+#[path = "context_menu_tests.rs"]
+mod tests;
+
 use std::collections::HashSet;
 
 use iced::{
@@ -311,6 +315,8 @@ impl App {
         self.context_menu = None;
         match choice {
             Choice::Key(chord) => self.apply(Message::Key(chord)),
+            Choice::Internal(name) => rc_engine::user_commands::tc_names::row_of(name)
+                .map_or_else(Vec::new, |row| self.window_row(row)),
             Choice::CopyNames(format) => {
                 let copy = Command::CopyNames {
                     panel: Some(panel),
