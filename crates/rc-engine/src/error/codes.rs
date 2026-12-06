@@ -110,6 +110,8 @@ codes! {
         EngineError::Compare(CompareError::SyncActionInvalid { .. }) => "sync_action_invalid",
         EngineError::Compare(CompareError::SyncRowNotFound { .. }) => "sync_row_not_found",
         EngineError::OpenFailed { .. } => "open_failed",
+        EngineError::ExternalTerminalLocalOnly => "external_terminal_local_only",
+        EngineError::ExternalTerminalFailed { .. } => "external_terminal_failed",
         EngineError::DriveNotFound { .. } => "drive_not_found",
         EngineError::DriveNotReady { .. } => "drive_not_ready",
         EngineError::Settings(SettingsError::SettingUnknown { .. }) => "setting_unknown",

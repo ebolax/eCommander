@@ -2,6 +2,7 @@
 //! calls. Windows' Win32 modules and the X11 dialog hints went with the platform support, so
 //! there is no `cfg` left to choose between here.
 
+pub mod application_picker;
 pub mod clipboard_files;
 pub mod clipboard_image;
 pub mod colour_picker;

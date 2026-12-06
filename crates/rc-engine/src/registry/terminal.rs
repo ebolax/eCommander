@@ -10,6 +10,11 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         summary: "End a terminal session and its program (whatever runs in it is lost)",
     },
     CommandSpec {
+        id: "terminal.external",
+        class: CommandClass::Exec,
+        summary: "Open the configured external terminal application in the active local panel folder",
+    },
+    CommandSpec {
         id: "terminal.list",
         class: CommandClass::Read,
         summary: "The open terminal sessions and the shells a new one can run",
@@ -53,6 +58,11 @@ macro_rules! commands {
     ($next:ident, $rest:tt, { $($done:tt)* }) => {
         $next! { $rest, { $($done)*
             "terminal.close" => CloseTerminal { terminal: TermId },
+            "terminal.external" => ExternalTerminal {
+                /// The active panel by default; only local folders are supported.
+                #[serde(default)]
+                panel: Option<PanelId>,
+            },
             "terminal.list" => ListTerminals {},
             /// The panel's terminal over the whole width of the window, or the two panels again;
             /// a panel showing its files turns to its terminal first, as `panel.toggle_terminal`.

@@ -6,6 +6,7 @@ use crate::{BarKind, Command};
 
 pub(super) fn binding(chord: Chord, name: &str) -> Option<Binding> {
     let command = match name {
+        "terminal.external" => Command::ExternalTerminal { panel: None },
         "file.shell_execute" => Command::ShellExecute {
             panel: None,
             path: None,

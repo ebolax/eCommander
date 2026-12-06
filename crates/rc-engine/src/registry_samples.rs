@@ -110,6 +110,7 @@ pub(super) fn one_of_each() -> Vec<Command> {
             terminal: TermId(1),
         },
         Command::ListTerminals {},
+        Command::ExternalTerminal { panel: None },
         Command::OpenTerminal {
             panel: Some(PanelId::Right),
             shell: Some("zsh".into()),

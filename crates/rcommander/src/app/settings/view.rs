@@ -308,7 +308,9 @@ fn setting_row<'a>(
             .into(),
         SettingKind::Path { .. } => row![
             // field-label: the setting's label in its row; the placeholder is a hint
-            text_input(path_placeholder(spec.page), text)
+            text_input(if key == rc_engine::settings::EXTERNAL_TERMINAL_KEY {
+                t!("setting.terminal.external_app.placeholder")
+            } else { path_placeholder(spec.page) }, text)
                 .style(theme::text_field)
                 .on_input(move |text| wrap(SettingsMessage::Edit(key, text)))
                 .width(Length::Fill),

@@ -88,6 +88,7 @@ pub const MENUS: &[Menu] = &[
             Entry("terminal.open"),
             Entry("panel.open_terminal_here"),
             Entry("panel.toggle_terminal"),
+            Entry("terminal.external"),
             Separator,
             Entry("queue.window"),
             Separator,

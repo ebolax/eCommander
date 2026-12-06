@@ -23,6 +23,7 @@ mod dir_count;
 mod drives;
 pub(crate) mod duplicates;
 pub(crate) mod elevate;
+mod external_terminal;
 mod favourites;
 pub(crate) mod file_filters;
 pub(crate) mod file_ops;

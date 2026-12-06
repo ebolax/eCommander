@@ -38,6 +38,10 @@ fn the_panel_keys_go_to_the_shell() {
         typed(Key::Character("c".into()), Modifiers::CTRL, None),
         bytes("\x03")
     );
+    assert_eq!(
+        typed(Key::Character("v".into()), Modifiers::CTRL, None),
+        bytes("\x16")
+    );
     for (named, sequence) in [
         (Named::ArrowUp, "\x1b[A"),
         (Named::ArrowDown, "\x1b[B"),
@@ -330,18 +334,6 @@ fn the_wheel_scrolls_three_lines_a_notch_and_keeps_pixel_rests() {
 }
 
 #[test]
-fn only_a_plain_ctrl_c_is_the_copy_chord() {
-    assert!(is_ctrl_c(&Key::Character("c".into()), Modifiers::CTRL));
-    assert!(is_ctrl_c(&Key::Character("C".into()), Modifiers::CTRL));
-    assert!(!is_ctrl_c(
-        &Key::Character("c".into()),
-        Modifiers::CTRL | Modifiers::SHIFT
-    ));
-    assert!(!is_ctrl_c(&Key::Character("c".into()), Modifiers::empty()));
-    assert!(!is_ctrl_c(&Key::Character("v".into()), Modifiers::CTRL));
-}
-
-#[test]
 fn shift_keeps_the_mouse_for_selecting_only_when_allowed() {
     let reporting = TermMode::MOUSE_REPORT_CLICK | TermMode::MOUSE_DRAG;
     assert!(mouse_to_program(reporting, Modifiers::empty(), true));
@@ -352,18 +344,6 @@ fn shift_keeps_the_mouse_for_selecting_only_when_allowed() {
         Modifiers::empty(),
         true
     ));
-}
-
-#[test]
-fn only_a_plain_ctrl_v_is_the_paste_chord() {
-    assert!(is_ctrl_v(&Key::Character("v".into()), Modifiers::CTRL));
-    assert!(is_ctrl_v(&Key::Character("V".into()), Modifiers::CTRL));
-    assert!(!is_ctrl_v(
-        &Key::Character("v".into()),
-        Modifiers::CTRL | Modifiers::SHIFT
-    ));
-    assert!(!is_ctrl_v(&Key::Character("v".into()), Modifiers::ALT));
-    assert!(!is_ctrl_v(&Key::Character("c".into()), Modifiers::CTRL));
 }
 
 #[test]

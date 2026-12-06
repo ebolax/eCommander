@@ -370,6 +370,11 @@ enum RowCommand {
 
 /// Resolve archive dialogs, standard keymap rows and bar palette rows (RC-110-15).
 fn row_command(name: &str) -> Option<RowCommand> {
+    if name == "terminal.external" {
+        return Some(RowCommand::Binding(Box::new(Command::ExternalTerminal {
+            panel: None,
+        })));
+    }
     // Internal pack/extract rows represent menu actions: the app owns their options dialogs.
     // Direct registry calls with explicit parameters keep the normal engine execution path.
     if matches!(

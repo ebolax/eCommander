@@ -5,6 +5,7 @@ macro_rules! arms {
     ($next:ident, $state:tt, $self:ident, { $($done:tt)* }) => {
         $next! { $state, $self, { $($done)*
             Command::CloseTerminal { terminal } => $self.close_terminal(terminal).await,
+            Command::ExternalTerminal { panel } => $self.external_terminal(panel).await,
             Command::ListTerminals {} => Ok($self.list_terminals().await),
             Command::MaximizeTerminal { panel } => $self.maximize_terminal(panel).await,
             Command::OpenTerminal {

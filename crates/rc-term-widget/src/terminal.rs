@@ -87,18 +87,13 @@ impl Default for FontSettings {
     }
 }
 
-/// How the widget copies its selection and pastes besides Ctrl+Shift+C and Ctrl+Shift+V, the way
-/// Windows Terminal did - which is where the right-click choices come from.
+/// Optional mouse selection and program clipboard behavior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CopySettings {
-    /// Ctrl+C copies a selection and clears it; without one it goes to the program.
-    pub ctrl_c: bool,
     /// A right click copies a selection and clears it.
     pub right_click: bool,
     /// Letting go of the mouse after selecting copies the selection.
     pub on_select: bool,
-    /// Ctrl+V pastes the clipboard's text; without text it goes to the program.
-    pub ctrl_v: bool,
     /// A program's OSC 52 copy reaches the clipboard ([`Event::Copy`]; the app honours it).
     pub osc52: bool,
     /// With `osc52`, a program in an SSH terminal's copy too (the app tells them apart); off by
@@ -111,10 +106,8 @@ pub struct CopySettings {
 impl Default for CopySettings {
     fn default() -> Self {
         Self {
-            ctrl_c: true,
             right_click: true,
             on_select: false,
-            ctrl_v: true,
             osc52: true,
             osc52_remote: false,
             shift_selects: true,

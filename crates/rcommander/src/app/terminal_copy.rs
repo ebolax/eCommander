@@ -1,7 +1,4 @@
-//! How the terminals copy their selection besides Ctrl+Shift+C (owner 2026-10-25): Ctrl+C and a
-//! right click while text is selected, letting go of the mouse after selecting, Shift with the
-//! mouse and a program's OSC 52; and whether Ctrl+V and a right click paste - the stored
-//! `terminal.copy_*`, `terminal.paste_ctrl_v`,
+//! Terminal mouse selection and program clipboard settings: the stored `terminal.copy_*`,
 //! `terminal.osc52_copy`, `terminal.osc52_remote` and `terminal.shift_selects` settings, read at
 //! the start and whenever one changes, in every widget.
 //!
@@ -15,8 +12,8 @@ use rc_db::Db;
 use rc_engine::{
     PanelId, TermId,
     settings::{
-        COPY_CTRL_C_KEY, COPY_ON_SELECT_KEY, COPY_RIGHT_CLICK_KEY, OSC52_COPY_KEY,
-        OSC52_REMOTE_KEY, PASTE_CTRL_V_KEY, SHIFT_SELECTS_KEY, stored_bool,
+        COPY_ON_SELECT_KEY, COPY_RIGHT_CLICK_KEY, OSC52_COPY_KEY, OSC52_REMOTE_KEY,
+        SHIFT_SELECTS_KEY, stored_bool,
     },
 };
 use rc_term_widget::CopySettings;
@@ -27,10 +24,8 @@ use crate::i18n::t;
 /// Whether `key` is one of the copy and paste settings.
 pub fn concerns(key: &str) -> bool {
     [
-        COPY_CTRL_C_KEY,
         COPY_RIGHT_CLICK_KEY,
         COPY_ON_SELECT_KEY,
-        PASTE_CTRL_V_KEY,
         OSC52_COPY_KEY,
         OSC52_REMOTE_KEY,
         SHIFT_SELECTS_KEY,
@@ -41,10 +36,8 @@ pub fn concerns(key: &str) -> bool {
 /// The stored copy settings.
 async fn load(db: Db) -> CopySettings {
     CopySettings {
-        ctrl_c: stored_bool(&db, COPY_CTRL_C_KEY).await,
         right_click: stored_bool(&db, COPY_RIGHT_CLICK_KEY).await,
         on_select: stored_bool(&db, COPY_ON_SELECT_KEY).await,
-        ctrl_v: stored_bool(&db, PASTE_CTRL_V_KEY).await,
         osc52: stored_bool(&db, OSC52_COPY_KEY).await,
         osc52_remote: stored_bool(&db, OSC52_REMOTE_KEY).await,
         shift_selects: stored_bool(&db, SHIFT_SELECTS_KEY).await,
@@ -100,4 +93,3 @@ impl App {
 pub(super) fn copy_allowed(copy: CopySettings, len: usize, shown: bool, remote: bool) -> bool {
     copy.osc52 && len <= rc_term::osc::MAX_CLIPBOARD && shown && (!remote || copy.osc52_remote)
 }
-

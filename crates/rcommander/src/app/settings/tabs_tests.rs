@@ -5,6 +5,20 @@ use rc_engine::settings::{
 };
 
 #[test]
+fn external_terminal_is_visible_on_terminal_and_uses_the_system_app_by_default() {
+    use rc_engine::settings::{DEFAULT_EXTERNAL_TERMINAL, EXTERNAL_TERMINAL_KEY};
+    let spec = setting(EXTERNAL_TERMINAL_KEY).unwrap();
+    assert_eq!(spec.page, SettingPage::Terminal);
+    assert!(here(spec.key) && shows(None, spec));
+    assert!(!spec.restart);
+    assert!(spec.protected);
+    assert_eq!(
+        spec.default_value(),
+        serde_json::json!(DEFAULT_EXTERNAL_TERMINAL)
+    );
+}
+
+#[test]
 fn escape_deselect_setting_is_visible_on_folders() {
     let spec = setting(rc_engine::settings::ESCAPE_DESELECT_KEY).unwrap();
     assert_eq!(spec.page, SettingPage::Folders);

@@ -6,6 +6,22 @@
 
 use super::{INTEGRATION_KEY, SettingKind, SettingPage, SettingSpec};
 
+/// The application bundle used to open a local panel folder in an external terminal.
+pub const EXTERNAL_TERMINAL_KEY: &str = "terminal.external_app";
+pub const DEFAULT_EXTERNAL_TERMINAL: &str = "/System/Applications/Utilities/Terminal.app";
+
+pub(super) const EXTERNAL_TERMINAL: SettingSpec = SettingSpec {
+    key: EXTERNAL_TERMINAL_KEY,
+    page: SettingPage::Terminal,
+    kind: SettingKind::Path {
+        default: DEFAULT_EXTERNAL_TERMINAL,
+    },
+    label: "setting.terminal.external_app",
+    help: "setting.terminal.external_app.help",
+    protected: true,
+    restart: false,
+};
+
 pub(super) const INTEGRATION: SettingSpec = SettingSpec {
     key: INTEGRATION_KEY,
     page: SettingPage::Terminal,
@@ -29,22 +45,13 @@ pub(super) const END_PROGRAMS: SettingSpec = SettingSpec {
     restart: false,
 };
 
-// How a terminal copies its selection (owner 2026-10-25), as Windows Terminal does: Ctrl+C and
-// a right click copy while text is selected and otherwise interrupt or paste; copying on
-// select is off there too.
-
-/// Ctrl+C copies the selection and clears it; without one it stays the shell's interrupt.
-pub const COPY_CTRL_C_KEY: &str = "terminal.copy_ctrl_c";
+// Optional mouse selection and program clipboard behavior.
 
 /// A right click copies the selection and clears it; without one it pastes (Windows).
 pub const COPY_RIGHT_CLICK_KEY: &str = "terminal.copy_right_click";
 
 /// Letting go of the mouse after selecting copies the selection.
 pub const COPY_ON_SELECT_KEY: &str = "terminal.copy_on_select";
-
-/// Ctrl+V pastes the clipboard's text, as in Windows Terminal; without text, or off, it goes to
-/// the program (owner's report 2026-10-25: Claude Code took it for an image paste).
-pub const PASTE_CTRL_V_KEY: &str = "terminal.paste_ctrl_v";
 
 /// A right click that copied nothing pastes the clipboard, as in Windows Terminal (Windows
 /// only; RC-110-28). Off, a right click never pastes. A program that asked for the mouse gets
@@ -68,16 +75,6 @@ pub const PASTE_IMAGE_KEY: &str = "terminal.paste_image";
 /// Terminal.
 pub const SHIFT_SELECTS_KEY: &str = "terminal.shift_selects";
 
-pub(super) const COPY_CTRL_C: SettingSpec = SettingSpec {
-    key: COPY_CTRL_C_KEY,
-    page: SettingPage::Terminal,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.terminal.copy_ctrl_c",
-    help: "setting.terminal.copy_ctrl_c.help",
-    protected: false,
-    restart: false,
-};
-
 pub(super) const COPY_RIGHT_CLICK: SettingSpec = SettingSpec {
     key: COPY_RIGHT_CLICK_KEY,
     page: SettingPage::Terminal,
@@ -94,16 +91,6 @@ pub(super) const COPY_ON_SELECT: SettingSpec = SettingSpec {
     kind: SettingKind::Bool { default: false },
     label: "setting.terminal.copy_on_select",
     help: "setting.terminal.copy_on_select.help",
-    protected: false,
-    restart: false,
-};
-
-pub(super) const PASTE_CTRL_V: SettingSpec = SettingSpec {
-    key: PASTE_CTRL_V_KEY,
-    page: SettingPage::Terminal,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.terminal.paste_ctrl_v",
-    help: "setting.terminal.paste_ctrl_v.help",
     protected: false,
     restart: false,
 };

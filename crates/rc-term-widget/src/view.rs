@@ -99,14 +99,6 @@ impl<'a> TerminalView<'a> {
         {
             return false;
         }
-        if self.term.copy.ctrl_c && input::is_ctrl_c(key, modifiers) && self.copy(clipboard, true) {
-            return true;
-        }
-        // Without text on the clipboard Ctrl+V stays the program's: Claude Code pastes an image.
-        if self.term.copy.ctrl_v && input::is_ctrl_v(key, modifiers) && self.paste(clipboard, shell)
-        {
-            return true;
-        }
         let mode = *self.term.session().term().lock().mode();
         let bindings = &self.term.bindings;
         match input::key_input(bindings, key, modifiers, text.as_deref(), mode) {

@@ -7,6 +7,103 @@ use super::{FilteredCommand, command_line};
 use crate::{app::Message, theme};
 
 #[tokio::test]
+async fn toggle_terminal_internal_command_matches_the_commands_menu_without_default_keys() {
+    use super::{InternalCmdMsg, InternalCommandDialog};
+    use crate::app::{
+        Effect,
+        harness::{Harness, tree},
+        palette::{PaletteMsg, menu_bar::MenuBarMsg},
+    };
+    use rc_engine::Command;
+    let root = tree(&[]);
+    let mut harness = Harness::open(root.path(), root.path()).await;
+    let item = super::all_commands()
+        .into_iter()
+        .find(|item| item.tc_name == "cm_toggleterminalandlist")
+        .unwrap();
+    assert_eq!(item.row, "panel.toggle_terminal");
+    let keys: Vec<_> = harness
+        .app
+        .keymap
+        .bindings()
+        .iter()
+        .filter(|binding| binding.name == item.row)
+        .map(|binding| binding.chord.clone())
+        .collect();
+    for key in keys {
+        harness.app.keymap.unassign(&key).unwrap();
+    }
+    for selector in [false, true] {
+        let effects = if selector {
+            harness.app.internal_command = Some(InternalCommandDialog::new());
+            harness
+                .app
+                .on_internal_command(InternalCmdMsg::Filter(item.tc_name.into()));
+            harness.app.on_internal_command(InternalCmdMsg::Choose(0));
+            harness.app.on_internal_command(InternalCmdMsg::Run)
+        } else {
+            harness
+                .app
+                .apply(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                    item.row.into(),
+                ))))
+        };
+        assert!(effects.iter().any(|effect| matches!(effect,
+            Effect::Dispatch(_, commands) if matches!(commands.as_slice(),
+                [Command::ToggleTerminal { panel: None }]))));
+    }
+}
+
+#[tokio::test]
+async fn external_terminal_selector_palette_and_assigned_key_dispatch_the_same_action() {
+    use super::{InternalCmdMsg, InternalCommandDialog};
+    use crate::app::{
+        Effect,
+        harness::{Harness, tree},
+        palette::reach,
+    };
+    use rc_engine::Command;
+    let root = tree(&[]);
+    let mut harness = Harness::open(root.path(), root.path()).await;
+    let item = super::all_commands()
+        .into_iter()
+        .find(|item| item.tc_name == "cm_externalterminal")
+        .unwrap();
+    assert_eq!(item.row, "terminal.external");
+    assert_eq!(
+        item.description,
+        "Open external terminal in the active panel folder"
+    );
+    harness.app.internal_command = Some(InternalCommandDialog::new());
+    harness
+        .app
+        .on_internal_command(InternalCmdMsg::Filter(item.tc_name.into()));
+    harness.app.on_internal_command(InternalCmdMsg::Choose(0));
+    let effects = harness.app.on_internal_command(InternalCmdMsg::Run);
+    assert!(effects.iter().any(|effect| matches!(effect,
+        Effect::Dispatch(_, commands) if matches!(commands.as_slice(),
+            [Command::ExternalTerminal { panel: None }]))));
+    assert!(matches!(
+        reach::palette_command(item.row),
+        Some(Command::ExternalTerminal { panel: None })
+    ));
+    harness
+        .app
+        .keymap
+        .assign("Meta+Shift+F12".parse().unwrap(), item.row)
+        .unwrap();
+    assert!(
+        harness
+            .app
+            .keymap
+            .bindings()
+            .iter()
+            .any(|binding| binding.name == item.row
+                && matches!(binding.command, Command::ExternalTerminal { panel: None }))
+    );
+}
+
+#[tokio::test]
 async fn shell_execute_selector_palette_and_shortcut_dispatch_the_system_action() {
     use super::{InternalCmdMsg, InternalCommandDialog};
     use crate::app::{

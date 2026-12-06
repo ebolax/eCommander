@@ -71,6 +71,7 @@ fn describe_row(row: &str) -> String {
         "compare.by_content" => t!("internal_cmd.desc.compare").to_owned(),
         "multi_rename.open_dialog" => t!("internal_cmd.desc.multi_rename").to_owned(),
         "terminal.open" => t!("internal_cmd.desc.terminal").to_owned(),
+        "terminal.external" => t!("internal_cmd.desc.external_terminal").to_owned(),
         "queue.window" => t!("internal_cmd.desc.queue").to_owned(),
         "connections.manager" => t!("internal_cmd.desc.connections").to_owned(),
         "connections.quick_connect" => t!("internal_cmd.desc.quick_connect").to_owned(),
@@ -358,9 +359,11 @@ impl App {
         if matches!(
             row,
             "file.shell_execute"
+                | "terminal.external"
                 | "archive.pack_here"
                 | "archive.extract_here"
                 | "panel.save_selection"
+                | "panel.toggle_terminal"
                 | "panel.restore_selection"
                 | "compare.select_differences"
         ) && let Some(command) = crate::app::palette::reach::palette_command(row)

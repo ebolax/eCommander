@@ -205,6 +205,13 @@ pub enum EngineError {
     /// `file.open`: the system could not start or open the file.
     #[error("the system could not open {name:?}")]
     OpenFailed { name: String },
+    #[error("an external terminal requires a local panel folder")]
+    ExternalTerminalLocalOnly,
+    #[error("could not open external terminal {name:?}: {source}")]
+    ExternalTerminalFailed {
+        name: String,
+        source: std::io::Error,
+    },
     /// `panel.change_drive` named no entry of the drive bar.
     #[error("there is no drive {drive:?} in the drive bar")]
     DriveNotFound { drive: String },

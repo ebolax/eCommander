@@ -118,9 +118,9 @@ progress window sends the running job to the background, where the queue window 
 
 | Key | Action |
 | --- | --- |
-| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste in the terminal (right click pastes on Windows, setting `terminal.paste_right_click`) |
-| Ctrl+C, right click (with selected text) | Copy the selection and clear it; without one Ctrl+C interrupts and a right click pastes (settings `terminal.copy_ctrl_c`, `terminal.copy_right_click`) |
-| Ctrl+V (with text on the clipboard) | Paste it; without text Ctrl+V goes to the program (setting `terminal.paste_ctrl_v`) |
+| Cmd+C / Cmd+V | Copy / paste in the terminal |
+| Right click (with selected text) | Copy the selection and clear it (setting `terminal.copy_right_click`) |
+| Ctrl+C / Ctrl+V | Send the control character to the running program |
 | Ctrl+Alt+V | The clipboard's image saved as a PNG the program can read, its path pasted (`terminal.paste_image`, setting `terminal.paste_image`; Windows) |
 | Shift + mouse | Select text even while a program such as Claude Code or vim takes the mouse (setting `terminal.shift_selects`) |
 | Shift+PgUp / Shift+PgDn, mouse wheel | Scroll back through the terminal's history; a program that takes the mouse (tmux with `mouse on`, htop, Midnight Commander) gets the wheel and the middle and right button itself, Shift keeps them for the terminal |

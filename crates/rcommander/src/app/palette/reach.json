@@ -1,5 +1,9 @@
 [
   {
+    "command": "terminal.external",
+    "palette": true
+  },
+  {
     "command": "file.shell_execute",
     "palette": true
   },

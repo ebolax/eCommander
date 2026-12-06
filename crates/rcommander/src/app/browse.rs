@@ -201,11 +201,19 @@ pub enum BrowseMsg {
 /// "Browse..." for `field`, which holds `current`; disabled while the field takes no input, not
 /// drawn where the system has no file dialog (`docs/design.md`, Buttons).
 pub fn button<'a>(field: PathField, current: &str, enabled: bool) -> Option<Element<'a, Message>> {
-    file_dialog::AVAILABLE.then(|| {
+    (file_dialog::AVAILABLE || is_terminal_app(field)).then(|| {
         let open = Message::Browse(BrowseMsg::Open(field, current.to_owned()));
         layout::secondary_icon_button(Icon::Open, t!("browse.button"), enabled.then_some(open))
     })
 }
+
+fn is_terminal_app(field: PathField) -> bool {
+    matches!(field, PathField::Setting(spec) if spec.key == rc_engine::settings::EXTERNAL_TERMINAL_KEY)
+}
+
+#[cfg(test)]
+#[path = "browse_tests.rs"]
+mod tests;
 
 /// What a closed dialog leaves: the field's own input with the path chosen; nothing when it was
 /// cancelled, or for a path that is not Unicode (no field could hold it).
@@ -218,8 +226,12 @@ impl App {
     pub(super) fn on_browse(&mut self, message: BrowseMsg) -> Vec<Effect> {
         match message {
             BrowseMsg::Open(field, current) => {
-                let dialog = file_dialog::pick(field.request(current))
-                    .map(move |path| Message::Browse(BrowseMsg::Picked(field, path)));
+                let dialog = if is_terminal_app(field) {
+                    crate::platform::application_picker::pick(current)
+                } else {
+                    file_dialog::pick(field.request(current))
+                }
+                .map(move |path| Message::Browse(BrowseMsg::Picked(field, path)));
                 vec![Effect::Task(dialog)]
             }
             BrowseMsg::Picked(field, path) => match chosen(field, path) {

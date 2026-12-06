@@ -17,9 +17,8 @@
 //!   the shell, matched as the app's keymap reads keys.
 //! - **Paste asks** when the text holds a line break or another control character but a tab
 //!   ([`Event::Paste`]), copy and paste use the session's selection, Shift+PageUp/PageDown
-//!   scroll the history, Windows pastes on a right click; Ctrl+C and a right click copy a
-//!   selection, and so can letting go of the mouse;
-//!   Ctrl+V pastes text, Shift selects while the program takes the mouse, and a program's OSC 52
+//!   scroll the history, a right click copies a selection, and so can letting go of the mouse;
+//!   Shift selects while the program takes the mouse, and a program's OSC 52
 //!   copy reaches the app ([`Event::Copy`], [`CopySettings`]).
 //! - **The whole mouse for a program that asked for it** (RC-110-28): the wheel as buttons 64
 //!   and 65 and the middle and right button, not only the left one; Shift keeps them for the

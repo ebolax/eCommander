@@ -32,23 +32,6 @@ pub(crate) enum KeyInput {
     None,
 }
 
-/// Whether `key` with `modifiers` is a plain Ctrl+C, which copies a selection when
-/// [`crate::CopySettings::ctrl_c`] is on.
-pub(crate) fn is_ctrl_c(key: &Key, modifiers: Modifiers) -> bool {
-    is_plain_ctrl(key, modifiers, "c")
-}
-
-/// Whether `key` with `modifiers` is a plain Ctrl+V, which pastes when
-/// [`crate::CopySettings::ctrl_v`] is on.
-pub(crate) fn is_ctrl_v(key: &Key, modifiers: Modifiers) -> bool {
-    is_plain_ctrl(key, modifiers, "v")
-}
-
-fn is_plain_ctrl(key: &Key, modifiers: Modifiers, letter: &str) -> bool {
-    matches!(key, Key::Character(character) if character.to_lowercase() == letter)
-        && modifiers == Modifiers::CTRL
-}
-
 /// Whether the mouse goes to the program in `mode`: Shift keeps it for selecting when
 /// `shift_selects`, as Windows Terminal does.
 pub(crate) fn mouse_to_program(mode: TermMode, modifiers: Modifiers, shift_selects: bool) -> bool {
@@ -56,7 +39,7 @@ pub(crate) fn mouse_to_program(mode: TermMode, modifiers: Modifiers, shift_selec
 }
 
 /// The text selected in `term`, when any is; `clear` drops the selection after, as a copy by
-/// Ctrl+C or a right click does.
+/// a right click does.
 pub(crate) fn take_selection<T: EventListener>(term: &mut Term<T>, clear: bool) -> Option<String> {
     let text = term.selection_to_string().filter(|text| !text.is_empty())?;
     if clear {
