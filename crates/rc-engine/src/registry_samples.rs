@@ -8,8 +8,8 @@ use crate::{
     FolderId, HostKeyAnswer, ListMode, LogLevel, PanelId, REDACTED, SecretParam, SortKey, TermId,
     TermSize,
     compare::FileCompareRequest,
-    sync::DirCompareRequest,
     file_content::{ReadHexRequest, ReadTextRequest, TextEncoding},
+    sync::DirCompareRequest,
 };
 
 /// One command of every variant: a new variant gets a sample here or in
@@ -276,6 +276,10 @@ pub(super) fn one_of_each() -> Vec<Command> {
             max_bytes: None,
             encoding: Some(TextEncoding::Utf16Le),
         }),
+        Command::ShellExecute {
+            panel: None,
+            path: None,
+        },
         Command::OpenFile {
             panel: None,
             path: Some("a.txt".into()),

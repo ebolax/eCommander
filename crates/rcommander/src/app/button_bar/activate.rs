@@ -42,6 +42,10 @@ impl App {
                             settings: Default::default(),
                             options: Default::default(),
                         }),
+                        "file.shell_execute" => Some(Command::ShellExecute {
+                            panel: None,
+                            path: None,
+                        }),
                         "archive.pack_here" => Some(Command::ArchivePackHere {}),
                         "archive.extract_here" => Some(Command::ArchiveExtractHere {}),
                         _ => None,

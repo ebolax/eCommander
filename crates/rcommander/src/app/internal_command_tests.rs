@@ -7,6 +7,72 @@ use super::{FilteredCommand, command_line};
 use crate::{app::Message, theme};
 
 #[tokio::test]
+async fn shell_execute_selector_palette_and_shortcut_dispatch_the_system_action() {
+    use super::{InternalCmdMsg, InternalCommandDialog};
+    use crate::app::{
+        Effect,
+        harness::{Harness, tree},
+        palette::reach,
+    };
+    use rc_engine::{Command, PanelId};
+
+    let root = tree(&[("Editor.app/", "")]);
+    let mut harness = Harness::open(root.path(), root.path()).await;
+    harness
+        .app
+        .pane_mut(PanelId::Left)
+        .through_parent_row(Command::MoveCursor {
+            panel: None,
+            step: rc_engine::CursorStep::Down,
+        });
+    let item = super::all_commands()
+        .into_iter()
+        .find(|item| item.tc_name == "cm_shellexecute")
+        .unwrap();
+    assert_eq!(item.row, "file.shell_execute");
+    assert_eq!(item.description, "Open with macOS (Shell Execute)");
+    harness.app.internal_command = Some(InternalCommandDialog::new());
+    harness
+        .app
+        .on_internal_command(InternalCmdMsg::Filter("cm_shellexecute".into()));
+    harness.app.on_internal_command(InternalCmdMsg::Choose(0));
+    let effects = harness.app.on_internal_command(InternalCmdMsg::Run);
+    assert!(effects.iter().any(|effect| matches!(effect,
+        Effect::Dispatch(_, commands) if matches!(commands.as_slice(),
+            [Command::ShellExecute { panel: None, path: None }]))));
+    assert!(matches!(
+        reach::palette_command(item.row),
+        Some(Command::ShellExecute { .. })
+    ));
+    harness
+        .app
+        .keymap
+        .assign("Meta+Shift+F12".parse().unwrap(), item.row)
+        .unwrap();
+    assert!(matches!(
+        harness
+            .app
+            .keymap
+            .bindings()
+            .iter()
+            .find(|b| b.name == item.row)
+            .unwrap()
+            .command,
+        Command::ShellExecute { .. }
+    ));
+    // The synthetic parent row must never launch the real entry behind the engine cursor.
+    let pane = harness.app.pane_mut(PanelId::Left);
+    pane.through_parent_row(Command::MoveCursor {
+        panel: None,
+        step: rc_engine::CursorStep::First,
+    });
+    assert!(
+        matches!(pane.through_parent_row(Command::ShellExecute { panel: None, path: None }),
+        Some(Command::ShellExecute { path: Some(path), .. }) if path == "..")
+    );
+}
+
+#[tokio::test]
 async fn compare_dirs_internal_command_matches_mark_menu() {
     use super::InternalCmdMsg;
     use crate::app::{

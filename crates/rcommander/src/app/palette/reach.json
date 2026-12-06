@@ -1,5 +1,9 @@
 [
   {
+    "command": "file.shell_execute",
+    "palette": true
+  },
+  {
     "command": "archive.extract_here",
     "palette": true
   },

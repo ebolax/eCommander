@@ -3,6 +3,7 @@ use crate::{Keymap, Overrides};
 #[test]
 fn internal_actions_without_default_keys_survive_reload_and_reset() {
     for name in [
+        "file.shell_execute",
         "panel.save_selection",
         "archive.pack_here",
         "archive.extract_here",

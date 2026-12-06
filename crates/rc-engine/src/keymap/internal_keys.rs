@@ -6,6 +6,10 @@ use crate::{BarKind, Command};
 
 pub(super) fn binding(chord: Chord, name: &str) -> Option<Binding> {
     let command = match name {
+        "file.shell_execute" => Command::ShellExecute {
+            panel: None,
+            path: None,
+        },
         "panel.save_selection" => Command::SaveSelection { panel: None },
         "archive.pack_here" => Command::ArchivePackHere {},
         "archive.extract_here" => Command::ArchiveExtractHere {},

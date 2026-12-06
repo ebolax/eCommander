@@ -65,6 +65,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_searchfor", "files.find_dialog"),
     ("cm_selectall", "panel.select_all"),
     ("cm_selectcurrentextension", "select_extension"),
+    ("cm_shellexecute", "file.shell_execute"),
     ("cm_showcmdlinehistory", "cmdline_history"),
     ("cm_shrinkselection", "panel.deselect_by_mask"),
     ("cm_splitfile", "split_file"),

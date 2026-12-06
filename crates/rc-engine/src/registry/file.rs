@@ -59,6 +59,11 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         summary: "Run a command of a file's internal association, as its context menu entry does",
     },
     CommandSpec {
+        id: "file.shell_execute",
+        class: CommandClass::Exec,
+        summary: "Open the cursor entry or a path with macOS, launching application bundles and bypassing internal associations and archive browsing",
+    },
+    CommandSpec {
         id: "file.split",
         class: CommandClass::Write,
         summary: "Split a file into parts of a given size with a Total Commander .crc file",
@@ -79,6 +84,13 @@ macro_rules! commands {
                 panel: Option<PanelId>,
                 /// Absolute, or relative to the panel's directory; the entry under the cursor when
                 /// `None`.
+                #[serde(default)]
+                path: Option<String>,
+            },
+            /// Hand the cursor entry or path to macOS, including application bundles.
+            "file.shell_execute" => ShellExecute {
+                #[serde(default)]
+                panel: Option<PanelId>,
                 #[serde(default)]
                 path: Option<String>,
             },

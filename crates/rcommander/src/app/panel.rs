@@ -333,6 +333,12 @@ impl Pane {
                     path: "..".into(),
                 })
             }
+            Command::ShellExecute { panel, path: None } if on_parent => {
+                Some(Command::ShellExecute {
+                    panel,
+                    path: Some("..".into()),
+                })
+            }
             Command::ToggleCursorSelection { .. } | Command::SelectAndSize { .. } if on_parent => {
                 self.leave_parent();
                 None
@@ -482,4 +488,3 @@ pub fn stem(entry: &Entry) -> &str {
         &entry.name[..entry.name.len() - ext.len() - 1]
     }
 }
-

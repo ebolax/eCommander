@@ -2,8 +2,9 @@
 //! internal association takes runs that rule's `open` (RC-100-91, `associations/run.rs`; an
 //! archive only by a rule naming its extension); an archive is shown in the panel too (by its
 //! extension, while `archive.enter_opens` is on); any other entry is handed to the system - a
-//! program starts, a document opens in the program associated with it (`ShellExecuteW` on
-//! Windows, `open` on macOS, `xdg-open` elsewhere). A file inside an archive is unpacked into a
+//! program starts, a document opens in the program associated with it through macOS `open`.
+//! `file.shell_execute` bypasses panel browsing and internal associations, so local application
+//! bundles launch instead of being entered as directories. A file inside an archive is unpacked into a
 //! temporary folder first, read-only; a file on a server is fetched into a watched copy
 //! (RC-110-01) - one that would run as a program only with `remote_edit.open_programs` - and over
 //! MCP into a read-only one nobody watches.
@@ -29,6 +30,27 @@ impl Engine {
         panel: Option<PanelId>,
         path: Option<&str>,
     ) -> Result<Outcome, EngineError> {
+        self.open_file_using(panel, path, false, launch).await
+    }
+
+    /// Hand an entry to macOS, preserving archive copies and remote-file safeguards.
+    pub(crate) async fn shell_execute(
+        &self,
+        panel: Option<PanelId>,
+        path: Option<&str>,
+    ) -> Result<Outcome, EngineError> {
+        self.open_file_using(panel, path, true, launch).await
+    }
+
+    /// Keep target resolution and backend safeguards shared. Passing the launcher separately
+    /// lets routing tests verify application bundles without starting a native application.
+    async fn open_file_using(
+        &self,
+        panel: Option<PanelId>,
+        path: Option<&str>,
+        system_only: bool,
+        launcher: impl FnOnce(&Path) -> std::io::Result<()> + Send + 'static,
+    ) -> Result<Outcome, EngineError> {
         let id = self.resolve(panel);
         let (directory, cursor) = {
             let state = self.state();
@@ -53,21 +75,30 @@ impl Engine {
                 None => return Ok(Outcome::Panel(self.snapshot(Some(id)))),
             },
         };
-        if is_dir {
+        if is_dir && !system_only {
             // The path as it is: a name that is no UTF-8 would not survive a round trip through
             // text (RC-080-50).
             return self.show_path(id, target).await;
+        }
+        if is_dir && target.backend != BackendId::Local {
+            // A remote/archive directory cannot be handed to Launch Services as a local bundle.
+            return Err(VfsError::Unsupported {
+                path: target.path,
+                operation: "open directory with the system",
+            }
+            .into());
         }
         let name = target
             .path
             .file_name()
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         // The internal associations come before the archive and the system (RC-100-91).
-        if let Some(opened) = self.open_by_rule(id, &target).await? {
+        if !system_only && let Some(opened) = self.open_by_rule(id, &target).await? {
             return Ok(opened);
         }
         // An archive opens in the panel, as a folder does (RC-030-02).
-        if target.backend == BackendId::Local
+        if !system_only
+            && target.backend == BackendId::Local
             && opens_on_enter(&name)
             && self.enter_opens_archives().await
             && let Ok(Some(root)) = self.archive_root(&target).await
@@ -98,8 +129,8 @@ impl Engine {
                 .into());
             }
         };
-        // ShellExecuteW may wait on the shell; never on the engine's caller.
-        let launched = tokio::task::spawn_blocking(move || launch(&file))
+        // Launch Services may wait on the system; never on the engine's caller.
+        let launched = tokio::task::spawn_blocking(move || launcher(&file))
             .await
             .log_panic("engine.open_file");
         if !matches!(launched, Ok(Ok(()))) {
@@ -138,3 +169,6 @@ fn launch(file: &Path) -> std::io::Result<()> {
     open::that_detached(file)
 }
 
+#[cfg(test)]
+#[path = "open_tests.rs"]
+mod tests;

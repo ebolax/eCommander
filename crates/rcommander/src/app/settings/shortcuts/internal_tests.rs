@@ -145,3 +145,11 @@ async fn internal_shortcut_validates_cancels_and_confirms_conflicts() {
         Some(&expected)
     );
 }
+
+#[test]
+fn shell_execute_alias_is_assignable_without_a_default_key() {
+    assert_eq!(
+        resolve("CM_ShellExecute").as_deref(),
+        Some("file.shell_execute")
+    );
+}

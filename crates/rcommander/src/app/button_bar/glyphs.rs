@@ -46,6 +46,7 @@ const ROWS: &[(&str, Icon)] = &[
     ("edit_file", Icon::EditFile),
     ("new_text_file", Icon::EditFile),
     ("file.open", Icon::Open),
+    ("file.shell_execute", Icon::Open),
     ("compare.by_content", Icon::Compare),
     ("panel.swap", Icon::Swap),
     ("swap_with_tabs", Icon::Swap),

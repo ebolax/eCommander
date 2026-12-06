@@ -12,6 +12,8 @@
   "keys.cursor_last": "Cursor to the last entry",
   "keys.cursor_left": "Cursor to the previous column (brief view)",
   "keys.cursor_right": "Cursor to the next column (brief view)",
+  "keys.file.shell_execute": "Open with macOS (launch application bundles)",
+  "internal_cmd.desc.shell_execute": "Open with macOS (Shell Execute)",
   "keys.file.open": "Open: show a folder, start a program, open a file, verify a checksum file",
   "keys.panel.open_entry": "Open the entry under the cursor, also an archive",
   "keys.parent_folder": "Up one level",

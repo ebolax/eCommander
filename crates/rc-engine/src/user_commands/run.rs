@@ -382,6 +382,12 @@ fn row_command(name: &str) -> Option<RowCommand> {
     if let Some(binding) = standard.bindings().iter().find(|b| b.name == name) {
         return Some(RowCommand::Binding(Box::new(binding.command.clone())));
     }
+    if name == "file.shell_execute" {
+        return Some(RowCommand::Binding(Box::new(Command::ShellExecute {
+            panel: None,
+            path: None,
+        })));
+    }
     if name == "panel.save_selection" {
         return Some(RowCommand::Binding(Box::new(Command::SaveSelection {
             panel: None,
@@ -416,3 +422,7 @@ fn ran(run: &Run) -> Outcome {
 
 #[path = "run_entries.rs"]
 mod entries;
+
+#[cfg(test)]
+#[path = "run_tests.rs"]
+mod tests;
