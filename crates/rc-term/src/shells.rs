@@ -38,7 +38,16 @@ impl ShellProfile {
             id: id.to_owned(),
             label_key,
             program,
-            args: args.iter().map(|&arg| arg.to_owned()).collect(),
+            // GUI launches inherit launchd's environment, so login startup files must set
+            // the user's PATH (for example Homebrew in ~/.zprofile), just as in Terminal.app.
+            // Unknown shells keep their own defaults rather than receiving an unknown flag.
+            args: NAMED_SHELLS
+                .contains(&id)
+                .then_some("-l")
+                .into_iter()
+                .chain(args.iter().copied())
+                .map(str::to_owned)
+                .collect(),
         }
     }
 }

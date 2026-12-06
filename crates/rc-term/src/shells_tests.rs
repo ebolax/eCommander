@@ -40,7 +40,7 @@ fn the_login_shell_comes_first_and_is_not_repeated() {
     assert_eq!(ids(&shells), ["zsh", "bash", "sh"]);
     assert_eq!(shells[0].program, zsh);
     assert_eq!(shells[1].program, bash);
-    assert!(shells.iter().all(|shell| shell.args.is_empty()));
+    assert!(shells.iter().all(|shell| shell.args == ["-l"]));
 }
 
 #[test]
@@ -72,6 +72,7 @@ fn an_unknown_login_shell_is_named_by_its_file() {
     let shells = detect_shells(&env);
     assert_eq!(ids(&shells), ["nu"]);
     assert_eq!(shells[0].label_key, "terminal.shell.other");
+    assert!(shells[0].args.is_empty());
 }
 
 #[test]
@@ -79,6 +80,7 @@ fn nothing_found_still_offers_sh() {
     let shells = detect_shells(&ShellEnv::default());
     assert_eq!(ids(&shells), ["sh"]);
     assert_eq!(shells[0].program, PathBuf::from("/bin/sh"));
+    assert_eq!(shells[0].args, ["-l"]);
 }
 
 #[test]
