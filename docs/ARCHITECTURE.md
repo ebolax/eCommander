@@ -1,6 +1,6 @@
 # eCommander architecture
 
-macOS Apple Silicon (`aarch64-apple-darwin`) only; Rust 2024 with pinned Rust 1.100.0. Iced 0.14 app package/binary: `ecommander`, directory `crates/rcommander`. English only. Current manifests/source override historical comments.
+Reviewed 2026-12-06. macOS Apple Silicon (`aarch64-apple-darwin`) only; Rust 2024 with pinned Rust 1.100.0. Iced 0.14 app package/binary: `ecommander`, directory `crates/rcommander`. English only. Current manifests/source override historical comments.
 
 ## Workspace responsibilities
 
@@ -32,9 +32,12 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 |---|---|
 | Command catalogue/dispatch | `rc-engine/src/registry.rs::command_groups!`, `registry/<group>.rs`, `dispatch/arms/<group>.rs`, `registry_samples*.rs` |
 | Engine state/events | `rc-engine/src/{lib,state,event,dispatch}.rs`; app `app/events.rs` |
-| Keyboard | `rc-engine/keymap/default.json`, `rc-engine/src/keymap/{edit,overrides,internal_keys}.rs`; app `src/keymap.rs`, `app/keys.rs::run_bound` |
+| Keyboard/Escape | `rc-engine/keymap/default.json`, `rc-engine/src/keymap/{edit,overrides,internal_keys}.rs`; app `keymap.rs`, `app/keys.rs::run_bound`, `app/keys/escape.rs` |
 | Internal commands | `rc-engine/src/user_commands/{model,run,tc_names}.rs`; app `app/internal_command.rs`, `app/user_commands/update.rs` |
 | Selection | `rc-engine/src/commands/selection.rs`, shared `State::remembered_selection` in `lib.rs` |
+| File filters/ignore list | `rc-engine/src/file_filter.rs`, `commands/{file_filters,panel_list_settings}.rs`, `settings/schema/panel_lists.rs`; app `app/cmdline/view.rs` |
+| Inline rename | App `app/file_ops.rs`, `file_ops/dialog.rs::InlineRename`, `file_ops/window.rs::focus_task`, `file_ops/view.rs::rename_editor` |
+| Transient status | App `app/status_bar.rs::{show_info,expire_info,info_subscription}`, `app/subscription.rs`, `Message::InfoExpired` |
 | Archive UI/operations | App `app/archive_ops/{mod,add,password,view}.rs`; engine `registry/archive_ops.rs`, `commands/archive_ops.rs`; ops `job.rs`, `extract/`, `pack/`, `update/` |
 | Menus/toolbars | App `app/palette/menu_bar{.rs,/spec.rs}`, `palette/reach.json`, `context_menu{.rs,/menu.rs,/view.rs}`, `button_bar/`; `rc-db/src/button_bars.rs` |
 | Settings/shortcuts | `rc-engine/src/settings/schema/`; app `app/settings/{page,tabs,draft,save,apply,view,shortcuts,shortcuts_view}.rs`, `shortcuts/internal.rs` |
@@ -54,12 +57,14 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 | Unpack Here | `cm_unpackfileshere` | `archive.extract_here`, active panel |
 | Save Selection | `cm_saveselection` | `panel.save_selection`, shared name set |
 | Restore Selection | `cm_restoreselection` | `panel.restore_selection`, target/active panel |
+| Compare Directories | `cm_comparedirs` | `compare.select_differences`, both panels; standard Shift+F2 |
 
 - `App::run_bound` intercepts UI pack/extract calls without a target and the Here actions. Dialogs retain `target_panel` and submit ordinary pack/extract operations through `Effect::Ops`; the engine resolves destination paths against that panel's backend. Explicit engine operations can enqueue directly.
 - Toolbar direct/overflow/sub-bar selection/archive actions use `run_bound`; programs/multi-row commands use engine execution. Internal archive rows publish `WindowRow`; app `user_commands/update.rs` opens their dialogs. The event has no panel/completion token, so UI delivery uses the then-active panel and does not pause internal sequences.
-- Execute Internal Command has separate routing in `app/internal_command.rs`: Here actions and both selection commands have explicit handling independent of assigned shortcuts. Engine internal execution explicitly resolves no-default-key Save Selection as well as standard keymap and toolbar-toggle rows.
+- Execute Internal Command has separate routing in `app/internal_command.rs`: Here actions, Save/Restore Selection and Compare Directories have explicit handling independent of assigned shortcuts. Engine internal execution resolves no-default-key Save Selection as well as standard keymap and toolbar-toggle rows. Compare Directories uses the existing alias/command, not a new registry ID.
 - Entry context menus use Here aliases for native and drawn choices. Right-click activates the target panel and adjusts selection/cursor; background menus omit archive actions.
-- File archive order is Pack, Pack Here, Unpack, Unpack Here. Mark places Save Selection immediately before Restore Selection. Edit Comment, Test Archives and selection file/clipboard import/export are removed. Existing comment reading and engine `panel.load_list` remain; `commands/list_file.rs` serves the latter. Its menu currently depends on the stub file picker.
+- File archive order is Pack, Pack Here, Unpack, Unpack Here. Mark places Save Selection immediately before Restore Selection. Edit Comment, Test Archives and selection file/clipboard import/export are removed. Existing comment reading remains. Commands > Load list file, `panel.load_list` and their reader/picker routing are removed. `commands/panel_list_settings.rs` retains shared ignore-list settings; search-result flat views remain.
+- Mark places Copy names immediately before Copy names with path. `palette.rs` adds `copy_names` as `Action::Bound(Command::CopyNames { format: Names, .. })`; `run_bound` reaches the same properties/clipboard operation as context-menu Copy name. This app palette row is not a new engine command or default key.
 
 Save/Restore Selection is ephemeral engine state shared across panels/tabs: exact entry names only, with no directory/backend identity. Restore replaces the target selection with current matching entries when the record is nonempty; an empty record is a no-op. Saving empty clears the record. Implicit-source file operations can snapshot nonempty selections into the same record. No per-panel selection memory remains.
 
@@ -67,9 +72,24 @@ Save/Restore Selection is ephemeral engine state shared across panels/tabs: exac
 
 ## Settings and shortcut editing
 
+View > Programs and its Ctrl+F11 filter are removed. File filters retain All and Mask; legacy stored program-only filters fall back to All. Settings > Programs still owns external tool configuration.
+
 Engine schema pages: Appearance, Folders, Terminal, Programs, Transfers, Keyboard. App pages also include Shortcuts, Host Keys and Retention. Appearance tabs: Window, Fonts, Themes, Lists, Columns, Thumbnails. Keyboard has `Tab::Keys`; Shortcuts has `Tab::Shortcuts` on its own `Page::Shortcuts`.
 
 `shortcuts.rs` owns draft keymap edits, recording, locks, conflicts and keyboard handling. `shortcuts/internal.rs` resolves known aliases/assignable row names and feeds that recorder. Engine `keymap/internal_keys.rs` builds no-default-key Save Selection, Here and toolbar-toggle bindings; standard templates preserve parameters/context. OK/Apply stores `keys.overrides` through `keymap.set`; app `settings/apply.rs` installs changes live. User Command/Start menu/Workspace Add Key routes select the standalone Shortcuts page and preselect the target.
+
+| Folders setting | Default | Runtime owner |
+|---|---|---|
+| `selection.include_folders` | true | Engine mask selection and Compare Directories; explicit stored false is preserved |
+| `selection.escape_deselects_all` | true | Schema `schema/folders.rs`; app `keys/escape.rs` reads at startup and after `SettingChanged`, then `Message::EscapeDeselectsAll` updates UI state |
+
+Plain Escape deselection is in `app/keys.rs` after prompt, I/O/count cancellation and command-line/search handling. It requires an uncaptured, unmodified key, file-panel view and no open dialog. Existing dialog and terminal input routing retains priority.
+
+## UI state with timers or text selection
+
+- Status messages: `App::show_info` replaces `info` and sets a five-second `Instant` deadline. `subscription.rs` includes a one-shot subscription keyed by that deadline; `Message::InfoExpired` clears only the matching message. Identical replacements restart timing. Startup `notice` and right-side indicators are separate; producers must not assign `info` directly.
+- Inline rename: `InlineRename` keeps original/draft text, row/panel identity, selection offsets and a three-phase selection state. Open selects all; repeat Rename actions cycle full name → stem → extension over the current draft's last dot. Dotless text always selects all. `file_ops_intercept` recognizes assigned rename bindings even as captured keys; `open_file_dialog` cycles an existing editor instead of reopening it. `focus_task` focuses the field and applies `select_range`. Submit still validates and creates the existing move operation; multi-selection rename-mask dialogs are unchanged.
+- File-filter persistence: `FileFilter` retains All and Mask. `from_stored` falls back to All for removed program-only filters; Ctrl+F11, its keymap row and `filters.programs` schema are removed. Saved mask filters, ignore lists and Settings > Programs remain.
 
 ## Persistence
 

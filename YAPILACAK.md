@@ -1,19 +1,18 @@
 - Terminal iyileştirmeleri
-- Ayrı Terminal (Ghostty) penceresi açma
-- Compare Folders
+- External Terminal (Ghostty) penceresi açma
 - Shell Execute komutu
-- User Command Shortcut Keyboard'a gidiyor
 - Copy ve Move'da file mask ve hatırlama
 - Sistemdeki rar'ı kullan
 - rclone.sh çalıştırmaya bak
-- Context menu pack here unpack here
-- Shortcuts'a yeni shortcut ekleme
+- external zip rar ve 7zip olaylarına bak
 
 cargo run --bin ecommander
 
-./scripts/set-version.sh 0.1.1 && RC_REPACK=1 bash ./scripts/package-macos.sh --profile release-test && ./scripts/target-diet.sh
+./scripts/set-version.sh 0.1.1 && RC_REPACK=1 bash ./scripts/package-macos.sh --profile release-test
 
-I am going to start a new Pi session to reduce context size and API costs.
+./scripts/target-diet.sh
+
+I am going to start a new session to reduce context size and API costs.
 Before ending this session, create or update the following project documentation files:
 - `AGENTS.md`: Project architecture, development rules, coding conventions, build and testing commands, macOS ARM requirements, and important technical constraints.
 - `docs/PROJECT_STATE.md`: Current implementation status, completed features, modifications made to the original rCommander codebase, known bugs, unresolved issues, important architectural decisions, and recommended next steps.
