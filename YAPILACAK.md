@@ -1,6 +1,4 @@
-- Terminal iyileştirmeleri
 - External Terminal (Ghostty) penceresi açma
-- Shell Execute komutu
 - Copy ve Move'da file mask ve hatırlama
 - Sistemdeki rar'ı kullan
 - rclone.sh çalıştırmaya bak

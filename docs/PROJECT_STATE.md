@@ -41,6 +41,7 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 
 | Removed | Preserved / compatibility |
 |---|---|
+| Connection-specific panel/SSH themes and their settings/form controls | All panels, tabs and terminals use the application theme; legacy connection theme columns remain for storage compatibility |
 | File > Edit Comment, `file.set_comment`, `cm_editcomment`, Ctrl+Z | Read-only `descript.ion` parsing and displayed comments |
 | File > Test Archives, `archive.test`, `cm_testarchive`, Alt+Shift+F9 and its job/runner | Ordinary archive read/pack/extract integrity handling |
 | Selection save/load to/from files and loading selection from clipboard | Shared in-memory Save/Restore Selection |
@@ -48,6 +49,10 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 | View > Programs, Ctrl+F11, `FileFilter::Programs`, `filters.programs`, extension-list setting kind/UI | All/Mask filters, saved masks, ignore list and Settings > Programs; old program-only tab filters fall back to All and old shortcut rows become stale |
 
 ### Archive and native behavior
+
+- External terminal support: Settings > Terminal has an application path and native `.app` picker, defaulting to macOS Terminal.app (empty also uses the default). `cm_externalterminal` / `terminal.external` opens the active local panel folder through Launch Services; remote/archive/device folders are rejected. The app must support opening folders. Settings are read on each invocation; selector, palette, user commands, toolbar and assigned shortcuts are wired without a default key. Headless tests cover folder selection, settings changes, literal arguments, failures and routing; live application/picker behavior remains to be verified.
+
+- `cm_shellexecute` maps to `file.shell_execute`: the cursor entry is handed to macOS, so local `.app` bundles launch rather than being entered. Internal associations and archive browsing are bypassed; normal Enter behavior is unchanged. Available through the internal selector, palette, User Commands, toolbar and assigned shortcuts, with no default key. Archive/remote file handling retains existing safeguards; remote/archive directories are unsupported.
 
 - Pack/Unpack default to the opposite panel; Here variants to the active panel. All four UI actions prompt and retain `target_panel` through submission. Direct registry operations may enqueue without prompts.
 - Menu order: Pack, Pack Here, Unpack, Unpack Here. Toolbar direct/overflow/sub-bar routes, internal selector, User Commands and entry context menus preserve the UI handoff. Internal archive rows emit `WindowRow`.

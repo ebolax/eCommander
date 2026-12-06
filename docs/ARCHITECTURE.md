@@ -51,6 +51,8 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 
 | Action | Alias | Registry ID / destination |
 |---|---|---|
+| Shell Execute | `cm_shellexecute` | `file.shell_execute`, cursor entry handed to macOS; application bundles launch |
+| External Terminal | `cm_externalterminal` | `terminal.external`, active local panel folder |
 | Pack | `cm_packfiles` | `archive.pack`, opposite panel |
 | Unpack | `cm_unpackfiles` | `archive.extract`, opposite panel |
 | Pack Here | `cm_packfileshere` | `archive.pack_here`, active panel |
@@ -71,6 +73,8 @@ Save/Restore Selection is ephemeral engine state shared across panels/tabs: exac
 `rc-db::DEFAULT_BUTTON_BAR_ROWS` is the single toolbar seed, also consumed by engine `default_bar.rs`. Default archive actions are Here variants. After JSON adoption, `refresh_default` upgrades only id 1 named Default matching an exact historical seed; customized/renamed/other bars stay intact. Never edit migration 0033. Explicit stored icons override glyph mappings.
 
 ## Settings and shortcut editing
+
+All panels, tabs and local/SSH terminals use the application theme. Connection-specific theme rendering, the Appearance switch and connection-form theme pickers are removed. Legacy connection theme columns remain for storage compatibility and do not affect rendering.
 
 View > Programs and its Ctrl+F11 filter are removed. File filters retain All and Mask; legacy stored program-only filters fall back to All. Settings > Programs still owns external tool configuration.
 
@@ -106,6 +110,8 @@ Data folder: `~/Library/Application Support/com.ebolax.eCommander`; app bundle I
 Pinned SQL migrations precede `migrate::cross_over`, which adopts legacy rows into JSON before dropping moved SQLite tables children-first. Respect existing JSON; never put those drops in SQL migrations. Older builds cannot reopen adopted data. Retention includes file-backed tables. `Db::copy_data_to` is internal copying, not user-facing backup/restore. macOS portable mode is refused.
 
 ## macOS integrations
+
+Settings > Terminal exposes `terminal.external_app` as an application path with a native `.app` picker (`platform/application_picker.rs`, on Iced `window::run`). `commands/external_terminal.rs` reads it on each invocation and passes the local panel folder to `/usr/bin/open -a <app> -- <folder>` without shell interpolation. Empty/unset uses `/System/Applications/Utilities/Terminal.app`. Nonlocal backends are rejected. The selected application must support opening folders. The alias, palette, internal selector, user commands, toolbars and assigned shortcuts share engine dispatch; no default shortcut is added.
 
 - Window/menu/drag/Quick Look bridges use `objc2`, Foundation/AppKit and Iced `window::run` on the event-loop thread. Retain callback targets; do not replace winit delegates/views. `muda` owns the menu bar; title-bar double-click zoom is `app/zoom_strip.rs`. Cmd is Meta; Option+letters remain character input.
 - `platform/shell_menu/` supplies Open With, Finder reveal/Get Info, Quick Look, Share and Services for eligible local selections (at most 500 entries), with drawn fallback. Service pasteboards do not replace the general clipboard.

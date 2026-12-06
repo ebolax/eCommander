@@ -38,6 +38,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_exchangeselection` | `panel.invert_selection` | Invert selection |
 | `cm_exchangewithtabs` | `swap_with_tabs` | Swap panels including their tabs |
 | `cm_exit` | `app.quit` | Exit the program (F10) |
+| `cm_externalterminal` | `terminal.external` | Open the configured external terminal in the active local panel folder |
 | `cm_ftpconnect` | `connections.manager` | Open connection manager |
 | `cm_ftpdisconnect` | `disconnect` | Disconnect current connection |
 | `cm_ftpnew` | `connections.quick_connect` | Quick connect dialog |
@@ -66,6 +67,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_searchfor` | `files.find_dialog` | Find files dialog (Alt+F7) |
 | `cm_selectall` | `panel.select_all` | Select all files (Ctrl+A) |
 | `cm_selectcurrentextension` | `select_extension` | Select files with same extension |
+| `cm_shellexecute` | `file.shell_execute` | Open the item under the cursor with macOS; launch `.app` bundles instead of entering them |
 | `cm_showcmdlinehistory` | `cmdline_history` | Show command line history |
 | `cm_shrinkselection` | `panel.deselect_by_mask` | Deselect by mask |
 | `cm_splitfile` | `split_file` | Split file into parts |
@@ -79,6 +81,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_switchtonexttab` | `tabs.next` | Switch to next tab (Ctrl+Tab) |
 | `cm_switchtoprevioustab` | `tab_previous` | Switch to previous tab (Ctrl+Shift+Tab) |
 | `cm_syncdirs` | `sync.open_dialog` | Synchronize directories dialog (Alt+Shift+F2) |
+| `cm_toggleterminalandlist` | `panel.toggle_terminal` | Switch between the active panel's file list and embedded terminal (Commands > File list or terminal) |
 | `cm_transferleft` | `transfer_left` | Transfer to left panel |
 | `cm_transferright` | `transfer_right` | Transfer to right panel |
 | `cm_unpackfiles` | `archive.extract` | Unpack archive |
