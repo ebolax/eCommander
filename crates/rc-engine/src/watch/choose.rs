@@ -1,11 +1,7 @@
 //! Which panels are watched, and how (RC-110-02): only the two shown panels, each while it
 //! shows a plain file list on this machine's file system - no flat view (Ctrl+B, find results),
 //! no archive, server or portable device, not while it shows its terminal (the other panel
-//! still is). Folders on network drives and shares only with `panels.watch_network`, never a
-//! drive `panels.watch_exclude` names. A share Windows kept polling for goes with the platform:
-//! may never report changes made inside Linux there.
-
-use std::path::Path;
+//! still is). Folders on network drives and shares are watched only with `panels.watch_network`.
 
 use rc_vfs::{BackendId, VfsPath, network_path};
 
@@ -29,8 +25,6 @@ pub(crate) struct WatchSettings {
     pub changes: bool,
     /// `panels.watch_network`.
     pub network: bool,
-    /// `panels.watch_exclude`, as stored: upper-case letters and `\`.
-    pub exclude: String,
     /// `panels.watch_background`.
     pub background: bool,
 }
@@ -42,7 +36,6 @@ impl Default for WatchSettings {
             on: false,
             changes: false,
             network: false,
-            exclude: String::new(),
             background: true,
         }
     }
@@ -77,28 +70,8 @@ pub(crate) fn local_list(shown: Shown<'_>) -> bool {
 /// How the panel `shown` is watched, `None` for not at all; `network` when its folder lies on
 /// another machine ([`on_network`]).
 pub(crate) fn mode(shown: Shown<'_>, network: bool, settings: &WatchSettings) -> Option<Mode> {
-    let watched = settings.on
-        && local_list(shown)
-        && (settings.network || !network)
-        && !excluded(&shown.path.path, &settings.exclude);
+    let watched = settings.on && local_list(shown) && (settings.network || !network);
     watched.then_some(Mode::Native)
-}
-
-/// Whether `path` lies on a volume `exclude` names, as Total Commander's `WatchDirsExclude`
-/// reads its list of drive prefixes.
-pub(crate) fn excluded(path: &Path, exclude: &str) -> bool {
-    let text = path.to_string_lossy().replace('/', "\\");
-    // `\\?\C:\...` is the drive's path written long.
-    let text = text.strip_prefix(r"\\?\").unwrap_or(&text);
-    let mut chars = text.chars();
-    match (chars.next(), chars.next()) {
-        (Some(letter), Some(':')) if letter.is_ascii_alphabetic() => exclude
-            .chars()
-            .any(|named| named.eq_ignore_ascii_case(&letter)),
-        (Some('\\'), Some('\\')) => exclude.contains('\\'),
-        _ if path.to_string_lossy().starts_with(r"\\?\UNC") => exclude.contains('\\'),
-        _ => false,
-    }
 }
 
 /// Whether `path` lies on another machine: a share by its form (a mounted Linux volume's is this

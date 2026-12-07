@@ -29,7 +29,6 @@ impl SettingSpec {
             | SettingKind::ColourRules { default }
             | SettingKind::Theme { default }
             | SettingKind::FileAssociations { default }
-            | SettingKind::Drives { default }
             | SettingKind::MaskLines { default } => Value::from(default),
         }
     }
@@ -157,15 +156,6 @@ impl SettingSpec {
                     .map(|rules| Value::from(crate::associations::write_rules(&rules)))
                     .map_err(|error| error.to_string())
             }
-            SettingKind::Drives { .. } => {
-                let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
-                super::watch::drive_list(text)
-                    .map(Value::from)
-                    .ok_or_else(|| {
-                        "expected drive letters such as \"DE\", and \\ for every network share"
-                            .to_owned()
-                    })
-            }
             // Written as the list keeps it: lines trimmed, blank ones dropped (RC-100-92).
             SettingKind::MaskLines { .. } => {
                 let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
@@ -203,7 +193,6 @@ impl SettingSpec {
             SettingKind::ColourRules { .. } => "colour_rules",
             SettingKind::Theme { .. } => "theme",
             SettingKind::FileAssociations { .. } => "file_associations",
-            SettingKind::Drives { .. } => "drives",
             SettingKind::MaskLines { .. } => "mask_lines",
         }
     }

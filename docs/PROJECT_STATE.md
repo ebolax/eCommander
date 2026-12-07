@@ -43,6 +43,8 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 |---|---|
 | Connection-specific panel/SSH themes and their settings/form controls | All panels, tabs and terminals use the application theme; legacy connection theme columns remain for storage compatibility |
 | Settings > Programs > Git program (`panels.git_program`) | Panel Git status uses automatic discovery from absolute PATH directories; legacy custom-program values are ignored |
+| Settings > Folders > Drives never watched (`panels.watch_exclude`), drive-list validation and exclusion filtering | Local/network/background watcher controls remain; legacy exclusion values are ignored |
+| Settings > Folders > Follow the other panel on the same drive from a typed drive letter (`drives.follow_on_own_drive`) | The separate `drives.follow_other_panel` option still follows when switching to a different drive; legacy same-drive values are ignored |
 | Settings > Programs > External compare program and its arguments; external-process launch and copy notice | Compare by content, overwrite-conflict Compare and sync-row comparison use the built-in diff window; legacy external-tool settings are ignored |
 | File > Edit Comment, `file.set_comment`, `cm_editcomment`, Ctrl+Z | Read-only `descript.ion` parsing and displayed comments |
 | File > Test Archives, `archive.test`, `cm_testarchive`, Alt+Shift+F9 and its job/runner | Ordinary archive read/pack/extract integrity handling |
@@ -103,6 +105,18 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.
 
 ## Validation
+
+Same-drive follow removal: 45 engine tests, 77 app tests and 35 repo lints passed (24 live SFTP
+tests and one live IconServices test ignored). The catalogue lint still fails on the preserved
+`locales/en_backup.json` owner file, as recorded below. Regression
+coverage checks that legacy `drives.follow_on_own_drive` values cannot enable same-drive
+following, while the independent other-panel setting still works when switching drives.
+
+Watcher-exclusion removal: 44 engine tests, 77 app tests and 35 repo lints passed; 24 live SFTP
+tests and one live IconServices test remain ignored. The remaining catalogue lint fails because
+the pre-existing untracked `locales/en_backup.json` is treated as a second language catalogue;
+that owner file was preserved. Regression coverage checks that legacy exclusion values are
+ignored while the main/network controls and terminal/flat-view guards still apply.
 
 External-compare removal: 43 engine tests, 77 app tests and 36 repo lints passed; 24 live SFTP
 tests and one live IconServices test remain ignored. Regression coverage checks that legacy

@@ -84,11 +84,6 @@ pub enum SettingKind {
     FileAssociations {
         default: &'static str,
     },
-    /// Drive letters, and `\` for every UNC path, as Total Commander's `WatchDirsExclude`
-    /// (RC-110-02, `schema/watch.rs`); empty for none.
-    Drives {
-        default: &'static str,
-    },
     /// A name, a mask or a path per line, as the ignore list takes them (RC-100-92,
     /// `ignore_list::checked_lines`); empty for none.
     MaskLines {

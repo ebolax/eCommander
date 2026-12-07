@@ -14,7 +14,6 @@ use std::{
 };
 
 use rc_vfs::VfsPath;
-use serde_json::Value;
 use tokio::sync::{
     broadcast::{self, error::RecvError},
     mpsc,
@@ -32,19 +31,21 @@ use crate::{
     Engine, EngineError, EngineEvent, Inner, PanelId,
     drives::drive_key,
     settings::{
-        WATCH_BACKGROUND_KEY, WATCH_CHANGES_KEY, WATCH_EXCLUDE_KEY, WATCH_KEY, WATCH_NETWORK_KEY,
-        stored_bool, stored_setting,
+        WATCH_BACKGROUND_KEY, WATCH_CHANGES_KEY, WATCH_KEY, WATCH_NETWORK_KEY, stored_bool,
     },
 };
 
 /// The settings the loop reads again when one of them is stored.
-const WATCH_KEYS: [&str; 5] = [
+const WATCH_KEYS: [&str; 4] = [
     WATCH_KEY,
     WATCH_CHANGES_KEY,
     WATCH_NETWORK_KEY,
-    WATCH_EXCLUDE_KEY,
     WATCH_BACKGROUND_KEY,
 ];
+
+#[cfg(test)]
+#[path = "run_tests.rs"]
+mod tests;
 
 /// One panel as the loop sees it.
 #[derive(Debug, Default)]
@@ -433,17 +434,10 @@ async fn settings_of(engine: &Engine) -> WatchSettings {
     let Ok(db) = engine.db() else {
         return WatchSettings::default();
     };
-    let exclude = stored_setting(db, WATCH_EXCLUDE_KEY)
-        .await
-        .as_ref()
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
     WatchSettings {
         on: stored_bool(db, WATCH_KEY).await,
         changes: stored_bool(db, WATCH_CHANGES_KEY).await,
         network: stored_bool(db, WATCH_NETWORK_KEY).await,
-        exclude,
         background: stored_bool(db, WATCH_BACKGROUND_KEY).await,
     }
 }
@@ -465,4 +459,3 @@ async fn modified_of(engine: &Engine, path: &VfsPath) -> Option<SystemTime> {
         .ok()
         .and_then(|entry| entry.modified)
 }
-

@@ -25,10 +25,7 @@ impl Engine {
         let id = self.resolve(panel);
         match parse(check(line)?) {
             Parsed::Stay => Ok(Outcome::Panel(self.snapshot(Some(id)))),
-            Parsed::Drive(letter) => {
-                self.change_drive_to(Some(id), &letter.to_string(), true)
-                    .await
-            }
+            Parsed::Drive(letter) => self.change_drive_to(Some(id), &letter.to_string()).await,
             Parsed::Cd(target) => self.navigate(Some(id), &target).await,
             Parsed::Run(command) => {
                 let folder = self.state().panel(id).path.clone();

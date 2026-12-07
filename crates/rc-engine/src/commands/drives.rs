@@ -21,8 +21,12 @@ use crate::{
     Connection, ConnectionId, ConnectionKind, Drive, DriveGroup, DriveKind, DriveState, Engine,
     EngineError, EngineEvent, FolderNode, Outcome, PanelId,
     drives::{self, drive_key},
-    settings::{FOLLOW_ON_OWN_DRIVE_KEY, FOLLOW_OTHER_PANEL_KEY},
+    settings::FOLLOW_OTHER_PANEL_KEY,
 };
+
+#[cfg(test)]
+#[path = "drives_tests.rs"]
+mod tests;
 
 impl Engine {
     /// `drives.list`: every entry of the drive bar.
@@ -47,17 +51,15 @@ impl Engine {
         panel: Option<PanelId>,
         wanted: &str,
     ) -> Result<Outcome, EngineError> {
-        let outcome = self.change_drive_to(panel, wanted, false).await?;
+        let outcome = self.change_drive_to(panel, wanted).await?;
         Ok(self.leave_tree(outcome))
     }
 
-    /// [`Engine::change_drive`]; `typed` for `d:` in the command line, where a panel already on
-    /// the drive follows the other panel too, with `drives.follow_on_own_drive` on (RC-010-29).
+    /// Changes the drive before the UI-specific tree-view handoff in [`Engine::change_drive`].
     pub(crate) async fn change_drive_to(
         &self,
         panel: Option<PanelId>,
         wanted: &str,
-        typed: bool,
     ) -> Result<Outcome, EngineError> {
         let id = self.resolve(panel);
         let entries = self.drive_entries(false).await;
@@ -103,7 +105,7 @@ impl Engine {
                 });
             }
         }
-        let followed = self.followed_dir(id, &drive.id, typed).await;
+        let followed = self.followed_dir(id, &drive.id).await;
         let remembered = self.state().last_dirs[id.index()].get(&drive.id).cloned();
         let mut tried: Vec<VfsPath> = Vec::with_capacity(3);
         for dir in followed.into_iter().chain(session_dir).chain(remembered) {
@@ -139,10 +141,9 @@ impl Engine {
     }
 
     /// The other panel's folder when it lies on the drive `drive` and the panel `id`'s does not,
-    /// with `drives.follow_other_panel` on; for a `typed` drive with `drives.follow_on_own_drive`
-    /// on, also when the panel is on that drive. A drive is named as [`drive_key`] names it, so a
-    /// A server counts as a drive too.
-    async fn followed_dir(&self, id: PanelId, drive: &str, typed: bool) -> Option<VfsPath> {
+    /// with `drives.follow_other_panel` on. Drives are identified by [`drive_key`]; a server
+    /// counts as a drive too.
+    async fn followed_dir(&self, id: PanelId, drive: &str) -> Option<VfsPath> {
         if !self.setting_on(FOLLOW_OTHER_PANEL_KEY).await {
             return None;
         }
@@ -157,8 +158,7 @@ impl Engine {
         let on_drive = |path: &VfsPath| {
             drive_key(path, &roots).is_some_and(|key| key.eq_ignore_ascii_case(drive))
         };
-        let own_too = typed && self.setting_on(FOLLOW_ON_OWN_DRIVE_KEY).await;
-        (on_drive(&other) && (own_too || !on_drive(&own))).then_some(other)
+        (on_drive(&other) && !on_drive(&own)).then_some(other)
     }
 
     /// `panel.drive_menu`: announces that the panel's drive menu is wanted.
