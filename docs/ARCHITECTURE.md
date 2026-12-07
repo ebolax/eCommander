@@ -127,7 +127,14 @@ Settings > Terminal exposes `terminal.external_app` as an application path with 
 - `platform/clipboard_files.rs` owns file/Service pasteboards; own file paths and cut intent are retained by native pasteboard ownership generation. Own pastes skip redundant AppKit URL imports; changed ownership uses arboard and invalidates cut intent. `platform/drag_out/native.rs` retains the drag source, URL items and compatibility payloads. `app/drag/dropped.rs::Origin` distinguishes drop/paste: same-folder copy-paste duplicates, same-folder drop does nothing.
 - `app/icons/` runs a bounded visible-row worker with a 1,024-entry LRU. `platform/file_icons.rs` keeps AppKit objects on that worker and returns owned straight 32x32 RGBA for 16-point icons. Local requests use real paths; remote/archive requests use types. Generic/Off modes remain. App-decoded thumbnails are separate.
 - F3/configured viewer, Alt+F3/default app, read-only archive temporary copies and remote watched write-back live in engine/app file-opening paths. Iced defaults and `web-colors` stay disabled for native rendering; typography helpers do not replace terminal fonts.
-- `rc-term/src/{shell_paths,cwd_sync,osc,shells,integration}.rs` and `local_pty/` own terminal integration; shutdown escalates SIGHUP to SIGTERM to SIGKILL. File/folder/colour dialogs and image-clipboard reading are stubs; the device hub exposes no portable devices.
+- `rc-term/src/{shell_paths,cwd_sync,osc,shells,integration}.rs` and `local_pty/` own terminal integration; shutdown escalates SIGHUP to SIGTERM to SIGKILL. File/folder dialogs and image-clipboard reading are stubs; the device hub exposes no portable devices.
+
+Theme colors use `platform/colour_picker.rs`: an independent modal `NSColorPanel`
+opened on the event-loop thread via `window::run`, initially in wheel mode. Native
+buttons/delegate stay retained until completion, close/Escape cancel, and accepted
+colors are converted to sRGB bytes. `settings/themes_page/editor_view.rs` makes
+swatches clickable and uses the existing `editor.rs` Pick/Picked draft flow. The
+shared-panel and winit delegates are left alone.
 
 ## Build and assets
 

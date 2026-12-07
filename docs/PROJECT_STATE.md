@@ -235,6 +235,26 @@ live UI timing or unrestricted native/network validation was performed.
   permission, four installed-RAR tests ignored. Twenty-four live SFTP tests and one
   live IconServices test remain ignored. No release/package or live GUI verification.
 
+## Native theme color wheel (2026-12-07)
+
+- Theme editor swatches are focusable buttons; they and Choose open a native macOS
+  color wheel through the existing `EditorMsg::Pick/Picked` flow. Hex editing,
+  debounced preview, Reset and the existing save/cancel behavior remain.
+- `platform/colour_picker.rs` creates an independent `NSColorPanel` on Iced's
+  event-loop thread through `window::run`. The modal panel starts at the current
+  RGB color, hides alpha and has localized OK/Cancel accessory buttons. Its retained
+  delegate handles window close as cancellation; Escape uses Cancel's key equivalent.
+  The panel's target remains retained until modal completion and the previous key
+  window is restored. No winit delegate or view is modified.
+- Confirmed colors convert through sRGB into owned RGB bytes; cancellation returns
+  no color. The same native picker is available to existing color-rule callers.
+- Validation: 103 app tests and 36 repo lints passed. Tests cover channel rounding,
+  callback registration and picked/cancelled/reset editor drafts. An independent,
+  noninteractive Swift/AppKit probe created a wheel-mode panel (mode 6), with a
+  content view and correct sRGB round trip. This does not establish working live
+  picking, modal OK/Cancel/Escape/window-close or focus restoration. No release or
+  packaging was requested.
+
 ## Architecture decisions
 
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.
@@ -358,7 +378,7 @@ Latest implementation runs before this documentation-only task:
 1. Interactively verify rename selection/focus from native menu and shortcuts, edited drafts, Unicode/edge-dot names, Enter/Escape; Escape preference startup/live apply; Copy names clipboard output; and five-second message expiry/replacement. Current tests cover state and routing without a window.
 2. Quick Look's previously reported JPG failure remains unverified. Responder/data-source lifetime code exists; selector tests do not prove preview display, multi-item navigation, repeat open/close or focus restoration. Check on an unrestricted Mac with a usable key/main window.
 3. Verify Finder icon fidelity/scrolling/live modes, F3/Alt+F3, native context-menu actions, repeated/cancelled/remote drags and text rendering. Command-environment IconServices placeholders do not establish a production bug.
-4. File/folder and colour dialogs and image-clipboard reading remain unavailable/stubbed; device hub exposes no portable devices. Quick Look thumbnail generation is absent. Cut tracking is process-local; Finder-origin file pastes are copies.
+4. File/folder dialogs and image-clipboard reading remain unavailable/stubbed; device hub exposes no portable devices. Quick Look thumbnail generation is absent. Cut tracking is process-local; Finder-origin file pastes are copies.
 5. `WindowRow` carries only a name and is delivered against the then-active panel; multi-row execution does not wait for dialog confirmation. Other window-key-only selector rows may do nothing.
 6. Stale inventory entries remain in `app/palette/reach.json`; `fuzz/Cargo.toml` still references removed `rc-mcp`. Clean these only in a scoped follow-up, not by inferring supported functionality from old comments.
 7. Reproduce backlog reports before fixing them; earlier Terminal/Ghostty, comparison, Shell Execute, masks and external-tool reports remain unverified. Run workspace/all-targets and unrestricted native/network checks before a requested release. Preserve the current diff and include new modules/tests when committing.

@@ -5,7 +5,7 @@
 
 use iced::{
     Alignment, Background, Element, Length,
-    widget::{Column, checkbox, column, container, row, text_input},
+    widget::{Column, button, checkbox, column, container, row, text_input},
 };
 use rc_engine::settings::themes::ThemeAccent;
 
@@ -47,7 +47,14 @@ fn colour_line<'a>(
 ) -> Element<'a, Message> {
     let typed = editor.typed.get(&slot).map_or("", String::as_str);
     let shown = editor.colour(slot).unwrap_or(tokens.text);
-    let mut line = row![label(title).width(260), swatch(shown, 20.0, tokens)]
+    let sample = focus::button(
+        button(swatch(shown, 20.0, tokens))
+            .padding(0)
+            .on_press(edit(EditorMsg::Pick(slot))),
+        title,
+        Some(edit(EditorMsg::Pick(slot))),
+    );
+    let mut line = row![label(title).width(260), sample]
         .spacing(8)
         .align_y(Alignment::Center);
     if colour_picker::AVAILABLE {

@@ -249,3 +249,6 @@ impl App {
     }
 }
 
+#[cfg(test)]
+#[path = "editor_tests.rs"]
+mod tests;
