@@ -3,6 +3,7 @@
 - rclone.sh çalıştırmaya bak
 - overwrite older 2 saniye fark
 - %D gibi file list falan parametlerini çıkart ve kontrol et
+- Silme konusunda performans bak
 
 cargo run --bin ecommander
 
