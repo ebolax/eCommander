@@ -23,13 +23,23 @@ pub(super) fn write(
     password: Option<&SecretString>,
     feed: &Feed,
 ) -> io::Result<File> {
+    write_into(out, members, level, password, feed)?
+        .into_inner()
+        .map_err(io::IntoInnerError::into_error)
+}
+
+pub(super) fn write_into<W: Write + Seek>(
+    out: W,
+    members: &[Member],
+    level: u32,
+    password: Option<&SecretString>,
+    feed: &Feed,
+) -> io::Result<W> {
     let mut zip = ZipWriter::new(out);
     for member in members {
         add_member_encrypted(&mut zip, member, level, password, feed)?;
     }
-    zip.finish()?
-        .into_inner()
-        .map_err(io::IntoInnerError::into_error)
+    zip.finish().map_err(Into::into)
 }
 
 /// Adds `member` to `zip`, its data read through `feed` (also an archive update's new entries,

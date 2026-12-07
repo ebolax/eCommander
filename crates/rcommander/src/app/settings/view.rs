@@ -334,7 +334,6 @@ fn setting_row<'a>(
         SettingKind::Colour { .. }
         | SettingKind::Theme { .. }
         | SettingKind::Associations { .. }
-        | SettingKind::Arguments { .. }
         | SettingKind::Drives { .. }
         // field-label: the setting's label in its row
         | SettingKind::Keymap { .. } => text_input("", text)

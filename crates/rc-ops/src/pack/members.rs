@@ -49,7 +49,9 @@ impl Runner {
             // Folders go only with their paths; the archive itself (an older one being
             // replaced) never goes into itself.
             let itself = self.src_id == BackendId::Local
-                && is_itself(&item.path, &group.dest, case_sensitive);
+                && (is_itself(&item.path, &group.dest, case_sensitive)
+                    || (settings.volume_size.is_some()
+                        && super::volumes::is_part(&item.path, &group.dest, case_sensitive)));
             if itself || (item.entry.kind == EntryKind::Dir && !settings.keep_paths) {
                 continue;
             }

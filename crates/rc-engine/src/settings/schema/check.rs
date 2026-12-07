@@ -28,7 +28,6 @@ impl SettingSpec {
             | SettingKind::Colour { default }
             | SettingKind::ColourRules { default }
             | SettingKind::Theme { default }
-            | SettingKind::Arguments { default }
             | SettingKind::FileAssociations { default }
             | SettingKind::Drives { default }
             | SettingKind::MaskLines { default } => Value::from(default),
@@ -151,21 +150,6 @@ impl SettingSpec {
                     })?;
                 Ok(Value::from(super::write_colour_rules(&rules)))
             }
-            SettingKind::Arguments { .. } => {
-                let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
-                let fits = text.len() <= MAX_TEXT
-                    && !text.chars().any(char::is_control)
-                    && crate::compare::external::check(text).is_ok();
-                if fits {
-                    Ok(Value::from(text))
-                } else {
-                    Err(
-                        "expected arguments on one line, every double quote closed, such as \
-                         \"%1\" \"%2\""
-                            .to_owned(),
-                    )
-                }
-            }
             // Written as the rules write it, so the same rules read as one value (RC-100-91).
             SettingKind::FileAssociations { .. } => {
                 let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
@@ -218,7 +202,6 @@ impl SettingSpec {
             SettingKind::Colour { .. } => "colour",
             SettingKind::ColourRules { .. } => "colour_rules",
             SettingKind::Theme { .. } => "theme",
-            SettingKind::Arguments { .. } => "arguments",
             SettingKind::FileAssociations { .. } => "file_associations",
             SettingKind::Drives { .. } => "drives",
             SettingKind::MaskLines { .. } => "mask_lines",

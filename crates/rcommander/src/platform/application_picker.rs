@@ -1,4 +1,4 @@
-//! Choose a terminal application bundle on Iced's event-loop thread.
+//! Choose a macOS application bundle on Iced's event-loop thread.
 
 use std::path::{Path, PathBuf};
 

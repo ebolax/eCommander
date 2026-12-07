@@ -45,6 +45,25 @@ fn open(
     decoder_limits.max_ppmd_arena_size = limits.max_decoder_memory;
     decoder_limits.max_unpacked_size = limits.max_unpacked_size;
     archive.set_limits(decoder_limits);
+    if let Some(set) = source.volumes()?
+        && set.kind == super::volumes::Kind::Rar
+    {
+        for (index, part) in set.parts.iter().enumerate().skip(1) {
+            archive
+                .add_volume(index, Box::new(source.part_seekable(&part.path)?))
+                .map_err(|error| rar_error(error, source.path()))?;
+        }
+    }
+    if archive.more_volumes()
+        || archive
+            .entries()
+            .any(|member| !archive.missing_volumes(&member.name).is_empty())
+    {
+        return Err(super::volumes::damaged(
+            source.path(),
+            "a RAR volume is missing; all parts must be in the same folder",
+        ));
+    }
     Ok(archive)
 }
 
@@ -58,8 +77,7 @@ pub(crate) fn scan(
     let mut budget = Budget::new(&settings.limits, path).of_archive(source.len());
     let mut entries = Vec::new();
     for (index, member) in archive.entries().enumerate() {
-        // Unknown lengths belong to incomplete volume sets. Do not silently treat them as
-        // empty files; volume discovery needs its own VFS-aware implementation.
+        // Never silently expose an incomplete member as an empty file.
         let size = member
             .unpacked_size
             .ok_or_else(|| unsupported(path, "reading incomplete RAR volumes"))?;

@@ -43,8 +43,9 @@ use serde::{Deserialize, Serialize};
 
 pub use archive::{
     ArchiveEntryInfo, ArchiveFormat, ArchiveFs, ArchiveItem, ArchiveLimits, ArchivePassword,
-    ArchiveSettings, Compression, UnsafeName, check_sevenz_block, check_sevenz_header,
-    detect_format, detect_format_within,
+    ArchiveSettings, Compression, UnsafeName, archive_has_volumes, archive_logical_path,
+    check_sevenz_block, check_sevenz_header, detect_format, detect_format_within,
+    first_archive_volume,
 };
 pub use copy_watch::CopyWatch;
 pub use device::{DeviceFs, DeviceHub, PortableDevice, system_hub};

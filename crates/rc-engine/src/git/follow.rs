@@ -29,16 +29,17 @@ use crate::{
     DriveKind, Engine, EngineEvent, Outcome, PanelChange, PanelId,
     drives::drive_key,
     recover::{LockOrRecover as _, LogPanic as _},
-    settings::{
-        GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_PROGRAM_KEY, GIT_STATUS_KEY, stored_bool,
-        stored_setting,
-    },
+    settings::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_STATUS_KEY, stored_bool, stored_setting},
 };
 
 /// The pause after a panel showed a folder before git is asked.
 const DEBOUNCE: Duration = Duration::from_millis(300);
 /// How long the look for `.git` may take on a slow drive.
 const DISCOVER_LIMIT: Duration = Duration::from_secs(2);
+
+#[cfg(test)]
+#[path = "follow_tests.rs"]
+mod tests;
 
 /// The panels' runs, the program found and the versions it answered.
 #[derive(Default)]
@@ -67,7 +68,6 @@ struct GitSettings {
     scope: GitScope,
     ignored: bool,
     branch: bool,
-    program: Option<PathBuf>,
 }
 
 /// What a run comes to.
@@ -139,7 +139,7 @@ impl Engine {
         if !discover::may_run(path, settings.scope, self.git_on_network(path)) {
             return Found::Marks(None);
         }
-        let host = self.git_program(&settings).map(Host::Native);
+        let host = self.git_program().map(Host::Native);
         let Some(host) = host else {
             return Found::Marks(None);
         };
@@ -192,7 +192,6 @@ impl Engine {
             return GitSettings::default();
         };
         let scope = stored_setting(db, GIT_STATUS_KEY).await;
-        let program = stored_setting(db, GIT_PROGRAM_KEY).await;
         GitSettings {
             scope: scope
                 .as_ref()
@@ -200,11 +199,6 @@ impl Engine {
                 .map_or(GitScope::Off, GitScope::from_setting),
             ignored: stored_bool(db, GIT_IGNORED_KEY).await,
             branch: stored_bool(db, GIT_BRANCH_KEY).await,
-            program: program
-                .as_ref()
-                .and_then(Value::as_str)
-                .filter(|program| !program.is_empty())
-                .map(PathBuf::from),
         }
     }
 
@@ -216,11 +210,8 @@ impl Engine {
             || drive == Some(DriveKind::Network)
     }
 
-    /// The program `panels.git_program` names, else the `PATH`'s `git`.
-    fn git_program(&self, settings: &GitSettings) -> Option<PathBuf> {
-        if let Some(program) = &settings.program {
-            return Some(program.clone());
-        }
+    /// The first `git` found in the system PATH's absolute folders.
+    fn git_program(&self) -> Option<PathBuf> {
         let found = self
             .inner
             .git

@@ -31,6 +31,7 @@
 
 mod room;
 mod target_path;
+pub(crate) use target_path::folder_name;
 
 use std::{
     collections::HashSet,
@@ -106,27 +107,6 @@ fn needs_password(error: &OpsError) -> bool {
     )
 }
 
-/// The folder an archive unpacks into with `own_folder`: its name without the archive endings
-/// (`site.tar.gz` gives `site`).
-pub(crate) fn folder_name(file: &str) -> String {
-    const ENDINGS: &[&str] = &[
-        ".gz", ".xz", ".bz2", ".zst", ".tgz", ".txz", ".tbz2", ".tzst", ".tar", ".zip", ".7z",
-        ".rar",
-    ];
-    let mut name = file;
-    while let Some(stem) = ENDINGS.iter().find_map(|ending| {
-        let cut = name.len().checked_sub(ending.len())?;
-        let (stem, tail) = (name.get(..cut)?, name.get(cut..)?);
-        tail.eq_ignore_ascii_case(ending).then_some(stem)
-    }) {
-        if stem.is_empty() {
-            break;
-        }
-        name = stem;
-    }
-    name.to_owned()
-}
-
 /// Makes the folders of `rel` below `root`, refusing any that is not a real folder - a link or a
 /// junction there could lead the files outside the target.
 async fn make_dirs(
@@ -183,7 +163,14 @@ impl Runner {
         }
         let mask = Mask::parse_or_all(&settings.mask);
         let mut plans = Vec::with_capacity(archives.len());
+        let mut opened_sets = HashSet::new();
         for archive in archives {
+            if !opened_sets.insert(crate::queue::fold(
+                &rc_vfs::first_archive_volume(&archive.path),
+                outer.capabilities().case_sensitive,
+            )) {
+                continue;
+            }
             self.checkpoint().await?;
             let opened = attempt!(self, archive, {
                 // The archive file passes the read guard of an MCP job first (RC-080-42).

@@ -1,8 +1,7 @@
 //! Running git for a folder's status (RC-100-97), hardened against the repository's own
 //! configuration, which anyone who prepared the folder - an unpacked archive, a clone - wrote.
 //!
-//! - **The program** is `panels.git_program` (protected: a program an agent could name would be
-//!   code execution), else the first `git` of the absolute entries of `PATH`, looked up once per
+//! - **The program** is the first `git` of the absolute entries of `PATH`, looked up once per
 //!   run of the app. Never the panel's folder, never a relative entry.
 //! - **The version**: the hardening is checked from [`MIN_VERSION`] on; an older git gives no
 //!   marks and a log line.

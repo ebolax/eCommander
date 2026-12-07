@@ -18,6 +18,7 @@
 //! joined to a real path; names that climb out are cleaned and marked, links are shown and
 //! never followed, and [`ArchiveLimits`] stop archive bombs ([`safety`]).
 
+mod cache;
 mod decode;
 mod detect;
 mod password;
@@ -32,7 +33,9 @@ mod single;
 mod source;
 mod tar_format;
 mod tree;
+mod volumes;
 mod zip_format;
+mod zip_volumes;
 
 use std::{
     path::{Path, PathBuf},
@@ -50,6 +53,7 @@ pub use safety::{ArchiveLimits, UnsafeName};
 /// changes (RC-110-05) under the same limit as a read.
 pub use sevenz_memory::{check_block as check_sevenz_block, check_header as check_sevenz_header};
 pub use tree::{ArchiveEntryInfo, ArchiveItem};
+pub use volumes::{first_volume as first_archive_volume, logical_path as archive_logical_path};
 
 use self::{
     read::{Reading, readable},
@@ -137,6 +141,16 @@ pub async fn detect_format(vfs: &Arc<dyn Vfs>, path: &Path) -> Result<Option<Arc
     detect_format_within(vfs, path, ArchiveLimits::default()).await
 }
 
+/// Whether this archive has a recognized volume layout. Updates must not rewrite just one
+/// physical part of a logical archive.
+///
+/// # Errors
+/// The volume directory cannot be read or a required part is missing.
+pub async fn archive_has_volumes(vfs: &Arc<dyn Vfs>, path: &Path) -> Result<bool> {
+    let source = Source::new(Arc::clone(vfs), path)?;
+    blocking(WORK, path, move || Ok(source.volumes()?.is_some())).await
+}
+
 /// [`detect_format`] within `limits`: an xz stream whose dictionary passes their decoder memory
 /// is `archive_decoder_memory`.
 ///
@@ -172,6 +186,8 @@ pub struct ArchiveFs {
 /// The tree of the archive file as it was when scanned.
 struct Cached {
     stamp: Stamp,
+    selected: Stamp,
+    volumes: Option<Arc<volumes::Set>>,
     tree: Arc<Tree>,
 }
 
@@ -180,6 +196,7 @@ struct Cached {
 struct Stamp {
     size: u64,
     modified: Option<SystemTime>,
+    volumes: u64,
 }
 
 impl ArchiveFs {
@@ -300,46 +317,6 @@ impl ArchiveFs {
         Ok(self.current().await?.0)
     }
 
-    /// The tree and the state of the archive file it was scanned from.
-    async fn current(&self) -> Result<(Arc<Tree>, Stamp)> {
-        let outer = self.outer.stat(&self.archive).await?;
-        if outer.is_dir_like() {
-            return Err(VfsError::IsADirectory {
-                path: self.archive.clone(),
-            });
-        }
-        let stamp = Stamp {
-            size: outer.size,
-            modified: outer.modified,
-        };
-        let cached = self
-            .slot()
-            .as_ref()
-            .filter(|cached| cached.stamp == stamp)
-            .map(|cached| Arc::clone(&cached.tree));
-        if let Some(tree) = cached {
-            return Ok((tree, stamp));
-        }
-        let scan = Scan {
-            source: Source::new(Arc::clone(&self.outer), &self.archive)?,
-            format: self.format,
-            settings: self.settings.clone(),
-            password: self.password.clone(),
-            outer: Outer {
-                name: outer.name,
-                size: outer.size,
-                modified: outer.modified,
-            },
-        };
-        let tree =
-            Arc::new(blocking(WORK, &self.archive, move || scan.run().map(Tree::build)).await?);
-        *self.slot() = Some(Cached {
-            stamp,
-            tree: Arc::clone(&tree),
-        });
-        Ok((tree, stamp))
-    }
-
     fn slot(&self) -> std::sync::MutexGuard<'_, Option<Cached>> {
         self.cache.lock_or_recover("archive.cache")
     }
@@ -408,7 +385,7 @@ impl Vfs for ArchiveFs {
     }
 
     async fn open_read(&self, path: &Path) -> Result<ReadStream> {
-        let (tree, stamp) = self.current().await?;
+        let (tree, stamp, source) = self.current().await?;
         let node = tree.find(path)?;
         let (index, size) = readable(node, path, &self.settings.limits, self.password.is_some())?;
         let wanted = Wanted {
@@ -418,7 +395,7 @@ impl Vfs for ArchiveFs {
             encrypted: node.info.encrypted,
         };
         let reading = Reading {
-            source: Source::new(Arc::clone(&self.outer), &self.archive)?,
+            source,
             format: self.format,
             limits: self.settings.limits,
             password: self.password.clone(),

@@ -22,6 +22,7 @@ fn every_format_has_its_ending_and_serde_name() {
         [
             "\"zip\"",
             "\"7z\"",
+            "\"gzip\"",
             "\"tar\"",
             "\"tar_gz\"",
             "\"tar_xz\"",
@@ -32,7 +33,9 @@ fn every_format_has_its_ending_and_serde_name() {
     let endings: Vec<&str> = PackFormat::ALL.iter().map(|f| f.extension()).collect();
     assert_eq!(
         endings,
-        ["zip", "7z", "tar", "tar.gz", "tar.xz", "tar.bz2", "tar.zst"]
+        [
+            "zip", "7z", "gz", "tar", "tar.gz", "tar.xz", "tar.bz2", "tar.zst"
+        ]
     );
 }
 

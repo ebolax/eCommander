@@ -79,11 +79,6 @@ pub enum SettingKind {
     Theme {
         default: &'static str,
     },
-    /// A program's arguments: words, double quotes round one with spaces, `%1` and `%2` for the
-    /// two files (RC-100-94, `compare::external`).
-    Arguments {
-        default: &'static str,
-    },
     /// The internal associations: a JSON list of rules, empty for none (RC-100-91,
     /// `rc_engine::associations`).
     FileAssociations {

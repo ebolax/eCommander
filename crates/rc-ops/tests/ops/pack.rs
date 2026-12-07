@@ -76,6 +76,10 @@ async fn every_format_round_trips() {
     let harness = Harness::start();
     harness.local();
     for format in PackFormat::ALL {
+        // Gzip has no directory container; its single-file cases live in pack_gzip.rs.
+        if format == PackFormat::Gzip {
+            continue;
+        }
         for solid in [true, false] {
             if !solid && format != PackFormat::SevenZ {
                 continue;

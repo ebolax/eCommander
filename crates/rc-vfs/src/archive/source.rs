@@ -19,10 +19,14 @@ use tokio::{
 };
 
 use super::pipe::Watch;
+use super::volumes::{Kind, Set};
 use crate::{ReadStream, Result, SeekStream, Vfs, VfsError};
 
 /// Bytes the seekable reader fetches at once.
 const BUFFER: usize = 64 * 1024;
+
+pub(crate) trait ReadSeek: Read + Seek + Send {}
+pub(crate) type SeekReader = Box<dyn ReadSeek>;
 
 /// The outer archive file and the runtime that reads it.
 #[derive(Clone)]
@@ -31,6 +35,7 @@ pub(crate) struct Source {
     vfs: Arc<dyn Vfs>,
     path: PathBuf,
     watch: Watch,
+    known_volumes: Option<Option<Arc<Set>>>,
 }
 
 impl Source {
@@ -45,6 +50,7 @@ impl Source {
             vfs,
             path: path.to_path_buf(),
             watch: Watch::default(),
+            known_volumes: None,
         })
     }
 
@@ -61,6 +67,9 @@ impl Source {
 
     /// The archive file's size in bytes; `None` when the backend cannot say. Blocks.
     pub(crate) fn len(&self) -> Option<u64> {
+        if let Ok(Some(set)) = self.volumes() {
+            return set.len().ok();
+        }
         self.handle
             .block_on(self.vfs.stat(&self.path))
             .ok()
@@ -69,21 +78,59 @@ impl Source {
 
     /// Opens the archive for random access (zip, 7z, plain tar). Blocks.
     pub(crate) fn seekable(&self) -> Result<SeekReader> {
-        let stream = self
-            .handle
-            .block_on(self.vfs.open_read_seekable(&self.path))?;
-        SeekReader::open(self.handle.clone(), stream, self.watch.clone())
+        if let Some(set) = self.volumes()? {
+            if set.kind == Kind::Rar {
+                return self.part_seekable(&set.parts[0].path);
+            }
+            let zip = set.kind == Kind::Zip;
+            let reader = super::volumes::Reader::new(self.clone(), set)?;
+            return if zip {
+                super::zip_volumes::normalize(reader).map_err(|error| io_error(error, &self.path))
+            } else {
+                Ok(Box::new(reader))
+            };
+        }
+        self.part_seekable(&self.path)
+    }
+
+    pub(crate) fn part_seekable(&self, path: &Path) -> Result<SeekReader> {
+        let stream = self.handle.block_on(self.vfs.open_read_seekable(path))?;
+        BufferedReader::open(self.handle.clone(), stream, self.watch.clone())
+            .map(|reader| Box::new(reader) as SeekReader)
             .map_err(|error| io_error(error, &self.path))
     }
 
     /// Opens the archive as a stream (compressed tars, single files, detection). Blocks.
-    pub(crate) fn stream(&self) -> Result<StreamReader> {
+    pub(crate) fn stream(&self) -> Result<Box<dyn Read + Send>> {
+        if let Some(set) = self.volumes()? {
+            if set.kind == Kind::Rar {
+                return Ok(Box::new(self.part_seekable(&set.parts[0].path)?));
+            }
+            return Ok(Box::new(super::volumes::Reader::new(self.clone(), set)?));
+        }
         let stream = self.handle.block_on(self.vfs.open_read(&self.path))?;
-        Ok(StreamReader {
+        Ok(Box::new(StreamReader {
             handle: self.handle.clone(),
             stream,
             watch: self.watch.clone(),
-        })
+        }))
+    }
+
+    pub(crate) fn list(&self, path: &Path) -> Result<Vec<crate::Entry>> {
+        self.handle.block_on(self.vfs.list(path))
+    }
+    pub(crate) fn case_sensitive(&self) -> bool {
+        self.vfs.capabilities().case_sensitive
+    }
+    pub(crate) fn volumes(&self) -> Result<Option<Arc<Set>>> {
+        match &self.known_volumes {
+            Some(known) => Ok(known.clone()),
+            None => Set::discover(self).map(|set| set.map(Arc::new)),
+        }
+    }
+    pub(crate) fn with_volumes(mut self, set: Option<Arc<Set>>) -> Self {
+        self.known_volumes = Some(set);
+        self
     }
 }
 
@@ -102,7 +149,7 @@ impl Read for StreamReader {
 }
 
 /// The archive with random access, buffered.
-pub(crate) struct SeekReader {
+pub(crate) struct BufferedReader {
     handle: Handle,
     stream: SeekStream,
     /// The file's length, for seeks from the end.
@@ -117,7 +164,7 @@ pub(crate) struct SeekReader {
     watch: Watch,
 }
 
-impl SeekReader {
+impl BufferedReader {
     pub(crate) fn open(handle: Handle, mut stream: SeekStream, watch: Watch) -> io::Result<Self> {
         let len = handle.block_on(stream.seek(SeekFrom::End(0)))?;
         handle.block_on(stream.seek(SeekFrom::Start(0)))?;
@@ -153,7 +200,7 @@ impl SeekReader {
     }
 }
 
-impl Read for SeekReader {
+impl Read for BufferedReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if let Some(rest) = self.buffered() {
             let count = rest.len().min(buf.len());
@@ -187,7 +234,7 @@ impl Read for SeekReader {
     }
 }
 
-impl Seek for SeekReader {
+impl Seek for BufferedReader {
     fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
         let target = match to {
             SeekFrom::Start(offset) => Some(offset),
@@ -204,6 +251,8 @@ impl Seek for SeekReader {
         Ok(self.pos)
     }
 }
+
+impl ReadSeek for BufferedReader {}
 
 /// Maps an I/O error from an archive crate or the outer backend. A limit or password error the
 /// guard raised stays itself, also when a crate wrapped it on the way; invalid or truncated

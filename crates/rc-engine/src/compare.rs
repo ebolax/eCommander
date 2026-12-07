@@ -8,12 +8,11 @@
 //! [`Vfs`], so local, remote and archive files compare alike.
 //!
 //! The edit mode (RC-100-94) changes two text files line by line ([`edit`]), reads and writes
-//! them back ([`save`]); the external compare tool's arguments are [`external`]. A compare plugin
+//! them back ([`save`]). A compare plugin
 //! compares two files by structure beside the line diff ([`structure`], RC-100-41).
 
 pub mod binary;
 pub mod edit;
-pub mod external;
 pub mod save;
 pub mod text;
 
@@ -65,8 +64,7 @@ pub struct FileCompareRequest {
     pub structure: bool,
 }
 
-/// The parameters of `compare.by_content` (RC-100-94): the external compare tool when one is
-/// set, else the diff window.
+/// The parameters of `compare.by_content`: two files opened in the built-in diff window.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ByContentRequest {
@@ -313,4 +311,3 @@ pub(crate) fn read_failure(
         binary::ReadFailure::Cancelled => EngineError::Cancelled,
     }
 }
-

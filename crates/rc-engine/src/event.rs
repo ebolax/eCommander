@@ -137,12 +137,9 @@ pub enum EngineEvent {
     /// The multi-rename dialog is wanted for a panel (`multi_rename.open_dialog`, Ctrl+M); the
     /// window opens it on the panel's selection.
     MultiRenameDialog { panel: PanelId },
-    /// The diff window is wanted for two files (`compare.open_diff`, `compare.by_content`
-    /// without an external tool); the window opens it and compares them.
+    /// The diff window is wanted for two files (`compare.open_diff`, `compare.by_content`);
+    /// the window opens it and compares them.
     CompareFiles { left: VfsPath, right: VfsPath },
-    /// `compare.by_content` started the external compare tool (RC-100-94); with `copies` a file
-    /// went as a read-only copy, and the window says changes there are not written back.
-    CompareToolStarted { copies: bool },
     /// The synchronize-dirs dialog is wanted (`sync.open_dialog`) for the two panels' folders;
     /// the window opens it.
     SyncDirs { left: VfsPath, right: VfsPath },

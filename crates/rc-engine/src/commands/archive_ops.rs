@@ -133,6 +133,14 @@ impl Engine {
             let target = match target {
                 Some(path) => resolve_path(other, path),
                 None if settings.each_own_archive => other.clone(),
+                None if settings.format == rc_ops::PackFormat::Gzip && sources.len() == 1 => {
+                    let name = sources[0]
+                        .path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy();
+                    other.join(format!("{name}.gz"))
+                }
                 None => other.join(format!(
                     "{}.{}",
                     default_archive_name(from, &sources),

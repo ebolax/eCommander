@@ -34,6 +34,19 @@ pub(super) fn write(
     password: Option<&SecretString>,
     feed: &Feed,
 ) -> io::Result<File> {
+    write_into(out, members, level, solid, password, feed)?
+        .into_inner()
+        .map_err(io::IntoInnerError::into_error)
+}
+
+pub(super) fn write_into<W: Write + Seek>(
+    out: W,
+    members: &[Member],
+    level: u32,
+    solid: bool,
+    password: Option<&SecretString>,
+    feed: &Feed,
+) -> io::Result<W> {
     let mut writer = ArchiveWriter::new(out).map_err(seven_error)?;
     let mut methods = Vec::new();
     if let Some(password) = password {
@@ -47,10 +60,7 @@ pub(super) fn write(
     methods.push(content_method(level));
     writer.set_content_methods(methods);
     push_members(&mut writer, members, solid, feed)?;
-    writer
-        .finish()?
-        .into_inner()
-        .map_err(io::IntoInnerError::into_error)
+    writer.finish()
 }
 
 /// The coder of `level`: LZMA2 with the level as its preset, 0 stores.

@@ -1,5 +1,5 @@
 //! A single compressed file (`.gz`, `.xz`, `.bz2`, `.zst`) as an archive of one entry: the
-//! file's name without the compression's suffix.
+//! gzip header's original filename, or the file's name without the compression's suffix.
 //!
 //! The formats store no reliable size, so the listing unpacks the stream once to count it,
 //! behind the guard that stops a bomb; the time is the compressed file's own.
@@ -38,7 +38,13 @@ pub(crate) fn scan(
     let mut stream = open(source, compression, settings.limits)?;
     let size = io::copy(&mut stream, &mut io::sink()).map_err(|error| io_error(error, path))?;
     Budget::new(&settings.limits, path).admit(size, None)?;
-    let mut entry = RawEntry::new(inner_name(&outer.name, compression), RawKind::File, 0);
+    // Pass the stored name through the shared archive tree so traversal/absolute paths remain
+    // flagged and extraction can refuse them, just as for names stored in zip or tar headers.
+    let name = stream
+        .gzip_filename()
+        .map(str::to_owned)
+        .unwrap_or_else(|| inner_name(&outer.name, compression));
+    let mut entry = RawEntry::new(name, RawKind::File, 0);
     entry.size = size;
     entry.packed = Some(outer.size);
     entry.modified = outer.modified;

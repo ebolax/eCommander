@@ -46,6 +46,32 @@ pub(crate) fn parts(rel: &Path) -> Option<Vec<&str>> {
         .collect()
 }
 
+/// The folder an archive unpacks into with `own_folder`: its name without the archive endings
+/// (`site.tar.gz` gives `site`).
+pub(crate) fn folder_name(file: &str) -> String {
+    let logical = rc_vfs::archive_logical_path(Path::new(file));
+    let file = logical
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(file);
+    const ENDINGS: &[&str] = &[
+        ".gz", ".xz", ".bz2", ".zst", ".tgz", ".txz", ".tbz2", ".tzst", ".tar", ".zip", ".7z",
+        ".rar",
+    ];
+    let mut name = file;
+    while let Some(stem) = ENDINGS.iter().find_map(|ending| {
+        let cut = name.len().checked_sub(ending.len())?;
+        let (stem, tail) = (name.get(..cut)?, name.get(cut..)?);
+        tail.eq_ignore_ascii_case(ending).then_some(stem)
+    }) {
+        if stem.is_empty() {
+            break;
+        }
+        name = stem;
+    }
+    name.to_owned()
+}
+
 #[cfg(test)]
 #[path = "target_path_tests.rs"]
 mod tests;

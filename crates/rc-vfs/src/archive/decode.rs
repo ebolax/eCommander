@@ -48,8 +48,28 @@ pub(crate) fn guarded<R: Read + 'static>(
         inner,
         count: Arc::clone(&packed),
     };
+    // Capture the first gzip header before decoding advances into later concatenated members.
+    // Other compressed stream formats have no corresponding original-filename field.
+    let (inner, gzip_filename): (Box<dyn Read>, Option<String>) =
+        if compression == Compression::Gzip {
+            let decoder = flate2::read::MultiGzDecoder::new(counting);
+            let filename = decoder
+                .header()
+                .and_then(|header| header.filename())
+                .filter(|bytes| !bytes.is_empty())
+                .map(|bytes| {
+                    // Modern tools commonly write UTF-8; legacy gzip names use ISO-8859-1.
+                    std::str::from_utf8(bytes)
+                        .map(str::to_owned)
+                        .unwrap_or_else(|_| bytes.iter().map(|&byte| char::from(byte)).collect())
+                });
+            (Box::new(decoder), filename)
+        } else {
+            (decoder(compression, counting, &limits)?, None)
+        };
     Ok(Guard {
-        inner: decoder(compression, counting, &limits)?,
+        inner,
+        gzip_filename,
         packed,
         unpacked: 0,
         limits,
@@ -75,10 +95,17 @@ impl<R: Read> Read for Counting<R> {
 /// the unpacked bytes needed: the ratio errs on the lenient side, never the strict one.
 pub(crate) struct Guard {
     inner: Box<dyn Read>,
+    gzip_filename: Option<String>,
     packed: Arc<AtomicU64>,
     unpacked: u64,
     limits: ArchiveLimits,
     path: PathBuf,
+}
+
+impl Guard {
+    pub(crate) fn gzip_filename(&self) -> Option<&str> {
+        self.gzip_filename.as_deref()
+    }
 }
 
 impl Read for Guard {

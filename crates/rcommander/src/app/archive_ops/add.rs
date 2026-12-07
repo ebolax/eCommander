@@ -83,6 +83,7 @@ impl App {
             ..PackSettings::default()
         };
         self.archive = Some(ArchiveDialog::Pack(PackDialog {
+            volume_size_mib: String::new(),
             password: super::Typed::from(String::new()),
             password_confirm: super::Typed::from(String::new()),
             panel,

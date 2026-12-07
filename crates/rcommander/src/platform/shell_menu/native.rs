@@ -246,8 +246,7 @@ fn add(
     };
     unsafe { item.setTarget(Some(target)) };
     item.setTag(actions.len() as isize);
-    if let Some(key) = &entry.key {
-        let (text, flags) = equivalent(key);
+    if let Some((text, flags)) = entry.key.as_ref().and_then(equivalent) {
         item.setKeyEquivalent(&NSString::from_str(&text));
         item.setKeyEquivalentModifierMask(flags);
     }
@@ -255,7 +254,28 @@ fn add(
     item
 }
 
-fn equivalent(key: &rc_engine::Chord) -> (String, NSEventModifierFlags) {
+fn equivalent(key: &rc_engine::Chord) -> Option<(String, NSEventModifierFlags)> {
+    // NSMenu checks key equivalents before activating its highlighted item. Registering
+    // Open's plain Return would therefore run Open even while Edit or Unpack is highlighted.
+    // Leave activation, dismissal and navigation to AppKit's menu tracking.
+    if key.is_plain()
+        && matches!(
+            key.key.as_str(),
+            "Enter"
+                | "Space"
+                | "Escape"
+                | "ArrowUp"
+                | "ArrowDown"
+                | "ArrowLeft"
+                | "ArrowRight"
+                | "Home"
+                | "End"
+                | "PageUp"
+                | "PageDown"
+        )
+    {
+        return None;
+    }
     let mut flags = NSEventModifierFlags::empty();
     if key.ctrl {
         flags |= NSEventModifierFlags::Control;
@@ -289,10 +309,10 @@ fn equivalent(key: &rc_engine::Chord) -> (String, NSEventModifierFlags) {
             .filter(|n| (1..=35).contains(n))
             .and_then(|n| char::from_u32(0xf703 + n)),
     };
-    (
+    Some((
         character.map_or_else(|| key.key.to_lowercase(), |c| c.to_string()),
         flags,
-    )
+    ))
 }
 
 fn window_point(x: f32, y: f32, bounds: NSRect, flipped: bool) -> NSPoint {

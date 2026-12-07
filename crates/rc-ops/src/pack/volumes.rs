@@ -1,0 +1,182 @@
+//! Stage a complete numbered output set before publishing it. On a placement error, restore
+//! the old set; source deletion remains the pack runner's last step after every part is ready.
+
+use super::{PackFormat, PackSettings};
+use crate::{OpsError, control::Control};
+use rc_vfs::{LocalFs, Vfs, VfsError, VfsPath};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
+use tokio::fs;
+
+use super::volume_writer::Ready;
+
+pub(crate) fn is_part(path: &Path, base: &Path, case_sensitive: bool) -> bool {
+    let (Some(name), Some(base_name)) = (
+        path.file_name().and_then(|s| s.to_str()),
+        base.file_name().and_then(|s| s.to_str()),
+    ) else {
+        return false;
+    };
+    let equal = |a: &str, b: &str| a == b || (!case_sensitive && a.eq_ignore_ascii_case(b));
+    if !equal(
+        &path.parent().unwrap_or(Path::new("")).to_string_lossy(),
+        &base.parent().unwrap_or(Path::new("")).to_string_lossy(),
+    ) {
+        return false;
+    }
+    let Some((prefix, digits)) = name.rsplit_once('.') else {
+        return false;
+    };
+    equal(prefix, base_name) && digits.len() >= 3 && digits.bytes().all(|b| b.is_ascii_digit())
+}
+
+pub(crate) fn check(
+    sources: &[VfsPath],
+    target: &VfsPath,
+    settings: &PackSettings,
+) -> Result<(), OpsError> {
+    if let Some(size) = settings.volume_size {
+        if size == 0 || !matches!(settings.format, PackFormat::Zip | PackFormat::SevenZ) {
+            return Err(VfsError::Unsupported {
+                path: target.path.clone(),
+                operation: "splitting this archive format or using a zero volume size",
+            }
+            .into());
+        }
+        if !settings.each_own_archive
+            && !target.path.file_name().is_some_and(|name| {
+                name.to_string_lossy()
+                    .to_ascii_lowercase()
+                    .ends_with(&format!(".{}", settings.format.extension()))
+            })
+        {
+            return Err(VfsError::Unsupported { path: target.path.clone(), operation: "creating numbered volumes without the selected .zip or .7z filename extension" }.into());
+        }
+        if sources.iter().any(|source| {
+            source.backend == target.backend && is_part(&source.path, &target.path, false)
+        }) {
+            return Err(VfsError::Unsupported {
+                path: target.path.clone(),
+                operation: "replacing an archive volume with an archive containing itself",
+            }
+            .into());
+        }
+    }
+    Ok(())
+}
+
+fn part_path(base: &Path, index: u64) -> PathBuf {
+    let mut name = base.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{index:03}"));
+    base.with_file_name(name)
+}
+
+async fn existing(base: &Path) -> Result<Vec<PathBuf>, OpsError> {
+    let parent = base.parent().unwrap_or(Path::new("."));
+    let mut dir = fs::read_dir(parent)
+        .await
+        .map_err(|error| OpsError::from_io(error, parent))?;
+    let mut parts = Vec::new();
+    while let Some(entry) = dir
+        .next_entry()
+        .await
+        .map_err(|error| OpsError::from_io(error, parent))?
+    {
+        if is_part(
+            &entry.path(),
+            base,
+            LocalFs::new().capabilities().case_sensitive,
+        ) {
+            if entry
+                .file_type()
+                .await
+                .map_err(|error| OpsError::from_io(error, &entry.path()))?
+                .is_dir()
+            {
+                return Err(OpsError::KindMismatch { path: entry.path() });
+            }
+            parts.push(entry.path());
+        }
+    }
+    parts.sort();
+    Ok(parts)
+}
+
+async fn checkpoint(control: &Control, path: &Path) -> Result<(), OpsError> {
+    control
+        .checkpoint()
+        .await
+        .map_err(|_| OpsError::from_io(io::Error::other("the job was cancelled"), path))
+}
+
+pub(super) async fn place(
+    ready: Ready,
+    base: &Path,
+    overwrite: bool,
+    control: &Control,
+) -> Result<(), OpsError> {
+    let Ready { stage, count } = ready;
+    checkpoint(control, base).await?;
+    let old = existing(base).await?;
+    if !overwrite && let Some(path) = old.first() {
+        return Err(VfsError::AlreadyExists { path: path.clone() }.into());
+    }
+    let mut backups = Vec::new();
+    let mut installed = Vec::new();
+    // Commit has no cancellation checkpoints: either the complete set is installed or the
+    // already moved files are rolled back. Never replace a file that arrived after discovery.
+    let result = async {
+        for (index, path) in old.iter().enumerate() {
+            let backup = stage.path().join(format!("old-{index}"));
+            fs::rename(path, &backup)
+                .await
+                .map_err(|error| OpsError::from_io(error, path))?;
+            backups.push((path.clone(), backup));
+        }
+        for index in 1..=count {
+            let target = part_path(base, index);
+            LocalFs::new()
+                .rename_no_replace(&stage.path().join(format!("new-{index}")), &target)
+                .await?;
+            installed.push(target);
+        }
+        Ok::<(), OpsError>(())
+    }
+    .await;
+    if let Err(error) = result {
+        let mut restored = true;
+        for path in installed.iter().rev() {
+            if let Err(left) = fs::remove_file(path).await {
+                restored = false;
+                tracing::warn!(path=%path.display(), %left, "cannot roll back a new archive volume");
+            }
+        }
+        for (path, backup) in backups.iter().rev() {
+            if let Err(left) = LocalFs::new().rename_no_replace(backup, path).await {
+                restored = false;
+                tracing::warn!(path=%path.display(), %left, "cannot restore an old archive volume");
+            }
+        }
+        if !restored {
+            let kept = stage.keep();
+            return Err(OpsError::from_io(
+                io::Error::other(format!(
+                    "{error}; recovery files retained in {}",
+                    kept.display()
+                )),
+                base,
+            ));
+        }
+        return Err(error);
+    }
+    if let Err(error) = stage.close() {
+        tracing::warn!(%error, "old archive-volume staging files could not be removed");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "volumes_tests.rs"]
+mod tests;

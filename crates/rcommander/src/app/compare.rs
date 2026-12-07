@@ -7,10 +7,8 @@
 //! tinted, Alt+Down and Alt+Up to the next and previous difference (`diff.rs`, `diff_view.rs`).
 //! F6 or Alt+M switch its edit mode (RC-100-94): lines changed, blocks copied across, undone and
 //! saved (`edit_mode.rs`, `edit_keys.rs`, `edit_view.rs`). A compare plugin that claims both
-//! files adds the Structure view (RC-100-41, `structure.rs`). `compare.by_content` - the key and the
-//! menu, and here the overwrite question's Compare and a sync row - starts the external compare
-//! tool of the settings instead; Shift held at the click keeps the diff window, as in Total
-//! Commander.
+//! files adds the Structure view (RC-100-41, `structure.rs`). `compare.by_content`, the overwrite
+//! question's Compare and a sync row also open the built-in diff window.
 //!
 //! `sync.open_dialog` (Alt+Shift+F2) opens the synchronize-dirs dialog on the two panels'
 //! folders. Compare runs `Engine::plan_sync` in the background, Stop or Escape cancel it; the
@@ -40,12 +38,16 @@ use rc_engine::{
     sync::{ItemKind, RowFilter, SyncMode, SyncPlan, proposed_action},
 };
 
-pub use self::{diff::{DiffOption, DiffWindow, Loaded, Shown},
+pub use self::{
+    diff::{DiffOption, DiffWindow, Loaded, Shown},
     edit_keys::{Answer, EditMsg},
     edit_mode::{Ask, Note, SaveCall, Then},
     sync::{Confirm, Flag, Phase, SyncDialog},
 };
-use super::{App, Effect, Message, dialog_windows::DialogWindow, file_ops::{FileOpsMsg, FollowUp, Submitted},
+use super::{
+    App, Effect, Message,
+    dialog_windows::DialogWindow,
+    file_ops::{FileOpsMsg, FollowUp, Submitted},
 };
 use crate::{
     i18n::t,
@@ -144,14 +146,6 @@ impl App {
                 let mut effects = self.open_diff(left.clone(), right.clone());
                 effects.extend(self.dialog_window_front(DialogWindow::Compare));
                 return Some(effects);
-            }
-            // The external compare tool got a copy: what it changes there stays there.
-            Message::Engine(EngineEvent::CompareToolStarted { copies }) => {
-                if *copies {
-                    let active = self.active;
-                    self.pane_mut(active).error = Some(t!("compare.tool_copies").to_owned());
-                }
-                return Some(Vec::new());
             }
             Message::Engine(EngineEvent::SyncDirs { left, right }) => {
                 // The dialog it replaces stops its comparison first (RC-080-44).
@@ -254,11 +248,9 @@ impl App {
             window.options,
             window.cancel.clone(),
         );
-        Effect::Task(Task::batch([
-            Task::perform(comparison, move |result| {
-                wrap(CompareMsg::DiffLoaded(generation, result))
-            }),
-        ]))
+        Effect::Task(Task::batch([Task::perform(comparison, move |result| {
+            wrap(CompareMsg::DiffLoaded(generation, result))
+        })]))
     }
 
     pub(super) fn on_compare(&mut self, message: CompareMsg) -> Vec<Effect> {
@@ -390,13 +382,8 @@ impl App {
         }
     }
 
-    /// Two files asked for by the overwrite question or a sync row: `compare.by_content`, which
-    /// starts the external compare tool when one is set; with Shift held the diff window, as
-    /// Total Commander does.
+    /// Two files asked for by the overwrite question or a sync row, opened in the diff window.
     fn compare_pair(&mut self, left: VfsPath, right: VfsPath) -> Vec<Effect> {
-        if self.modifiers_held().shift {
-            return self.open_diff(left, right);
-        }
         let request = ByContentRequest {
             left: Some(left),
             right: Some(right),
@@ -470,4 +457,3 @@ impl App {
         effects
     }
 }
-

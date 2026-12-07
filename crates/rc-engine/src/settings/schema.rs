@@ -13,7 +13,6 @@ mod check;
 pub(super) mod checksum;
 mod choices;
 mod colours;
-mod compare;
 mod delete;
 mod dialog_windows;
 pub(super) mod disk_usage;
@@ -55,7 +54,6 @@ pub use colours::{
     COLOUR_KEYS, COLOUR_RULES_KEY, COLOUR_TOKENS, ColourRule, MAX_COLOUR_RULES, colour_key,
     colour_value, parse_colour_rules, write_colour_rules,
 };
-pub use compare::{COMPARE_ARGS_KEY, COMPARE_TOOL_KEY};
 pub use delete::PERMANENT_WITHOUT_TRASH_KEY;
 pub use drive_line::{DRIVE_LINE_BUTTONS_KEY, DRIVE_LINE_VOLUME_KEY};
 pub use file_ops::{COPY_LINKS_KEY, RENAME_SELECTION_DIALOG_KEY, RENAME_UNDO_ON_FAILURE_KEY};
@@ -318,7 +316,6 @@ pub const SETTINGS: &[SettingSpec] = &[
         protected: true,
         restart: false,
     },
-    git::PROGRAM,
     associations::FILE_ASSOCIATIONS,
     associations::ENABLED,
     associations::ALL_MATCHES,
@@ -381,6 +378,4 @@ pub const SETTINGS: &[SettingSpec] = &[
     ftp::ASK_PLAINTEXT,
     sftp::CASE,
     sftp::UPLOAD_RIGHTS,
-    compare::TOOL,
-    compare::ARGS,
 ];

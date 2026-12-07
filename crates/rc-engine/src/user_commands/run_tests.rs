@@ -12,7 +12,7 @@ fn toggle_terminal_alias_uses_the_standard_binding_and_context() {
             .windows(2)
             .all(|pair| pair[0].0 < pair[1].0)
     );
-    let row = tc_names::row_of("cm_ToogleTerminalAndList").unwrap();
+    let row = tc_names::row_of("cm_toggleterminalandlist").unwrap();
     assert_eq!(row, "panel.toggle_terminal");
     assert!(
         matches!(row_command(row), Some(RowCommand::Binding(command))

@@ -19,7 +19,8 @@
 //!
 //! Formats: zip (deflate, levels 0 to 9, zip64 where a file needs it, UTF-8 names), 7z (LZMA2 with
 //! the level as its preset, 0 stores; solid or one block per file), tar plain or compressed with
-//! gzip, xz, bzip2 or zstd. The zstd encoder is ruzstd's, pure Rust, which knows two levels:
+//! gzip, xz, bzip2 or zstd, or a single file compressed directly as gzip without TAR.
+//! The zstd encoder is ruzstd's, pure Rust, which knows two levels:
 //! 0 stores, every other level is its fastest (about zstd's level 1). Times and Unix permissions
 //! go into the archive where the format holds them; links are stored as links (tar, zip) or
 //! packed as the file they lead to, as chosen.
@@ -27,8 +28,11 @@
 mod members;
 // The writers and the feed are shared with the archive update (`update/`, RC-110-05).
 pub(crate) mod follow;
+pub(crate) mod gzip;
 pub(crate) mod sevenz;
 pub(crate) mod tar;
+mod volume_writer;
+pub(crate) mod volumes;
 pub(crate) mod write;
 pub(crate) mod zip;
 
@@ -59,6 +63,9 @@ pub enum PackFormat {
     Zip,
     #[serde(rename = "7z")]
     SevenZ,
+    /// One file compressed directly, without a TAR container.
+    #[serde(rename = "gzip")]
+    Gzip,
     #[serde(rename = "tar")]
     Tar,
     #[serde(rename = "tar_gz")]
@@ -73,9 +80,10 @@ pub enum PackFormat {
 
 impl PackFormat {
     /// Every format, in the order the dialog offers them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Zip,
         Self::SevenZ,
+        Self::Gzip,
         Self::Tar,
         Self::TarGz,
         Self::TarXz,
@@ -89,6 +97,7 @@ impl PackFormat {
         match self {
             Self::Zip => "zip",
             Self::SevenZ => "7z",
+            Self::Gzip => "gz",
             Self::Tar => "tar",
             Self::TarGz => "tar.gz",
             Self::TarXz => "tar.xz",
@@ -99,7 +108,7 @@ impl PackFormat {
 
     /// Whether the format stores links as links.
     fn stores_links(self) -> bool {
-        self != Self::SevenZ
+        !matches!(self, Self::SevenZ | Self::Gzip)
     }
 }
 
@@ -107,6 +116,9 @@ impl PackFormat {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PackSettings {
+    /// Maximum bytes per numbered output volume; only ZIP/7z. None writes a single archive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_size: Option<u64>,
     pub format: PackFormat,
     /// 0 stores, 9 packs hardest.
     pub level: u8,
@@ -131,6 +143,7 @@ pub struct PackSettings {
 impl Default for PackSettings {
     fn default() -> Self {
         Self {
+            volume_size: None,
             format: PackFormat::Zip,
             level: 6,
             solid: true,
@@ -188,7 +201,7 @@ impl Runner {
                 return Ok(());
             }
         }
-        let items = if settings.recurse {
+        let items = if settings.recurse && settings.format != PackFormat::Gzip {
             self.plan(sources).await?
         } else {
             self.plan_flat(sources).await?
@@ -309,6 +322,7 @@ impl Runner {
     ) -> Result<Vec<Item>, Step> {
         let dest = group.dest.clone();
         match tokio::fs::symlink_metadata(&dest).await {
+            _ if settings.volume_size.is_some() => {}
             Ok(meta) if meta.is_dir() => {
                 return Err(OpsError::KindMismatch {
                     path: group.dest.clone(),
@@ -331,6 +345,7 @@ impl Runner {
             .map_err(|error| OpsError::from_io(error, &group.dest))?;
         let grown = feed.grown();
         let spec = Spec {
+            volume_size: settings.volume_size,
             password: self.pack_password.clone(),
             members,
             format: settings.format,
@@ -348,7 +363,15 @@ impl Runner {
             Err(_) => Err(write::panicked()),
         };
         let failed = match written {
-            Ok(()) => place(&temp, &group.dest, settings.overwrite).await.err(),
+            Ok(volumes) => {
+                if let Some(volumes) = volumes {
+                    volumes::place(volumes, &group.dest, settings.overwrite, &self.job.control)
+                        .await
+                        .err()
+                } else {
+                    place(&temp, &group.dest, settings.overwrite).await.err()
+                }
+            }
             // A panic in an archive crate fails this archive; the app goes on.
             Err(error) if write::is_panic(&error) => Some(OpsError::PackFailed {
                 path: group.dest.clone(),

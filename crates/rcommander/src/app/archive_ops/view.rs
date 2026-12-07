@@ -112,21 +112,27 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
     .spacing(8)
     .align_y(Alignment::Center);
     let settings = &pack.settings;
-    let mut options = column![
-        toggle(
-            t!("archive_ops.recurse"),
-            settings.recurse,
-            PackOption::Recurse,
-            editing
-        ),
-        toggle(
-            t!("archive_ops.keep_paths"),
-            settings.keep_paths,
-            PackOption::KeepPaths,
-            editing
-        ),
-    ]
-    .spacing(6);
+    let gzip = settings.format == rc_engine::PackFormat::Gzip;
+    let mut options = column![].spacing(6);
+    if !gzip {
+        options = options.push(
+            column![
+                toggle(
+                    t!("archive_ops.recurse"),
+                    settings.recurse,
+                    PackOption::Recurse,
+                    editing
+                ),
+                toggle(
+                    t!("archive_ops.keep_paths"),
+                    settings.keep_paths,
+                    PackOption::KeepPaths,
+                    editing
+                ),
+            ]
+            .spacing(6),
+        );
+    }
     if !pack.adding {
         options = options.push(toggle(
             t!("archive_ops.each_own"),
@@ -135,25 +141,27 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             editing,
         ));
     }
-    let options = options
-        .push(toggle(
-            t!("archive_ops.solid"),
-            settings.solid,
-            PackOption::Solid,
-            editing,
-        ))
-        .push(toggle(
-            t!("archive_ops.store_links"),
-            settings.store_links,
-            PackOption::StoreLinks,
-            editing,
-        ))
-        .push(toggle(
-            t!("archive_ops.delete_sources"),
-            settings.delete_sources,
-            PackOption::DeleteSources,
-            editing,
-        ));
+    if !gzip {
+        options = options
+            .push(toggle(
+                t!("archive_ops.solid"),
+                settings.solid,
+                PackOption::Solid,
+                editing,
+            ))
+            .push(toggle(
+                t!("archive_ops.store_links"),
+                settings.store_links,
+                PackOption::StoreLinks,
+                editing,
+            ));
+    }
+    let options = options.push(toggle(
+        t!("archive_ops.delete_sources"),
+        settings.delete_sources,
+        PackOption::DeleteSources,
+        editing,
+    ));
     let heading = if pack.adding {
         t!("archive_ops.add_to", count = count)
     } else {
@@ -166,7 +174,29 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
         options,
     ]
     .spacing(10);
+    if pack.settings.format == rc_engine::PackFormat::Gzip {
+        body = body.push(prose(t!("archive_ops.gzip_note")).color(tokens.text_secondary));
+    }
     if super::pack_edit::supports_password(pack) {
+        let volume_label = t!("archive_ops.volume_size");
+        let mut volume = text_input("", &pack.volume_size_mib)
+            .font(theme::UI_FONT)
+            .size(theme::TEXT_SIZE)
+            .padding([6, 8]);
+        if editing {
+            volume = volume.on_input(|value| wrap(ArchiveMsg::VolumeSize(value)));
+        }
+        body = body.push(
+            column![
+                layout::caption(volume_label, None),
+                layout::keyed(focus::Stop::field(volume, volume_label), volume_label),
+                prose(t!("archive_ops.volume_note")).color(tokens.text_secondary),
+            ]
+            .spacing(6),
+        );
+        if !super::pack_edit::selection_valid(pack) {
+            body = body.push(prose(t!("archive_ops.volume_invalid")).color(tokens.status.danger));
+        }
         let label = t!("archive_ops.pack_password");
         let confirm_label = t!("archive_ops.pack_password_confirm");
         let mut password = text_input("", pack.password.expose_secret())
@@ -225,7 +255,9 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
     scrollable(body.push(buttons(
         Icon::Pack,
         confirm,
-        pack.step != PackStep::Checking && super::pack_edit::passwords_match(pack),
+        pack.step != PackStep::Checking
+            && super::pack_edit::passwords_match(pack)
+            && super::pack_edit::selection_valid(pack),
     )))
     .height(iced::Length::Shrink)
     .into()

@@ -323,8 +323,12 @@ impl Queue {
                 Ok(((source_id, source), self.backend(&target.backend)?))
             }
             JobKind::Pack {
-                sources, target, ..
+                sources,
+                target,
+                settings,
             } => {
+                crate::pack::gzip::check_sources(sources, target, settings)?;
+                crate::pack::volumes::check(sources, target, settings)?;
                 let source_id = one_backend(sources)?;
                 let source = self.backend(&source_id)?;
                 // The archive writers need a local file (a 7z is written with seeks).

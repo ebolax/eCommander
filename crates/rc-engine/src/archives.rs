@@ -95,6 +95,11 @@ impl rc_ops::ArchiveRelease for Release {
 
 /// Whether Enter opens the file `name` as an archive (by its extension).
 pub(crate) fn opens_on_enter(name: &str) -> bool {
+    let first = rc_vfs::first_archive_volume(Path::new(name));
+    if first != Path::new(name) || rc_vfs::archive_logical_path(Path::new(name)) != Path::new(name)
+    {
+        return true;
+    }
     let name = name.to_ascii_lowercase();
     ENTER_EXTENSIONS
         .iter()

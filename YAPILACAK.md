@@ -1,9 +1,7 @@
 - Copy ve Move'da file mask ve hatırlama
 - Sistemdeki rar'ı kullan
 - rclone.sh çalıştırmaya bak
-- external zip rar ve 7zip olaylarına bak
 - overwrite older 2 saniye fark
-- zip oluştururken parçalı oluşturma
 - %D gibi file list falan parametlerini çıkart ve kontrol et
 
 cargo run --bin ecommander

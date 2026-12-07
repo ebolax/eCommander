@@ -35,8 +35,7 @@ pub enum PathField {
     ConnectionKey,
     /// The quick connection's private key file.
     QuickKey,
-    /// A path setting of the settings dialog: a start folder, the viewer, the editor, the
-    /// compare tool or the git program (RC-100-97).
+    /// A path setting of the settings dialog: a start folder, the viewer or the editor.
     Setting(&'static SettingSpec),
     /// The import's `ssh_config` file.
     SshConfig,
@@ -201,14 +200,15 @@ pub enum BrowseMsg {
 /// "Browse..." for `field`, which holds `current`; disabled while the field takes no input, not
 /// drawn where the system has no file dialog (`docs/design.md`, Buttons).
 pub fn button<'a>(field: PathField, current: &str, enabled: bool) -> Option<Element<'a, Message>> {
-    (file_dialog::AVAILABLE || is_terminal_app(field)).then(|| {
+    (file_dialog::AVAILABLE || is_application(field)).then(|| {
         let open = Message::Browse(BrowseMsg::Open(field, current.to_owned()));
         layout::secondary_icon_button(Icon::Open, t!("browse.button"), enabled.then_some(open))
     })
 }
 
-fn is_terminal_app(field: PathField) -> bool {
-    matches!(field, PathField::Setting(spec) if spec.key == rc_engine::settings::EXTERNAL_TERMINAL_KEY)
+fn is_application(field: PathField) -> bool {
+    use rc_engine::settings::{EDITOR_KEY, EXTERNAL_TERMINAL_KEY, VIEWER_KEY};
+    matches!(field, PathField::Setting(spec) if matches!(spec.key, EXTERNAL_TERMINAL_KEY | VIEWER_KEY | EDITOR_KEY))
 }
 
 #[cfg(test)]
@@ -226,7 +226,7 @@ impl App {
     pub(super) fn on_browse(&mut self, message: BrowseMsg) -> Vec<Effect> {
         match message {
             BrowseMsg::Open(field, current) => {
-                let dialog = if is_terminal_app(field) {
+                let dialog = if is_application(field) {
                     crate::platform::application_picker::pick(current)
                 } else {
                     file_dialog::pick(field.request(current))

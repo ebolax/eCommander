@@ -1,20 +1,8 @@
-//! Compare by content beyond reading (RC-100-94): `compare.by_content`, which starts the external
-//! compare tool of the settings (Total Commander's `CompareTool=`) or else opens the diff window;
-//! `compare.apply_blocks`, which copies blocks of differing lines to the other side and saves it;
-//! and the engine calls of the diff window's edit mode ([`Engine::edit_paths`],
-//! [`Engine::save_compared`]).
-//!
-//! The tool gets two local files: a file on a server or inside an archive goes as a read-only
-//! copy under the temporary folder (`unpack_to_temp`, removed at exit), and what the tool changes
-//! there is not written back. The program and its arguments are protected settings; every
-//! argument is one argv element of its own, no shell reads them.
+//! Compare by content opens the built-in diff window. `compare.apply_blocks` copies blocks
+//! of differing lines to the other side and saves it; the engine calls below also support
+//! the diff window's edit mode ([`Engine::edit_paths`], [`Engine::save_compared`]).
 
-use std::{
-    ffi::OsString,
-    path::{Path, PathBuf},
-};
-
-use rc_vfs::{BackendId, VfsPath, unix_seconds};
+use rc_vfs::{VfsPath, unix_seconds};
 use tokio_util::sync::CancellationToken;
 
 use super::archive::refuse_archive_change;
@@ -22,17 +10,19 @@ use crate::{
     CompareError, Engine, EngineError, EngineEvent, Outcome,
     compare::{
         self, ApplyBlocksRequest, ByContentRequest, CompareSide, EditSession, FileStamp, Origin,
-        ReadOnly, Side, edit, external, save,
+        ReadOnly, Side, edit, save,
     },
     dispatch::call_token,
-    read_guard,
-    settings::{COMPARE_ARGS_KEY, COMPARE_TOOL_KEY, stored_setting},
-    shown_path,
+    read_guard, shown_path,
 };
+
+#[cfg(test)]
+#[path = "compare_edit_tests.rs"]
+mod tests;
 
 impl Engine {
     /// `compare.by_content`: the two files given, else picked as `compare.files` picks them,
-    /// in the external compare tool when one is set, else announced for the diff window.
+    /// announced for the built-in diff window.
     pub(crate) async fn compare_by_content(
         &self,
         request: ByContentRequest,
@@ -41,63 +31,8 @@ impl Engine {
             (Some(left), Some(right)) => (left, right),
             _ => self.files_to_compare(None, None)?,
         };
-        match self.compare_tool().await {
-            Some((tool, args)) => {
-                let copies = self.start_compare_tool(&tool, &args, &left, &right).await?;
-                self.publish(EngineEvent::CompareToolStarted { copies });
-            }
-            None => self.publish(EngineEvent::CompareFiles { left, right }),
-        }
+        self.publish(EngineEvent::CompareFiles { left, right });
         Ok(Outcome::Panel(self.snapshot(None)))
-    }
-
-    /// The external compare tool and its arguments; `None` when none is set.
-    async fn compare_tool(&self) -> Option<(String, String)> {
-        let db = self.db().ok()?;
-        let text = |value: Option<serde_json::Value>| {
-            value
-                .as_ref()
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned)
-                .unwrap_or_default()
-        };
-        let tool = text(stored_setting(db, COMPARE_TOOL_KEY).await);
-        if tool.trim().is_empty() {
-            return None;
-        }
-        Some((tool, text(stored_setting(db, COMPARE_ARGS_KEY).await)))
-    }
-
-    /// Starts `tool` on the two files, without waiting; answers whether either went as a copy.
-    async fn start_compare_tool(
-        &self,
-        tool: &str,
-        args: &str,
-        left: &VfsPath,
-        right: &VfsPath,
-    ) -> Result<bool, EngineError> {
-        let program = PathBuf::from(tool);
-        let name = program.file_name().map_or_else(
-            || tool.to_owned(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-        let left_file = self.local_file(left).await?;
-        let right_file = self.local_file(right).await?;
-        let arguments = external::arguments(args, &left_file, &right_file)
-            .map_err(|_| EngineError::OpenFailed { name: name.clone() })?;
-        start(&program, &arguments).map_err(|_| EngineError::OpenFailed { name })?;
-        Ok(left.backend != BackendId::Local || right.backend != BackendId::Local)
-    }
-
-    /// A file a program can open: a local one as it is, any other as a read-only copy under the
-    /// temporary folder.
-    async fn local_file(&self, path: &VfsPath) -> Result<PathBuf, EngineError> {
-        if path.backend == BackendId::Local {
-            return Ok(path.path.clone());
-        }
-        self.open_backend(path)?;
-        self.open_server(path).await?;
-        self.unpack_to_temp(path).await
     }
 
     /// `compare.apply_blocks`: both files compared again under the request's options, the
@@ -239,23 +174,4 @@ fn read_only_reason(reason: ReadOnly) -> &'static str {
         ReadOnly::TooLarge => "it is larger than 4 MiB",
         ReadOnly::NotLossless => "written back it would not keep its bytes",
     }
-}
-
-/// Starts `program` with `arguments`, each one argument, without waiting and without a console
-/// window; tokio reaps it when it ends.
-#[cfg(not(test))]
-fn start(program: &Path, arguments: &[OsString]) -> std::io::Result<()> {
-    use std::process::Stdio;
-    tokio::process::Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map(drop)
-}
-
-#[cfg(test)]
-fn start(_program: &Path, _arguments: &[OsString]) -> std::io::Result<()> {
-    Ok(())
 }

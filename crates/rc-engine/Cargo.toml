@@ -38,7 +38,6 @@ rc-ops = { path = "../rc-ops" }
 # records and its failures.
 # The selection and list files of the panels (RC-100-92): UTF-16 and ANSI read as rename lists are.
 rc-text = { path = "../rc-text" }
-# The external compare tool starts without a console window (RC-100-94).
 rc-recover = { path = "../rc-recover" }
 rc-remote = { path = "../rc-remote" }
 rc-rename = { path = "../rc-rename" }

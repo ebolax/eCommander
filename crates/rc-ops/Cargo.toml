@@ -27,6 +27,7 @@ secrecy.workspace = true
 serde.workspace = true
 sevenz-rust2.workspace = true
 tar.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 # A part file left that cannot be removed is logged (RC-080-37).
@@ -41,7 +42,6 @@ trash = { version = "5.2", default-features = false }
 rc-remote = { path = "../rc-remote", features = ["testkit"] }
 rc-vfs = { path = "../rc-vfs", features = ["conformance", "memory"] }
 serde_json.workspace = true
-tempfile.workspace = true
 # The paused clock of the throughput test between two slow servers (RC-060-06).
 tokio = { workspace = true, features = ["test-util"] }
 tokio-util.workspace = true

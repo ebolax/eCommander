@@ -42,6 +42,8 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 | Removed | Preserved / compatibility |
 |---|---|
 | Connection-specific panel/SSH themes and their settings/form controls | All panels, tabs and terminals use the application theme; legacy connection theme columns remain for storage compatibility |
+| Settings > Programs > Git program (`panels.git_program`) | Panel Git status uses automatic discovery from absolute PATH directories; legacy custom-program values are ignored |
+| Settings > Programs > External compare program and its arguments; external-process launch and copy notice | Compare by content, overwrite-conflict Compare and sync-row comparison use the built-in diff window; legacy external-tool settings are ignored |
 | File > Edit Comment, `file.set_comment`, `cm_editcomment`, Ctrl+Z | Read-only `descript.ion` parsing and displayed comments |
 | File > Test Archives, `archive.test`, `cm_testarchive`, Alt+Shift+F9 and its job/runner | Ordinary archive read/pack/extract integrity handling |
 | Selection save/load to/from files and loading selection from clipboard | Shared in-memory Save/Restore Selection |
@@ -49,6 +51,32 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 | View > Programs, Ctrl+F11, `FileFilter::Programs`, `filters.programs`, extension-list setting kind/UI | All/Mask filters, saved masks, ignore list and Settings > Programs; old program-only tab filters fall back to All and old shortcut rows become stale |
 
 ### Archive and native behavior
+
+- Settings > Programs offers Browse buttons for External viewer and Editor, using the shared
+  native `.app` picker also used by External terminal. Selection edits the existing draft;
+  cancelling preserves it, and Apply/OK retains the normal settings-save flow. Application
+  bundles already launch through macOS `open -a`; manually typed paths remain supported.
+- Native context menus reserve plain Enter/Space/Escape and navigation keys for AppKit menu
+  tracking. Open's Enter binding is not installed as a native key equivalent, so activating
+  another highlighted item does not invoke Open instead. Modified/function shortcuts remain.
+- Pack supports optional ZIP/7z numbered volumes through `volume_size` (bytes) and a MiB
+  field in the dialog. Empty means one archive; split output uses `.zip.001` / `.7z.001`.
+  The seekable writer writes directly into staged parts, including header backpatches, then
+  publishes the complete set with rollback on placement errors. Passwords and per-source
+  archives compose with splitting; source deletion waits for complete publication.
+- Unpack and archive browsing discover numeric volumes, native ZIP/ZIP64 `.z01` + `.zip`,
+  RAR5 `partN.rar` and legacy RAR `.rar` + `.r00` sets on the original VFS backend. Any
+  selected part can open the archive; selecting all parts extracts it once. Missing parts
+  fail, and known part metadata participates in cache/session invalidation. Volume sets are
+  read-only for archive Add/Delete; rewriting only one physical component is refused.
+
+- Pack also offers direct `gz` output (`PackFormat::Gzip`, serialized as `gzip`), without
+  TAR. Single-file defaults retain the complete source name (`file.txt.gz`). Selecting gzip
+  with multiple files enables one output per file; folders require tar.gz. Gzip uses the
+  existing queue's temporary placement, cancellation/progress and source-deletion safeguards.
+  Unpack uses the original filename in the first gzip member's header when present;
+  missing/empty header names fall back to stripping the compression suffix. Stored names
+  retain the shared archive traversal/absolute-path checks.
 
 - New ZIP/7z packing offers optional password and confirmation fields. ZIP uses AES-256
   with visible filenames; 7z encrypts content and headers. Passwords travel through
@@ -58,8 +86,8 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 - RAR4/RAR5 reading uses `unrar-rs` with the Rust crypto backend, without an external
   unpacker. Unpack/Unpack Here use the existing queue, password questions, target backend,
   masks and path/link guards; `.rar` also opens in a panel with Enter. Solid RAR5 and encrypted
-  content/headers have regression fixtures. RAR writing/updating and multi-volume discovery
-  are unsupported. The decoder license is bundled as `unrar-rs-LICENSE`.
+  content/headers have regression fixtures. RAR volume discovery is supported; RAR writing
+  and updating remain unsupported. The decoder license is bundled as `unrar-rs-LICENSE`.
 
 - External terminal support: Settings > Terminal has an application path and native `.app` picker, defaulting to macOS Terminal.app (empty also uses the default). `cm_externalterminal` / `terminal.external` opens the active local panel folder through Launch Services; remote/archive/device folders are rejected. The app must support opening folders. Settings are read on each invocation; selector, palette, user commands, toolbar and assigned shortcuts are wired without a default key. Headless tests cover folder selection, settings changes, literal arguments, failures and routing; live application/picker behavior remains to be verified.
 
@@ -75,6 +103,41 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.
 
 ## Validation
+
+External-compare removal: 43 engine tests, 77 app tests and 36 repo lints passed; 24 live SFTP
+tests and one live IconServices test remain ignored. Regression coverage checks that legacy
+external-tool/argument values cannot redirect comparison and that both panel-selected and
+explicit remote/local pairs reach the built-in diff window with their backend identity.
+No live GUI verification or release packaging was run.
+
+Git-program setting removal: 77 app tests, 36 repo lints and the legacy-value/schema regression
+test passed (one live IconServices test ignored). The terminal-alias test now uses the registered
+`cm_toggleterminalandlist` spelling; the full engine run passed 42 tests, with 24 live SFTP tests
+ignored.
+
+Context-menu keyboard fix: 77 app tests and 36 repo lints passed; one live IconServices test
+remains ignored. Tests cover native shortcut filtering and drawn-menu arrow/Enter activation
+of Pack/Unpack Here on both panels alongside click/native outcome routing. Live AppKit menu
+tracking still requires interactive verification.
+
+Multipart archives: workspace/all-targets check, 222 VFS tests, 76 app tests, 36 repo lints, 13 pack unit tests,
+nine existing pack integration tests, seven multipart integration tests, nine archive-update
+tests and 14 extraction tests passed. Independently generated native ZIP/ZIP64, RAR4/RAR5
+and 7z fixtures cover first/middle/last-part opening, passwords and missing parts; 7-Zip also
+validated the app's generated ZIP/7z parts with and without passwords. Coverage includes
+direct seekable part writing, rollback/cancellation, stale-part replacement, source retention,
+VFS backend identity and refusing component-only updates. One live IconServices test remains
+ignored; no live GUI verification or release packaging was run.
+
+Gzip header filenames: 215 VFS tests, four gzip integration tests and 36 repo lints passed.
+Coverage includes the `sample-1.gz` / `sample-1.webp` naming case, absent/empty names,
+UTF-8/Latin-1 names, concatenated members and unsafe stored paths. No live GUI verification.
+
+Direct gzip: workspace/all-targets check, 74 app tests, 36 repo lints, 11 pack unit tests,
+nine existing pack integration tests and three gzip integration tests passed. System gzip
+and the VFS both decode the generated streams; levels 0/9, empty files, per-file outputs,
+folder refusal, retained sources/old output, default filenames and target-panel routing are
+covered. One live IconServices test remains ignored; no live GUI or packaging was run.
 
 Pack encryption: 72 app tests and 36 repo lints passed (one live IconServices test ignored).
 The pack-related ops filter passed 14 tests, with one external-tools test ignored and one

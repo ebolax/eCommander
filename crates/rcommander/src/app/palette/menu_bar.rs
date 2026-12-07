@@ -258,14 +258,6 @@ impl App {
 
     /// What the palette's row `name` runs.
     fn run_menu_entry(&mut self, name: &str) -> Vec<Effect> {
-        // Compare by content with Shift held: the diff window even with an external compare
-        // tool set, as Total Commander does (RC-100-94).
-        if name == "compare.by_content" && self.modifiers_held().shift {
-            return vec![Effect::Dispatch(
-                self.active,
-                vec![rc_engine::Command::OpenDiff {}],
-            )];
-        }
         let entries = super::entries(&self.keymap, &reach::standard(), self.drive_bar.network);
         match entries.into_iter().find(|entry| entry.name == name) {
             Some(entry) => self.run_palette(entry.action),

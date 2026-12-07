@@ -11,8 +11,8 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         id: "compare.by_content",
-        class: CommandClass::Exec,
-        summary: "Compare two files in the external compare tool of the settings, else in the diff window",
+        class: CommandClass::Read,
+        summary: "Compare two files in the built-in diff window",
     },
     CommandSpec {
         id: "compare.dirs",
@@ -68,4 +68,3 @@ macro_rules! commands {
     };
 }
 pub(super) use commands;
-

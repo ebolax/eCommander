@@ -28,6 +28,8 @@ mod no_replace;
 mod overwrite_replace;
 mod pack;
 mod pack_encryption;
+mod pack_gzip;
+mod pack_volumes;
 mod queue_at_once;
 mod queue_bulk;
 mod queue_lists;

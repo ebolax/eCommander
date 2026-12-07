@@ -49,6 +49,7 @@ mod tests;
 /// What the archive dialogs say.
 #[derive(Debug, Clone)]
 pub enum ArchiveMsg {
+    VolumeSize(String),
     PackPassword(Typed),
     PackPasswordConfirm(Typed),
     /// Pack: the archive's path.
@@ -132,6 +133,7 @@ pub enum PackStep {
 
 #[derive(Debug, Clone)]
 pub struct PackDialog {
+    pub volume_size_mib: String,
     pub password: Typed,
     pub password_confirm: Typed,
     pub panel: PanelId,
@@ -269,10 +271,17 @@ impl App {
         };
         let other = self.pane(destination).state.path.clone();
         self.archive = match command {
-            Command::ArchivePack { settings, .. } => {
+            Command::ArchivePack { mut settings, .. } => {
+                if settings.format == PackFormat::Gzip && names.len() > 1 {
+                    settings.each_own_archive = true;
+                }
                 let sources: Vec<VfsPath> =
                     names.iter().map(|name| state.path.join(name)).collect();
-                let stem = default_archive_name(state, &sources);
+                let stem = if settings.format == PackFormat::Gzip && names.len() == 1 {
+                    names[0].clone()
+                } else {
+                    default_archive_name(state, &sources)
+                };
                 let name = if settings.each_own_archive {
                     other.path.display().to_string()
                 } else {
@@ -283,6 +292,10 @@ impl App {
                         .to_string()
                 };
                 Some(ArchiveDialog::Pack(PackDialog {
+                    volume_size_mib: settings
+                        .volume_size
+                        .map(|bytes| bytes.div_ceil(1 << 20).to_string())
+                        .unwrap_or_default(),
                     password: Typed::from(String::new()),
                     password_confirm: Typed::from(String::new()),
                     panel,
@@ -388,12 +401,21 @@ impl App {
             return Vec::new();
         };
         match pack.step {
-            PackStep::Editing if !pack_edit::passwords_match(pack) => Vec::new(),
+            PackStep::Editing
+                if !pack_edit::passwords_match(pack) || !pack_edit::selection_valid(pack) =>
+            {
+                Vec::new()
+            }
             PackStep::Editing if pack.name.trim().is_empty() => Vec::new(),
             PackStep::Editing => {
                 pack.step = PackStep::Checking;
                 let path = pack.base.path.join(pack.name.trim());
-                let probe = async move { tokio::fs::try_exists(path).await.unwrap_or(false) };
+                let settings = pack.settings;
+                let probe = async move {
+                    pack_edit::output_exists(&path, settings)
+                        .await
+                        .unwrap_or(false)
+                };
                 let task = Task::perform(probe, |exists| wrap(ArchiveMsg::Checked(exists)));
                 vec![Effect::Task(task)]
             }

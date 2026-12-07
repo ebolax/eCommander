@@ -18,7 +18,7 @@ async fn here_actions_use_the_clicked_entry_and_panel_in_native_and_drawn_menus(
     ]);
     for (alias, pack) in [("cm_packfileshere", true), ("cm_unpackfileshere", false)] {
         for panel in [PanelId::Left, PanelId::Right] {
-            for native in [false, true] {
+            for interaction in ["native", "click", "keyboard"] {
                 let mut harness = Harness::open(left.path(), right.path()).await;
                 let engine = harness.app.engine().clone();
                 engine
@@ -57,7 +57,7 @@ async fn here_actions_use_the_clicked_entry_and_panel_in_native_and_drawn_menus(
                     .position(|item| item.choice == Choice::Internal(alias))
                     .expect("here action");
                 assert_eq!(harness.app.active, panel);
-                if native {
+                if interaction == "native" {
                     let request = harness.app.shell_request(&open);
                     assert_eq!(request.names, [name.clone()]);
                     assert_eq!(request.own[index].title, open.items[index].label);
@@ -83,9 +83,17 @@ async fn here_actions_use_the_clicked_entry_and_panel_in_native_and_drawn_menus(
                         .items[index]
                         .choice
                         .clone();
-                    harness
-                        .send(Message::ContextMenu(ContextMessage::Pick(choice)))
-                        .await;
+                    if interaction == "keyboard" {
+                        for _ in 0..index {
+                            harness.press("ArrowDown").await;
+                        }
+                        assert_eq!(harness.app.context_menu.as_ref().unwrap().cursor, index);
+                        harness.press("Enter").await;
+                    } else {
+                        harness
+                            .send(Message::ContextMenu(ContextMessage::Pick(choice)))
+                            .await;
+                    }
                 }
                 assert!(harness.app.context_menu.is_none());
                 let folder = if panel == PanelId::Left {

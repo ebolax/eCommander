@@ -10,9 +10,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use rc_vfs::{
-    ArchiveFormat, Attributes, Entry, EntryKind, VfsPath, detect_format_within,
-};
+use rc_vfs::{ArchiveFormat, Attributes, Entry, EntryKind, VfsPath, detect_format_within};
 use tokio::sync::watch;
 
 use super::{Change, Kind, Old, Rewrite, Stats, needed_space, ops_error, prefix, rewrite, scan};
@@ -34,6 +32,16 @@ use crate::{
 const REPLACE_TRIES: u32 = 5;
 const REPLACE_PAUSE: Duration = Duration::from_millis(100);
 
+async fn check_volumes(backend: &Arc<dyn rc_vfs::Vfs>, archive: &VfsPath) -> Result<(), Step> {
+    if rc_vfs::archive_has_volumes(backend, &archive.path).await? {
+        return Err(OpsError::ArchiveNotModifiable {
+            path: archive.path.clone(),
+        }
+        .into());
+    }
+    Ok(())
+}
+
 /// The archive file's size and time: a change between the start and the replacing is
 /// `archive_changed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +57,16 @@ impl Runner {
     /// Adds `change.add` under `change.under` to the archive and drops the entries
     /// `change.remove`; with `delete_sources` the added files go once the archive is replaced.
     pub(crate) async fn archive_update(&mut self, change: &Change<'_>) -> Result<(), Stop> {
+        let archive_backend = Arc::clone(&self.dst);
+        if attempt!(
+            self,
+            change.archive,
+            check_volumes(&archive_backend, change.archive).await
+        )
+        .is_none()
+        {
+            return Ok(());
+        }
         let items = if change.add.is_empty() {
             self.job
                 .update(|snapshot| snapshot.state = JobState::Running);

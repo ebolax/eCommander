@@ -225,6 +225,7 @@ impl Feed {
             stamp: Stamp {
                 size: 0,
                 modified: None,
+                volumes: 0,
             },
             id: 0,
             watch: Watch::default(),

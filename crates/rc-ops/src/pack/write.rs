@@ -59,6 +59,7 @@ pub(crate) struct Member {
 
 /// One archive to write.
 pub(crate) struct Spec {
+    pub volume_size: Option<u64>,
     pub password: Option<secrecy::SecretString>,
     pub members: Vec<Member>,
     pub format: PackFormat,
@@ -243,13 +244,17 @@ impl Source<'_> {
 }
 
 /// Writes the archive `spec` describes into its temporary file, flushed to disk.
-pub(crate) fn write(spec: &Spec, feed: &Feed) -> io::Result<()> {
+pub(super) fn write(spec: &Spec, feed: &Feed) -> io::Result<Option<super::volume_writer::Ready>> {
+    if let Some(size) = spec.volume_size {
+        return super::volume_writer::encode(spec, size, feed).map(Some);
+    }
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&spec.temp)?;
     let level = u32::from(spec.level);
     let file = match spec.format {
+        PackFormat::Gzip => super::gzip::write(BufWriter::new(file), &spec.members, level, feed)?,
         PackFormat::Zip => zip::write(
             BufWriter::new(file),
             &spec.members,
@@ -268,7 +273,8 @@ pub(crate) fn write(spec: &Spec, feed: &Feed) -> io::Result<()> {
         PackFormat::TarZst => zst(file, spec, feed)?,
         format => tar::write_compressed(BufWriter::new(file), format, level, &spec.members, feed)?,
     };
-    file.sync_all()
+    file.sync_all()?;
+    Ok(None)
 }
 
 /// tar.zst: the tar is written on a second thread into a pipe that ruzstd's encoder reads.
