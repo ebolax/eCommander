@@ -170,7 +170,7 @@ async fn a_cancelled_overwrite_keeps_the_old_file_on_the_server() {
         on_conflict: Some(ConflictChoice::Overwrite),
         ..JobOptions::default()
     };
-    let done = harness.run(upload(&["/big.bin"], options)).await;
+    let done = harness.run(upload(&["/big.bin"], options.clone())).await;
     assert_eq!(done.state, JobState::Cancelled, "{done:?}");
     assert_eq!(read(&server, "/up/big.bin").await, b"the old one");
 

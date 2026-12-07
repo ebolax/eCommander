@@ -73,6 +73,7 @@ pub struct Dialog {
     pub single: Option<String>,
     pub preset: Preset,
     pub verify: bool,
+    pub file_mask: String,
     /// Keep time stamps and rights (RC-060-05); on when the dialog opens.
     pub keep_attributes: bool,
     /// Why OK did nothing, for the dialog to show.
@@ -179,6 +180,7 @@ impl Dialog {
             single,
             preset: Preset::default(),
             verify: false,
+            file_mask: KEEP_NAMES.to_owned(),
             keep_attributes: true,
             error: None,
             queue: DEFAULT_LIST,
@@ -242,6 +244,13 @@ impl Dialog {
         )
     }
 
+    pub fn supports_file_mask(&self) -> bool {
+        matches!(
+            self.kind,
+            FileDialog::Copy | FileDialog::CopyHere | FileDialog::Move
+        )
+    }
+
     /// Whether F2 ("Queue") puts its job into a queue list: a copy, a move, a delete.
     pub fn queues(&self) -> bool {
         self.transfers() || matches!(self.kind, FileDialog::Delete | FileDialog::DeletePermanent)
@@ -278,6 +287,9 @@ impl Dialog {
         let options = JobOptions {
             on_conflict: self.preset.choice(),
             verify: self.verify,
+            file_mask: (self.supports_file_mask()
+                && !matches!(self.file_mask.trim(), "" | "*" | "*.*"))
+            .then(|| self.file_mask.trim().to_owned()),
             keep_attributes: self.keep_attributes,
             ..JobOptions::default()
         };

@@ -51,7 +51,7 @@ impl JobShared {
                 snapshot: JobSnapshot {
                     id,
                     kind: spec.kind.clone(),
-                    options: spec.options,
+                    options: spec.options.clone(),
                     state: JobState::Queued,
                     progress: Progress::default(),
                     question: None,

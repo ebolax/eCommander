@@ -141,7 +141,9 @@ fn menu_row<'a>(
     };
     let line = row![
         fit::line(symbol).width(22),
-        fit::line(display_name(drive)).width(Length::Fill),
+        // Fit only the name into the space left by the icon and free-space information.
+        // The shared helper adds an end ellipsis and retains the full name in a tooltip.
+        fit::status_message(display_name(drive), theme::TEXT_SIZE, tokens.text, tokens),
         fit::line(info).color(tokens.text_secondary),
     ]
     .spacing(6)

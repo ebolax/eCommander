@@ -15,7 +15,11 @@ impl Runner {
         target: &VfsPath,
         name: Option<&Path>,
     ) -> bool {
-        if !self.rename_ok || self.src_id != BackendId::Local || self.read_guard.is_some() {
+        if !self.rename_ok
+            || self.src_id != BackendId::Local
+            || self.read_guard.is_some()
+            || self.transfer_mask.is_some()
+        {
             return false;
         }
         let Ok(entry) = self.src.stat(&source.path).await else {

@@ -176,7 +176,7 @@ async fn round(engine: &Engine, dir: &Path, batches: bool) -> Result<u64, Failur
         panel: None,
         sources,
         target: Some(path_text(&copy)),
-        options,
+        options: options.clone(),
         rename_mask: None,
     });
     jobs += run(engine, copy_all).await?;

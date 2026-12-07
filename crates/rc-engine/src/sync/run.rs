@@ -145,20 +145,20 @@ impl SyncPlan {
                 }
                 SyncOperation::Mkdir { path } => Some(JobSpec {
                     kind: JobKind::Mkdir { path },
-                    options: plain,
+                    options: plain.clone(),
                 }),
                 SyncOperation::Copy {
                     sources, target, ..
                 } => Some(JobSpec {
                     kind: JobKind::Copy { sources, target },
-                    options: copies,
+                    options: copies.clone(),
                 }),
                 SyncOperation::Delete { sources } => Some(JobSpec {
                     kind: JobKind::Delete {
                         sources,
                         mode: run.delete_mode,
                     },
-                    options: plain,
+                    options: plain.clone(),
                 }),
             })
             .collect();

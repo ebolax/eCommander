@@ -142,7 +142,10 @@ impl JobShared {
 #[must_use]
 pub fn per_item(spec: JobSpec) -> Vec<JobSpec> {
     let JobSpec { kind, options } = spec;
-    let one = |kind| JobSpec { kind, options };
+    let one = |kind| JobSpec {
+        kind,
+        options: options.clone(),
+    };
     match kind {
         JobKind::Copy { sources, target } if sources.len() > 1 => sources
             .into_iter()

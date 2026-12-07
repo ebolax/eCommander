@@ -16,3 +16,14 @@ fn default_selection_buttons_have_glyphs() {
         assert!(of(button).is_some() || collection_among(button, &[]).is_some());
     }
 }
+
+#[test]
+fn default_compare_directories_button_uses_the_branch_compare_glyph() {
+    let index = rc_engine::button_bars::DEFAULT_ROWS
+        .iter()
+        .position(|row| *row == Some("compare.select_differences"))
+        .unwrap();
+    let spec = rc_engine::button_bars::default_spec();
+    assert_eq!(of(spec.items[index].button().unwrap()), Some(Icon::Compare));
+    assert_eq!(of_row("cm_comparedirs"), Some(Icon::Compare));
+}

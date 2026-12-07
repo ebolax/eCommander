@@ -268,3 +268,43 @@ async fn at_most_64_bars_are_kept() {
         }
     ));
 }
+
+#[tokio::test]
+async fn compare_button_is_added_after_sync_only_to_the_untouched_previous_default() {
+    let db = db().await;
+    let previous = super::spec_for_rows(super::PRE_COMPARE_ROWS);
+    db.save_button_bar(Some(1), "Default", &previous.to_string())
+        .await
+        .unwrap();
+    let other = db
+        .save_button_bar(None, "Other", &previous.to_string())
+        .await
+        .unwrap();
+    super::refresh_default(db.json_store()).unwrap();
+    let updated = db.button_bar(1).await.unwrap().unwrap();
+    let spec: serde_json::Value = serde_json::from_str(&updated.spec).unwrap();
+    assert_eq!(spec, super::spec_for_rows(super::DEFAULT_BUTTON_BAR_ROWS));
+    let rows = super::DEFAULT_BUTTON_BAR_ROWS;
+    let sync = rows
+        .iter()
+        .position(|row| *row == Some("sync.open_dialog"))
+        .unwrap();
+    assert_eq!(rows[sync + 1], Some("compare.select_differences"));
+    super::refresh_default(db.json_store()).unwrap();
+    assert_eq!(db.button_bar(1).await.unwrap(), Some(updated));
+    assert_eq!(db.button_bar(other.id).await.unwrap(), Some(other));
+    let mut custom = previous.clone();
+    custom["items"][0]["tooltip"] = serde_json::json!("Custom refresh");
+    let stored = db
+        .save_button_bar(Some(1), "Default", &custom.to_string())
+        .await
+        .unwrap();
+    super::refresh_default(db.json_store()).unwrap();
+    assert_eq!(db.button_bar(1).await.unwrap(), Some(stored));
+    let renamed = db
+        .save_button_bar(Some(1), "My tools", &previous.to_string())
+        .await
+        .unwrap();
+    super::refresh_default(db.json_store()).unwrap();
+    assert_eq!(db.button_bar(1).await.unwrap(), Some(renamed));
+}

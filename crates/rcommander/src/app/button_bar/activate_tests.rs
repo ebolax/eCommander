@@ -169,3 +169,69 @@ async fn group_buttons_match_mark_menu_and_apply_only_the_entered_mask() {
         }
     }
 }
+
+#[tokio::test]
+async fn compare_toolbar_button_matches_mark_menu_without_a_shortcut() {
+    let left = tree(&[("same.txt", "same"), ("left.txt", "left")]);
+    let right = tree(&[("same.txt", "same"), ("right.txt", "right")]);
+    let index = rc_engine::button_bars::DEFAULT_ROWS
+        .iter()
+        .position(|row| *row == Some("compare.select_differences"))
+        .unwrap();
+    for overflow in [false, true] {
+        let mut harness = Harness::open_with_db(left.path(), right.path()).await;
+        harness
+            .app
+            .keymap
+            .unassign(&"Shift+F2".parse().unwrap())
+            .unwrap();
+        harness
+            .send(Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+                "compare.select_differences".into(),
+            ))))
+            .await;
+        let expected = [PanelId::Left, PanelId::Right]
+            .map(|panel| harness.app.pane(panel).state.selection.clone());
+        harness
+            .app
+            .engine()
+            .dispatch(rc_engine::Command::DeselectAll {
+                panel: Some(PanelId::Left),
+            })
+            .await
+            .unwrap();
+        harness
+            .app
+            .engine()
+            .dispatch(rc_engine::Command::DeselectAll {
+                panel: Some(PanelId::Right),
+            })
+            .await
+            .unwrap();
+        harness.settle().await;
+        harness.app.button_bar.bars = vec![ButtonBar {
+            id: 1,
+            name: "Default".into(),
+            spec: rc_engine::button_bars::default_spec(),
+        }];
+        if overflow {
+            harness
+                .send(Message::ButtonBar(BbMsg::More(BarPlace::Horizontal, index)))
+                .await;
+            harness
+                .send(Message::ButtonBar(BbMsg::Menu(MenuMsg::Pick(index))))
+                .await;
+        } else {
+            harness
+                .send(Message::ButtonBar(BbMsg::Press(
+                    BarPlace::Horizontal,
+                    index,
+                )))
+                .await;
+        }
+        for (panel, names) in [PanelId::Left, PanelId::Right].into_iter().zip(expected) {
+            assert!(!names.is_empty());
+            assert_eq!(harness.app.pane(panel).state.selection, names);
+        }
+    }
+}

@@ -32,6 +32,7 @@ const ROWS: &[(&str, Icon)] = &[
     ("files.find_dialog", Icon::FindFiles),
     ("multi_rename.open_dialog", Icon::Rename),
     ("sync.open_dialog", Icon::Synchronize),
+    ("compare.select_differences", Icon::Compare),
     ("panel.toggle_terminal", Icon::Terminal),
     ("terminal.open", Icon::Terminal),
     ("terminal.maximize", Icon::Terminal),

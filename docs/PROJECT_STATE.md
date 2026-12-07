@@ -114,7 +114,7 @@ catalogue keys and stored sorting values are preserved.
 
 - Pack/Unpack default to the opposite panel; Here variants to the active panel. All four UI actions prompt and retain `target_panel` through submission. Direct registry operations may enqueue without prompts.
 - Menu order: Pack, Pack Here, Unpack, Unpack Here. Toolbar direct/overflow/sub-bar routes, internal selector, User Commands and entry context menus preserve the UI handoff. Internal archive rows emit `WindowRow`.
-- The shared toolbar seed uses Here actions. Only exact untouched historical Default bars are upgraded; customized/renamed/other bars remain intact and migration 0033 is unchanged.
+- The shared toolbar seed uses Here actions and places Compare directories immediately after Synchronize folders. The new button uses `compare.select_differences` and `Icon::Compare` (`branch_compare`); direct and overflow activation use the Mark menu command independently of shortcut assignment. The pre-Compare seed is retained for exact-match upgrades. Only exact untouched historical Default bars are upgraded; customized/renamed/other bars remain intact and migration 0033 is unchanged.
 - Native menus, visible-row worker icons, row padding/text styling, file clipboard and drag are implemented. Local icons use actual paths; archive/remote icons use types. Generic/Off fallbacks and disabled Iced `web-colors` remain.
 
 ## External RAR creation (2026-12-07)
@@ -196,6 +196,44 @@ live UI timing or unrestricted native/network validation was performed.
 - Validation: workspace/all-targets check passed; 54 engine tests, 93 app tests and
   36 repo lints passed. Twenty-four live SFTP tests and one live IconServices test
   remain ignored. No release build or packaging was performed.
+
+## Copy/Move file masks (2026-12-07)
+
+- Copy, Copy Here and Move dialogs offer **Only files of this type:**, initially
+  `*.*`. Empty, `*` and `*.*` retain the original unfiltered paths. This field is
+  separate from the destination rename mask and is not shown for Rename.
+- Examples: `*.json`, `*.json;*.txt`, `*.* | node_modules/ vendor/ .git/` and
+  `| node_modules`. The existing `rc-ops::mask` parser handles semicolons/whitespace,
+  quoted masks, `|` exclusions, case-insensitive matching and directory suffixes.
+  File includes match basenames; directory traversal is independent of file includes.
+  Bare exclusions apply to files and directories; trailing `/` or `\` means dirs only.
+- The editable mask field has a full-width history dropdown shared by Copy, Copy
+  Here and Move. `mru::TRANSFER_MASKS` persists the latest 15 unique trimmed masks
+  under `ops.file_mask_history` through `Db` settings; reusing an entry moves it
+  to the front and evicts the oldest beyond 15. OK/Queue remembers the accepted
+  draft; cancellation and blank drafts do not create records. Startup trims and
+  sanitizes saved values before exposing them. The initial draft remains `*.*`.
+  App `file_ops/mask_history.rs` owns the field/history UI, preserving ordinary
+  text input, Enter submission and focus-ring navigation.
+- `JobOptions::file_mask` retains the mask through named transfers, per-item batches,
+  queue lists and serialized jobs. Older jobs default to no mask. Options now clone
+  rather than copy because the optional mask owns text.
+- Transfer planning prunes excluded directories before listing/following them and
+  excludes nonmatching files from totals. Masked moves bypass whole-directory and
+  case-only rename shortcuts. Nonmatching files and excluded trees stay at source;
+  followed directory links remain when filtering leaves content behind. Ordinary
+  empty-directory handling is retained.
+- The transfer dialog's default/minimum heights accommodate the new labeled field
+  and syntax hint. Headless tests exercise dialog edits, immediate/queued submission,
+  engine execution, local/VFS transfers, subtree pruning, links and job serialization.
+  Live layout/focus has not been verified. History follow-up: 98 app tests and
+  36 repo lints passed; file-backed reopen tests cover bounds, normalization and
+  deduplication, and dialog tests cover OK/Queue/cancel and editing recalled masks.
+- Validation: workspace/all-targets check passed; 95 app tests, 54 engine tests,
+  36 repo lints and eight transfer-mask integration tests passed. Ops unit tests:
+  186 passed, two existing native Trash tests failed because `trashItemAtURL` denied
+  permission, four installed-RAR tests ignored. Twenty-four live SFTP tests and one
+  live IconServices test remain ignored. No release/package or live GUI verification.
 
 ## Architecture decisions
 

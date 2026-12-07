@@ -1,4 +1,3 @@
-- Copy ve Move'da file mask ve hatırlama
 
 cargo run --bin ecommander
 

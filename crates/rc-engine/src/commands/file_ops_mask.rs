@@ -122,7 +122,7 @@ impl Engine {
                 } else {
                     JobKind::CopyAs { source, target }
                 },
-                options,
+                options: options.clone(),
             })
             .collect();
         self.refuse_in_transfer(specs.iter().map(|spec| &spec.kind))

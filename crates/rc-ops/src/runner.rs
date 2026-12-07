@@ -148,6 +148,10 @@ pub(crate) struct Runner {
     pub(crate) progress: Progress,
     /// Moving may still rename within one backend (until a rename crosses devices).
     pub(crate) rename_ok: bool,
+    /// Set only while planning a Copy/Move, never a delete or archive operation.
+    pub(crate) transfer_mask: Option<crate::mask::Mask>,
+    /// Omitted descendants under followed links: partial moves must retain those links.
+    pub(crate) filtered_out: Vec<std::path::PathBuf>,
     /// A move: each copied file's size is checked before its source goes.
     pub(crate) moving: bool,
     /// The target is a disk or a server: files are written under a part name (`staging.rs`).
@@ -200,6 +204,8 @@ impl Runner {
             read_guard: setup.read_guard,
             progress: Progress::default(),
             rename_ok: true,
+            transfer_mask: None,
+            filtered_out: Vec::new(),
             moving: false,
             staged: false,
             resumable: false,
@@ -247,7 +253,9 @@ impl Runner {
                 ..
             } => self.rename(dir, steps, *rollback).await,
             JobKind::CopyAs { source, target } => self.transfer_as(source, target, false).await,
-            JobKind::MoveAs { source, target } if self.changes_case_only(source, target) => {
+            JobKind::MoveAs { source, target }
+                if self.options.file_mask.is_none() && self.changes_case_only(source, target) =>
+            {
                 self.rename_case(source, target).await
             }
             JobKind::MoveAs { source, target } => self.transfer_as(source, target, true).await,

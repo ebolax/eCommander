@@ -78,6 +78,20 @@ impl Mask {
         self
     }
 
+    /// Transfer masks select files while traversing directories independently of file
+    /// includes. Bare exclusions apply to both kinds; a trailing separator excludes only dirs.
+    #[must_use]
+    pub fn matches_transfer(&self, name: &str, dir: bool) -> bool {
+        if !dir {
+            return self.matches(name, false);
+        }
+        let name = lowercase(name);
+        !self
+            .exclude
+            .iter()
+            .any(|part| wildcard(&part.pattern, name.clone()))
+    }
+
     /// Whether the entry `name`, a directory when `dir`, is matched.
     #[must_use]
     pub fn matches(&self, name: &str, dir: bool) -> bool {

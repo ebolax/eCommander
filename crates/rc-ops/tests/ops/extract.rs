@@ -319,7 +319,7 @@ async fn a_damaged_entry_keeps_the_file_it_would_overwrite() {
         ..ExtractSettings::default()
     };
     let mut unpack = extract(std::slice::from_ref(&archive), &out, only_hello);
-    unpack.options = options;
+    unpack.options = options.clone();
     let copy = JobSpec {
         kind: JobKind::Copy {
             sources: vec![inside],

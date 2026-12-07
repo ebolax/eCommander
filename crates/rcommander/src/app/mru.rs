@@ -1,7 +1,8 @@
 //! The lists of recent entries, newest first, each kept in one settings value - bounded, no
 //! table of its own: the command line's lines ([`CMDLINE`]), the masks typed for Num+ and Num-
 //! as Total Commander's "Select group" offers them again ([`MASKS`]), and the names the find-files
-//! dialog searched for ([`SEARCH`]). None is a setting of the schema, so `settings.get` and
+//! dialog searched for ([`SEARCH`]) and Copy/Move masks ([`TRANSFER_MASKS`]). None is a
+//! setting of the schema, so `settings.get` and
 //! `settings.set` (and so MCP) never read or change them: a command line may hold a password.
 
 use iced::Task;
@@ -23,6 +24,14 @@ pub const MASKS: Mru = Mru {
     limit: 20,
     longest: 1024,
     one_line: false,
+};
+
+/// Copy/Move masks, distinct from selection masks: the latest 15 unique one-line entries.
+pub const TRANSFER_MASKS: Mru = Mru {
+    key: "ops.file_mask_history",
+    limit: 15,
+    one_line: true,
+    ..MASKS
 };
 
 /// The names searched for, kept as the masks are.

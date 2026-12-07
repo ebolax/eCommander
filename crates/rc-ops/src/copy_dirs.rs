@@ -98,7 +98,11 @@ impl Runner {
         while let Some(link) = open.pop_if(|link| link.end <= at) {
             let whole = self.counts() == link.counts;
             if let Some(dir) = dirs.get_mut(link.dir) {
-                dir.whole = whole;
+                dir.whole = whole
+                    && !self
+                        .filtered_out
+                        .iter()
+                        .any(|path| path.starts_with(&dir.from));
             }
         }
     }
@@ -185,7 +189,7 @@ impl Runner {
             }
             .into()),
             Err(VfsError::NotFound { .. }) => {
-                if self.rename_ok && may_rename {
+                if self.rename_ok && may_rename && self.transfer_mask.is_none() {
                     match self.src.rename_no_replace(&item.path, to).await {
                         Ok(()) => return Ok(DirOutcome::Renamed),
                         // A folder that took the name meanwhile is merged into, as one found

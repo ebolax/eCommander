@@ -24,6 +24,9 @@ impl App {
                         mask: None,
                     };
                     match row {
+                        "compare.select_differences" => {
+                            Some(Command::SelectDifferences { by_content: false })
+                        }
                         "panel.select_by_mask" => Some(Command::SelectByMask(request)),
                         "panel.deselect_by_mask" => Some(Command::DeselectByMask(request)),
                         "archive.pack" => Some(Command::ArchivePack {

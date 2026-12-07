@@ -202,7 +202,7 @@ pub enum ErrorPolicy {
 }
 
 /// How a job runs; MCP sets every answer in advance, the GUI asks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct JobOptions {
     /// The answer to every conflict; `None` asks for each (until one is answered "for all").
@@ -211,6 +211,9 @@ pub struct JobOptions {
     pub on_error: ErrorPolicy,
     /// Compare BLAKE3 checksums of source and target after each copied file.
     pub verify: bool,
+    /// Optional recursive Copy/Move include/exclude mask; absent preserves whole-tree fast paths.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_mask: Option<String>,
     /// Keep the time stamps and rights of what is copied: the modification time, and the Unix
     /// mode where both sides have one (else the read-only flag). On by default.
     pub keep_attributes: bool,
@@ -238,6 +241,7 @@ impl Default for JobOptions {
             on_conflict: None,
             on_error: ErrorPolicy::default(),
             verify: false,
+            file_mask: None,
             keep_attributes: true,
             read_guarded: false,
             copy_links: crate::CopyLinks::default(),

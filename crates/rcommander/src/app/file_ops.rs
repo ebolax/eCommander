@@ -18,6 +18,7 @@ mod device_hint;
 mod dialog;
 mod fkey_bar;
 mod jobs;
+mod mask_history;
 mod pace;
 mod question;
 mod resync;
@@ -35,6 +36,7 @@ use rc_engine::{
 
 pub use self::dialog::{Dialog, FollowUp, InlineRename, Preset};
 use self::jobs::Jobs;
+pub(super) use self::mask_history::load as load_mask_history;
 pub use self::strip::concerns as settings_concern;
 pub use self::submit::{Submit, Submitted};
 pub(in crate::app) use self::view::duration;
@@ -54,6 +56,7 @@ const PROPOSAL_ID: &str = "rcommander.file_ops.proposal";
 pub struct FileOps {
     /// The open dialog of F5, Shift+F5, F6, F7, F8 or Shift+F4.
     pub dialog: Option<Dialog>,
+    pub mask_history: Vec<String>,
     /// Shift+F6's editor in the list.
     pub rename: Option<InlineRename>,
     pub jobs: Jobs,
@@ -102,6 +105,7 @@ impl FileOps {
 pub enum FileOpsMsg {
     /// The text of the open dialog changed.
     Input(String),
+    FileMask(String),
     Preset(Preset),
     Verify(bool),
     KeepAttributes(bool),
@@ -294,6 +298,11 @@ impl App {
                     dialog.error = None;
                 }
             }
+            FileOpsMsg::FileMask(mask) => {
+                if let Some(dialog) = &mut self.file_ops.dialog {
+                    dialog.file_mask = mask;
+                }
+            }
             FileOpsMsg::Preset(preset) => {
                 if let Some(dialog) = &mut self.file_ops.dialog {
                     dialog.preset = preset;
@@ -400,6 +409,10 @@ impl App {
             }
         };
         let (panel, kind) = (dialog.panel, dialog.kind);
+        let mask = dialog
+            .supports_file_mask()
+            .then(|| dialog.file_mask.clone());
+        let mut effects = self.remember_transfer_mask(mask.as_deref());
         self.file_ops.dialog = None;
         if kind == FileDialog::NewText {
             // No job: the file is made and handed to the editor at once.
@@ -407,12 +420,13 @@ impl App {
             commands.extend(run::follow_commands(panel, &follow, true));
             return vec![Effect::Dispatch(panel, commands)];
         }
-        vec![Effect::Ops(Submit {
+        effects.push(Effect::Ops(Submit {
             panel,
             command,
             follow,
             background,
-        })]
+        }));
+        effects
     }
 
     /// Enter in the rename editor: the rename as a background job; a name that will not do

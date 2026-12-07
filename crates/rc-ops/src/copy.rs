@@ -170,6 +170,12 @@ impl Runner {
         moving: bool,
         name: Option<&Path>,
     ) -> Result<(), Stop> {
+        self.transfer_mask = self
+            .options
+            .file_mask
+            .as_deref()
+            .map(crate::mask::Mask::parse_or_all);
+        self.filtered_out.clear();
         self.rename_ok =
             moving && self.src_id == target.backend && self.src.capabilities().rename_across_dirs;
         self.moving = moving;

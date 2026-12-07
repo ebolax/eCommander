@@ -45,6 +45,7 @@ struct Setup {
     notice: Option<String>,
     /// The kept masks of Num+ and Num-.
     masks: Vec<String>,
+    transfer_masks: Vec<String>,
     info: Option<String>,
     /// Where each dialog window was left.
     dialogs: Vec<(DialogWindow, Geometry)>,
@@ -223,6 +224,10 @@ async fn prepare() -> Result<Setup, EngineError> {
         Some(db) => super::mru::MASKS.load(db).await,
         None => Vec::new(),
     };
+    let transfer_masks = match &db {
+        Some(db) => super::file_ops::load_mask_history(db).await,
+        None => Vec::new(),
+    };
     let drive_layout = match &db {
         Some(db) => drive_bar::load_layout(db).await,
         None => DriveBarLayout::default(),
@@ -247,6 +252,7 @@ async fn prepare() -> Result<Setup, EngineError> {
         theme,
         notice,
         masks,
+        transfer_masks,
         info,
         dialogs,
         workspace,
@@ -285,6 +291,7 @@ impl App {
         app.window = WindowState::new(Some(setup.geometry));
         app.notice = setup.notice;
         app.mask_history = setup.masks;
+        app.file_ops.mask_history = setup.transfer_masks;
         app.drive_bar.layout = setup.drive_layout;
         if let Some(info) = setup.info {
             app.show_info(info);

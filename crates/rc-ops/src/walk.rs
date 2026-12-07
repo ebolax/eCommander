@@ -169,6 +169,15 @@ impl Runner {
             let mut stack = vec![(first, Trail::default(), true)];
             while let Some((mut item, trail, top)) = stack.pop() {
                 self.checkpoint().await?;
+                // Test folders before listing or following them: excluded subtrees are never read.
+                if self.transfer_mask.as_ref().is_some_and(|mask| {
+                    !mask.matches_transfer(&item.entry.name, item.entry.is_dir_like())
+                }) {
+                    if self.moving && trail.below() {
+                        self.filtered_out.push(item.path);
+                    }
+                    continue;
+                }
                 let mut mark = Mark {
                     link: false,
                     below: trail.below(),

@@ -37,6 +37,7 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 | Program authorization | `rc-engine/src/user_commands/{launch,elevation}.rs`; shared app `app/user_commands/view/command.rs`; command-line `commands/elevate.rs` |
 | Selection | `rc-engine/src/commands/selection.rs`, shared `State::remembered_selection` in `lib.rs` |
 | File filters/ignore list | `rc-engine/src/file_filter.rs`, `commands/{file_filters,panel_list_settings}.rs`, `settings/schema/panel_lists.rs`; app `app/cmdline/view.rs` |
+| Copy/Move masks | App `app/file_ops/{dialog,view,mask_history}.rs`, `app/mru.rs::TRANSFER_MASKS` (15 saved entries); `rc-ops/src/job.rs::JobOptions::file_mask`, `mask.rs::Mask::matches_transfer`, `walk.rs`; rename safeguards in `fast_move.rs`, `copy_dirs.rs` and `runner.rs` |
 | Inline rename | App `app/file_ops.rs`, `file_ops/dialog.rs::InlineRename`, `file_ops/window.rs::focus_task`, `file_ops/view.rs::rename_editor` |
 | Transient status | App `app/status_bar.rs::{show_info,expire_info,info_subscription}`, `app/subscription.rs`, `Message::InfoExpired` |
 | Archive UI/operations | App `app/archive_ops/{mod,add,password,view}.rs`; engine `registry/archive_ops.rs`, `commands/archive_ops.rs`; ops `job.rs`, `extract/`, `pack/`, `update/` |
@@ -77,7 +78,7 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 
 Save/Restore Selection is ephemeral engine state shared across panels/tabs: exact entry names only, with no directory/backend identity. Restore replaces the target selection with current matching entries when the record is nonempty; an empty record is a no-op. Saving empty clears the record. Implicit-source file operations can snapshot nonempty selections into the same record. No per-panel selection memory remains.
 
-`rc-db::DEFAULT_BUTTON_BAR_ROWS` is the single toolbar seed, also consumed by engine `default_bar.rs`. Default archive actions are Here variants. After JSON adoption, `refresh_default` upgrades only id 1 named Default matching an exact historical seed; customized/renamed/other bars stay intact. Never edit migration 0033. Explicit stored icons override glyph mappings.
+`rc-db::DEFAULT_BUTTON_BAR_ROWS` is the single toolbar seed, also consumed by engine `default_bar.rs`. Default archive actions are Here variants. Compare directories (`compare.select_differences`) follows Synchronize folders and uses the `branch_compare` glyph (`Icon::Compare`). After JSON adoption, `refresh_default` upgrades only id 1 named Default matching an exact historical seed; customized/renamed/other bars stay intact. Never edit migration 0033. Explicit stored icons override glyph mappings.
 
 ## Settings and shortcut editing
 

@@ -174,7 +174,7 @@ impl Queue {
             }
         }
         let backends = self.check(&spec.kind, spec.options.on_conflict)?;
-        Ok(self.setup(job, spec.options, backends, None, resume))
+        Ok(self.setup(job, spec.options.clone(), backends, None, resume))
     }
 
     /// Ends a restored job that is cancelled before it ran: the record goes, and the part of the

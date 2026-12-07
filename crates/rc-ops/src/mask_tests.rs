@@ -170,3 +170,19 @@ fn a_mask_line_takes_spaces_and_quotes_as_total_commander_does() {
     assert!(quoted.matches("My File 2.txt", false));
     assert!(!quoted.matches("my.txt", false));
 }
+
+#[test]
+fn transfer_masks_traverse_folders_and_apply_typed_and_bare_exclusions() {
+    let mask = Mask::parse_or_all(r"*.json;*.txt | node_modules\ vendor\ .git\ *.tmp");
+    assert!(mask.matches_transfer("src", true));
+    assert!(mask.matches_transfer("settings.JSON", false));
+    assert!(!mask.matches_transfer("readme.md", false));
+    assert!(!mask.matches_transfer("node_modules", true));
+    assert!(!mask.matches_transfer("vendor", true));
+    assert!(!mask.matches_transfer(".git", true));
+    assert!(Mask::parse_or_all(r"*.* | vendor\").matches_transfer("vendor", false));
+    let bare = Mask::parse_or_all("| node_modules");
+    assert!(!bare.matches_transfer("node_modules", true));
+    assert!(!bare.matches_transfer("node_modules", false));
+    assert!(bare.matches_transfer("README", false));
+}

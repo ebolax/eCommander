@@ -42,7 +42,10 @@ impl App {
                 layout::MEDIUM_DIALOG_WIDTH,
             )
         } else if let Some(dialog) = &ops.dialog {
-            (dialog_card(dialog, tokens), dialog_width(dialog))
+            (
+                dialog_card(dialog, &ops.mask_history, tokens),
+                dialog_width(dialog),
+            )
         } else if let Some(job) = ops.jobs.foreground() {
             let totals = ops.jobs.totals(job.id());
             let timing = ops.jobs.timing(job.id(), std::time::Instant::now());
@@ -123,7 +126,11 @@ fn dialog_width(dialog: &Dialog) -> f32 {
     }
 }
 
-pub(super) fn dialog_card<'a>(dialog: &'a Dialog, tokens: &'static Tokens) -> Card<'a> {
+pub(super) fn dialog_card<'a>(
+    dialog: &'a Dialog,
+    history: &'a [String],
+    tokens: &'static Tokens,
+) -> Card<'a> {
     let name = dialog.single.clone().unwrap_or_default();
     let count = dialog.count;
     let title = match (dialog.kind, dialog.single.is_some()) {
@@ -155,6 +162,15 @@ pub(super) fn dialog_card<'a>(dialog: &'a Dialog, tokens: &'static Tokens) -> Ca
                 .size(theme::TEXT_SIZE)
                 .padding([6, 8]),
         );
+    }
+    if dialog.supports_file_mask() {
+        body = body
+            .push(layout::caption(
+                t!("ops.file_mask"),
+                Some(tokens.text_secondary),
+            ))
+            .push(super::mask_history::field(dialog, history))
+            .push(fit::prose(t!("ops.file_mask_hint")).color(tokens.text_secondary));
     }
     match dialog.kind {
         FileDialog::DeletePermanent => {

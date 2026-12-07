@@ -60,7 +60,7 @@ pub(super) async fn keep(kind: &JobKind, setup: &mut Setup) {
     if let Some(store) = setup.resume.store.clone() {
         let spec = JobSpec {
             kind: kind.clone(),
-            options: setup.options,
+            options: setup.options.clone(),
         };
         let batch = setup.job.batch.as_ref().map(|batch| batch.id);
         setup.resume.record = store.save_in(&spec, batch).await;

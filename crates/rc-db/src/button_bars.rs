@@ -39,6 +39,31 @@ pub const DEFAULT_BUTTON_BAR_ROWS: &[Option<&str>] = &[
     Some("files.find_dialog"),
     Some("multi_rename.open_dialog"),
     Some("sync.open_dialog"),
+    Some("compare.select_differences"),
+    None,
+    Some("panel.toggle_terminal"),
+];
+
+// Recognize the untouched default before adding Compare directories.
+const PRE_COMPARE_ROWS: &[Option<&str>] = &[
+    Some("panel.refresh"),
+    None,
+    Some("view_full"),
+    Some("view_brief"),
+    Some("view_thumbnails"),
+    None,
+    Some("panel.select_all"),
+    Some("panel.deselect_all"),
+    Some("panel.select_by_mask"),
+    Some("panel.deselect_by_mask"),
+    Some("panel.invert_selection"),
+    None,
+    Some("archive.pack_here"),
+    Some("archive.extract_here"),
+    None,
+    Some("files.find_dialog"),
+    Some("multi_rename.open_dialog"),
+    Some("sync.open_dialog"),
     None,
     Some("panel.toggle_terminal"),
 ];
@@ -127,6 +152,7 @@ pub(crate) fn refresh_default(store: &JsonStore) -> Result<()> {
         *spec == legacy_default_spec()
             || *spec == spec_for_rows(PRE_SELECTION_ROWS)
             || *spec == spec_for_rows(PRE_HERE_ROWS)
+            || *spec == spec_for_rows(PRE_COMPARE_ROWS)
     }) {
         row["spec"] = Value::String(spec_for_rows(DEFAULT_BUTTON_BAR_ROWS).to_string());
         store.put(TABLE, row)?;

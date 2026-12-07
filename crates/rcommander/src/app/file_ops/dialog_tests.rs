@@ -105,3 +105,109 @@ async fn dotless_entries_start_with_the_entire_name_selected() {
         rename.cycle_selection();
     }
 }
+
+#[tokio::test]
+async fn copy_move_and_copy_here_submit_masks_to_immediate_and_queued_jobs() {
+    use rc_engine::{Command, FileDialog};
+    for key in ["F5", "F6", "Shift+F5"] {
+        let left = tree(&[("item.json", "data")]);
+        let right = tree(&[]);
+        let mut harness = Harness::open(left.path(), right.path()).await;
+        harness.press("ArrowDown").await;
+        harness.press(key).await;
+        let dialog = harness
+            .app
+            .file_ops
+            .dialog
+            .as_ref()
+            .expect("transfer dialog");
+        assert!(dialog.supports_file_mask());
+        assert_eq!(dialog.file_mask, "*.*");
+        let mask = r"*.json | node_modules\ vendor\ .git\";
+        harness
+            .send(Message::FileOps(FileOpsMsg::FileMask(mask.into())))
+            .await;
+        let dialog = harness.app.file_ops.dialog.as_ref().unwrap();
+        for command in [
+            dialog.submit().unwrap().0,
+            dialog.submit_queued().unwrap().0,
+        ] {
+            match command {
+                Command::OpsCopyTo { options, .. } | Command::OpsMoveTo { options, .. } => {
+                    assert_eq!(options.file_mask.as_deref(), Some(mask));
+                }
+                _ => panic!("transfer command"),
+            }
+        }
+        for text in ["", "*", "*.*"] {
+            harness
+                .send(Message::FileOps(FileOpsMsg::FileMask(text.into())))
+                .await;
+            let command = harness
+                .app
+                .file_ops
+                .dialog
+                .as_ref()
+                .unwrap()
+                .submit()
+                .unwrap()
+                .0;
+            match command {
+                Command::OpsCopyTo { options, .. } | Command::OpsMoveTo { options, .. } => {
+                    assert!(options.file_mask.is_none());
+                }
+                _ => panic!("transfer command"),
+            }
+        }
+        assert_ne!(
+            harness.app.file_ops.dialog.as_ref().unwrap().kind,
+            FileDialog::Rename
+        );
+    }
+}
+
+#[tokio::test]
+async fn copy_and_move_dialog_masks_reach_real_engine_jobs() {
+    use rc_engine::{Command, JobState};
+    for moving in [false, true] {
+        let left = tree(&[
+            ("project/keep.json", "json"),
+            ("project/stay.txt", "text"),
+            ("project/node_modules/skip.json", "skip"),
+        ]);
+        let right = tree(&[]);
+        let mut harness = Harness::open(left.path(), right.path()).await;
+        harness.press("ArrowDown").await;
+        harness.press(if moving { "F6" } else { "F5" }).await;
+        harness
+            .send(Message::FileOps(FileOpsMsg::FileMask(
+                r"*.json | node_modules\".into(),
+            )))
+            .await;
+        let command = harness
+            .app
+            .file_ops
+            .dialog
+            .as_ref()
+            .unwrap()
+            .submit()
+            .unwrap()
+            .0;
+        assert!(matches!(
+            command,
+            Command::OpsCopyTo { .. } | Command::OpsMoveTo { .. }
+        ));
+        let engine = harness.app.engine().clone();
+        engine.dispatch(command).await.unwrap();
+        for job in engine.ops().jobs() {
+            let done = engine.ops().wait(job.id).await.unwrap();
+            assert_eq!(done.state, JobState::Completed, "{done:?}");
+        }
+        assert!(right.path().join("project/keep.json").is_file());
+        assert!(!right.path().join("project/stay.txt").exists());
+        assert!(!right.path().join("project/node_modules").exists());
+        assert!(left.path().join("project/stay.txt").is_file());
+        assert!(left.path().join("project/node_modules/skip.json").is_file());
+        assert_eq!(left.path().join("project/keep.json").exists(), !moving);
+    }
+}

@@ -66,7 +66,7 @@ impl App {
                     return None;
                 }
                 // The card's title is the field's prompt; the title bar has the dialog's name.
-                let (prompt, body) = view::dialog_card(dialog, tokens);
+                let (prompt, body) = view::dialog_card(dialog, &ops.mask_history, tokens);
                 Some(column![prompt, body].spacing(10).into())
             }
         }
