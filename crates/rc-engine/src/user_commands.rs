@@ -7,11 +7,12 @@
 //! (`params.rs`: `%P %N %T %M %O %E %S %R %%`, the list files `%L %F %UL %UF %WL %WF` written
 //! into a folder of the user's own that lives until rCommander ends or starts again,
 //! `list_files.rs`), and starts the program without a shell, found on the search path and never
-//! in the panel's folder (`launch.rs`); on Windows a batch file gets no value cmd would read as
-//! syntax. `elevated` starts it as administrator through `commands/elevate.rs` (Windows only).
+//! in the panel's folder (`launch.rs`). Elevated programs use the macOS authorization
+//! dialog (`user_commands/elevation.rs`); imported elevation flags keep their meaning.
 //! Internal rows are the keymap's names or Total Commander's `cm_*` (`tc_names.rs`), run one
 //! after the other; own commands call each other at most [`MAX_DEPTH`] deep.
 
+mod elevation;
 mod error;
 mod judge;
 pub(crate) mod launch;

@@ -45,6 +45,19 @@ impl App {
             EngineEvent::AssociationsWindow => self.open_associations(),
             EngineEvent::UserCommandAsk(ref request) => self.ask_params((**request).clone()),
             EngineEvent::WindowRow { ref name } => self.window_row(name),
+            EngineEvent::RunAsAdminPending => {
+                self.show_info(t!("user_commands.admin_pending").to_owned());
+                Vec::new()
+            }
+            EngineEvent::RunAsAdminFinished { code } => {
+                let message = if code == 0 {
+                    t!("user_commands.admin_finished").to_owned()
+                } else {
+                    t!("user_commands.admin_failed", code = code)
+                };
+                self.show_info(message);
+                Vec::new()
+            }
             EngineEvent::RunAsAdminCancelled => {
                 self.show_info(t!("user_commands.admin_cancelled").to_owned());
                 Vec::new()
@@ -127,3 +140,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

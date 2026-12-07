@@ -4,8 +4,7 @@
 //! elsewhere - in a console window of its own, as Total Commander does; nothing waits for it.
 //! Only a local folder runs a command: inside an archive or on a server there is no folder for
 //! the shell (the terminal panel and `ssh_exec` do that). `*` in front asks for a run as
-//! administrator (RC-100-86), which macOS has no prompt for: nothing starts
-//! (`run_as_admin_unsupported`).
+//! administrator through the macOS authorization dialog. Cancelling starts nothing.
 
 use std::path::Path;
 

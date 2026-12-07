@@ -183,9 +183,13 @@ pub enum EngineEvent {
     /// A row of an own command needing UI handling: a window key or archive options dialog.
     /// The app runs the corresponding menu action or window key.
     WindowRow { name: String },
-    /// The person said no to Windows' question for a start as administrator: nothing started,
+    /// The person cancelled macOS authorization: nothing started,
     /// which the status line says - no error.
     RunAsAdminCancelled,
+    /// Authorization is pending; execution and completion run outside the command queue.
+    RunAsAdminPending,
+    /// The authorized command completed or authorization failed. No command output is exposed.
+    RunAsAdminFinished { code: i32 },
     /// A server file being edited through a copy changed (RC-110-01): opened, saved, asked
     /// about, uploaded, closed; `remote_edit.list` has it.
     RemoteEdit {

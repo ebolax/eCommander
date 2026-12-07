@@ -117,5 +117,101 @@ cmd1=cm_copy,cm_list
 ### In button bar
 A button can run `cm_copy` directly as its command.
 
-### From command line
-Type `cm_copy` and press Enter to run the copy dialog.
+## Program Parameters
+
+In **Start > Change start menu**, select **Kind: Program** to use the following
+placeholders in **Parameters**. The same expansion applies to Program actions in
+user commands and button bars.
+
+The **source panel** is the panel from which the command runs, normally the active
+panel. The **target panel** is the opposite panel. Placeholders are expanded when
+the program runs, using the current folders, cursor entries and selections.
+
+### Folders, Names and Selections
+
+| Parameter | Description |
+|---|---|
+| `%P` | Source panel's current folder, including the trailing `/`. |
+| `%N` | Name of the entry under the source panel's cursor, including its extension, without its folder. Empty when there is no cursor entry. |
+| `%T` | Target panel's current folder, including the trailing `/`. |
+| `%M` | Name of the entry under the target panel's cursor, including its extension, without its folder. Empty when there is no cursor entry. |
+| `%O` | Source cursor entry's name without its final extension. |
+| `%E` | Source cursor entry's final extension, without the dot. Empty when there is no extension. |
+| `%S` | Selected entry names in the source panel, in panel order, passed as separate arguments. Uses the cursor entry when nothing is selected, unless `%Y` is present. |
+| `%R` | Selected entry names in the target panel, in panel order, passed as separate arguments. Uses that panel's cursor entry when nothing is selected, unless `%Y` is present. |
+| `%P%N` | Full path of the source cursor entry: source folder followed by its name. |
+| `%T%M` | Full path of the target cursor entry: target folder followed by its name. |
+| `%P%S` | Full paths of the source selection, one argument per entry. Uses the source cursor entry when nothing is selected, unless `%Y` is present. |
+| `%T%R` | Full paths of the target selection, one argument per entry. Uses the target cursor entry when nothing is selected, unless `%Y` is present. |
+
+### Temporary List Files
+
+Each placeholder below expands to the **path of a generated text file**, passed as
+one argument. The file contains source-panel selected entries in panel order, one
+per line. When nothing is selected, it contains the cursor entry instead; `%Y`
+disables that fallback and produces an empty list.
+
+| Parameter | File contents | Encoding on macOS |
+|---|---|---|
+| `%L` | Full paths, including each entry's folder and name. | UTF-8; the legacy system-encoding variant uses UTF-8 on macOS. |
+| `%F` | Entry names only, including extensions, without folders. | UTF-8; the legacy system-encoding variant uses UTF-8 on macOS. |
+| `%UL` | Full paths, including each entry's folder and name. | UTF-8. |
+| `%UF` | Entry names only, including extensions, without folders. | UTF-8. |
+| `%WL` | Full paths, including each entry's folder and name. | UTF-16 little-endian, with a byte order mark (BOM). |
+| `%WF` | Entry names only, including extensions, without folders. | UTF-16 little-endian, with a byte order mark (BOM). |
+
+List files use LF line endings. They remain available after the launched program
+returns, so an application can forward the request to an already running instance.
+They are cleaned up when eCommander exits, or on a later startup after the creating
+process has ended.
+
+### Modifiers and Literal Characters
+
+| Syntax | Description |
+|---|---|
+| `?` at the beginning | Opens a parameter-editing prompt before starting the program. Leading whitespace before `?` is allowed. Confirmed parameters are then expanded normally. |
+| `%Y` | Disables the cursor-entry fallback for `%S`, `%R`, `%P%S`, `%T%R` and list files. Each affected panel contributes only explicitly selected entries. Applies throughout the parameter template and inserts no text. |
+| `%Q` | Accepted for Total Commander compatibility and inserts no text. It has no effect on macOS: expanded names already remain individual arguments, including names containing spaces. |
+| `%%` | Inserts a literal percent sign (`%`). |
+
+### Examples and Expansion Rules
+
+| Parameters | Result |
+|---|---|
+| `%P%N` | Pass the source cursor entry's full path as one argument. |
+| `%P%S` | Pass every selected source entry's full path as a separate argument. |
+| `%P%S %T` | Pass source entry paths followed by the target folder. |
+| `--file-list %UL` | Pass `--file-list` and the path of a UTF-8 list containing source entry paths. The chosen program must support reading such a list. |
+| `?--input %P%N` | Ask the user to review or edit the parameters before expanding them and starting the program. |
+
+- Panel-based folder/name placeholders and list files require the relevant panel to
+  show a local folder. Remote and archive panel paths cannot be passed through
+  these placeholders to a local program.
+- Placeholder spelling is case-sensitive. Lowercase short-name variants such as
+  `%p` and `%n` are not expanded. Unknown placeholders remain literal text. `%1`
+  and `%2` are file-association substitutions, not Start menu parameters.
+- Parameters are split into arguments before placeholder values are inserted.
+  Single or double quotes group literal text containing spaces; a backslash escapes
+  the next character outside quotes. Expanded paths and names containing spaces or
+  quotes stay within their arguments without extra quoting around placeholders.
+- Expansion does not execute shell syntax. Pipes, redirection and shell variables
+  are not evaluated by the parameter parser.
+- Implementation references: `crates/rc-engine/src/user_commands/params.rs`,
+  `list_files.rs`, `model.rs` and `run.rs`.
+
+### Administrator Privileges on macOS
+
+**Run with administrator privileges** uses the macOS authorization dialog to launch
+the Program action as root. The same option is shared by Start menu entries, user
+commands, button-bar programs and internal file associations. Existing stored
+`elevated` flags are preserved. The command line's `*<line>` prefix uses the same
+launcher, with `/bin/sh -c` for the explicitly entered shell command.
+
+Program parameters retain their expanded argument boundaries and configured start
+folder. Authorization cancellation starts nothing and shows a status message;
+authorization, launch and program failures report a numeric error in the status bar. Credentials are
+handled by macOS and are never requested or stored by eCommander. Elevated programs
+run in the administrator environment with standard input/output redirected away
+from the UI. A background Rust task keeps the authorization process alive until
+the program exits and reports success, cancellation or failure; it does not block
+the engine command queue. This option does not open an interactive terminal.

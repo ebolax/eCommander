@@ -34,6 +34,7 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 | Engine state/events | `rc-engine/src/{lib,state,event,dispatch}.rs`; app `app/events.rs` |
 | Keyboard/Escape | `rc-engine/keymap/default.json`, `rc-engine/src/keymap/{edit,overrides,internal_keys}.rs`; app `keymap.rs`, `app/keys.rs::run_bound`, `app/keys/escape.rs` |
 | Internal commands | `rc-engine/src/user_commands/{model,run,tc_names}.rs`; app `app/internal_command.rs`, `app/user_commands/update.rs` |
+| Program authorization | `rc-engine/src/user_commands/{launch,elevation}.rs`; shared app `app/user_commands/view/command.rs`; command-line `commands/elevate.rs` |
 | Selection | `rc-engine/src/commands/selection.rs`, shared `State::remembered_selection` in `lib.rs` |
 | File filters/ignore list | `rc-engine/src/file_filter.rs`, `commands/{file_filters,panel_list_settings}.rs`, `settings/schema/panel_lists.rs`; app `app/cmdline/view.rs` |
 | Inline rename | App `app/file_ops.rs`, `file_ops/dialog.rs::InlineRename`, `file_ops/window.rs::focus_task`, `file_ops/view.rs::rename_editor` |

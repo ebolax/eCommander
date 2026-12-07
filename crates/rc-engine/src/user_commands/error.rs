@@ -62,12 +62,12 @@ pub enum UserCommandError {
     /// A Start menu row that does not fit: no title, no submenu as parent, too deep, a cycle.
     #[error("the Start menu row does not fit: {reason}")]
     StartInvalid { reason: String },
-    /// `*` outside Windows: nothing started, not even without elevation.
-    #[error("starting as administrator works on Windows only; nothing was started")]
+    /// Retained error code for callers that cannot request macOS authorization.
+    #[error("administrator authorization is unavailable; nothing was started")]
     RunAsAdminUnsupported,
-    /// Windows refused the start as administrator; its code.
-    #[error("the start as administrator failed (Windows error {code})")]
-    RunAsAdminFailed { code: u32 },
+    /// macOS authorization or the elevated launch failed; no command text is included.
+    #[error("the start with administrator privileges failed (macOS error {code})")]
+    RunAsAdminFailed { code: i32 },
     /// No internal association of the file has this command, they are switched off, or the
     /// entry is a folder (RC-100-91).
     #[error("the file has no internal association with this command")]

@@ -265,17 +265,22 @@ impl Engine {
             folder => Some(folder.to_owned()),
         };
         let folder = folder.map(PathBuf::from);
-        let started = start(Launch {
-            program,
-            args: expanded.args,
-            values: expanded.values,
-            folder,
-            show: action.show,
-            elevated: action.elevated,
-        })
+        let started = start(
+            Launch {
+                program,
+                args: expanded.args,
+                values: expanded.values,
+                folder,
+                show: action.show,
+                elevated: action.elevated,
+            },
+            self,
+        )
         .await?;
         match started {
             Started::Started => run.started += 1,
+            Started::Cancelled => self.publish(EngineEvent::RunAsAdminCancelled),
+            Started::Authorizing => {}
         }
         Ok(())
     }

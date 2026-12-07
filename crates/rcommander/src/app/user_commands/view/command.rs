@@ -1,6 +1,6 @@
 //! The command's fields both forms share (RC-100-86): what it is - a program, internal rows or
 //! another own command -, the command, and for a program its parameters, start folder, window and
-//! "Run as administrator" (`*` in Total Commander), each with a line of help; and the building
+//! "Run with administrator privileges" (`*` in Total Commander), each with a line of help; and the building
 //! blocks of both forms - the internal associations' window (RC-100-91) shares them. Each control
 //! is a stop of the focus ring.
 
@@ -206,8 +206,6 @@ pub(in crate::app) fn fields<'a>(
         .push(labeled(t!("user_commands.field.folder"), folder))
         .push(labeled(t!("user_commands.field.show"), show))
         .push(indented(elevated));
-    if cfg!(not(windows)) {
-        column = column.push(help(t!("user_commands.help.elevated_windows_only"), tokens));
-    }
+    column = column.push(help(t!("user_commands.help.elevated"), tokens));
     column
 }

@@ -390,6 +390,7 @@ impl App {
                 return vec![Effect::Task(seen)];
             }
             Message::WindowSeen(id, change, maximized) => self.window_seen(id, change, maximized),
+            Message::SaveWindowGeometry(deadline) => return self.save_window_geometry(deadline),
             // The top band's double click: the window is asked how it stands, then turned.
             Message::WindowZoom => return self.window_zoom(),
             Message::WindowZoomed(maximized) => return self.window_zoomed(maximized),

@@ -4,7 +4,7 @@
 //! cmd's `cd /d <path>`, a quoted path) moves the active panel, and a drive alone (`d:`, or
 //! `cd d:`) changes to the folder the panel last showed on that drive - no process starts. Every
 //! other line runs in the system's shell in the panel's folder (`commands/command_line.rs`); with
-//! `*` in front it runs as administrator (RC-100-86, Windows only, `commands/elevate.rs`).
+//! `*` in front it runs as administrator (RC-100-86, macOS authorization, `commands/elevate.rs`).
 //!
 //! A line is checked at the boundary ([`check`]): blank, longer than [`MAX_LINE`] characters, or
 //! holding a control character (a line break would start a second command) is refused, and no

@@ -155,3 +155,84 @@ async fn shell_execute_runs_as_an_internal_row_user_command_and_toolbar_action()
             .unwrap();
     }
 }
+
+#[tokio::test]
+async fn elevated_programs_share_launch_routing_and_keep_parameters_and_folder() {
+    use crate::recover::LockOrRecover as _;
+    use crate::{
+        Outcome, StartItemDraft, StartItemKind,
+        user_commands::{UserCommandsOutcome, launch::STARTED},
+    };
+
+    let root = tree(&[("sample.txt", "data")]);
+    let engine = headless_with_db(root.path()).await;
+    let marker = root.path().to_str().unwrap().to_owned();
+    let action = CommandRef {
+        command: "/bin/echo".into(),
+        params: format!("\"{marker}\" %P%N"),
+        folder: marker.clone(),
+        elevated: true,
+        ..Default::default()
+    };
+    engine
+        .save_user_command(
+            None,
+            UserCommandDraft {
+                name: "em_admin_probe".into(),
+                action: action.clone(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let saved = engine
+        .save_start_item(
+            None,
+            None,
+            StartItemDraft {
+                kind: StartItemKind::Item,
+                title: "Admin probe".into(),
+                action: Some(action.clone()),
+            },
+        )
+        .await
+        .unwrap();
+    let Outcome::UserCommands(saved) = saved else {
+        panic!("saved start item")
+    };
+    let UserCommandsOutcome::Saved { id } = *saved else {
+        panic!("saved id")
+    };
+    engine
+        .run_user_command("em_admin_probe", None, None)
+        .await
+        .unwrap();
+    engine.run_start_item(id, None, None).await.unwrap();
+    engine
+        .run_command_ref(
+            &action,
+            "Admin probe".into(),
+            AskSource::Own {
+                name: "em_admin_probe".into(),
+            },
+            None,
+            None,
+            Vec::new(),
+        )
+        .await
+        .unwrap();
+    let launches = STARTED.lock_or_recover("tests.admin_launches");
+    let launches: Vec<_> = launches
+        .iter()
+        .filter(|launch| launch.args.first() == Some(&marker))
+        .collect();
+    assert_eq!(launches.len(), 3);
+    for launch in launches {
+        assert!(launch.elevated);
+        assert_eq!(launch.folder.as_deref(), Some(root.path()));
+        assert_eq!(
+            launch.args[1],
+            root.path().join("sample.txt").to_str().unwrap()
+        );
+    }
+}

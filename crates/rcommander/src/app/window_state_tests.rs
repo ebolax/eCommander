@@ -1,0 +1,52 @@
+use super::*;
+
+#[test]
+fn geometry_changes_coalesce_and_stale_timeouts_cannot_save() {
+    let mut state = WindowState::new(None);
+    state.observe(WindowChange::Resized(Size::new(1000.0, 700.0)), false);
+    let old = state.save_deadline.unwrap();
+    state.observe(WindowChange::Resized(Size::new(1100.0, 750.0)), false);
+    let latest = state.save_deadline.unwrap();
+    assert!(latest > old);
+    assert_eq!(state.take_save(old), None);
+    assert_eq!(state.take_save(latest), Some(state.geometry()));
+    assert_eq!(state.take_save(latest), None);
+}
+
+#[tokio::test]
+async fn maximized_geometry_round_trips_and_restores_the_normal_size() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("ecommander.db");
+    let db = Db::open(&path).await.unwrap();
+    let mut state = WindowState::new(None);
+    state.observe(WindowChange::Resized(Size::new(1000.0, 700.0)), false);
+    state.observe(WindowChange::Moved(Point::new(80.0, 60.0)), false);
+    state.observe(WindowChange::Resized(Size::new(1800.0, 1100.0)), true);
+    let geometry = state.take_save(state.save_deadline.unwrap()).unwrap();
+    save(&db, geometry).await.unwrap();
+    let reopened = Db::open(&path).await.unwrap();
+    let mut restored = WindowState::new(load(&reopened).await);
+    let settings = restored.geometry().window_settings();
+    assert!(settings.maximized);
+    assert_eq!(settings.size, Size::new(1000.0, 700.0));
+    assert_eq!(restored.geometry().position, Some((80.0, 60.0)));
+    restored.observe(WindowChange::Resized(settings.size), false);
+    let geometry = restored.take_save(restored.save_deadline.unwrap()).unwrap();
+    save(&db, geometry).await.unwrap();
+    assert!(!WindowState::new(load(&db).await).geometry().maximized);
+}
+
+#[test]
+fn invalid_or_unchanged_reports_do_not_schedule_writes() {
+    let mut state = WindowState::new(None);
+    for change in [
+        WindowChange::Resized(DEFAULT_SIZE),
+        WindowChange::Resized(Size::ZERO),
+        WindowChange::Resized(Size::new(f32::INFINITY, 800.0)),
+        WindowChange::Moved(Point::new(f32::NAN, 0.0)),
+    ] {
+        state.observe(change, false);
+    }
+    assert_eq!(state.geometry(), Geometry::default());
+    assert!(state.save_deadline.is_none());
+}

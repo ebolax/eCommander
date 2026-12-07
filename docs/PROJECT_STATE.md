@@ -166,6 +166,37 @@ because `trashItemAtURL` was denied permission. Ops integration: 218 passed, 16 
 server tests failed on `bind: Operation not permitted`, three ignored. No release/package,
 live UI timing or unrestricted native/network validation was performed.
 
+## macOS Program authorization (2026-12-07)
+
+- The shared Program form now labels elevation **Run with administrator privileges**
+  and explains the macOS authorization flow. Start menu entries, User Commands,
+  button-bar programs and internal associations use the same form and launcher.
+- `user_commands/elevation.rs` sends AppleScript over osascript stdin, independently
+  quotes executable/arguments/start folder, and launches with root privileges after
+  system authorization. Passwords remain with macOS; command text and subprocess
+  diagnostics are not echoed in errors. Existing `elevated` storage remains intact.
+- Cancel reports `RunAsAdminCancelled` without starting or retrying unelevated.
+  Other authorization/setup errors retain a numeric macOS code. The command-line
+  `*<line>` prefix shares this flow, explicitly using `/bin/sh -c`.
+- Elevated programs now stay in the authorization scope until completion instead
+  of being detached with `nohup` and `&`. A background Rust task monitors their
+  numeric exit status and publishes pending/completed/failed/cancelled events
+  without holding the engine command queue. Root's environment applies; standard
+  streams are suppressed and no interactive terminal is opened.
+- Owner testing showed the authorization prompt but no output directory for
+  `/usr/bin/mktemp -d`, while the same entry succeeded without elevation. The
+  earlier background launch discarded the real result. The revised foreground
+  authorization scope and completion reporting still need the owner's native retest.
+- Headless coverage includes launch routing, literal arguments/working directory,
+  cancellation/error protocol, invalid input, shell setup failures and AppleScript
+  compilation/string round trips. Live authorization remains unverified: even an
+  unprivileged Standard Additions probe returned `-1708` with a connection-invalid
+  error for `com.apple.hiservices-xpcservice` in this command environment. No real
+  authorization prompt or root command was invoked during validation.
+- Validation: workspace/all-targets check passed; 54 engine tests, 93 app tests and
+  36 repo lints passed. Twenty-four live SFTP tests and one live IconServices test
+  remain ignored. No release build or packaging was performed.
+
 ## Architecture decisions
 
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.

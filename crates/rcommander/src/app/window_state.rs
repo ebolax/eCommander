@@ -1,9 +1,11 @@
 //! The window's size and position across restarts: followed in memory while the window moves,
-//! stored in the setting `window.geometry` when it closes, read before it opens.
+//! stored after changes settle and again when it closes, read before it opens.
 //!
 //! Only a window that is neither maximized nor minimized is measured, so a maximized window
 //! that is restored comes back to the size it had before; the maximized state itself is kept
-//! as a flag. Windows parks a minimized window far off screen (-32000), which is never stored.
+//! as a flag. Invalid sizes and off-screen sentinel coordinates are never stored.
+
+use std::time::{Duration, Instant};
 
 use iced::{
     Point, Size,
@@ -11,7 +13,6 @@ use iced::{
 };
 use rc_db::Db;
 use serde::{Deserialize, Serialize};
-
 
 /// The settings key.
 pub const GEOMETRY_KEY: &str = "window.geometry";
@@ -94,6 +95,7 @@ pub enum WindowChange {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WindowState {
     geometry: Geometry,
+    save_deadline: Option<Instant>,
 }
 
 impl WindowState {
@@ -101,26 +103,43 @@ impl WindowState {
     pub fn new(stored: Option<Geometry>) -> Self {
         Self {
             geometry: stored.and_then(Geometry::sanitized).unwrap_or_default(),
+            save_deadline: None,
         }
     }
 
     /// The window moved or changed size; `maximized` is its state at that moment.
     pub fn observe(&mut self, change: WindowChange, maximized: bool) {
+        let previous = self.geometry;
         self.geometry.maximized = maximized;
-        if maximized {
-            return;
-        }
-        match change {
-            WindowChange::Moved(at) if on_screen(at.x, at.y) => {
-                self.geometry.position = Some((at.x, at.y));
+        if !maximized {
+            match change {
+                WindowChange::Moved(at) if on_screen(at.x, at.y) => {
+                    self.geometry.position = Some((at.x, at.y));
+                }
+                // A minimized window reports a size of nothing.
+                WindowChange::Resized(size)
+                    if size.width.is_finite()
+                        && size.height.is_finite()
+                        && size.width >= 1.0
+                        && size.height >= 1.0 =>
+                {
+                    self.geometry.width = size.width;
+                    self.geometry.height = size.height;
+                }
+                WindowChange::Moved(_) | WindowChange::Resized(_) => {}
             }
-            // A minimized window reports a size of nothing.
-            WindowChange::Resized(size) if size.width >= 1.0 && size.height >= 1.0 => {
-                self.geometry.width = size.width;
-                self.geometry.height = size.height;
-            }
-            WindowChange::Moved(_) | WindowChange::Resized(_) => {}
         }
+        if self.geometry != previous {
+            self.save_deadline = Some(Instant::now() + Duration::from_millis(500));
+        }
+    }
+
+    fn take_save(&mut self, deadline: Instant) -> Option<Geometry> {
+        if self.save_deadline != Some(deadline) {
+            return None;
+        }
+        self.save_deadline = None;
+        Some(self.geometry)
     }
 
     pub fn geometry(&self) -> Geometry {
@@ -142,3 +161,38 @@ pub async fn save(db: &Db, geometry: Geometry) -> rc_db::Result<()> {
     db.set(GEOMETRY_KEY, &geometry).await
 }
 
+impl super::App {
+    pub(super) fn window_geometry_subscription(&self) -> iced::Subscription<super::Message> {
+        let Some(deadline) = self.window.save_deadline.filter(|_| self.db.is_some()) else {
+            return iced::Subscription::none();
+        };
+        iced::Subscription::run_with(deadline, |deadline| {
+            let deadline = *deadline;
+            iced::futures::stream::once(async move {
+                tokio::time::sleep_until(deadline.into()).await;
+                super::Message::SaveWindowGeometry(deadline)
+            })
+        })
+    }
+
+    pub(super) fn save_window_geometry(&mut self, deadline: Instant) -> Vec<super::Effect> {
+        let Some(geometry) = self.window.take_save(deadline) else {
+            return Vec::new();
+        };
+        let Some(db) = self.db.clone() else {
+            return Vec::new();
+        };
+        vec![super::Effect::Task(
+            iced::Task::future(async move {
+                if let Err(error) = save(&db, geometry).await {
+                    tracing::warn!(%error, "the window's geometry was not stored");
+                }
+            })
+            .discard(),
+        )]
+    }
+}
+
+#[cfg(test)]
+#[path = "window_state_tests.rs"]
+mod tests;

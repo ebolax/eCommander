@@ -3,14 +3,8 @@
 //! A program named without a folder is found on the search path, never in the panel's folder
 //! (the panel's folder is only where it starts).
 //!
-//! Windows runs a batch file (`.bat`, `.cmd`) through cmd, which reads `% ^ & | < > "` as its own
-//! syntax: a value put into such a program's parameters that holds one refuses the start
-//! ([`batch_values_are_safe`], Rust's own BatBadBut rule for `arg`). The check reads the program
-//! as found ([`resolve_checked`]) - a bare `foo` that the search path turns into `foo.bat` is a
-//! batch file too, `FOO.BAT.` as well (Windows drops trailing dots and blanks) - and the program
-//! starts by that very path, so the check and the start never disagree. A start as administrator
-//! needs the platform's elevation prompt, which macOS gives no program of ours directly: it is
-//! refused and nothing starts.
+//! Elevated launches use the macOS authorization dialog (`elevation.rs`) and retain the
+//! same argument boundaries and working directory as ordinary launches.
 
 use std::{
     ffi::OsStr,
@@ -42,6 +36,9 @@ pub(crate) struct Launch {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Started {
     Started,
+    Cancelled,
+    /// Authorization and completion are reported by engine events, independently of its queue.
+    Authorizing,
 }
 
 /// Whether `name` (a program as written or as found) is a batch file: it ends in `.bat` or `.cmd`
@@ -144,20 +141,21 @@ fn program_extensions() -> Vec<String> {
 ///
 /// # Errors
 ///
-/// [`UserCommandError::RunAsAdminUnsupported`] for a start as administrator (nothing starts),
 /// [`UserCommandError::ProgramNotFound`] for a program not on the search path,
 /// [`UserCommandError::UnsafeArgument`] for a batch file with a value cmd would read as syntax,
 /// or the start failed.
-pub(crate) async fn start(launch: Launch) -> Result<Started, EngineError> {
-    if launch.elevated {
-        return Err(UserCommandError::RunAsAdminUnsupported.into());
-    }
-    spawn(launch).await
+pub(crate) async fn start(launch: Launch, engine: &crate::Engine) -> Result<Started, EngineError> {
+    spawn(launch, engine).await
 }
 
 #[cfg(not(test))]
-async fn spawn(launch: Launch) -> Result<Started, EngineError> {
+async fn spawn(launch: Launch, engine: &crate::Engine) -> Result<Started, EngineError> {
     let program = resolve(&launch)?;
+    if launch.elevated {
+        return super::elevation::start(&program, &launch.args, launch.folder.as_deref(), engine)
+            .await
+            .map_err(Into::into);
+    }
     let mut child = tokio::process::Command::from(direct_command(&launch, &program))
         .spawn()
         .map_err(|source| UserCommandError::Failed { source })?;
@@ -172,7 +170,7 @@ async fn spawn(launch: Launch) -> Result<Started, EngineError> {
 /// makes; a program the tests name but no folder holds is recorded too, unless it goes through
 /// the shell, which needs it found.
 #[cfg(test)]
-async fn spawn(launch: Launch) -> Result<Started, EngineError> {
+async fn spawn(launch: Launch, _engine: &crate::Engine) -> Result<Started, EngineError> {
     use crate::recover::LockOrRecover as _;
     match resolve(&launch) {
         Ok(_) => {}

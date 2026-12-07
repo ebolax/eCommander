@@ -65,6 +65,8 @@ pub enum Message {
     /// A window moved or changed its size; it counts once it is known not to be maximized.
     WindowChanged(window::Id, WindowChange),
     WindowSeen(window::Id, WindowChange, bool),
+    /// Persist the main window after its latest geometry change settles.
+    SaveWindowGeometry(std::time::Instant),
     /// A window's X or Alt+F4: the main window ends the app, a dialog's window closes the dialog.
     CloseRequested(window::Id),
     /// The window's geometry is stored, or could not be: the app ends.

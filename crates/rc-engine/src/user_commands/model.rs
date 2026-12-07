@@ -111,7 +111,7 @@ pub struct CommandRef {
     pub folder: String,
     #[serde(default)]
     pub show: Show,
-    /// The program starts as administrator (`*` in Total Commander); Windows only.
+    /// Requests the macOS authorization dialog to start the program with root privileges.
     #[serde(default)]
     pub elevated: bool,
 }
