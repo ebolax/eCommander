@@ -53,7 +53,15 @@ pub(super) fn encode(spec: &Spec, size: u64, feed: &Feed) -> io::Result<Ready> {
         .finish()
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Naming {
+    Numbered,
+    RarSingle,
+    RarParts { width: usize },
+}
+
 pub(super) struct Ready {
+    pub naming: Naming,
     pub stage: tempfile::TempDir,
     pub count: u64,
 }
@@ -147,6 +155,7 @@ impl<'a> VolumeWriter<'a> {
             ));
         }
         Ok(Ready {
+            naming: Naming::Numbered,
             stage: self.stage,
             count: self.len.div_ceil(self.size),
         })

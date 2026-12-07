@@ -55,10 +55,14 @@ fn subtrees_by_range_count_and_skip_as_the_search_by_path() {
     let mut subtrees = Subtrees::new(&items);
     assert!(!subtrees.skipped(0), "nothing given up");
     for (at, item) in items.iter().enumerate() {
-        assert_eq!(subtrees.tally(at), subtree(&items, &item.rel), "{at}");
+        assert_eq!(
+            Subtrees::new(&items).give_up(at),
+            subtree(&items, &item.rel),
+            "{at}"
+        );
     }
-    assert_eq!(subtrees.by_range, Some(true));
     assert_eq!(subtrees.give_up(2), (1, 4));
+    assert_eq!(subtrees.by_range, Some(true));
     let skipped: Vec<bool> = (0..items.len()).map(|at| subtrees.skipped(at)).collect();
     assert_eq!(skipped, [false, false, true, true, false, false]);
 }
@@ -75,9 +79,8 @@ fn sources_of_one_name_are_searched_by_path() {
         item("f/two", EntryKind::File, 4),
     ];
     let mut subtrees = Subtrees::new(&items);
-    assert_eq!(subtrees.tally(0), (2, 7));
-    assert_eq!(subtrees.by_range, Some(false));
     assert_eq!(subtrees.give_up(0), (2, 7));
+    assert_eq!(subtrees.by_range, Some(false));
     let skipped: Vec<bool> = (0..items.len()).map(|at| subtrees.skipped(at)).collect();
     assert_eq!(skipped, [true, true, false, true, true]);
 }

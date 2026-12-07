@@ -51,6 +51,7 @@ mod properties;
 mod queue;
 mod queue_lists;
 mod quit;
+mod rar_command;
 mod recycle_bin;
 mod remote;
 pub(crate) mod search;
@@ -72,6 +73,7 @@ mod thumbnails;
 mod tree;
 mod vault;
 mod view;
+
 mod file_read;
 
 pub use archive_ops::default_archive_name;

@@ -41,6 +41,13 @@ fn one_of_each_own() -> Vec<OpsError> {
         },
         OpsError::LinkNotExtracted { path: path() },
         OpsError::PackFailed { path: path() },
+        OpsError::RarCommandMissing,
+        OpsError::RarPasswordInvalid,
+        OpsError::RarCommandInvalid { path: path() },
+        OpsError::RarFailed {
+            path: path(),
+            reason: "r".into(),
+        },
         OpsError::QueueListNotFound { list: 3 },
         OpsError::QueueListFixed,
         OpsError::QueueNameInvalid { reason: "empty" },
@@ -91,6 +98,10 @@ fn one_of_each_own() -> Vec<OpsError> {
             | OpsError::UnsafeEntry { .. }
             | OpsError::LinkNotExtracted { .. }
             | OpsError::PackFailed { .. }
+            | OpsError::RarCommandMissing
+            | OpsError::RarPasswordInvalid
+            | OpsError::RarCommandInvalid { .. }
+            | OpsError::RarFailed { .. }
             | OpsError::QueueListNotFound { .. }
             | OpsError::QueueListFixed
             | OpsError::QueueNameInvalid { .. }

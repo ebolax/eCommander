@@ -39,7 +39,7 @@ use rc_vfs::{BackendId, Entry, EntryKind, TargetKind, Vfs, VfsError, VfsPath, Wr
 
 use crate::{
     CopyLinks, Failure, OpsError,
-    copy_dirs::{DirDone, DirOutcome, OpenLink, subtree_end},
+    copy_dirs::{DirDone, DirOutcome, DirectoryTargets, OpenLink, subtree_end},
     links::{LinkDone, is_dir_link},
     name::{check_target, keeps_windows_rules},
     resume::Placement,
@@ -181,6 +181,10 @@ impl Runner {
         if attempt!(self, target, ensure_dir(dst.as_ref(), &target.path).await).is_none() {
             return Ok(());
         }
+        self.checkpoint().await?;
+        if sources.len() == 1 && self.fast_move_entry(&sources[0], target, name).await {
+            return Ok(());
+        }
         let follow = self.options.copy_links == CopyLinks::Contents;
         let (mut items, marks) = self.plan_following(sources, follow).await?;
         if let Some(name) = name {
@@ -195,6 +199,7 @@ impl Runner {
         // Directories made or merged, in plan order; the links walked into still being copied.
         let mut dirs: Vec<DirDone> = Vec::new();
         let mut open: Vec<OpenLink> = Vec::new();
+        let mut targets = DirectoryTargets::default();
         // Names out of an archive are judged as unpacking judges them, everywhere (RC-080-12).
         let strict = keeps_windows_rules(&target.backend)
             || matches!(self.src_id, BackendId::Archive { .. });
@@ -205,7 +210,7 @@ impl Runner {
             }
             self.checkpoint().await?;
             let mark = marks.get(at).copied().unwrap_or_default();
-            let to = target.path.join(&item.rel);
+            let mut to = targets.path(&target.path, item);
             // On a local Windows folder every name keeps Windows' rules, the sources' own too: a
             // listed `a:b` is no stream there, `con` no device (RC-080-12).
             let named = || check_target(&item.rel, strict).map_err(Step::from);
@@ -218,8 +223,9 @@ impl Runner {
                 let outcome = attempt!(
                     self,
                     &on_target(&to),
-                    self.transfer_dir(item, &to, !mark.below).await
+                    self.transfer_dir(item, &mut to, !mark.below).await
                 );
+                targets.remember(item, &to);
                 let made = match outcome {
                     Some(DirOutcome::Created) => true,
                     Some(DirOutcome::Merged) => false,

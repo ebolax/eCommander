@@ -2,7 +2,7 @@
 //! at once, and a run of the same cursor step for the same panel among them goes to the engine as
 //! one step. A held arrow key during a slow listing piled up its presses and replayed them once
 //! the listing was in, the cursor running on for seconds; now it moves one step. A job that is no
-//! single cursor step - a click's job, Enter, a selection - is never merged and keeps its place, so
+//! single cursor step or an explicit refresh - a click's job, Enter, a selection - keeps its place, so
 //! the commands still reach the engine in the order the keys were pressed. Nothing waits for more
 //! jobs: while the engine keeps up, nothing piles up and every press is a step.
 
@@ -36,7 +36,29 @@ pub fn push(waiting: &mut VecDeque<Job>, job: Job) {
     if step.is_some() && waiting.back().and_then(cursor_step) == step {
         return;
     }
+    // Adjacent refresh-only jobs observe the same state: no action between them can change
+    // locations. Keep one refresh per explicit panel without crossing a command boundary.
+    if refresh_only(&job)
+        && let Some(last) = waiting.back_mut()
+        && last.panel == job.panel
+        && refresh_only(last)
+    {
+        for command in job.commands {
+            if !last.commands.contains(&command) {
+                last.commands.push(command);
+            }
+        }
+        return;
+    }
     waiting.push_back(job);
+}
+
+fn refresh_only(job: &Job) -> bool {
+    !job.commands.is_empty()
+        && job
+            .commands
+            .iter()
+            .all(|command| matches!(command, Command::Refresh { panel: Some(_) }))
 }
 
 /// The panel and the command of a job that is one `MoveCursor` and nothing else.
@@ -47,3 +69,6 @@ fn cursor_step(job: &Job) -> Option<(PanelId, &Command)> {
     }
 }
 
+#[cfg(test)]
+#[path = "coalesce_tests.rs"]
+mod tests;

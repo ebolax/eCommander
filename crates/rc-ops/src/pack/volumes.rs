@@ -10,7 +10,7 @@ use std::{
 };
 use tokio::fs;
 
-use super::volume_writer::Ready;
+use super::volume_writer::{Naming, Ready};
 
 pub(crate) fn is_part(path: &Path, base: &Path, case_sensitive: bool) -> bool {
     let (Some(name), Some(base_name)) = (
@@ -26,6 +26,28 @@ pub(crate) fn is_part(path: &Path, base: &Path, case_sensitive: bool) -> bool {
     ) {
         return false;
     }
+    if base
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("rar"))
+        && let Some(stem) = base.file_stem().and_then(|stem| stem.to_str())
+    {
+        let prefix = format!("{stem}.part");
+        if name.len() > prefix.len() + 4
+            && name
+                .get(..prefix.len())
+                .is_some_and(|candidate| equal(candidate, &prefix))
+            && name
+                .get(name.len() - 4..)
+                .is_some_and(|suffix| suffix.eq_ignore_ascii_case(".rar"))
+        {
+            let digits = &name[prefix.len()..name.len() - 4];
+            if digits.bytes().all(|b| b.is_ascii_digit())
+                && digits.parse::<u64>().is_ok_and(|n| n > 0)
+            {
+                return true;
+            }
+        }
+    }
     let Some((prefix, digits)) = name.rsplit_once('.') else {
         return false;
     };
@@ -38,7 +60,12 @@ pub(crate) fn check(
     settings: &PackSettings,
 ) -> Result<(), OpsError> {
     if let Some(size) = settings.volume_size {
-        if size == 0 || !matches!(settings.format, PackFormat::Zip | PackFormat::SevenZ) {
+        if size == 0
+            || !matches!(
+                settings.format,
+                PackFormat::Zip | PackFormat::SevenZ | PackFormat::Rar
+            )
+        {
             return Err(VfsError::Unsupported {
                 path: target.path.clone(),
                 operation: "splitting this archive format or using a zero volume size",
@@ -52,7 +79,7 @@ pub(crate) fn check(
                     .ends_with(&format!(".{}", settings.format.extension()))
             })
         {
-            return Err(VfsError::Unsupported { path: target.path.clone(), operation: "creating numbered volumes without the selected .zip or .7z filename extension" }.into());
+            return Err(VfsError::Unsupported { path: target.path.clone(), operation: "creating numbered volumes without the selected .zip, .7z or .rar filename extension" }.into());
         }
         if sources.iter().any(|source| {
             source.backend == target.backend && is_part(&source.path, &target.path, false)
@@ -73,12 +100,24 @@ fn part_path(base: &Path, index: u64) -> PathBuf {
     base.with_file_name(name)
 }
 
-async fn existing(base: &Path) -> Result<Vec<PathBuf>, OpsError> {
+async fn existing(base: &Path, naming: Naming) -> Result<Vec<PathBuf>, OpsError> {
     let parent = base.parent().unwrap_or(Path::new("."));
     let mut dir = fs::read_dir(parent)
         .await
         .map_err(|error| OpsError::from_io(error, parent))?;
     let mut parts = Vec::new();
+    if !matches!(naming, Naming::Numbered) {
+        match fs::symlink_metadata(base).await {
+            Ok(meta) if meta.is_dir() => {
+                return Err(OpsError::KindMismatch {
+                    path: base.to_path_buf(),
+                });
+            }
+            Ok(_) => parts.push(base.to_path_buf()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(OpsError::from_io(error, base)),
+        }
+    }
     while let Some(entry) = dir
         .next_entry()
         .await
@@ -117,9 +156,13 @@ pub(super) async fn place(
     overwrite: bool,
     control: &Control,
 ) -> Result<(), OpsError> {
-    let Ready { stage, count } = ready;
+    let Ready {
+        stage,
+        count,
+        naming,
+    } = ready;
     checkpoint(control, base).await?;
-    let old = existing(base).await?;
+    let old = existing(base, naming).await?;
     if !overwrite && let Some(path) = old.first() {
         return Err(VfsError::AlreadyExists { path: path.clone() }.into());
     }
@@ -136,7 +179,14 @@ pub(super) async fn place(
             backups.push((path.clone(), backup));
         }
         for index in 1..=count {
-            let target = part_path(base, index);
+            let target = match naming {
+                Naming::Numbered => part_path(base, index),
+                Naming::RarSingle => base.to_path_buf(),
+                Naming::RarParts { width } => base.with_file_name(format!(
+                    "{}.part{index:0width$}.rar",
+                    base.file_stem().unwrap_or_default().to_string_lossy()
+                )),
+            };
             LocalFs::new()
                 .rename_no_replace(&stage.path().join(format!("new-{index}")), &target)
                 .await?;

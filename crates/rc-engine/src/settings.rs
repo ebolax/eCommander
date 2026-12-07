@@ -24,7 +24,7 @@ use serde_json::Value;
 pub use schema::AGENT_MAX_KEYS_KEY;
 pub use schema::BUTTON_ICONS_KEY;
 pub use schema::MACOS_LOOK_KEY;
-pub use schema::archive::{DECODER_MEMORY_KEY, VERIFY_UPDATE_KEY};
+pub use schema::archive::{DECODER_MEMORY_KEY, RAR_COMMAND_KEY, VERIFY_UPDATE_KEY};
 pub use schema::associations::{
     ASSOCIATIONS_ALL_MATCHES_KEY, ASSOCIATIONS_ENABLED_KEY, FILE_ASSOCIATIONS_KEY,
 };

@@ -370,3 +370,112 @@ async fn pack_password_reaches_the_engine_without_being_serialized() {
         );
     }
 }
+
+#[tokio::test]
+async fn rar_format_uses_the_selected_panel_with_passwords_and_volumes() {
+    use rc_engine::settings::RAR_COMMAND_KEY;
+    use rc_vault::ExposeSecret as _;
+    for here in [false, true] {
+        let source = tree(&[("sample.txt", "RAR payload")]);
+        let other = tree(&[]);
+        let mut harness = Harness::open_with_db(source.path(), other.path()).await;
+        let engine = harness.app.engine().clone();
+        engine
+            .dispatch(Command::SelectByMask(rc_engine::MaskRequest {
+                panel: None,
+                mask: Some("*.txt".into()),
+            }))
+            .await
+            .unwrap();
+        harness.settle().await;
+        harness.app.run_bound(if here {
+            Command::ArchivePackHere {}
+        } else {
+            Command::ArchivePack {
+                password: None,
+                panel: None,
+                target_panel: None,
+                sources: vec![],
+                target: None,
+                settings: Default::default(),
+                options: Default::default(),
+            }
+        });
+        harness.settle().await;
+        harness.app.on_archive(ArchiveMsg::PackPassword(Typed::from(
+            "old secret".to_owned(),
+        )));
+        harness
+            .app
+            .on_archive(ArchiveMsg::PackPasswordConfirm(Typed::from(
+                "old secret".to_owned(),
+            )));
+        harness.app.on_archive(ArchiveMsg::VolumeSize("1".into()));
+        harness
+            .app
+            .on_archive(ArchiveMsg::Format(FormatChoice(PackFormat::Rar)));
+        harness.app.on_archive(ArchiveMsg::Level(9));
+        let Some(ArchiveDialog::Pack(pack)) = harness.app.archive.as_ref() else {
+            panic!("pack")
+        };
+        assert_eq!(pack.settings.level, 5);
+        assert_eq!(pack.password.expose_secret(), "old secret");
+        assert_eq!(pack.password_confirm.expose_secret(), "old secret");
+        assert_eq!(pack.settings.volume_size, Some(1 << 20));
+        assert!(supports_password(pack));
+        assert!(selection_valid(pack));
+        assert_eq!(
+            std::path::Path::new(&pack.name),
+            if here { source.path() } else { other.path() }.join("sample.rar")
+        );
+        harness.app.on_archive(ArchiveMsg::Confirm);
+        let effects = harness.app.on_archive(ArchiveMsg::Checked(false));
+        let submit = effects
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::Ops(submit) => Some(submit),
+                _ => None,
+            })
+            .unwrap();
+        let submitted = submit.run(engine.clone()).await;
+        assert_eq!(submitted.result.unwrap_err(), "rar_command_missing");
+        assert!(engine.ops().jobs().is_empty());
+        // The Programs schema row is saved by the existing protected-settings flow and applies
+        // without reopening the app. A native RAR round trip is covered in rc-ops.
+        engine
+            .set_protected_setting(RAR_COMMAND_KEY, &serde_json::json!("/usr/bin/true"))
+            .await
+            .unwrap();
+        let outcome = engine
+            .dispatch(Command::ArchivePack {
+                password: None,
+                panel: None,
+                target_panel: Some(if here {
+                    rc_engine::PanelId::Left
+                } else {
+                    rc_engine::PanelId::Right
+                }),
+                sources: vec!["sample.txt".into()],
+                target: None,
+                settings: rc_engine::PackSettings {
+                    format: PackFormat::Rar,
+                    ..Default::default()
+                },
+                options: rc_engine::JobOptions {
+                    on_error: rc_engine::ErrorPolicy::Cancel,
+                    ..Default::default()
+                },
+            })
+            .await
+            .unwrap();
+        let rc_engine::Outcome::Job(job) = outcome else {
+            panic!("job")
+        };
+        let done = engine.ops().wait(job.id).await.unwrap();
+        assert_eq!(
+            done.failures[0].code, "rar_failed",
+            "the configured executable ran and produced no archive"
+        );
+        assert!(source.path().join("sample.txt").exists());
+    }
+}

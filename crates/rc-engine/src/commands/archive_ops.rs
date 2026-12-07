@@ -149,19 +149,21 @@ impl Engine {
             };
             (sources, target)
         };
+        let rar_command = self.rar_command(settings.format).await?;
         let kind = JobKind::Pack {
             sources,
             target,
             settings,
         };
         Ok(Outcome::job(
-            self.inner.ops.submit_with_pack_password(
+            self.inner.ops.submit_with_pack_tools(
                 JobSpec { kind, options },
                 None,
                 list,
                 password
                     .filter(|secret| !secret.is_empty())
                     .map(|secret| secret.secret().clone()),
+                rar_command,
             )?,
         ))
     }

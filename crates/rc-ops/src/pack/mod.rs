@@ -26,6 +26,8 @@
 //! packed as the file they lead to, as chosen.
 
 mod members;
+mod rar;
+mod rar_output;
 // The writers and the feed are shared with the archive update (`update/`, RC-110-05).
 pub(crate) mod follow;
 pub(crate) mod gzip;
@@ -63,6 +65,8 @@ pub enum PackFormat {
     Zip,
     #[serde(rename = "7z")]
     SevenZ,
+    #[serde(rename = "rar")]
+    Rar,
     /// One file compressed directly, without a TAR container.
     #[serde(rename = "gzip")]
     Gzip,
@@ -80,9 +84,10 @@ pub enum PackFormat {
 
 impl PackFormat {
     /// Every format, in the order the dialog offers them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Zip,
         Self::SevenZ,
+        Self::Rar,
         Self::Gzip,
         Self::Tar,
         Self::TarGz,
@@ -97,6 +102,7 @@ impl PackFormat {
         match self {
             Self::Zip => "zip",
             Self::SevenZ => "7z",
+            Self::Rar => "rar",
             Self::Gzip => "gz",
             Self::Tar => "tar",
             Self::TarGz => "tar.gz",
@@ -104,6 +110,25 @@ impl PackFormat {
             Self::TarBz2 => "tar.bz2",
             Self::TarZst => "tar.zst",
         }
+    }
+
+    /// Whether pack passwords are supported without storing them in job metadata.
+    #[must_use]
+    pub fn supports_password(self) -> bool {
+        matches!(self, Self::Zip | Self::SevenZ | Self::Rar)
+    }
+
+    /// RAR reads one UTF-8 password line from stdin and accepts at most 127 characters.
+    #[must_use]
+    pub fn valid_password(self, password: &str) -> bool {
+        self != Self::Rar
+            || (password.chars().count() <= 127 && !password.contains(['\n', '\r', '\0']))
+    }
+
+    /// Whether a path belongs to this archive's numbered volume set.
+    #[must_use]
+    pub fn is_volume(self, candidate: &Path, base: &Path) -> bool {
+        volumes::is_part(candidate, base, false)
     }
 
     /// Whether the format stores links as links.
@@ -116,7 +141,7 @@ impl PackFormat {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PackSettings {
-    /// Maximum bytes per numbered output volume; only ZIP/7z. None writes a single archive.
+    /// Maximum bytes per numbered output volume; ZIP, 7z or RAR. None writes one archive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub volume_size: Option<u64>,
     pub format: PackFormat,
@@ -322,7 +347,7 @@ impl Runner {
     ) -> Result<Vec<Item>, Step> {
         let dest = group.dest.clone();
         match tokio::fs::symlink_metadata(&dest).await {
-            _ if settings.volume_size.is_some() => {}
+            _ if settings.volume_size.is_some() || settings.format == PackFormat::Rar => {}
             Ok(meta) if meta.is_dir() => {
                 return Err(OpsError::KindMismatch {
                     path: group.dest.clone(),
@@ -345,6 +370,7 @@ impl Runner {
             .map_err(|error| OpsError::from_io(error, &group.dest))?;
         let grown = feed.grown();
         let spec = Spec {
+            rar_command: self.rar_command.clone(),
             volume_size: settings.volume_size,
             password: self.pack_password.clone(),
             members,
@@ -375,6 +401,10 @@ impl Runner {
             // A panic in an archive crate fails this archive; the app goes on.
             Err(error) if write::is_panic(&error) => Some(OpsError::PackFailed {
                 path: group.dest.clone(),
+            }),
+            Err(error) if settings.format == PackFormat::Rar => Some(OpsError::RarFailed {
+                path: group.dest.clone(),
+                reason: error.to_string(),
             }),
             Err(error) => Some(OpsError::from_io(error, &group.dest)),
         };

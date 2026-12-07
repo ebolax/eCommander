@@ -22,6 +22,7 @@ fn every_format_has_its_ending_and_serde_name() {
         [
             "\"zip\"",
             "\"7z\"",
+            "\"rar\"",
             "\"gzip\"",
             "\"tar\"",
             "\"tar_gz\"",
@@ -34,7 +35,7 @@ fn every_format_has_its_ending_and_serde_name() {
     assert_eq!(
         endings,
         [
-            "zip", "7z", "gz", "tar", "tar.gz", "tar.xz", "tar.bz2", "tar.zst"
+            "zip", "7z", "rar", "gz", "tar", "tar.gz", "tar.xz", "tar.bz2", "tar.zst"
         ]
     );
 }

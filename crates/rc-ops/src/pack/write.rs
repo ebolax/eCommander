@@ -59,6 +59,7 @@ pub(crate) struct Member {
 
 /// One archive to write.
 pub(crate) struct Spec {
+    pub rar_command: Option<PathBuf>,
     pub volume_size: Option<u64>,
     pub password: Option<secrecy::SecretString>,
     pub members: Vec<Member>,
@@ -144,6 +145,10 @@ impl Feed {
 
     pub(crate) fn grown(&self) -> Grown {
         self.grown.clone()
+    }
+
+    pub(super) fn control(&self) -> &Control {
+        &self.control
     }
 
     /// Fails once the job is cancelled; waits while it is paused.
@@ -245,6 +250,9 @@ impl Source<'_> {
 
 /// Writes the archive `spec` describes into its temporary file, flushed to disk.
 pub(super) fn write(spec: &Spec, feed: &Feed) -> io::Result<Option<super::volume_writer::Ready>> {
+    if spec.format == PackFormat::Rar {
+        return super::rar::write(spec, feed).map(Some);
+    }
     if let Some(size) = spec.volume_size {
         return super::volume_writer::encode(spec, size, feed).map(Some);
     }

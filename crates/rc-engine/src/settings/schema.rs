@@ -314,6 +314,7 @@ pub const SETTINGS: &[SettingSpec] = &[
         protected: true,
         restart: false,
     },
+    archive::RAR_COMMAND,
     associations::FILE_ASSOCIATIONS,
     associations::ENABLED,
     associations::ALL_MATCHES,

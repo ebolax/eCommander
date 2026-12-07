@@ -94,7 +94,12 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             t!("archive_ops.format"),
         )
     };
-    let level_list = pick_list(&LEVELS[..], Some(pack.settings.level), choose_level).width(70);
+    let levels = if pack.settings.format == rc_engine::PackFormat::Rar {
+        &LEVELS[..6]
+    } else {
+        &LEVELS[..]
+    };
+    let level_list = pick_list(levels, Some(pack.settings.level), choose_level).width(70);
     let (format_label, level_label) = (t!("archive_ops.format"), t!("archive_ops.level"));
     let choices = row![
         layout::caption(format_label, None),
@@ -104,7 +109,7 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             focus::Stop::pick(
                 level_list,
                 level_label,
-                focus::moves(&LEVELS, Some(&pack.settings.level), &choose_level)
+                focus::moves(levels, Some(&pack.settings.level), &choose_level)
             ),
             level_label
         ),
@@ -174,6 +179,9 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
         options,
     ]
     .spacing(10);
+    if pack.settings.format == rc_engine::PackFormat::Rar {
+        body = body.push(prose(t!("archive_ops.rar_note")).color(tokens.text_secondary));
+    }
     if pack.settings.format == rc_engine::PackFormat::Gzip {
         body = body.push(prose(t!("archive_ops.gzip_note")).color(tokens.text_secondary));
     }
@@ -228,6 +236,9 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             ]
             .spacing(6),
         );
+        if !super::pack_edit::password_valid(pack) {
+            body = body.push(prose(t!("error.rar_password_invalid")).color(tokens.status.danger));
+        }
         if !super::pack_edit::passwords_match(pack)
             && !pack.password_confirm.expose_secret().is_empty()
         {
@@ -255,9 +266,7 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
     scrollable(body.push(buttons(
         Icon::Pack,
         confirm,
-        pack.step != PackStep::Checking
-            && super::pack_edit::passwords_match(pack)
-            && super::pack_edit::selection_valid(pack),
+        pack.step != PackStep::Checking && super::pack_edit::ready(pack),
     )))
     .height(iced::Length::Shrink)
     .into()

@@ -3,15 +3,11 @@
 //! active panel's folder through the operations queue. Remote entries are fetched first and can
 //! only be copied.
 //!
-//! macOS: `NSPasteboard` file URLs through `arboard`. It takes plain paths and turns them into
-//! `NSURL`s itself, and its builder carries only one format per operation - writing a text mark
-//! would clear the file list, because `Set::text` calls `clearContents` first - so a cut cannot
-//! be marked on the pasteboard. What this app last cut is kept here instead and trusted only
-//! while the pasteboard still holds those same paths, so a copy made in the Finder pastes as a
-//! copy.
-//!
-//! Windows read `CF_HDROP` with a "Preferred DropEffect", which is how the Explorer marks a cut;
-//! that half went with the platform support.
+//! macOS writes standard `NSURL` objects to `NSPasteboard`. While we still own the same
+//! pasteboard generation, Paste reuses the paths we published rather than asking AppKit to
+//! import those URLs (and their sandbox extensions) back into the process. Foreign clipboard
+//! contents retain arboard's native file-URL reader. Cut is process-local and spent by a paste;
+//! an ownership change invalidates it even when another app copies the same paths.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
@@ -21,7 +17,7 @@ use iced::Task;
 use crate::recover::LockOrRecover as _;
 
 /// Types supplied to file Services. Legacy names are protocol identifiers required by Finder
-/// and older providers, not UI strings; the general Copy/Cut/Paste path remains arboard's.
+/// and older providers, not UI strings; general Copy/Cut/Paste also uses standard file URLs.
 pub(super) const SERVICE_TYPES: [&str; 4] = [
     "public.file-url",
     "NSFilenamesPboardType",
@@ -103,26 +99,78 @@ pub struct ClipboardFiles {
     pub cut: bool,
 }
 
-/// Whether this system has files on its clipboard at all: macOS, through `arboard`.
+/// Whether the platform supports native file URLs on its clipboard.
 pub const AVAILABLE: bool = true;
 
-/// The paths this app last cut, which the pasteboard cannot carry (RC-080-01, see the module
-/// docs). Nothing else writes it, so a poisoned lock holds the same value: it is taken and the
-/// poison cleared.
-fn last_cut() -> &'static Mutex<Option<Vec<PathBuf>>> {
-    static LAST_CUT: OnceLock<Mutex<Option<Vec<PathBuf>>>> = OnceLock::new();
-    LAST_CUT.get_or_init(|| Mutex::new(None))
+/// Paths published by this process, identified by the generation returned when taking ownership.
+struct OwnedFiles {
+    generation: isize,
+    files: ClipboardFiles,
+}
+
+fn own_files() -> &'static Mutex<Option<OwnedFiles>> {
+    static OWN: OnceLock<Mutex<Option<OwnedFiles>>> = OnceLock::new();
+    OWN.get_or_init(|| Mutex::new(None))
+}
+
+/// Import native objects only when the clipboard no longer belongs to this process. Checking
+/// the generation twice also rejects an ownership change while the remembered paths are read.
+fn read_current(
+    own: &Mutex<Option<OwnedFiles>>,
+    change_count: impl Fn() -> isize,
+    import: impl FnOnce() -> Option<Vec<PathBuf>>,
+) -> Option<ClipboardFiles> {
+    let generation = change_count();
+    let remembered = {
+        let mut guard = own.lock_or_recover("clipboard.files");
+        if let Some(owned) = guard
+            .as_mut()
+            .filter(|owned| owned.generation == generation)
+        {
+            let files = owned.files.clone();
+            owned.files.cut = false;
+            Some(files)
+        } else {
+            *guard = None;
+            None
+        }
+    };
+    if let Some(files) = remembered.filter(|_| change_count() == generation) {
+        return Some(files);
+    }
+    import()
+        .filter(|paths| !paths.is_empty())
+        .map(|paths| ClipboardFiles { paths, cut: false })
+}
+
+/// Capture ownership at clearContents, not after writing: another process may replace the
+/// clipboard before write returns. Its generation must never be associated with our paths.
+fn publish_files(board: &objc2_app_kit::NSPasteboard, paths: &[PathBuf]) -> Option<isize> {
+    use objc2::{rc::Retained, runtime::ProtocolObject};
+    use objc2_app_kit::NSPasteboardWriting;
+    use objc2_foundation::{NSArray, NSURL};
+
+    let urls: Vec<_> = paths
+        .iter()
+        .map(NSURL::from_file_path)
+        .collect::<Option<_>>()?;
+    let writers: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> = urls
+        .into_iter()
+        .map(ProtocolObject::from_retained)
+        .collect();
+    let generation = board.clearContents();
+    board
+        .writeObjects(&NSArray::from_retained_slice(&writers))
+        .then_some(generation)
 }
 
 /// Puts `files` on the clipboard; whether it took them.
 pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
-    use arboard::Clipboard;
-
     let paths = files.paths;
     let cut = files.cut;
     Some(Task::future(async move {
-        // `arboard` drops every path that does not resolve and fails the whole write when none
-        // are left, so the reason for a missing file is named here first.
+        // Resolve paths before publishing, naming any missing files instead of silently
+        // dropping them from the clipboard.
         let resolved: Vec<PathBuf> = paths
             .iter()
             .filter_map(|path| match path.canonicalize() {
@@ -140,20 +188,19 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
             );
             return false;
         }
-        let wrote = Clipboard::new()
-            .map_err(|error| tracing::error!(%error, "the clipboard could not be opened"))
-            .and_then(|mut clipboard| {
-                clipboard
-                    .set()
-                    .file_list(&resolved)
-                    .map_err(|error| tracing::error!(%error, "the clipboard refused the file list"))
-            })
-            .is_ok();
-        if wrote {
-            // A copy spends an earlier cut, so a later paste cannot move those files.
-            *last_cut().lock_or_recover("clipboard.cut") = cut.then_some(resolved);
+        let board = objc2_app_kit::NSPasteboard::generalPasteboard();
+        let generation = publish_files(&board, &resolved);
+        *own_files().lock_or_recover("clipboard.files") = generation.map(|generation| OwnedFiles {
+            generation,
+            files: ClipboardFiles {
+                paths: resolved,
+                cut,
+            },
+        });
+        if generation.is_none() {
+            tracing::error!("the clipboard refused the file list");
         }
-        wrote
+        generation.is_some()
     }))
 }
 
@@ -162,33 +209,27 @@ pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
     use arboard::Clipboard;
 
     Some(Task::future(async {
-        let Ok(mut clipboard) = Clipboard::new() else {
-            tracing::error!("the clipboard could not be opened");
-            return None;
-        };
-        let paths = match clipboard.get().file_list() {
-            Ok(paths) if !paths.is_empty() => paths,
-            // The Finder puts a copy on the clipboard as text and file URLs alike; nothing of
-            // ours cut is there, so this is the common "no files to paste" case.
-            Ok(_) => return None,
-            Err(error) => {
-                tracing::debug!(%error, "the clipboard holds no files to paste");
-                return None;
-            }
-        };
-        // Cut only while the pasteboard still holds exactly what this app cut; a cut is spent
-        // by the paste, as the Explorer's is.
-        let remembered = {
-            let mut guard = last_cut().lock_or_recover("clipboard.cut");
-            let cut = guard.as_deref() == Some(paths.as_slice());
-            if cut {
-                *guard = None;
-            }
-            cut
-        };
-        Some(ClipboardFiles {
-            paths,
-            cut: remembered,
-        })
+        let board = objc2_app_kit::NSPasteboard::generalPasteboard();
+        read_current(
+            own_files(),
+            || board.changeCount(),
+            || {
+                let Ok(mut clipboard) = Clipboard::new() else {
+                    tracing::error!("the clipboard could not be opened");
+                    return None;
+                };
+                match clipboard.get().file_list() {
+                    Ok(paths) => Some(paths),
+                    Err(error) => {
+                        tracing::debug!(%error, "the clipboard holds no files to paste");
+                        None
+                    }
+                }
+            },
+        )
     }))
 }
+
+#[cfg(test)]
+#[path = "clipboard_files_tests.rs"]
+mod tests;

@@ -18,9 +18,11 @@ pub const MENUS: &[Menu] = &[
         id: "file",
         slots: &[
             Entry("view_file"),
-            Entry("view_file_alt"),
             Entry("edit_file"),
             Entry("new_text_file"),
+            Separator,
+            Entry("view_file_alt"),
+            Entry("file.shell_execute"),
             Separator,
             Entry("copy"),
             Entry("move"),

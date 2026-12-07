@@ -10,7 +10,7 @@
 //! OK runs the operation's own command - `ops.copy_to`, `ops.move_to`, `ops.mkdir`,
 //! `ops.delete`, `file.open_external`. A job the window started is followed (`jobs.rs`): its
 //! progress in a compact window or the background bar, its questions - a conflict, a failing
-//! file - in a dialog that answers through `ops.answer`, and when it is over both panels are read
+//! file - in a dialog that answers through `ops.answer`, and when it is over the affected panels are read
 //! again (`run.rs`). Drawing is `view.rs` - in windows of their own `window.rs` (RC-080-23) -,
 //! the function-key bar `fkey_bar.rs`, the background bar `strip.rs`.
 

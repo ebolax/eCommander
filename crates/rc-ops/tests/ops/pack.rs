@@ -70,14 +70,15 @@ async fn read_inside(archive: &Path, inner: &str) -> Vec<u8> {
 /// Acceptance: a selection with folders in every format; each reads back byte for byte, umlauts
 /// and long paths included.
 #[tokio::test]
-async fn every_format_round_trips() {
+async fn builtin_formats_round_trip() {
     let root = tempfile::tempdir().expect("tempdir");
     let files = tree(root.path());
     let harness = Harness::start();
     harness.local();
     for format in PackFormat::ALL {
-        // Gzip has no directory container; its single-file cases live in pack_gzip.rs.
-        if format == PackFormat::Gzip {
+        // Gzip's single-file cases live in pack_gzip.rs. External RAR requires configured
+        // tooling and is exercised separately by pack::rar and pack::rar_output native tests.
+        if matches!(format, PackFormat::Gzip | PackFormat::Rar) {
             continue;
         }
         for solid in [true, false] {

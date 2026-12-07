@@ -14,6 +14,8 @@ blake3.workspace = true
 bzip2.workspace = true
 flate2.workspace = true
 jiff.workspace = true
+# Pause/cancel the configured macOS RAR process group without unsafe interop.
+nix = { workspace = true, features = ["signal", "process"] }
 # Checksum files, split and combine as jobs (RC-020-05).
 rc-checksum = { path = "../rc-checksum" }
 lzma-rust2.workspace = true

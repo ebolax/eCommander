@@ -9,8 +9,9 @@ use std::{
 use rc_vfs::VfsPath;
 use serde::{Deserialize, Serialize};
 
-/// A job's progress. Totals come from counting before the work starts; skipped and failed
-/// files count as done, so a finished job stands at its totals.
+/// A job's progress. Recursive work counts its plan first; Trash and whole-entry renames
+/// count selected entries without enumerating descendants. Skipped and failed entries count
+/// as done, so a finished job stands at its totals.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Progress {
     pub files_total: u64,

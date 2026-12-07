@@ -3,12 +3,27 @@
 use super::{ArchiveMsg, FormatChoice, PackDialog, PackOption, Typed};
 use rc_vault::ExposeSecret as _;
 
+pub(super) fn normalize_settings(settings: &mut rc_engine::PackSettings, sources: usize) {
+    if settings.format == rc_engine::PackFormat::Gzip && sources > 1 {
+        settings.each_own_archive = true;
+    }
+    if settings.format == rc_engine::PackFormat::Rar {
+        settings.level = settings.level.min(5);
+    }
+}
+
 pub(super) fn supports_password(pack: &PackDialog) -> bool {
-    !pack.adding
-        && matches!(
-            pack.settings.format,
-            rc_engine::PackFormat::Zip | rc_engine::PackFormat::SevenZ
-        )
+    !pack.adding && pack.settings.format.supports_password()
+}
+
+pub(super) fn password_valid(pack: &PackDialog) -> bool {
+    pack.settings
+        .format
+        .valid_password(pack.password.expose_secret())
+}
+
+pub(super) fn ready(pack: &PackDialog) -> bool {
+    passwords_match(pack) && password_valid(pack) && selection_valid(pack)
 }
 
 pub(super) fn passwords_match(pack: &PackDialog) -> bool {
@@ -44,8 +59,12 @@ pub(super) async fn output_exists(
     path: &std::path::Path,
     settings: rc_engine::PackSettings,
 ) -> std::io::Result<bool> {
-    if settings.volume_size.is_none() || settings.each_own_archive {
+    let rar = settings.format == rc_engine::PackFormat::Rar;
+    if settings.each_own_archive || (!rar && settings.volume_size.is_none()) {
         return tokio::fs::try_exists(path).await;
+    }
+    if rar && tokio::fs::try_exists(path).await? {
+        return Ok(true);
     }
     let Some(base) = path.file_name().and_then(|name| name.to_str()) else {
         return Ok(false);
@@ -55,11 +74,13 @@ pub(super) async fn output_exists(
     while let Some(entry) = folder.next_entry().await? {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if name.rsplit_once('.').is_some_and(|(stem, digits)| {
-            stem.eq_ignore_ascii_case(base)
-                && digits.len() >= 3
-                && digits.bytes().all(|byte| byte.is_ascii_digit())
-        }) {
+        if (rar && settings.format.is_volume(&entry.path(), path))
+            || name.rsplit_once('.').is_some_and(|(stem, digits)| {
+                stem.eq_ignore_ascii_case(base)
+                    && digits.len() >= 3
+                    && digits.bytes().all(|byte| byte.is_ascii_digit())
+            })
+        {
             return Ok(true);
         }
     }
@@ -98,13 +119,18 @@ pub(super) fn edit_pack(pack: &mut PackDialog, message: ArchiveMsg) {
                 }
             }
             settings.format = format;
+            if format == rc_engine::PackFormat::Rar {
+                settings.level = settings.level.min(5);
+            }
             if format == rc_engine::PackFormat::Gzip && pack.sources.len() > 1 {
                 settings.each_own_archive = true;
                 pack.name = pack.base.path.display().to_string();
             }
             if !matches!(
                 format,
-                rc_engine::PackFormat::Zip | rc_engine::PackFormat::SevenZ
+                rc_engine::PackFormat::Zip
+                    | rc_engine::PackFormat::SevenZ
+                    | rc_engine::PackFormat::Rar
             ) {
                 pack.password = Typed::from(String::new());
                 pack.password_confirm = Typed::from(String::new());
@@ -112,7 +138,13 @@ pub(super) fn edit_pack(pack: &mut PackDialog, message: ArchiveMsg) {
                 settings.volume_size = None;
             }
         }
-        ArchiveMsg::Level(level) => settings.level = level.min(9),
+        ArchiveMsg::Level(level) => {
+            settings.level = level.min(if settings.format == rc_engine::PackFormat::Rar {
+                5
+            } else {
+                9
+            })
+        }
         ArchiveMsg::Option(option, on) => match option {
             PackOption::Solid => settings.solid = on,
             PackOption::Recurse => settings.recurse = on,

@@ -122,3 +122,73 @@ fn a_paste_mixing_both_keeps_every_source() {
     assert_eq!(sources, vec!["/a/x.txt".to_owned(), "/b/y.txt".to_owned()]);
     assert_eq!(on_conflict, Some(ConflictChoice::Rename));
 }
+
+#[tokio::test]
+async fn pasting_a_folder_beside_itself_creates_a_numbered_copy_and_refreshes_the_panel() {
+    use crate::{
+        app::{
+            Effect, Message,
+            file_ops::FileOpsMsg,
+            harness::{Harness, tree},
+        },
+        platform::clipboard_files::ClipboardFiles,
+    };
+
+    let root = tree(&[("folder/sub/file.txt", "nested"), ("folder/empty/", "")]);
+    let other = tree(&[]);
+    let mut harness = Harness::open(root.path(), other.path()).await;
+    for number in [2, 3] {
+        // Exercise the actual paste handler without replacing the user's native clipboard.
+        let effects = harness.app.pasted(Some(ClipboardFiles {
+            paths: vec![root.path().join("folder")],
+            cut: false,
+        }));
+        let submit = effects
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::Ops(submit) => Some(submit),
+                _ => None,
+            })
+            .expect("paste submits a copy");
+        let submitted = submit.run(harness.app.engine.clone()).await;
+        for job in submitted.result.as_ref().expect("accepted copy") {
+            let done = tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                harness.app.engine.ops().wait(job.id),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(done.state, rc_engine::JobState::Completed, "{done:?}");
+            assert!(done.failures.is_empty(), "{done:?}");
+        }
+        harness
+            .send(Message::FileOps(FileOpsMsg::Submitted(Box::new(submitted))))
+            .await;
+        let name = format!("folder ({number})");
+        let duplicate = root.path().join(&name);
+        assert_eq!(
+            std::fs::read_to_string(duplicate.join("sub/file.txt")).unwrap(),
+            "nested"
+        );
+        assert!(duplicate.join("empty").is_dir());
+        assert!(
+            harness
+                .app
+                .pane(PanelId::Left)
+                .entries()
+                .iter()
+                .any(|entry| entry.name == name)
+        );
+    }
+    assert_eq!(
+        std::fs::read_dir(root.path().join("folder/sub"))
+            .unwrap()
+            .count(),
+        1
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("folder/sub/file.txt")).unwrap(),
+        "nested"
+    );
+}

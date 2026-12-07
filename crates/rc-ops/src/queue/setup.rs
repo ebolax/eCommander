@@ -42,6 +42,7 @@ impl Queue {
         resume.reconnect = hooks.reconnect;
         let read_guard = JobGuard::of(options.read_guarded, hooks.read_guards.as_ref());
         Setup {
+            rar_command: None,
             pack_password: None,
             job: Arc::clone(job),
             options,

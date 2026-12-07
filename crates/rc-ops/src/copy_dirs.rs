@@ -12,12 +12,37 @@ use std::path::{Path, PathBuf};
 use rc_vfs::{Entry, VfsError};
 
 use crate::{
-    Failure, OpsError,
+    ConflictChoice, Failure, OpsError,
+    conflict::RENAME_CANDIDATES,
     copy::falls_back,
     links::Mark,
     runner::{Runner, Step},
     walk::Item,
 };
+
+/// A top-level directory may acquire a new target name; all descendants follow that target.
+#[derive(Default)]
+pub(crate) struct DirectoryTargets {
+    root: Option<(PathBuf, PathBuf)>,
+}
+
+impl DirectoryTargets {
+    pub(crate) fn path(&mut self, dir: &Path, item: &Item) -> PathBuf {
+        if item.rel.components().count() == 1 {
+            self.root = None;
+        }
+        self.root
+            .as_ref()
+            .and_then(|(from, to)| item.rel.strip_prefix(from).ok().map(|rel| to.join(rel)))
+            .unwrap_or_else(|| dir.join(&item.rel))
+    }
+
+    pub(crate) fn remember(&mut self, item: &Item, to: &Path) {
+        if item.rel.components().count() == 1 {
+            self.root = Some((item.rel.clone(), to.to_path_buf()));
+        }
+    }
+}
 
 /// How a directory of the plan was handled.
 pub(crate) enum DirOutcome {
@@ -112,14 +137,47 @@ impl Runner {
         }
     }
 
+    /// Reserve a sibling atomically: a name taken concurrently is never merged into or replaced.
+    async fn duplicate_directory(&self, original: &Path) -> Result<PathBuf, Step> {
+        let parent = original.parent().unwrap_or(original);
+        let name = original.file_name().unwrap_or_default().to_string_lossy();
+        for n in 2..=RENAME_CANDIDATES + 1 {
+            self.job
+                .control
+                .checkpoint()
+                .await
+                .map_err(crate::runner::Stop::from)?;
+            // A directory's dots are part of its name, not a file extension.
+            let candidate = parent.join(format!("{name} ({n})"));
+            match self.dst.mkdir(&candidate, false).await {
+                Ok(()) => return Ok(candidate),
+                Err(VfsError::AlreadyExists { .. }) => continue,
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Err(VfsError::AlreadyExists {
+            path: original.to_path_buf(),
+        }
+        .into())
+    }
+
     /// Makes or merges the directory `item` at `to`; moving within one backend with `may_rename`
     /// it is renamed there, contents and all.
     pub(crate) async fn transfer_dir(
         &mut self,
         item: &Item,
-        to: &Path,
+        to: &mut PathBuf,
         may_rename: bool,
     ) -> Result<DirOutcome, Step> {
+        if !self.moving
+            && self.dst_id.as_ref() == Some(&self.src_id)
+            && item.path == *to
+            && self.options.on_conflict == Some(ConflictChoice::Rename)
+        {
+            *to = self.duplicate_directory(to).await?;
+            return Ok(DirOutcome::Created);
+        }
+        let to = to.as_path();
         match self.dst.stat(to).await {
             Ok(existing) if existing.is_dir_like() => Ok(DirOutcome::Merged),
             Ok(_) => Err(OpsError::KindMismatch {
@@ -153,3 +211,7 @@ impl Runner {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "copy_dirs_tests.rs"]
+mod tests;

@@ -272,9 +272,7 @@ impl App {
         let other = self.pane(destination).state.path.clone();
         self.archive = match command {
             Command::ArchivePack { mut settings, .. } => {
-                if settings.format == PackFormat::Gzip && names.len() > 1 {
-                    settings.each_own_archive = true;
-                }
+                pack_edit::normalize_settings(&mut settings, names.len());
                 let sources: Vec<VfsPath> =
                     names.iter().map(|name| state.path.join(name)).collect();
                 let stem = if settings.format == PackFormat::Gzip && names.len() == 1 {
@@ -401,11 +399,7 @@ impl App {
             return Vec::new();
         };
         match pack.step {
-            PackStep::Editing
-                if !pack_edit::passwords_match(pack) || !pack_edit::selection_valid(pack) =>
-            {
-                Vec::new()
-            }
+            PackStep::Editing if !pack_edit::ready(pack) => Vec::new(),
             PackStep::Editing if pack.name.trim().is_empty() => Vec::new(),
             PackStep::Editing => {
                 pack.step = PackStep::Checking;

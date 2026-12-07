@@ -28,7 +28,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "archive.pack",
         class: CommandClass::Write,
-        summary: "Pack files and folders into zip, 7z or tar (gz, xz, bz2, zst), or individual files into gzip, as a queued job; ZIP and 7z optionally use password encryption and numbered volumes",
+        summary: "Pack files and folders into zip, 7z, configured external RAR or tar (gz, xz, bz2, zst), or individual files into gzip, as a queued job; ZIP, 7z and RAR optionally use password encryption and numbered volumes",
     },
     CommandSpec {
         id: "archive.pack_here",

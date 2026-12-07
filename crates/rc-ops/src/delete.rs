@@ -15,7 +15,6 @@ use rc_vfs::{EntryKind, Vfs, VfsError, VfsPath};
 use crate::{
     DeleteMode, Failure, JobState, OpsError,
     runner::{Runner, Step, Stop, attempt},
-    walk::Subtrees,
 };
 
 /// Creates the directory `path`, refusing one that exists.
@@ -36,26 +35,23 @@ impl Runner {
         sources: &[VfsPath],
         mode: DeleteMode,
     ) -> Result<(), Stop> {
-        let items = self.plan(sources).await?;
         let src = Arc::clone(&self.src);
         match (mode, self.trash.clone()) {
             (DeleteMode::Trash, Some(trash)) => {
-                let mut subtrees = Subtrees::new(&items);
-                let tops = items
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, item)| item.rel.components().count() == 1);
-                for (at, item) in tops {
+                // Trash accepts each source whole; enumerating descendants only delays it.
+                self.job
+                    .update(|snapshot| snapshot.state = JobState::Running);
+                self.progress.files_total = sources.len() as u64;
+                for path in sources {
                     self.checkpoint().await?;
-                    let path = self.src_path(&item.path);
                     self.progress.current = Some(path.clone());
                     let _trashed = attempt!(
                         self,
-                        &path,
-                        trash.trash(&item.path).await.map_err(Step::from)
+                        path,
+                        trash.trash(&path.path).await.map_err(Step::from)
                     );
-                    let (files, bytes) = subtrees.tally(at);
-                    self.count_done(files, bytes);
+                    // Count selected entries, including directories, rather than their contents.
+                    self.count_done(1, 0);
                 }
             }
             (DeleteMode::Trash, None) => {
@@ -68,6 +64,7 @@ impl Runner {
                 }
             }
             (DeleteMode::Permanent, _) => {
+                let items = self.plan(sources).await?;
                 // Entries (and their ancestors) that stay because something was skipped.
                 let mut kept: Vec<PathBuf> = Vec::new();
                 for item in items.iter().rev() {
@@ -114,3 +111,7 @@ impl Runner {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "delete_tests.rs"]
+mod tests;

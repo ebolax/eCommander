@@ -93,6 +93,7 @@ pub(crate) use attempt;
 
 /// Fixed for the life of the job.
 pub(crate) struct Setup {
+    pub(crate) rar_command: Option<std::path::PathBuf>,
     pub(crate) pack_password: Option<secrecy::SecretString>,
     pub(crate) job: Arc<JobShared>,
     pub(crate) options: JobOptions,
@@ -129,6 +130,7 @@ pub(crate) struct Resumption {
 }
 
 pub(crate) struct Runner {
+    pub(crate) rar_command: Option<std::path::PathBuf>,
     pub(crate) pack_password: Option<secrecy::SecretString>,
     pub(crate) job: Arc<JobShared>,
     pub(crate) options: JobOptions,
@@ -184,6 +186,7 @@ pub(crate) struct Runner {
 impl Runner {
     pub(crate) fn new(setup: Setup) -> Self {
         Self {
+            rar_command: setup.rar_command,
             pack_password: setup.pack_password,
             job: setup.job,
             options: setup.options,

@@ -107,8 +107,8 @@ async fn move_renames_on_the_local_disk_and_leaves_no_source() {
         b"gamma"
     );
     assert_eq!(
-        done.progress.files_done, 3,
-        "a renamed tree counts its files"
+        done.progress.files_done, 1,
+        "a renamed directory counts as one entry without walking its contents"
     );
 }
 
@@ -387,5 +387,5 @@ async fn delete_to_the_bin_moves_each_source_whole() {
         "restorable whole"
     );
     assert_eq!(read(&one, "/.bin/single.txt").await, b"s");
-    assert_eq!(done.progress.files_done, 3);
+    assert_eq!(done.progress.files_done, 2, "Trash counts selected entries");
 }

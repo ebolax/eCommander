@@ -83,6 +83,18 @@ pub enum OpsError {
     /// under the archive's name.
     #[error("{}: the archive writer stopped unexpectedly", path.display())]
     PackFailed { path: PathBuf },
+    /// RAR creation requires a configured executable.
+    #[error("configure Settings > Programs > RAR command path first")]
+    RarCommandMissing,
+    /// RAR stdin cannot carry line breaks or silently truncated passwords.
+    #[error("RAR passwords must contain at most 127 characters and no line breaks or NUL")]
+    RarPasswordInvalid,
+    /// Only an executable file path is accepted, never a shell command line.
+    #[error("{}: RAR command path is not an executable file", path.display())]
+    RarCommandInvalid { path: PathBuf },
+    /// The external RAR process or its staging failed; the previous archive is retained.
+    #[error("{}: RAR creation failed: {reason}", path.display())]
+    RarFailed { path: PathBuf, reason: String },
     /// No list of the queue has this id (RC-010-15).
     #[error("no queue list {list}")]
     QueueListNotFound { list: crate::QueueListId },
@@ -180,6 +192,10 @@ impl OpsError {
         "unsafe_entry",
         "link_not_extracted",
         "pack_failed",
+        "rar_command_missing",
+        "rar_password_invalid",
+        "rar_command_invalid",
+        "rar_failed",
         "queue_list_not_found",
         "queue_list_fixed",
         "queue_name_invalid",
@@ -226,6 +242,10 @@ impl OpsError {
             Self::UnsafeEntry { .. } => "unsafe_entry",
             Self::LinkNotExtracted { .. } => "link_not_extracted",
             Self::PackFailed { .. } => "pack_failed",
+            Self::RarCommandMissing => "rar_command_missing",
+            Self::RarPasswordInvalid => "rar_password_invalid",
+            Self::RarCommandInvalid { .. } => "rar_command_invalid",
+            Self::RarFailed { .. } => "rar_failed",
             Self::QueueListNotFound { .. } => "queue_list_not_found",
             Self::QueueListFixed => "queue_list_fixed",
             Self::QueueNameInvalid { .. } => "queue_name_invalid",

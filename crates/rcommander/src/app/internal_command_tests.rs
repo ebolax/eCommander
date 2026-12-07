@@ -141,6 +141,14 @@ async fn shell_execute_selector_palette_and_shortcut_dispatch_the_system_action(
         reach::palette_command(item.row),
         Some(Command::ShellExecute { .. })
     ));
+    let effects = harness.app.apply(crate::app::Message::Palette(
+        crate::app::palette::PaletteMsg::MenuBar(
+            crate::app::palette::menu_bar::MenuBarMsg::Chosen(item.row.into()),
+        ),
+    ));
+    assert!(effects.iter().any(|effect| matches!(effect,
+        Effect::Dispatch(_, commands) if matches!(commands.as_slice(),
+            [Command::ShellExecute { panel: None, path: None }]))));
     harness
         .app
         .keymap

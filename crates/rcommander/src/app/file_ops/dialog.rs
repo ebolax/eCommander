@@ -19,6 +19,8 @@ pub enum FollowUp {
     Cursor(Option<String>),
     /// Both panels are read again.
     Refresh,
+    /// Refresh the source and any panel showing the same directory or its descendants.
+    Delete,
 }
 
 /// The answer given in advance to every conflict of a copy, a move or an unpack.
@@ -320,7 +322,7 @@ impl Dialog {
                     on_error: ErrorPolicy::Ask,
                     queue: None,
                 }),
-                FollowUp::Refresh,
+                FollowUp::Delete,
             ),
             FileDialog::NewText => {
                 if Path::new(text).file_name().is_none() {

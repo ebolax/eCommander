@@ -121,12 +121,16 @@ Settings > Terminal exposes `terminal.external_app` as an application path with 
 - Window/menu/drag/Quick Look bridges use `objc2`, Foundation/AppKit and Iced `window::run` on the event-loop thread. Retain callback targets; do not replace winit delegates/views. `muda` owns the menu bar; title-bar double-click zoom is `app/zoom_strip.rs`. Cmd is Meta; Option+letters remain character input.
 - `platform/shell_menu/` supplies Open With, Finder reveal/Get Info, Quick Look, Share and Services for eligible local selections (at most 500 entries), with drawn fallback. Service pasteboards do not replace the general clipboard.
 - `shell_menu/quick_look.rs` uses shared `QLPreviewPanel`, retained responder/URLs and a restored responder chain. Begin/end control callbacks set/clear its unretained data source; `ACTIVE` retains the scope beyond menu tracking. It needs a usable key/main window. Live preview remains unverified; no remote/archive preview or Quick Look thumbnail generator exists.
-- `platform/clipboard_files.rs` owns file/Service pasteboards; cut tracking is process-local. `platform/drag_out/native.rs` retains the drag source, URL items and compatibility payloads. `app/drag/dropped.rs::Origin` distinguishes drop/paste: same-folder copy-paste duplicates, same-folder drop does nothing.
+- `platform/clipboard_files.rs` owns file/Service pasteboards; own file paths and cut intent are retained by native pasteboard ownership generation. Own pastes skip redundant AppKit URL imports; changed ownership uses arboard and invalidates cut intent. `platform/drag_out/native.rs` retains the drag source, URL items and compatibility payloads. `app/drag/dropped.rs::Origin` distinguishes drop/paste: same-folder copy-paste duplicates, same-folder drop does nothing.
 - `app/icons/` runs a bounded visible-row worker with a 1,024-entry LRU. `platform/file_icons.rs` keeps AppKit objects on that worker and returns owned straight 32x32 RGBA for 16-point icons. Local requests use real paths; remote/archive requests use types. Generic/Off modes remain. App-decoded thumbnails are separate.
 - F3/configured viewer, Alt+F3/default app, read-only archive temporary copies and remote watched write-back live in engine/app file-opening paths. Iced defaults and `web-colors` stay disabled for native rendering; typography helpers do not replace terminal fonts.
 - `rc-term/src/{shell_paths,cwd_sync,osc,shells,integration}.rs` and `local_pty/` own terminal integration; shutdown escalates SIGHUP to SIGTERM to SIGKILL. File/folder/colour dialogs and image-clipboard reading are stubs; the device hub exposes no portable devices.
 
 ## Build and assets
+
+The root `[patch.crates-io]` routes legacy `block` 0.1.6 consumers in wgpu 27/metal to
+`vendor/block`. It fixes the uninhabited extern static without changing the graphics stack;
+`vendor/block/PATCH.md` records the source, production changes, tests and removal condition.
 
 Use `scripts/cargo.sh` for compiling commands and format edited files only; see `AGENTS.md` for checks and release restrictions. The wrapper needs `flock` for serialization; dev incremental compilation is disabled.
 

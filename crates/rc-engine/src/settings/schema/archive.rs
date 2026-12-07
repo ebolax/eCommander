@@ -50,3 +50,16 @@ pub(super) const VERIFY_UPDATE: SettingSpec = SettingSpec {
     protected: false,
     restart: false,
 };
+
+/// The external RAR writer, read for each new pack operation.
+pub const RAR_COMMAND_KEY: &str = "archive.rar_command";
+
+pub(super) const RAR_COMMAND: SettingSpec = SettingSpec {
+    key: RAR_COMMAND_KEY,
+    page: SettingPage::Programs,
+    kind: SettingKind::Path { default: "" },
+    label: "setting.archive.rar_command",
+    help: "setting.archive.rar_command.help",
+    protected: true,
+    restart: false,
+};

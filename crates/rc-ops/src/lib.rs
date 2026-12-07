@@ -59,6 +59,7 @@ mod dir_size;
 mod error;
 mod event;
 mod extract;
+mod fast_move;
 mod ignore;
 mod job;
 mod journal;

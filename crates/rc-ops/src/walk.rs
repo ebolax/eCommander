@@ -99,15 +99,6 @@ impl<'a> Subtrees<'a> {
         at + 1 + below
     }
 
-    /// Files and bytes of the subtree of the item at `at`, itself included.
-    pub(crate) fn tally(&mut self, at: usize) -> (u64, u64) {
-        if self.by_range() {
-            tally(self.items[at..self.end(at)].iter())
-        } else {
-            subtree(self.items, &self.items[at].rel)
-        }
-    }
-
     /// Whether the item at `at` lies in a subtree given up; asked in the plan's order.
     pub(crate) fn skipped(&self, at: usize) -> bool {
         match self.by_range {

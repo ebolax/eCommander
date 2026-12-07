@@ -1,9 +1,14 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+exclude = ["vendor/block"]
+
+# wgpu 27/metal still need block 0.1.6; keep its API with an inhabited opaque FFI type.
+[patch.crates-io]
+block = { path = "vendor/block" }
 
 [workspace.package]
-version = "0.2.4"
+version = "0.2.5"
 authors = ["eCommander Contributors"]
 edition = "2024"
 rust-version = "1.100"

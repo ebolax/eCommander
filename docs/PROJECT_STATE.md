@@ -20,6 +20,12 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 
 ## Implemented behavior
 
+English catalogue text now describes the macOS UI: Trash, native network-share mounting,
+local paths, terminal process shutdown and supported image files. Removed WSL and executable
+icon-resource instructions are no longer advertised. SFTP case options describe behavior
+rather than assume a server OS; Windows-1252 remains a supported encoding name. Existing
+catalogue keys and stored sorting values are preserved.
+
 ### Selection, shortcuts and internal commands
 
 - `State::remembered_selection` is one ephemeral name set shared by both panels/all tabs. Save replaces it; Restore replaces the target selection with matching current names when nonempty. Empty memory is a no-op; saving empty clears it. Implicit-source operations can snapshot a nonempty selection into the same record. No path/backend identity or persistence.
@@ -33,6 +39,17 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 
 ### Clipboard, notifications and rename
 
+- Own file clipboard writes retain paths and cut intent with the generation returned by
+  native `clearContents`. Unchanged ownership lets Paste reuse those paths without AppKit
+  file-URL import/sandbox-extension consumption. Ownership is checked twice; foreign content
+  keeps the arboard reader and always pastes as a copy, even when paths match an earlier cut.
+  A cut is spent once. Services keep separate pasteboards. This avoids the suspected warning
+  path for own copies; foreign native imports can still log system warnings.
+- Same-folder clipboard copies now duplicate directories as siblings (`folder (2)`,
+  `folder (3)`) with their nested files and empty directories. Dots stay in the directory
+  name (`project.v1 (2)`). Numbered destinations are created exclusively, so existing or
+  concurrently created entries are skipped rather than merged into. Source trees remain
+  unchanged; ordinary directory merging, same-folder drops and cut/paste behavior remain.
 - Mark > Copy names is immediately above Copy names with path. Its palette action uses `run_bound(Command::CopyNames)` with `NameFormat::Names`, the same operation as context-menu Copy name. It has no new default shortcut.
 - Transient left status messages use `App::show_info` and expire after five seconds through a deadline-keyed subscription. Repeating identical text restarts the deadline; old expiry messages cannot clear a newer message. Startup `notice` and right-side connection indicators retain their separate behavior.
 - Inline Rename in place starts with the full name selected. Repeating the menu action or assigned shortcut cycles full name → stem → extension → full name, using the draft's last dot and character offsets. Extension selection excludes the dot; dotless names always select all. Draft edits survive cycling; reopening resets to full selection. Captured/custom keys work. Existing multi-selection rename-mask dialogs remain.
@@ -93,18 +110,75 @@ OpenSSH config and TC button-bar/user-command imports remain; TC connection/hotl
 
 - External terminal support: Settings > Terminal has an application path and native `.app` picker, defaulting to macOS Terminal.app (empty also uses the default). `cm_externalterminal` / `terminal.external` opens the active local panel folder through Launch Services; remote/archive/device folders are rejected. The app must support opening folders. Settings are read on each invocation; selector, palette, user commands, toolbar and assigned shortcuts are wired without a default key. Headless tests cover folder selection, settings changes, literal arguments, failures and routing; live application/picker behavior remains to be verified.
 
-- `cm_shellexecute` maps to `file.shell_execute`: the cursor entry is handed to macOS, so local `.app` bundles launch rather than being entered. Internal associations and archive browsing are bypassed; normal Enter behavior is unchanged. Available through the internal selector, palette, User Commands, toolbar and assigned shortcuts, with no default key. Archive/remote file handling retains existing safeguards; remote/archive directories are unsupported.
+- `cm_shellexecute` maps to `file.shell_execute`: the cursor entry is handed to macOS, so local `.app` bundles launch rather than being entered. Internal associations and archive browsing are bypassed; normal Enter behavior is unchanged. File > Open App invokes this command directly below Open with the Default App. Also available through the internal selector, palette, User Commands, toolbar and assigned shortcuts, with no default key. Archive/remote file handling retains existing safeguards; remote/archive directories are unsupported.
 
 - Pack/Unpack default to the opposite panel; Here variants to the active panel. All four UI actions prompt and retain `target_panel` through submission. Direct registry operations may enqueue without prompts.
 - Menu order: Pack, Pack Here, Unpack, Unpack Here. Toolbar direct/overflow/sub-bar routes, internal selector, User Commands and entry context menus preserve the UI handoff. Internal archive rows emit `WindowRow`.
 - The shared toolbar seed uses Here actions. Only exact untouched historical Default bars are upgraded; customized/renamed/other bars remain intact and migration 0033 is unchanged.
 - Native menus, visible-row worker icons, row padding/text styling, file clipboard and drag are implemented. Local icons use actual paths; archive/remote icons use types. Generic/Off fallbacks and disabled Iced `web-colors` remain.
 
+## File-operation performance (2026-12-07)
+
+- Trash submits each selected source directly to the backend without recursively listing it.
+  Permanent deletion retains its bottom-up plan and skipped-entry protections.
+- Single-source local moves first try a non-replacing rename of a regular file or whole
+  directory to a free destination. Existing destinations, cross-volume failures, links and
+  guarded jobs retain the original transfer path. Default per-item batches benefit as well.
+  Trash and whole-directory renames count selected entries, not descendant files/bytes.
+- Copy follow-up refreshes only panels related to its destination, preserving source
+  deselection. Delete avoids refreshing unrelated folders. Flat views and changed source
+  locations retain conservative refreshes; moves still refresh both panels.
+- Adjacent queued refresh-only jobs with the same origin are merged per explicit panel.
+  Navigation, selection, cursor placement and dynamically resolved panels remain boundaries.
+  Watcher refreshes remain independent; full refresh still lists and sorts the entire folder.
+- New tests assert zero descendant listings for whole-directory moves and Trash, and cover
+  merge/cross-volume fallback, refresh boundaries, same-folder copies, source deselection,
+  related deletion views and navigation before completion.
+
+Validation: workspace/all-targets check passed; 82 app tests and 36 repo lints passed, with
+one live IconServices test ignored. Ops unit tests: 173 passed, two native Trash tests failed
+because `trashItemAtURL` was denied permission. Ops integration: 218 passed, 16 local FTP/SFTP
+server tests failed on `bind: Operation not permitted`, three ignored. No release/package,
+live UI timing or unrestricted native/network validation was performed.
+
 ## Architecture decisions
 
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.
 
 ## Validation
+
+Own-clipboard sandbox-warning mitigation (2026-12-07): 88 app tests and 36 repo lints
+passed (one live IconServices test ignored), and workspace/all-targets check passed. Five new
+tests cover repeated own pastes without native import, one-time cut intent, foreign copies
+of identical paths, text/empty replacement and ownership changes during lookup. A Swift
+probe on a private pasteboard returned `writeObjects=false`, `changeCount=0` in this command
+environment, so it could not reproduce or verify disappearance of the native console warning.
+The general clipboard was not modified. Live own copy/paste and Finder interoperability still
+need verification; no permission/signing/entitlement changes or global log suppression added.
+
+Same-folder directory duplication (2026-12-07): workspace/all-targets check passed;
+83 app tests and 36 repo lints passed (one live IconServices test ignored). Ops unit tests:
+175 passed, two native Trash tests denied by `trashItemAtURL` permissions. Ops integration:
+218 passed, 16 local FTP/SFTP server tests denied by socket-bind permissions, three ignored.
+New tests cover repeated directory pastes through the app handler and panel refresh, nested
+and empty directories, dotted names, grouped files/folders and concurrent name collisions.
+Native clipboard contents were not modified; no live keyboard/clipboard verification ran.
+
+Catalogue mnemonic cleanup: removed access-key ampersands from built-in labels and replaced
+the user-command title mnemonic hint with a plain naming hint. The literal ampersand in the
+unsafe-argument character list remains. Keys and placeholders are unchanged. 77 app tests
+and 35 repo lints passed (one live IconServices test ignored); the existing `en_backup.json`
+still causes the single-catalogue lint failure.
+
+`block` compatibility patch: the root Cargo patch resolves both wgpu-hal and metal to
+`vendor/block` 0.1.6. Its private FFI class is an inhabited opaque C struct; implicit C ABIs
+are explicit. Three native Blocks runtime tests (invocation, copy/retain and capture disposal)
+and workspace/all-targets check passed without the previous future-incompatibility warning.
+No GUI renderer verification or release packaging was run. See `vendor/block/PATCH.md`.
+
+macOS catalogue cleanup: JSON parsing, unique/nonempty entries and placeholder preservation
+checks passed. 35 repo lints passed; the sole failure remains the second catalogue detected
+from the existing `locales/en_backup.json`, which was preserved. No live GUI verification.
 
 Same-drive follow removal: 45 engine tests, 77 app tests and 35 repo lints passed (24 live SFTP
 tests and one live IconServices test ignored). The catalogue lint still fails on the preserved
@@ -173,7 +247,7 @@ Latest implementation runs before this documentation-only task:
 - Coverage includes removal/legacy-filter fallback, mask filters, menu reachability/order, internal command parity, Escape scope/precedence/settings, transient-message deadline state, rename cycle/current draft/non-ASCII names, and archive round trips. Harness tasks do not prove actual text selection, clipboard delivery, wall-clock expiry or native focus behavior.
 - Workspace/all-targets check passed at the earlier handoff, **not rerun against this session's pending diff**. Version check passed again during this review. No implementation tests were rerun for documentation-only changes.
 - Earlier ops runs reported restricted native-trash permission failures and FTP/SFTP test-server socket-bind failures; this is not an unrestricted full ops-suite pass.
-- Builds ran sequentially because `flock` is unavailable here. Existing transitive `block v0.1.6` future-incompatibility warning remains. No release/package, notarization, CI or live app verification in this session.
+- Builds ran sequentially because `flock` is unavailable here. The earlier transitive `block v0.1.6` future-incompatibility warning is resolved by the local compatibility patch documented above. No release/package, notarization, CI or live app verification in this session.
 
 ## Open issues and next steps
 

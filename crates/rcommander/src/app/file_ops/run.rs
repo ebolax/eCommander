@@ -1,5 +1,5 @@
 //! A job's way through the window: adopted when the engine took it, moved on by the queue's
-//! events, answered by itself where "skip all" was chosen, and when it is over both panels read
+//! events, answered by itself where "skip all" was chosen, and when it is over affected panels read
 //! again, the copied sources deselected, the cursor on what was made or renamed. A move's
 //! sources are deselected when it starts: they leave the panel anyway (owner, 2026-10-19). A
 //! panel on a portable device that another job still writes to is left as it is until that job
@@ -29,6 +29,7 @@ pub fn follow_commands(panel: PanelId, follow: &FollowUp, done: bool) -> Vec<Com
         FollowUp::Transfer { .. } | FollowUp::Refresh => {
             vec![refresh(panel), refresh(panel.other())]
         }
+        FollowUp::Delete => vec![refresh(panel)],
         FollowUp::Cursor(name) => {
             let mut commands = vec![refresh(panel)];
             if let (true, Some(name)) = (done, name) {
@@ -192,7 +193,7 @@ impl App {
 
     /// A job is over: what failed goes into the panel's status line, a copy's sources that made
     /// it are deselected, and once the last job of its batch is over - `later` when one more of
-    /// it is still to be handled - both panels are read again (RC-080-45: once per batch, not
+    /// it is still to be handled - affected panels are read again (RC-080-45: once per batch, not
     /// twice per job).
     fn job_finished(&mut self, done: Tracked, later: bool) -> Vec<Effect> {
         let panel = done.panel;
@@ -219,6 +220,33 @@ impl App {
         if !batch_left {
             let clean = completed && snapshot.failures.is_empty();
             commands.extend(follow_commands(panel, &done.follow, clean));
+            if done.follow == (FollowUp::Transfer { deselect: true }) {
+                commands.retain(|command| match command {
+                    Command::Refresh { panel: Some(id) } => {
+                        let shown = self.engine.panel(*id);
+                        shown.flat.is_some() || copy_affects(&snapshot.kind, &shown.path)
+                    }
+                    _ => true,
+                });
+            }
+            if done.follow == FollowUp::Delete {
+                let source = self.engine.panel(panel);
+                let other = self.engine.panel(panel.other());
+                // Flat views may delete sources outside their displayed directory. Keep the
+                // conservative refresh there; ordinary deletion cannot affect unrelated folders.
+                let ordinary = matches!(&snapshot.kind, JobKind::Delete { sources, .. }
+                    if sources.iter().all(|path| path.backend == source.path.backend
+                        && path.path.parent() == Some(source.path.path.as_path())));
+                if !ordinary
+                    || source.flat.is_some()
+                    || (source.path.backend == other.path.backend
+                        && (other.flat.is_some() || other.path.path.starts_with(&source.path.path)))
+                {
+                    commands.push(Command::Refresh {
+                        panel: Some(panel.other()),
+                    });
+                }
+            }
         }
         // A device another job still writes to is read when that one is over (RC-110-16).
         commands.retain(|command| !self.waits_for_device(command));
@@ -259,3 +287,20 @@ impl App {
     }
 }
 
+/// A copy changes its destination, including newly created ancestors, but not unrelated
+/// source folders. Masked/batched copies share a destination directory.
+fn copy_affects(kind: &JobKind, shown: &rc_engine::VfsPath) -> bool {
+    let directory = match kind {
+        JobKind::Copy { target, .. } => Some(target.clone()),
+        JobKind::CopyAs { target, .. } => target.parent(),
+        _ => return true,
+    };
+    directory.is_none_or(|directory| {
+        shown.backend == directory.backend
+            && (shown.path.starts_with(&directory.path) || directory.path.starts_with(&shown.path))
+    })
+}
+
+#[cfg(test)]
+#[path = "run_tests.rs"]
+mod tests;
