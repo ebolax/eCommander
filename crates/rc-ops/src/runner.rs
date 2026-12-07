@@ -458,6 +458,6 @@ impl Runner {
         if choice == ConflictChoice::Resume && resumable {
             return Ok(Decision::Resume);
         }
-        Ok(decide(choice, source.1, target.1))
+        Ok(decide(choice, source.1, target.1, self.options.time_diff_sec))
     }
 }

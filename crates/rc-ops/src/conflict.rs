@@ -171,7 +171,7 @@ pub(crate) enum Decision {
 }
 
 /// The decision of `choice` for `source` meeting `target`.
-pub(crate) fn decide(choice: ConflictChoice, source: &Entry, target: &Entry) -> Decision {
+pub(crate) fn decide(choice: ConflictChoice, source: &Entry, target: &Entry, time_diff_sec: u64) -> Decision {
     match choice {
         ConflictChoice::Overwrite => Decision::Overwrite,
         ConflictChoice::Skip => Decision::Skip,
@@ -184,7 +184,13 @@ pub(crate) fn decide(choice: ConflictChoice, source: &Entry, target: &Entry) -> 
         ConflictChoice::OverwriteSmaller if source.size < target.size => Decision::Overwrite,
         ConflictChoice::OverwriteLarger | ConflictChoice::OverwriteSmaller => Decision::Skip,
         ConflictChoice::OverwriteOlder => match (target.modified, source.modified) {
-            (Some(target), Some(source)) if target < source => Decision::Overwrite,
+            (Some(target), Some(source)) => {
+                // Overwrite only if source is newer and differs by time_diff_sec or more
+                match source.duration_since(target) {
+                    Ok(duration) if duration.as_secs() >= time_diff_sec => Decision::Overwrite,
+                    _ => Decision::Skip,
+                }
+            }
             _ => Decision::Skip,
         },
     }

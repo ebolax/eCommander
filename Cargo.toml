@@ -8,7 +8,7 @@ exclude = ["vendor/block"]
 block = { path = "vendor/block" }
 
 [workspace.package]
-version = "0.2.5"
+version = "0.2.7"
 authors = ["eCommander Contributors"]
 edition = "2024"
 rust-version = "1.100"

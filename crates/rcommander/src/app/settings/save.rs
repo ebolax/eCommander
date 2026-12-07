@@ -24,7 +24,7 @@ fn code(error: &EngineError) -> &'static str {
     error.code()
 }
 
-/// Every setting, the retention limits and the shells.
+/// Every setting, the retention limits, the shells and workspaces.
 pub async fn load(engine: Engine, _db: Db) -> Result<Loaded, &'static str> {
     let Outcome::Settings { settings: values } = engine
         .dispatch(Command::GetSettings { key: None })
@@ -44,10 +44,24 @@ pub async fn load(engine: Engine, _db: Db) -> Result<Loaded, &'static str> {
         Ok(Outcome::Terminals { shells, .. }) => shells.into_iter().map(|shell| shell.id).collect(),
         _ => Vec::new(),
     };
+    let workspaces = match engine.dispatch(Command::ListWorkspaces {}).await {
+        Ok(Outcome::Workspaces(outcome)) => {
+            if let rc_engine::WorkspacesOutcome::List { workspaces } = *outcome {
+                workspaces
+                    .into_iter()
+                    .map(|ws| (ws.name, ws.id.to_string()))
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        }
+        _ => Vec::new(),
+    };
     Ok(Loaded {
         values,
         retention,
         shells,
+        workspaces,
         fonts: installed_fonts().await,
     })
 }

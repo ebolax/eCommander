@@ -223,6 +223,13 @@ pub struct JobOptions {
     /// `CopyLinks` and `IgnoreLinks`, RC-080-63): the engine sets it from `ops.copy_links`.
     #[serde(skip_serializing_if = "crate::CopyLinks::is_default")]
     pub copy_links: crate::CopyLinks,
+    /// Time difference in seconds for "Overwrite older" option; default is 2 seconds.
+    #[serde(default = "default_time_diff_sec")]
+    pub time_diff_sec: u64,
+}
+
+fn default_time_diff_sec() -> u64 {
+    2
 }
 
 impl Default for JobOptions {
@@ -234,6 +241,7 @@ impl Default for JobOptions {
             keep_attributes: true,
             read_guarded: false,
             copy_links: crate::CopyLinks::default(),
+            time_diff_sec: 2,
         }
     }
 }

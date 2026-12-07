@@ -13,6 +13,7 @@ use iced::{
 use rc_engine::{
     SETTINGS,
     settings::{SettingKind, SettingPage, SettingSpec},
+    workspaces::ON_START_KEY,
 };
 
 use super::{
@@ -293,13 +294,38 @@ fn setting_row<'a>(
             )
         }
         SettingKind::Id { .. } => {
-            let mut options = vec![ShellChoice(String::new())];
-            options.extend(draft.shells().iter().cloned().map(ShellChoice));
-            let chosen = ShellChoice(text.to_owned());
-            let edit = move |choice: ShellChoice| wrap(SettingsMessage::Edit(key, choice.0));
-            let moves = focus::moves(&options, Some(&chosen), &edit);
-            let list = pick_list(options, Some(chosen), edit).width(240);
-            focus::Stop::pick(list, key, moves).into()
+            if key == ON_START_KEY {
+                // Workspace selection: list workspaces with their names for display
+                let mut options = vec![WorkspaceChoice {
+                    id: String::new(),
+                    name: t!("settings.workspace_auto").to_owned(),
+                }];
+                options.extend(draft.workspaces().iter().map(|(name, id)| WorkspaceChoice {
+                    id: id.clone(),
+                    name: name.clone(),
+                }));
+                let chosen = WorkspaceChoice {
+                    id: text.to_owned(),
+                    name: options
+                        .iter()
+                        .find(|opt| opt.id == text)
+                        .map(|opt| opt.name.clone())
+                        .unwrap_or_default(),
+                };
+                let edit = move |choice: WorkspaceChoice| wrap(SettingsMessage::Edit(key, choice.id));
+                let moves = focus::moves(&options, Some(&chosen), &edit);
+                let list = pick_list(options, Some(chosen), edit).width(240);
+                focus::Stop::pick(list, key, moves).into()
+            } else {
+                // Shell selection (default): list shells
+                let mut options = vec![ShellChoice(String::new())];
+                options.extend(draft.shells().iter().cloned().map(ShellChoice));
+                let chosen = ShellChoice(text.to_owned());
+                let edit = move |choice: ShellChoice| wrap(SettingsMessage::Edit(key, choice.0));
+                let moves = focus::moves(&options, Some(&chosen), &edit);
+                let list = pick_list(options, Some(chosen), edit).width(240);
+                focus::Stop::pick(list, key, moves).into()
+            }
         }
         // field-label: the setting's label in its row, as every control here
         SettingKind::Int { .. } => text_input("", text)
@@ -429,6 +455,23 @@ impl fmt::Display for ShellChoice {
             formatter.write_str(t!("settings.shell_auto"))
         } else {
             formatter.write_str(&self.0)
+        }
+    }
+}
+
+/// A workspace in the list, the empty one for "none". Stores workspace id but displays the name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WorkspaceChoice {
+    id: String,
+    name: String,
+}
+
+impl fmt::Display for WorkspaceChoice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.id.is_empty() {
+            formatter.write_str(t!("settings.workspace_auto"))
+        } else {
+            write!(formatter, "{}", self.name)
         }
     }
 }

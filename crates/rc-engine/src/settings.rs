@@ -40,6 +40,7 @@ pub use schema::drives::{
     REFRESH_ON_FOCUS_NETWORK_KEY, SHOW_CONNECTIONS_KEY,
 };
 pub use schema::folders::ESCAPE_DESELECT_KEY;
+pub use schema::folders::OVERWRITE_TIME_DIFF_KEY;
 pub use schema::ftp::{FTP_ASK_PLAINTEXT_KEY, FTP_RESOLVE_LINKS_KEY};
 pub use schema::git::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_STATUS_KEY};
 pub use schema::layout::{
@@ -415,6 +416,25 @@ impl Engine {
             .as_ref()
             .and_then(Value::as_str)
             .map_or_else(rc_ops::CopyLinks::default, rc_ops::CopyLinks::from_setting)
+    }
+
+    /// Time difference in seconds for "Overwrite older" option: stored, or the default (2 seconds)
+    /// when nothing is stored or no database is attached.
+    pub(crate) async fn overwrite_time_diff_sec(&self) -> u64 {
+        match self.db() {
+            Ok(db) => stored_setting(db, OVERWRITE_TIME_DIFF_KEY)
+                .await
+                .as_ref()
+                .and_then(Value::as_i64)
+                .map(|v| v as u64)
+                .unwrap_or(2),
+            Err(_) => setting(OVERWRITE_TIME_DIFF_KEY)
+                .map(SettingSpec::default_value)
+                .as_ref()
+                .and_then(Value::as_i64)
+                .map(|v| v as u64)
+                .unwrap_or(2),
+        }
     }
 
     /// The value of the switch `key` (a `Bool` row): stored, or its default when nothing is

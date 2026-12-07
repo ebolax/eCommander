@@ -20,6 +20,8 @@ pub struct Loaded {
     pub retention: Vec<RetentionStatus>,
     /// The ids of the shells this machine has, the default first.
     pub shells: Vec<String>,
+    /// The workspaces: (id as string for display, id for storage). The id string is unique.
+    pub workspaces: Vec<(String, String)>,
     /// The font families this machine has, by name (RC-010-17).
     pub fonts: Vec<Family>,
 }
@@ -137,6 +139,10 @@ impl Draft {
 
     pub fn shells(&self) -> &[String] {
         &self.loaded.shells
+    }
+
+    pub fn workspaces(&self) -> &[(String, String)] {
+        &self.loaded.workspaces
     }
 
     pub fn fonts(&self) -> &[Family] {

@@ -116,6 +116,7 @@ impl Engine {
         list: QueueListId,
     ) -> Result<Outcome, EngineError> {
         spec.options.copy_links = self.copy_links().await;
+        spec.options.time_diff_sec = self.overwrite_time_diff_sec().await;
         // A file a running transfer is putting onto a device is not copied there again (RC-110-16).
         self.refuse_in_transfer([&spec.kind]).await?;
         let specs = if self.setting_on(ONE_JOB_PER_ITEM_KEY).await {

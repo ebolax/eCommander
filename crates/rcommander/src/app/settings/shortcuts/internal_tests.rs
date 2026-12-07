@@ -16,6 +16,7 @@ fn open(harness: &mut Harness) {
         values: Vec::new(),
         retention: Vec::new(),
         shells: Vec::new(),
+        workspaces: Vec::new(),
         fonts: Vec::new(),
     }));
     dialog.busy = false;

@@ -15,6 +15,7 @@ fn load_shortcuts(app: &mut App) {
         values: Vec::new(),
         retention: Vec::new(),
         shells: Vec::new(),
+        workspaces: Vec::new(),
         fonts: Vec::new(),
     }));
     assert!(app.shortcuts_shown());

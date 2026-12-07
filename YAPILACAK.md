@@ -1,5 +1,4 @@
 - Copy ve Move'da file mask ve hatırlama
-- Sistemdeki rar'ı kullan
 - rclone.sh çalıştırmaya bak
 - overwrite older 2 saniye fark
 - %D gibi file list falan parametlerini çıkart ve kontrol et

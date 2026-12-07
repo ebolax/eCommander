@@ -31,23 +31,27 @@ fn file(modified: Option<u64>) -> Entry {
     }
 }
 
+fn decide_with_default(choice: ConflictChoice, source: &Entry, target: &Entry) -> Decision {
+    decide(choice, source, target, 2)
+}
+
 #[test]
 fn every_choice_decides() {
     let (source, target) = (file(Some(20)), file(Some(10)));
     assert_eq!(
-        decide(ConflictChoice::Overwrite, &source, &target),
+        decide_with_default(ConflictChoice::Overwrite, &source, &target),
         Decision::Overwrite
     );
     assert_eq!(
-        decide(ConflictChoice::Skip, &source, &target),
+        decide_with_default(ConflictChoice::Skip, &source, &target),
         Decision::Skip
     );
     assert_eq!(
-        decide(ConflictChoice::Rename, &source, &target),
+        decide_with_default(ConflictChoice::Rename, &source, &target),
         Decision::Rename
     );
     assert_eq!(
-        decide(ConflictChoice::Cancel, &source, &target),
+        decide_with_default(ConflictChoice::Cancel, &source, &target),
         Decision::Cancel
     );
 }
@@ -56,21 +60,47 @@ fn every_choice_decides() {
 fn overwrite_older_replaces_only_an_older_target() {
     let older = file(Some(10));
     let newer = file(Some(20));
+    
+    // 10 seconds difference (2+ seconds): overwrite
     assert_eq!(
-        decide(ConflictChoice::OverwriteOlder, &newer, &older),
+        decide_with_default(ConflictChoice::OverwriteOlder, &newer, &older),
         Decision::Overwrite
     );
+    
+    // Target is newer: skip
     assert_eq!(
-        decide(ConflictChoice::OverwriteOlder, &older, &newer),
+        decide_with_default(ConflictChoice::OverwriteOlder, &older, &newer),
         Decision::Skip
     );
+    
+    // Same time (0 difference): skip
     assert_eq!(
-        decide(ConflictChoice::OverwriteOlder, &older, &older),
+        decide_with_default(ConflictChoice::OverwriteOlder, &older, &older),
         Decision::Skip,
         "the same time is not older"
     );
+    
+    // 1 second difference (less than 2 seconds): skip
+    // newer=20, 1 second older = 19, difference = 1 second
+    let one_sec_older = file(Some(19));
     assert_eq!(
-        decide(ConflictChoice::OverwriteOlder, &newer, &file(None)),
+        decide_with_default(ConflictChoice::OverwriteOlder, &newer, &one_sec_older),
+        Decision::Skip,
+        "less than 2 seconds difference should skip"
+    );
+    
+    // Exactly 2 seconds difference: overwrite
+    // newer=20, 2 seconds older = 18, difference = 2 seconds
+    let two_sec_older = file(Some(18));
+    assert_eq!(
+        decide_with_default(ConflictChoice::OverwriteOlder, &newer, &two_sec_older),
+        Decision::Overwrite,
+        "exactly 2 seconds difference should overwrite"
+    );
+    
+    // Unknown time: skip
+    assert_eq!(
+        decide_with_default(ConflictChoice::OverwriteOlder, &newer, &file(None)),
         Decision::Skip,
         "an unknown time is not older"
     );
@@ -187,32 +217,32 @@ fn sized(size: u64) -> Entry {
 fn larger_and_smaller_compare_sizes_and_rename_existing_decides_alone() {
     let (big, small) = (sized(10), sized(5));
     assert_eq!(
-        decide(ConflictChoice::OverwriteLarger, &big, &small),
+        decide_with_default(ConflictChoice::OverwriteLarger, &big, &small),
         Decision::Overwrite
     );
     assert_eq!(
-        decide(ConflictChoice::OverwriteLarger, &small, &big),
+        decide_with_default(ConflictChoice::OverwriteLarger, &small, &big),
         Decision::Skip
     );
     assert_eq!(
-        decide(ConflictChoice::OverwriteLarger, &small, &small),
+        decide_with_default(ConflictChoice::OverwriteLarger, &small, &small),
         Decision::Skip,
         "the same size is not larger"
     );
     assert_eq!(
-        decide(ConflictChoice::OverwriteSmaller, &small, &big),
+        decide_with_default(ConflictChoice::OverwriteSmaller, &small, &big),
         Decision::Overwrite
     );
     assert_eq!(
-        decide(ConflictChoice::OverwriteSmaller, &big, &small),
+        decide_with_default(ConflictChoice::OverwriteSmaller, &big, &small),
         Decision::Skip
     );
     assert_eq!(
-        decide(ConflictChoice::RenameExisting, &big, &small),
+        decide_with_default(ConflictChoice::RenameExisting, &big, &small),
         Decision::RenameExisting
     );
     // Resume continues a resumable part only (`Runner::conflict`): any other target stays.
-    assert_eq!(decide(ConflictChoice::Resume, &big, &small), Decision::Skip);
+    assert_eq!(decide_with_default(ConflictChoice::Resume, &big, &small), Decision::Skip);
 }
 
 #[test]

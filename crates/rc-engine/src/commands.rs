@@ -73,7 +73,6 @@ mod thumbnails;
 mod tree;
 mod vault;
 mod view;
-
 mod file_read;
 
 pub use archive_ops::default_archive_name;

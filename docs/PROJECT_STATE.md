@@ -105,8 +105,8 @@ catalogue keys and stored sorting values are preserved.
 - RAR4/RAR5 reading uses `unrar-rs` with the Rust crypto backend, without an external
   unpacker. Unpack/Unpack Here use the existing queue, password questions, target backend,
   masks and path/link guards; `.rar` also opens in a panel with Enter. Solid RAR5 and encrypted
-  content/headers have regression fixtures. RAR volume discovery is supported; RAR writing
-  and updating remain unsupported. The decoder license is bundled as `unrar-rs-LICENSE`.
+  content/headers have regression fixtures. RAR volume discovery is supported; new RAR creation
+  uses the configured executable described below. Updating existing RAR archives remains unsupported. The decoder license is bundled as `unrar-rs-LICENSE`.
 
 - External terminal support: Settings > Terminal has an application path and native `.app` picker, defaulting to macOS Terminal.app (empty also uses the default). `cm_externalterminal` / `terminal.external` opens the active local panel folder through Launch Services; remote/archive/device folders are rejected. The app must support opening folders. Settings are read on each invocation; selector, palette, user commands, toolbar and assigned shortcuts are wired without a default key. Headless tests cover folder selection, settings changes, literal arguments, failures and routing; live application/picker behavior remains to be verified.
 
@@ -116,6 +116,31 @@ catalogue keys and stored sorting values are preserved.
 - Menu order: Pack, Pack Here, Unpack, Unpack Here. Toolbar direct/overflow/sub-bar routes, internal selector, User Commands and entry context menus preserve the UI handoff. Internal archive rows emit `WindowRow`.
 - The shared toolbar seed uses Here actions. Only exact untouched historical Default bars are upgraded; customized/renamed/other bars remain intact and migration 0033 is unchanged.
 - Native menus, visible-row worker icons, row padding/text styling, file clipboard and drag are implemented. Local icons use actual paths; archive/remote icons use types. Generic/Off fallbacks and disabled Iced `web-colors` remain.
+
+## External RAR creation (2026-12-07)
+
+- Settings > Programs has **RAR command path** (`archive.rar_command`), an optional protected
+  absolute executable path such as `/opt/homebrew/bin/rar`. It is read on every new pack;
+  supported settings edits apply without a restart. Empty/invalid paths fail before queuing.
+- Pack offers `rar`, levels 0–5, solid mode, recursion, retained/flattened paths, separate
+  archives per source, stored links and move-to-archive. The selected target panel is retained;
+  output must be local, as for the other writers. Existing RAR archive update stays disabled.
+- `rc-ops` stages only planned/admitted VFS members privately, invokes the executable without
+  a shell, and verifies output before publication. Pause/resume signal the child process group;
+  cancel kills/reaps it. The RAR configuration/environment defaults are disabled.
+- Passwords encrypt contents and headers (`-hp`), supplied as a single stdin line. They never
+  enter argv, environment, temporary password files or serialized jobs. Encrypted process
+  stdout/stderr is discarded to prevent accidental echoes reaching diagnostics. RAR accepts
+  at most 127 characters; line breaks/NUL are rejected rather than truncated or reinterpreted.
+- Optional MiB volumes use native `.partN.rar` names, retaining RAR's number padding. Single
+  files and complete volume sets share staged publication with backup/rollback. Overwrites
+  remove stale parts, including when changing part size or switching back to a single file.
+  Sources are removed only after publication succeeds; failures preserve sources/old archives.
+- Native tests can be run with `scripts/cargo.sh test -p rc-ops --offline --lib installed_rar -- --ignored`.
+  Set `RC_TEST_RAR` for an executable outside `/opt/homebrew/bin/rar`. The four native tests were
+  explicitly run: normal/encrypted and single/split archives, solid modes, empty/nested/literal
+  names, correct/wrong passwords, native/app reading, options and stale-part transitions passed.
+  Existing extraction policy still refuses archive symlinks; stored links are checked via VFS.
 
 ## File-operation performance (2026-12-07)
 
@@ -146,6 +171,16 @@ live UI timing or unrestricted native/network validation was performed.
 Keep Iced/macOS UI in the app, GUI-independent state/dispatch in `rc-engine`, file access/operations in VFS/ops, and stores/secrets in DB/vault. Settings use `ecommander.json`; selected configuration tables use DB-owned JSON; relational/secret/bulk data stays in SQLite. JSON adoption occurs after SQL migrations and makes the adopted data folder incompatible with older builds. See `ARCHITECTURE.md` for the store split and source map; do not add parallel caches or backup/export UI.
 
 ## Validation
+
+External RAR creation/encryption/volumes (2026-12-07): workspace/all-targets check passed;
+46 engine tests, 89 app tests and 36 repo lints passed (24 live SFTP tests and one live
+IconServices test ignored). Ops unit tests: 185 passed, two native Trash tests failed on
+`trashItemAtURL` permissions; four optional installed-RAR tests were then explicitly run
+and all passed. Ops integration: 218 passed, 16 local FTP/SFTP server tests failed on
+`bind: Operation not permitted`, three ignored. Mock-process tests verify pause/resume,
+cancel/reap, missing executable configuration, invalid password rejection and secret-free
+argv/metadata/diagnostics. Rollback tests preserve old single files and volume sets on
+publication failure. No release/package or live encrypted Pack-dialog verification was run.
 
 Own-clipboard sandbox-warning mitigation (2026-12-07): 88 app tests and 36 repo lints
 passed (one live IconServices test ignored), and workspace/all-targets check passed. Five new

@@ -1,4 +1,4 @@
-//! Packing (RC-030-04): files and folders into a new zip, 7z or tar archive, as a job.
+//! Packing (RC-030-04): files and folders into zip, 7z, external RAR or tar, as a job.
 //!
 //! The sources are read through their backend's [`rc_vfs::Vfs`] like any copy; the archive is a
 //! local file - the archive writers are synchronous and a 7z is written with seeks - so a pack
