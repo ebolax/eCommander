@@ -26,7 +26,7 @@ jobs:
   clippy:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/rust-tests-cache
         with:
           components: clippy
@@ -38,7 +38,7 @@ jobs:
   test:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/rust-tests-cache
         with:
           save: "true"
@@ -48,7 +48,7 @@ jobs:
   scripts:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Script tests
         shell: bash
         run: |
@@ -59,12 +59,12 @@ jobs:
     needs: [clippy, test, scripts]
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/rust-tests-cache
       - name: Build ZIP and drag-to-Applications DMG
         run: scripts/package-macos.sh --profile release-test
       # Upload the archives rather than the raw app bundle, preserving its signature and modes.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ecommander-macos-aarch64-release-test
           path: |

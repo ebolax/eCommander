@@ -26,7 +26,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate tag and workspace version
         id: version
         shell: bash
@@ -73,7 +73,7 @@ jobs:
           shasum -a 256 "$name.zip" "$name.dmg" > SHA256SUMS
           shasum -a 256 -c SHA256SUMS
           cp "$RUNNER_TEMP/release-notes.md" release-notes.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ecommander-release-${{ steps.version.outputs.version }}
           path: |
@@ -91,7 +91,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ecommander-release-${{ needs.bundle.outputs.version }}
           path: release
@@ -99,7 +99,7 @@ jobs:
         working-directory: release
         run: shasum -a 256 -c SHA256SUMS
       - name: Publish eCommander release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: eCommander ${{ needs.bundle.outputs.version }}
