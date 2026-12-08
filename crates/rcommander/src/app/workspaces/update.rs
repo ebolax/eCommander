@@ -255,7 +255,7 @@ impl App {
             Ok(outcome) => outcome,
             Err(code) => {
                 let active = self.active;
-                self.pane_mut(active).error = Some(error_text(code));
+                self.pane_mut(active).show_error(error_text(code));
                 return Vec::new();
             }
         };
@@ -372,4 +372,3 @@ fn skipped_note(note: &str) -> String {
         _ => note.to_owned(),
     }
 }
-

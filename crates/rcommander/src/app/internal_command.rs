@@ -136,6 +136,7 @@ fn describe_row(row: &str) -> String {
         "sort_size" => t!("internal_cmd.desc.sort_size").to_owned(),
         "history.forward" => t!("internal_cmd.desc.history_forward").to_owned(),
         "history.back" => t!("internal_cmd.desc.history_back").to_owned(),
+        "cmdline_toggle_focus" => t!("keys.cmdline_toggle_focus").to_owned(),
         "cmdline_history" => t!("internal_cmd.desc.cmdline_history").to_owned(),
         "map_network_drive" => t!("internal_cmd.desc.map_network").to_owned(),
         "unmap_network_drive" => t!("internal_cmd.desc.unmap_network").to_owned(),

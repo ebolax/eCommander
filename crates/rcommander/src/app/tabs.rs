@@ -465,7 +465,8 @@ impl App {
             Ok(items) => items,
             Err(code) => {
                 let panel = panel.unwrap_or(self.active);
-                self.pane_mut(panel).error = Some(crate::i18n::error_text(code));
+                self.pane_mut(panel)
+                    .show_error(crate::i18n::error_text(code));
                 return Vec::new();
             }
         };

@@ -155,6 +155,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_thumbnails", "view_thumbnails"),
     ("cm_toggleautomaticcolumns", "panel.toggle_auto_columns"),
     ("cm_togglecommandline", "toggle_bar.command_line"),
+    ("cm_togglecommandlineandlist", "cmdline_toggle_focus"),
     ("cm_togglecomments", "panel.toggle_comments"),
     ("cm_toggledrivebar", "toggle_bar.drive_bar"),
     ("cm_togglefolderwatch", "panel.toggle_watch"),

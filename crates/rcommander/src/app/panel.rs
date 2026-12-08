@@ -51,9 +51,9 @@ pub struct Pane {
     /// The names of the listing's folders, gathered when a folder size first changes for these
     /// entries ([`Summary::resized`]); gone with them.
     folders: Option<HashSet<String>>,
-    /// The last command that failed on this panel, shown in its status line until the panel
-    /// shows another directory.
+    /// The last command failure, shown temporarily in place of the panel's counts.
     pub error: Option<String>,
+    pub(super) error_deadline: Option<std::time::Instant>,
     /// The follow notice the window put into `error` itself, which it clears by itself when the
     /// terminal can follow again - never another message (RC-080-53).
     pub follow_notice: Option<&'static str>,
@@ -77,6 +77,7 @@ impl Pane {
             tiles: 1,
             width: 0.0,
             error: None,
+            error_deadline: None,
             follow_notice: None,
             transfer_hint: None,
         };
@@ -97,6 +98,7 @@ impl Pane {
             self.parent_asked = false;
             self.top = 0;
             self.error = None;
+            self.error_deadline = None;
         } else if state.cursor != 0 {
             self.on_parent = false;
         }

@@ -371,7 +371,8 @@ impl App {
             }
             DragOutcome::NotHeld => {}
             DragOutcome::Failed => {
-                self.pane_mut(panel).error = Some(t!("drag.failed").to_owned());
+                self.pane_mut(panel)
+                    .show_error(t!("drag.failed").to_owned());
             }
         }
         Vec::new()
@@ -393,11 +394,12 @@ impl App {
         origin: dropped::Origin,
     ) -> Vec<Effect> {
         if self.file_ops.modal() || self.drag.question.is_some() {
-            self.pane_mut(panel).error = Some(t!("drop.busy").to_owned());
+            self.pane_mut(panel).show_error(t!("drop.busy").to_owned());
             return Vec::new();
         }
         if self.pane(panel).state.view != PanelView::Files {
-            self.pane_mut(panel).error = Some(t!("drop.files_only").to_owned());
+            self.pane_mut(panel)
+                .show_error(t!("drop.files_only").to_owned());
             return Vec::new();
         }
         let (paths, refused) = dropped::accept(paths);
@@ -415,7 +417,8 @@ impl App {
             })],
             Err(dropped::Refusal::Nothing) => Vec::new(),
             Err(dropped::Refusal::NoLocalPanel) => {
-                self.pane_mut(panel).error = Some(t!("drop.needs_local").to_owned());
+                self.pane_mut(panel)
+                    .show_error(t!("drop.needs_local").to_owned());
                 Vec::new()
             }
         }

@@ -65,6 +65,15 @@ impl App {
             self.cmdline.list = None;
             return None;
         }
+        // The assigned toggle must also work when the command field captured the chord.
+        if (!captured || self.cmdline.focused)
+            && matches!(
+                self.keymap.lookup(chord, PanelView::Files),
+                Some(Command::WindowAction { name }) if name == "cmdline_toggle_focus"
+            )
+        {
+            return Some(self.toggle_cmdline_focus());
+        }
         if let Some(effects) = self.list_key(chord) {
             return Some(effects);
         }
@@ -339,6 +348,9 @@ impl App {
         {
             let name = name.to_owned();
             return Some(self.run_internal_row(&name));
+        }
+        if self.cmdline.suspended {
+            return None;
         }
         if let Some(typed) = typed {
             let takes = enabled

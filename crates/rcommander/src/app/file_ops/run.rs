@@ -80,7 +80,8 @@ impl App {
         let snapshots = match result {
             Ok(snapshots) => snapshots,
             Err(code) => {
-                self.pane_mut(panel).error = Some(detail.unwrap_or_else(|| error_text(code)));
+                self.pane_mut(panel)
+                    .show_error(detail.unwrap_or_else(|| error_text(code)));
                 return Vec::new();
             }
         };
@@ -200,7 +201,7 @@ impl App {
         let snapshot = &done.snapshot;
         let completed = snapshot.state == JobState::Completed;
         if let Some(failure) = snapshot.failures.last() {
-            self.pane_mut(panel).error = Some(if completed {
+            self.pane_mut(panel).show_error(if completed {
                 t!("ops.failed_files", count = snapshot.failures.len())
             } else {
                 error_text(&failure.code)

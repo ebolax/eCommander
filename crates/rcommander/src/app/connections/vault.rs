@@ -151,7 +151,7 @@ impl App {
         if let Some(effects) = self.vault_prompt_host().refused(retry) {
             return effects;
         }
-        self.pane_mut(panel).error = Some(error_text("vault_locked"));
+        self.pane_mut(panel).show_error(error_text("vault_locked"));
         Vec::new()
     }
 
@@ -163,4 +163,3 @@ impl App {
         })
     }
 }
-

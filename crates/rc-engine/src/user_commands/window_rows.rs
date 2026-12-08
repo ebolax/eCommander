@@ -12,6 +12,7 @@ pub const ROWS: &[&str] = &[
     "cmdline_insert_folder",
     "cmdline_insert_name",
     "cmdline_insert_path",
+    "cmdline_toggle_focus",
     "columns.configure",
     "commands.execute_internal",
     "copy_names",

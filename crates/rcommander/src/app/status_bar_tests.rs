@@ -38,3 +38,61 @@ async fn repeated_status_messages_restart_the_timeout_and_ignore_old_expirations
     harness.send(Message::InfoExpired(new_deadline)).await;
     assert!(harness.app.info.is_none());
 }
+
+#[tokio::test]
+async fn panel_command_warnings_expire_independently_and_restore_the_counts() {
+    use rc_engine::PanelId;
+
+    let root = tree(&[("file.txt", "data")]);
+    let mut harness = Harness::open(root.path(), root.path()).await;
+    let before = Instant::now();
+    harness
+        .send(Message::Done(PanelId::Left, Err("history_end")))
+        .await;
+    harness
+        .send(Message::Done(PanelId::Right, Err("history_end")))
+        .await;
+    let left = harness.app.pane(PanelId::Left).error_deadline.unwrap();
+    let right = harness.app.pane(PanelId::Right).error_deadline.unwrap();
+    assert!(left >= before + INFO_DURATION);
+    assert!(left <= Instant::now() + INFO_DURATION);
+    assert!(harness.app.pane(PanelId::Left).error.is_some());
+    harness
+        .send(Message::PanelErrorExpired(PanelId::Left, left))
+        .await;
+    let pane = harness.app.pane(PanelId::Left);
+    assert!(pane.error.is_none());
+    assert!(pane.error_deadline.is_none());
+    assert_eq!(pane.summary().files, 1);
+    assert!(harness.app.pane(PanelId::Right).error.is_some());
+    harness
+        .send(Message::PanelErrorExpired(PanelId::Right, right))
+        .await;
+    assert!(harness.app.pane(PanelId::Right).error.is_none());
+}
+
+#[tokio::test]
+async fn repeating_a_panel_warning_restarts_its_deadline_and_ignores_stale_expiry() {
+    use rc_engine::PanelId;
+
+    let root = tree(&[]);
+    let mut harness = Harness::open(root.path(), root.path()).await;
+    harness
+        .send(Message::Done(PanelId::Left, Err("history_end")))
+        .await;
+    let old = harness.app.pane(PanelId::Left).error_deadline.unwrap();
+    harness
+        .send(Message::Done(PanelId::Left, Err("history_end")))
+        .await;
+    let new = harness.app.pane(PanelId::Left).error_deadline.unwrap();
+    assert!(new > old);
+    harness
+        .send(Message::PanelErrorExpired(PanelId::Left, old))
+        .await;
+    assert!(harness.app.pane(PanelId::Left).error.is_some());
+    assert_eq!(harness.app.pane(PanelId::Left).error_deadline, Some(new));
+    harness
+        .send(Message::PanelErrorExpired(PanelId::Left, new))
+        .await;
+    assert!(harness.app.pane(PanelId::Left).error.is_none());
+}

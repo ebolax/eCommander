@@ -180,7 +180,8 @@ impl App {
         purpose: Purpose,
     ) -> Vec<Effect> {
         if !possible(&self.pane(panel.other()).state.path) {
-            self.pane_mut(panel).error = Some(t!("drag.needs_local").to_owned());
+            self.pane_mut(panel)
+                .show_error(t!("drag.needs_local").to_owned());
             return Vec::new();
         }
         let fetch = Fetch::new(panel, &self.pane(panel).state, names, purpose);
@@ -241,7 +242,8 @@ impl App {
             return effects;
         };
         if self.drag.temp.session().is_none() {
-            self.pane_mut(fetch.panel).error = Some(t!("drag.no_temp").to_owned());
+            self.pane_mut(fetch.panel)
+                .show_error(t!("drag.no_temp").to_owned());
             return effects;
         }
         effects.extend(self.submit_fetch(fetch));
@@ -314,4 +316,3 @@ impl App {
         }
     }
 }
-

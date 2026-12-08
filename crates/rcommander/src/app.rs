@@ -296,6 +296,7 @@ impl App {
         }
         match message {
             Message::InfoExpired(deadline) => self.expire_info(deadline),
+            Message::PanelErrorExpired(panel, deadline) => self.expire_panel_error(panel, deadline),
             Message::EscapeDeselectsAll(on) => self.escape_deselects_all = on,
             Message::Engine(event) if archive_ops::concerns(&event) => {
                 return self.on_archive_event(event);
@@ -308,7 +309,7 @@ impl App {
                 return self.on_key(chord, false);
             }
             Message::Done(panel, Err(code)) => {
-                self.pane_mut(panel).error = Some(i18n::error_text(code));
+                self.pane_mut(panel).show_error(i18n::error_text(code));
             }
             Message::Done(_, Ok(())) => {}
             Message::VaultRefused(panel, commands) => return self.vault_refused(panel, commands),

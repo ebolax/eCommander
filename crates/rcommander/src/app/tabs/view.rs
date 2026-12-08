@@ -11,7 +11,13 @@ use iced::{
 };
 use rc_engine::{PanelId, TabView, shown_path};
 
-use super::{DragMsg, TabsMessage, editor::HotlistEditor, overflow, popup::Popup, reorder::gap_at};
+use super::{
+    DragMsg, TabsMessage,
+    editor::HotlistEditor,
+    overflow,
+    popup::{Popup, PopupAction},
+    reorder::gap_at,
+};
 use crate::{
     app::{App, Message, dialog_windows::DialogWindow},
     i18n::t,
@@ -280,19 +286,26 @@ pub(in crate::app) fn with_tabs_overlay<'a>(
 fn popup_card<'a>(popup: &'a Popup, tokens: &'static Tokens) -> Element<'a, Message> {
     let rows = popup.rows.iter().enumerate().map(|(index, entry)| {
         let heading = entry.action.is_none();
-        let label = fit::line(entry.label.as_str()).color(if heading {
-            tokens.text_secondary
+        let label: Element<'a, Message> = if matches!(
+            entry.action,
+            Some(PopupAction::HistoryJump(_) | PopupAction::OpenFrequent(_))
+        ) {
+            fit::path_cell(entry.label.as_str(), 1, false, tokens)
         } else {
-            tokens.text
-        });
+            fit::line(entry.label.as_str())
+                .color(if heading {
+                    tokens.text_secondary
+                } else {
+                    tokens.text
+                })
+                .width(Length::FillPortion(1))
+                .into()
+        };
         // A tab's path takes two thirds of the row, shortened in the middle when it must be.
-        let mut line = row![
-            Space::new().width(INDENT * entry.depth as f32),
-            label.width(Length::FillPortion(1)),
-        ]
-        .spacing(12)
-        .padding([0, 8])
-        .align_y(Alignment::Center);
+        let mut line = row![Space::new().width(INDENT * entry.depth as f32), label,]
+            .spacing(12)
+            .padding([0, 8])
+            .align_y(Alignment::Center);
         if !entry.detail.is_empty() {
             line = line.push(fit::path_cell(entry.detail.as_str(), 2, true, tokens));
         }

@@ -36,6 +36,7 @@ impl App {
             return effects;
         }
         match name {
+            "cmdline_toggle_focus" => return self.toggle_cmdline_focus(),
             "palette" => return self.open_palette(),
             "tab_list" => return self.open_tab_list(self.active),
             "clipboard_copy_files" | "clipboard_cut_files" | "clipboard_paste_files" => {

@@ -32,6 +32,8 @@ use crate::theme::{
 pub enum Message {
     /// A transient status message reached its display deadline.
     InfoExpired(std::time::Instant),
+    /// A panel warning reached its display deadline.
+    PanelErrorExpired(PanelId, std::time::Instant),
     /// The Escape selection setting, read at startup and after supported edits.
     EscapeDeselectsAll(bool),
     /// A key press, spelled for the keymap.

@@ -240,7 +240,7 @@ impl App {
                 let Some((panel, state)) = ended else {
                     return Vec::new();
                 };
-                self.pane_mut(panel).error = Some(match state {
+                self.pane_mut(panel).show_error(match state {
                     SessionState::Exited { code: Some(code) } => {
                         t!("terminal.exited", code = code)
                     }
@@ -291,7 +291,10 @@ impl App {
         });
         let pane = self.pane_mut(panel);
         match notice {
-            Some(notice) => pane.error = Some(notice.to_owned()),
+            Some(notice) if pane.follow_notice != Some(notice) => {
+                pane.show_error(notice.to_owned())
+            }
+            Some(_) => {}
             None if pane
                 .follow_notice
                 .is_some_and(|shown| pane.error.as_deref() == Some(shown)) =>

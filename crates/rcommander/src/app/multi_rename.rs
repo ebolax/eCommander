@@ -364,7 +364,8 @@ impl App {
         let (names, selected) = (pane.chosen_names(), !pane.state.selection.is_empty());
         let dir = pane.state.path.clone();
         if names.is_empty() {
-            self.pane_mut(panel).error = Some(t!("multi_rename.nothing").to_owned());
+            self.pane_mut(panel)
+                .show_error(t!("multi_rename.nothing").to_owned());
             return Vec::new();
         }
         self.multi_rename = Some(MultiRenameDialog::new(panel, dir, names, selected));
@@ -478,4 +479,3 @@ impl App {
 fn failure(code: &str) -> Status {
     Status::Error(error_text(code))
 }
-

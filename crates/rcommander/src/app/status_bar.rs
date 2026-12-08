@@ -10,7 +10,7 @@ use iced::{
     widget::{Space, row, text},
 };
 
-use super::{App, Message};
+use super::{App, Message, panel::Pane};
 use crate::{
     i18n::t,
     theme::{
@@ -22,7 +22,37 @@ use std::time::{Duration, Instant};
 
 const INFO_DURATION: Duration = Duration::from_secs(5);
 
+impl Pane {
+    pub(super) fn show_error(&mut self, text: String) {
+        self.error = Some(text);
+        self.error_deadline = Some(Instant::now() + INFO_DURATION);
+    }
+}
+
 impl App {
+    pub(super) fn expire_panel_error(&mut self, panel: rc_engine::PanelId, deadline: Instant) {
+        let pane = self.pane_mut(panel);
+        if pane.error_deadline == Some(deadline) {
+            pane.error = None;
+            pane.error_deadline = None;
+        }
+    }
+
+    pub(super) fn panel_error_subscription(&self) -> iced::Subscription<Message> {
+        iced::Subscription::batch(rc_engine::PanelId::BOTH.into_iter().filter_map(|panel| {
+            let deadline = self.pane(panel).error_deadline?;
+            Some(iced::Subscription::run_with(
+                (panel, deadline),
+                |&(panel, deadline)| {
+                    iced::futures::stream::once(async move {
+                        tokio::time::sleep_until(deadline.into()).await;
+                        Message::PanelErrorExpired(panel, deadline)
+                    })
+                },
+            ))
+        }))
+    }
+
     pub(super) fn show_info(&mut self, text: String) {
         self.info = Some(text);
         self.info_deadline = Some(Instant::now() + INFO_DURATION);

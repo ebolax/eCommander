@@ -347,7 +347,7 @@ impl App {
         let Some(dialog) = self.properties.as_mut() else {
             // A copy without anything to copy: the panel says so.
             if let Err(code) = result {
-                self.pane_mut(self.active).error = Some(error_text(code));
+                self.pane_mut(self.active).show_error(error_text(code));
             }
             return Vec::new();
         };

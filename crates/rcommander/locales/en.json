@@ -57,6 +57,7 @@
   "keys.cmdline_insert_path": "Full path under the cursor into the command line",
   "keys.cmdline_insert_folder": "The panel's folder into the command line",
   "keys.cmdline_history": "Command line history",
+  "keys.cmdline_toggle_focus": "Switch focus between the command line and active file list",
   "keys.file.properties": "Properties and attributes",
   "keys.panel.count_dir_content": "Count the size of every folder",
   "keys.file.dir_size": "Occupied space of the selection",

@@ -59,7 +59,8 @@ impl App {
             return self.put_on_clipboard(paths, cut);
         }
         if cut {
-            self.pane_mut(panel).error = Some(t!("clipboard.cut_remote").to_owned());
+            self.pane_mut(panel)
+                .show_error(t!("clipboard.cut_remote").to_owned());
             return Vec::new();
         }
         self.fetch(panel, names, Purpose::Clipboard)
@@ -78,7 +79,8 @@ impl App {
     pub(super) fn copied(&mut self, count: usize, cut: bool, ok: bool) {
         if !ok {
             let active = self.active;
-            self.pane_mut(active).error = Some(t!("clipboard.failed").to_owned());
+            self.pane_mut(active)
+                .show_error(t!("clipboard.failed").to_owned());
         } else if cut {
             self.show_info(t!("clipboard.cut", count = count));
         } else {

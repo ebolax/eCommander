@@ -1,3 +1,7 @@
+- README.md ayarla
+- github-actions ayarla
+- release dmg, zip ve source code olacak şekilde ayarla
+- toggle_comments var onu araştır
 
 cargo run --bin ecommander
 

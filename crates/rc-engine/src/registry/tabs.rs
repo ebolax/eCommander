@@ -12,7 +12,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "panel.transfer",
         class: CommandClass::Read,
-        summary: "Show the folder under a panel's cursor, or the panel's own, in the left or right panel (Ctrl+Left, Ctrl+Right)",
+        summary: "Show the folder under a panel's cursor, or the panel's own, in the left or right panel (Cmd+Left, Cmd+Right)",
     },
     CommandSpec {
         id: "tabs.close",

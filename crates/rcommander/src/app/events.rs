@@ -70,7 +70,8 @@ impl App {
             EngineEvent::PasteImage { terminal } => self.paste_image(terminal),
             // A long listing broke off after it was shown: the panel keeps what arrived.
             EngineEvent::ListingFailed { panel, ref code } => {
-                self.pane_mut(panel).error = Some(crate::i18n::error_text(code));
+                self.pane_mut(panel)
+                    .show_error(crate::i18n::error_text(code));
                 Vec::new()
             }
             // A key trusted, removed or imported: the settings' Host keys page reads it again.

@@ -49,6 +49,7 @@ pub const PAGE: usize = 12;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
     Settings,
+    InternalCommand,
     /// The network drive dialogs (RC-010-16), where the platform maps network drives.
     Network(DriveAction),
 }
@@ -173,10 +174,27 @@ pub fn entries(keymap: &Keymap, rows: &[ReachRow], network: bool) -> Vec<Entry> 
         Action::Open(Surface::Settings),
     ));
     entries.push(entry(
+        "commands.execute_internal",
+        String::new(),
+        Action::Open(Surface::InternalCommand),
+    ));
+    entries.push(entry(
         "center_divider",
         String::new(),
         Action::CenterDivider,
     ));
+    if !entries
+        .iter()
+        .any(|entry| entry.name == "cmdline_toggle_focus")
+    {
+        entries.push(entry(
+            "cmdline_toggle_focus",
+            String::new(),
+            Action::Bound(Box::new(Command::WindowAction {
+                name: "cmdline_toggle_focus".to_owned(),
+            })),
+        ));
+    }
     // Each bar of the window shown or hidden, the View menu's entries too (RC-100-87); the
     // button bars by Total Commander's cm_VisButtonBar and cm_VisButtonBar2 (RC-110-15).
     for bar in BarKind::ALL {
@@ -389,6 +407,7 @@ impl App {
             },
             Action::Bound(command) => self.run_bound(*command),
             Action::Open(Surface::Settings) => self.apply(Message::Settings(SettingsMessage::Open)),
+            Action::Open(Surface::InternalCommand) => self.open_internal_command(),
             Action::Open(Surface::Network(action)) => {
                 self.apply(Message::Drive(DriveMessage::Run(self.active, action, None)))
             }

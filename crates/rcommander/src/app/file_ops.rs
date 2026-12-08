@@ -445,7 +445,7 @@ impl App {
             })],
             Err(code) => {
                 let panel = rename.panel;
-                self.pane_mut(panel).error = Some(error_text(code));
+                self.pane_mut(panel).show_error(error_text(code));
                 self.file_ops.rename = Some(rename);
                 vec![focus(RENAME_ID, None)]
             }

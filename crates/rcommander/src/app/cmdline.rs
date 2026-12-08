@@ -107,6 +107,8 @@ pub struct CmdLine {
     recalled: Option<usize>,
     /// Whether the field has the keyboard: a click into it, or typing into it, gave it.
     focused: bool,
+    /// Explicit list focus keeps a retained command draft from consuming panel keys.
+    suspended: bool,
     /// Whether the pointer is over the field.
     hovered: bool,
     /// The Alt+F8 list, open, with its highlighted line.
@@ -207,6 +209,7 @@ impl App {
             }
             CmdLineMsg::Input(text) => {
                 self.cmdline.recalled = None;
+                self.cmdline.suspended = false;
                 self.cmdline.text = text;
                 // An emptied line gives the keys back to the panel: Backspace goes up again.
                 if self.cmdline.text.is_empty() {
@@ -216,6 +219,9 @@ impl App {
             CmdLineMsg::Hover(over) => self.cmdline.hovered = over,
             CmdLineMsg::Press => {
                 self.cmdline.focused = self.cmdline.hovered && self.line_enabled();
+                if self.cmdline.focused {
+                    self.cmdline.suspended = false;
+                }
             }
             CmdLineMsg::Pick(index) => return self.pick_history(index),
             CmdLineMsg::Loaded(options, history) => {
@@ -242,6 +248,27 @@ impl App {
     /// Whether the active panel's folder takes a command line.
     pub(in crate::app) fn line_enabled(&self) -> bool {
         runs_in(&self.pane(self.active).state.path)
+    }
+
+    /// Keep the draft intact while moving keyboard ownership between the field and list.
+    pub(in crate::app) fn toggle_cmdline_focus(&mut self) -> Vec<Effect> {
+        if self.pane(self.active).state.view != rc_engine::PanelView::Files
+            || !self.line_enabled()
+            || !self.button_bar.settings.command_line
+        {
+            return Vec::new();
+        }
+        self.cmdline.search = None;
+        self.cmdline.list = None;
+        self.tree.focus = false;
+        if self.cmdline.focused {
+            self.cmdline.suspended = true;
+            self.leave_field()
+        } else {
+            self.cmdline.suspended = false;
+            self.cmdline.focused = true;
+            vec![focus_field()]
+        }
     }
 
     /// Enter (Shift+Enter keeps the console open): the line runs for the active panel and is
@@ -331,6 +358,7 @@ impl App {
     fn type_into_line(&mut self, typed: &str) -> Vec<Effect> {
         self.cmdline.text.push_str(typed);
         self.cmdline.recalled = None;
+        self.cmdline.suspended = false;
         self.cmdline.focused = true;
         vec![focus_field()]
     }
@@ -383,6 +411,7 @@ impl App {
         };
         self.cmdline.text = line;
         self.cmdline.recalled = Some(index);
+        self.cmdline.suspended = false;
         self.cmdline.focused = true;
         vec![focus_field()]
     }
@@ -395,3 +424,7 @@ impl App {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "cmdline_tests.rs"]
+mod tests;

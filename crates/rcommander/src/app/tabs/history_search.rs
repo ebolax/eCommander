@@ -1,5 +1,5 @@
 //! The history list as Total Commander 11 shows it (RC-100-92): Alt+Down lists the tab's folders,
-//! newest first, and below them the most visited folders with their visit counts; typing filters
+//! newest first, and below them the most visited folders; typing filters
 //! both by part of the path (`*` and `?` as the quick filter takes them), Backspace takes the
 //! last character back, and Escape empties the search before it closes the list. Pure data, so
 //! the keys are tested without a window.
@@ -26,9 +26,8 @@ pub fn with_frequent(mut popup: Popup, frequent: &[FrequentFolder]) -> (Popup, H
             .push(row(t!("history.frequent").to_owned(), 0, None));
         popup
             .rows
-            .extend(frequent.iter().enumerate().map(|(index, folder)| PopupRow {
-                detail: folder.visits.to_string(),
-                ..row(
+            .extend(frequent.iter().enumerate().map(|(index, folder)| {
+                row(
                     shown_path(&folder.path).display().to_string(),
                     0,
                     Some(PopupAction::OpenFrequent(index)),
@@ -95,4 +94,3 @@ impl HistorySearch {
         popup.rows = rows;
     }
 }
-

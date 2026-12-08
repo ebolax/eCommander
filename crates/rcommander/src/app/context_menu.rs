@@ -312,8 +312,8 @@ impl App {
                 Vec::new()
             }
             ShellOutcome::ActionFailed(error) => {
-                self.pane_mut(open.panel).error =
-                    Some(crate::i18n::t!("context_menu.native_failed", error = error));
+                self.pane_mut(open.panel)
+                    .show_error(crate::i18n::t!("context_menu.native_failed", error = error));
                 Vec::new()
             }
         }
