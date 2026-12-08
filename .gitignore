@@ -4,3 +4,5 @@ artifacts/
 *.user
 Cargo_backup.lock
 YAPILACAK.md
+.vscode/
+eCommander.code-workspace
