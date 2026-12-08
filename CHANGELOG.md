@@ -1,3 +1,0 @@
-- 2 kısayol olacak
-- Total Commander Import vb kaldır
-- 
