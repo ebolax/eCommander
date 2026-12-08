@@ -5,6 +5,9 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
+readme.workspace = true
 publish = false
 
 [[bin]]
@@ -39,13 +42,11 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 raw-window-handle = "0.6"
 rc-db = { path = "../rc-db" }
 rc-engine = { path = "../rc-engine" }
-# `fc-match` for the system's font families on Linux, without a console window (RC-100-71).
 rc-recover = { path = "../rc-recover" }
 # Which characters are invisible or turn the direction, shown as escapes (RC-110-62).
 rc-rename = { path = "../rc-rename" }
 rc-term = { path = "../rc-term" }
 rc-term-widget = { path = "../rc-term-widget" }
-# The hidden `apply-update` and the recovery before the window opens (RC-100-06).
 rc-vault = { path = "../rc-vault" }
 # The backend of a listing: per-file icons only on the local file system (RC-010-10).
 rc-vfs = { path = "../rc-vfs" }

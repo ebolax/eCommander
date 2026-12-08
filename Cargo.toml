@@ -8,12 +8,14 @@ exclude = ["vendor/block"]
 block = { path = "vendor/block" }
 
 [workspace.package]
-version = "0.4.4"
-authors = ["eCommander Contributors"]
+version = "1.0.0"
+authors = ["ebolax"]
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/ebolax/eCommander"
+readme = "README.md"
+
 # The dependencies more than one crate uses, at one version each. A crate that adds a dependency
 # others will share puts it here and takes it with `<name>.workspace = true`.
 [workspace.dependencies]
@@ -23,11 +25,9 @@ anyhow = "1"
 # The vault's key derivation (rc-vault, ADR 0002): argon2id only, no password-hash strings.
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 async-trait = "0.1"
-# Only the bits the MCP server needs: HTTP/1 on 127.0.0.1, no TLS.
 # Hashed known_hosts names (`|1|salt|hash`): base64 salt and hash, HMAC-SHA1 over the host name.
 base64 = "0.23"
-# Checksums (rc-checksum), copy verification (rc-ops), the staged restore's digest (rc-db) and the
-# health probe's keyed challenge (rc-mcp, RC-080-12).
+# File checksums and copy verification use the same BLAKE3 implementation.
 blake3 = "1.8"
 # The vault's field encryption (XChaCha20-Poly1305); nonces come from `rand`.
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
@@ -63,8 +63,7 @@ jiff = { version = "1.0.1", default-features = false, features = ["std", "tz-sys
 # The native menu bar (rcommander, RC-080-18): NSMenu on macOS; MIT or Apache-2.0, from Tauri.
 # No default features keeps GTK out; on our single platform the crate still compiles.
 muda = { version = "0.22.0", default-features = false }
-# The panels' file watcher (rc-engine, RC-110-02): ReadDirectoryChangesW, inotify and FSEvents
-# behind one API; CC0-1.0. No default features but FSEvents, so macOS needs no kqueue.
+# Panel folder watching uses macOS FSEvents without the other default backends.
 notify = { version = "9.0.0", default-features = false, features = ["macos_fsevent"] }
 # The owner column of a local listing on Unix (rc-vfs, RC-060-02): user and group names through
 # safe `getpwuid_r`/`getgrgid_r` wrappers; the space of a file system (`statvfs`, RC-080-31).
@@ -78,10 +77,8 @@ rand = "0.10"
 # Test certificates for the FTPS tests (rc-remote, dev-dependency), on the same aws-lc-rs.
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 # The multi-rename search and replace (rc-rename) and the file search's name and content patterns
-# (rc-engine, RC-020-03): linear time, so a pattern from MCP cannot stall the engine; look-around
-# is not needed.
+# (rc-engine, RC-020-03): linear-time matching bounds the cost of user-supplied patterns.
 regex = "1"
-# rmcp 3.2+: the server macros, stdio, Streamable HTTP server and (for the stdio proxy) client.
 # SSH (rc-remote, rc-term): 0.65 since RC-100-58 (client API unchanged; the testkit server
 # takes `PublicKeyOffer`/`VerifiedPublicKey`); its `keys` re-export ssh-key (fingerprints,
 # randomart, OpenSSH public key parsing).
@@ -106,7 +103,7 @@ sqlx = { version = "0.9", default-features = false, features = ["macros", "migra
 suppaftp = { version = "13.0", default-features = false, features = ["deprecated", "tokio", "tokio-rustls-aws-lc-rs"] }
 # The system's region, for the date formats (`platform/locale_format.rs`), safe bindings.
 sys-locale = "0.3"
-# The file pasteboard (RC-080-01), the only place `NSPasteboard` is touched.
+# Clipboard access complements the native macOS file and Services pasteboard bridge.
 arboard = { version = "3.7", features = ["image"] }
 tempfile = "3"
 thiserror = "2"
@@ -119,8 +116,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 # panels' name order (RC-110-84).
 unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }
 url = "2"
-# The archive backend (RC-030-01) and packing (RC-030-04), pure Rust, so no build needs a C
-# toolchain: bzip2 0.6 defaults to libbz2-rs-sys, flate2 to miniz_oxide, zstd is
+# Rust archive codecs: bzip2 defaults to libbz2-rs-sys, flate2 to miniz_oxide, and zstd is
 # ruzstd (its encoder too). sevenz's `aes256` makes an encrypted 7z header say `password_required`
 # instead of an unknown method; `compress` (and lzma-rust2's `encoder`) write 7z and tar.xz; zip's
 # `aes-crypto` reads AES-encrypted zips with a password (RC-030-03).

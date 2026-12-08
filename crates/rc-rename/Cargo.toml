@@ -5,11 +5,12 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]
-# The date placeholders' local times, and the modification time of a `RenameSource` an MCP call
-# sends (written as before by `src/serde_time.rs`).
+# Local-time date placeholders and serialized modification times of rename sources.
 jiff.workspace = true
 # The encodings of a name list read from a file (RC-100-96): BOM, UTF-8, UTF-16, ANSI.
 rc-text = { path = "../rc-text" }

@@ -1,10 +1,12 @@
 [package]
 name = "rc-ops"
-description = "rCommander's file operations queue: copy, move, delete, mkdir and multi-rename against Vfs, with progress, pause, cancel and conflicts"
+description = "eCommander's file operations queue: copy, move, delete, mkdir and multi-rename against Vfs, with progress, pause, cancel and conflicts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]

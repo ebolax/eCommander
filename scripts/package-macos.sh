@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 #
-# Builds the macOS release on an Apple Silicon Mac and stages it as an app bundle:
-#   artifacts/macos/ecommander-<version>-macos-aarch64/eCommander.app
+# Builds the macOS release on Apple Silicon and creates an app bundle, app ZIP,
+# drag-to-Applications DMG and source ZIP in the versioned output directory:
+#   artifacts/macos/ecommander-<version>-macos-aarch64/
+#     eCommander.app
+#     ecommander-<version>-macos-aarch64.zip
+#     ecommander-<version>-macos-aarch64.dmg
+#     <version>.zip
 #   Contents/Info.plist          bundle id org.ebolax.ecommander, the version from Cargo.toml
 #   Contents/MacOS/ecommander    the executable
 #   Contents/Resources/          ecommander.icns, README.md, LICENSE, NOTICE,
@@ -24,6 +29,8 @@ source "$ROOT/scripts/lib/lock.sh"
 rc_take_lock "$@"
 # shellcheck source=lib/package.sh
 source "$ROOT/scripts/lib/package.sh"
+# shellcheck source=lib/macos-artifacts.sh
+source "$ROOT/scripts/lib/macos-artifacts.sh"
 cd "$ROOT"
 
 BUNDLE_ID="org.ebolax.ecommander"
@@ -43,7 +50,9 @@ while [[ $# -gt 0 ]]; do
 done
 case "$profile" in release | release-test) ;; *) echo "!! unknown profile '$profile'" >&2; exit 2 ;; esac
 TARGET="aarch64-apple-darwin"
-command -v codesign > /dev/null || { echo "!! codesign is missing: this script runs on macOS" >&2; exit 1; }
+for tool in codesign ditto hdiutil python3 git; do
+    command -v "$tool" > /dev/null || { echo "!! $tool is missing; package on macOS with developer tools installed" >&2; exit 1; }
+done
 
 version="$(rc_package_version "$ROOT")"
 # Apple allows at most three integers in both version keys: 1.2.0-beta.1 is 1.2.0 there.
@@ -117,6 +126,8 @@ fi
 echo "==> signing ad hoc"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
+
+rc_macos_artifacts "$ROOT" "$APP" "$STAGE" "$version"
 
 echo "==> done"
 ls -la "$STAGE"

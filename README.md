@@ -1,91 +1,717 @@
 # eCommander
 
-A two-panel file manager in the tradition of Total Commander and Double Commander, written in
-Rust. Based on rCommander, with the pane-internal viewer disabled.
+A two-panel file manager for **macOS on Apple Silicon**, built with Rust and Iced.
 
-- Two panels with tabs; each panel shows either the file list or a terminal. The lists offer a
-  folder tree, thumbnails, git status, your own column sets, and refresh themselves when a
-  folder changes.
-- SSH servers and network drives in the drive bar, next to the local drives; each open server
-  connection has a button there that leads back to it or disconnects it.
-- A small SSH connection manager: servers, keys, credentials, login scripts and one-time codes
-  for two-factor logins, stored encrypted behind an optional master password.
-- Copying local to remote and remote to remote over SFTP and FTP/FTPS, with Total Commander's
-  rename masks; multi-rename; files on a server open for editing through a local copy whose
-  saves go back up. SSH connections can go through jump hosts, forward ports and log in with
-  OpenSSH user certificates.
-- Your own commands, a Start menu, button bars with icons (and Total Commander's .bar files) and internal
-  associations; find files inside archives, duplicate files and a disk usage view; archives
-  changed in place.
-- Colour themes for the whole window and the terminal, built in or your own, switched from the
-  command palette or a key, and a theme per connection so each server's panel and terminal stand out.
-- Workspaces: both panels' tabs, servers and terminals saved under a name and brought back in
-  one step.
-- Every action is also available to AI agents through a built-in MCP server.
-- In English.
+**Developed and maintained by [ebolax](https://github.com/ebolax).**
 
-Website: <https://ecommander.app>
+eCommander is an independently maintained fork of
+[rCommander](https://github.com/degoya/rCommander), originally developed by
+Alexander Herling / DEGOYA.digital. It builds on rCommander's foundation with substantial
+changes to the interface, platform integrations, features and development direction, focusing
+on an English-language macOS experience.
 
-## Status
+[Source code](https://github.com/ebolax/eCommander) ·
+[Releases](https://github.com/ebolax/eCommander/releases) ·
+[Issues](https://github.com/ebolax/eCommander/issues)
 
-Early development: expect rough edges and changes between releases.
+## Features
 
-This fork is **macOS on Apple Silicon only**; Windows and Linux packaging code has been removed.
+- **Two-panel navigation:** tabs, folder trees, thumbnails, Git status, custom column sets
+  and automatic folder refresh.
+- **Local and remote files:** local storage, mounted network shares and SFTP, FTP and FTPS
+  connections, with an SSH connection manager and encrypted credential storage.
+- **File operations:** queued copying, moving and deletion, transfer masks, conflict handling
+  and copy verification.
+- **Archives:** browse, pack and extract supported archives, including ZIP, 7z, TAR and
+  compressed TAR formats; direct gzip output; RAR reading and extraction. Creating RAR
+  archives requires a separately installed RAR executable configured in Settings.
+- **File tools:** search by name and content, duplicate detection, directory synchronization,
+  built-in content comparison, checksums and multi-rename.
+- **Terminal workflow:** embedded local and SSH terminals, a command line, and configurable
+  external terminal, viewer and editor applications.
+- **Customization:** editable shortcuts, user commands, button bars, themes and workspaces.
+- **macOS integration:** native menus, file icons, file clipboard support and drag and drop.
 
-## Download
+## macOS integrations
 
-Every release is on [GitHub Releases](https://github.com/ebolax/eCommander/releases), and the
-current one on [ecommander.app](https://ecommander.app):
+eCommander combines its two-panel workflow with native macOS menus and system services.
 
-- **macOS, Apple Silicon**: unzip it and move `eCommander.app` to *Applications*. The app is not
-  notarised, so open it the first time with a right-click and *Open*.
+### Native context menus
 
-## Building from source
+Right-clicking eligible local files or folders opens an AppKit context menu containing
+eCommander's file actions alongside macOS actions:
 
-```bash
+| Action | Behavior |
+|---|---|
+| **Open With** | Choose an application from the handlers discovered through macOS Launch Services. |
+| **Show in Finder** | Reveal the selected files or folders in Finder. |
+| **Get Info** | Request Finder's information window for the selected items. |
+| **Quick Look** | Request the system Quick Look preview for the selected items. Preview support depends on macOS and the file type. |
+| **Share** | Use the macOS sharing menu or picker for the selected items. Available destinations depend on the system and selected files. |
+| **Services** | Use applicable macOS file services. Available services depend on installed applications and system configuration. |
+
+The menu supplements eCommander's commands rather than replacing them. Native file actions
+operate on validated local paths and support selections of up to **500 entries**. With no
+entry selected, applicable folder actions can use the current local folder. Remote and
+archive panels, oversized selections, and failures to open a native menu use eCommander's
+drawn context menu instead.
+
+These integrations also have internal commands: `cm_openwith`, `cm_revealinfinder`,
+`cm_finderinfo`, `cm_quicklook`, `cm_share` and `cm_services`. They can be used through the
+internal-command workflow or assigned shortcuts, subject to the same local-file restrictions.
+
+### Other native features
+
+- **macOS menu bar:** application commands are exposed through the system menu bar.
+- **System file icons:** local entries can use macOS icons for the actual files, folders and
+  application bundles. Remote and archive entries use file-type icons; Generic and Off icon
+  modes are also available.
+- **Finder clipboard and drag and drop:** file Copy/Cut/Paste uses the macOS pasteboard, and
+  native file dragging supports exchanging files with other applications. Services receive
+  their own pasteboards without replacing the general clipboard. See **Working behavior**
+  for duplication, same-folder drops and cut tracking.
+- **Application selection:** dedicated native `.app` pickers are available for the configured
+  external viewer, editor and terminal. These are separate from the general file/folder
+  Browse dialogs described under **Current limitations**.
+- **Native color wheel:** theme color swatches open a macOS color panel, with OK and Cancel,
+  alongside the existing hexadecimal color editing.
+- **Application launching:** the default-application workflow uses macOS Launch Services.
+  **Open App** / `cm_shellexecute` launches a local `.app` bundle instead of navigating into
+  its directory. Normal file-panel navigation retains its own behavior.
+- **External terminal:** `cm_externalterminal` opens the active local folder in the configured
+  terminal application, defaulting to Terminal.app. The selected application must support
+  opening folders.
+- **Administrator authorization:** Program entries can request the macOS authorization dialog
+  through **Run with administrator privileges**. Password entry is handled by macOS.
+
+Native integrations require a usable macOS application session. The **Current limitations**
+section describes the limits of automated verification for Quick Look, icons and native UI
+behavior.
+
+## Internal commands
+
+eCommander exposes built-in actions through named **internal commands**. Names such as
+`cm_copy`, `cm_packfiles` and `cm_togglecommandlineandlist` identify application actions;
+they are not shell commands or external executables. The catalogue combines familiar
+Total Commander aliases with eCommander additions. Names are case-insensitive.
+
+Each `cm_*` name maps to a command or UI action. Actions use the current panel, selection and
+UI context where applicable. For example, `cm_copy` opens the Copy dialog, while
+`cm_togglecommandlineandlist` switches focus between the command line and the active file
+list while preserving the command text.
+
+### Using internal commands
+
+- Run an action from **Commands > Execute internal command**.
+- In User Commands, Start menu entries, button bars or file associations, select
+  **Kind: Internal** and enter a command name in the **Command** field. The shared
+  **Add internal command** picker can insert names for you.
+- Assign a shortcut in **Settings > Shortcuts** using
+  **Add key for an internal command...**, then record a key and apply the change.
+- Save a reusable user command under an `em_*` name, then reference it from other command
+  definitions or assign it a shortcut.
+
+An Internal action can contain up to 16 comma-separated commands. For example, a user
+command named `em_CopySelectedNames` can use this **Command** value:
+
+```text
+cm_selectall,cm_copynamestoclip
+```
+
+This selects all entries in the active panel and copies their names to the clipboard.
+**Parameters** and their placeholders belong to **Kind: Program**; Internal actions take
+all command names from the Command field. Sequences dispatch actions in order, but do not
+wait for an opened dialog to be confirmed or for a queued file operation to finish.
+
+User Commands are stored in `user_commands.json`, Start menu entries in
+`start_menu_items.json`, button bars in `button_bars.json`, and shortcut overrides in
+`ecommander.json`. Manage them through the application. `usercmd.ini` and `wincmd.ini`
+are Total Commander formats, not eCommander's active configuration files.
+
+### Internal command list
+
+The following list contains all 172 aliases currently defined in
+[`tc_names.rs`](crates/rc-engine/src/user_commands/tc_names.rs). Shortcuts are factory
+defaults from [`default.json`](crates/rc-engine/keymap/default.json); user overrides may
+change them. **None** means no default shortcut. **Cmd**, **Ctrl** and **Option** refer
+to the macOS Command, Control and Option keys. Availability depends on the current panel,
+selection and open dialogs. See [COMMANDS.md](COMMANDS.md) for action identifiers, contexts
+and additional behavior details.
+
+| Internal command | Default shortcuts | Description |
+|---|---|---|
+| `cm_addfilenametocmdline` | `Ctrl+Enter` | Insert the selected file's name into the command line |
+| `cm_addfoldertohotlist` | None | Add current folder to directory hotlist |
+| `cm_addpathandfilenametocmdline` | `Ctrl+Shift+Enter` | Insert the selected file's full path into the command line |
+| `cm_addpathtocmdline` | `Ctrl+P` | Insert the current folder path into the command line |
+| `cm_applylastfilter` | `Ctrl+Shift+S` | Quick filter: the last filter again |
+| `cm_calculatespace` | `Ctrl+L` | Calculate and show the size of selected directories |
+| `cm_centerdivider` | None | Divider to 50 % |
+| `cm_changepath` | None | Change current folder path |
+| `cm_clearall` | `Ctrl+NumSubtract` | Deselect all files in the active panel |
+| `cm_closealltabs` | None | Close all tabs |
+| `cm_closecurrenttab` | `Cmd+W` | Close the current tab |
+| `cm_combinefiles` | `Ctrl+Shift+F12` | Combine split files into one |
+| `cm_commandpalette` | `Cmd+Shift+P` | Command palette |
+| `cm_comparedirs` | `Shift+F2` | Compare two directories and select differences |
+| `cm_comparefilesbycontent` | `Ctrl+Shift+F3` | Compare two files by content |
+| `cm_configurebuttonbars` | None | Button bars |
+| `cm_configurecolumns` | None | Column sets... |
+| `cm_configurehotlist` | None | Configure directory hotlist |
+| `cm_contextmenu` | `Shift+F10`, `ContextMenu` | Show the context menu for the selected item |
+| `cm_copy` | `F5` | Copy files |
+| `cm_copyfullnamestoclip` | `Ctrl+Shift+C` | Copy full paths of selected files to clipboard |
+| `cm_copynamestoclip` | None | Copy names to the clipboard |
+| `cm_copysamepanel` | `Shift+F5` | Copy files to the same panel |
+| `cm_copytabtootherpanel` | None | Copy the tab to the other panel |
+| `cm_copytoclipboard` | `Cmd+C` | Copy selected files to clipboard |
+| `cm_countdircontent` | `Option+Shift+Enter` | Count files and sizes in directories |
+| `cm_createchecksums` | `Ctrl+Shift+F9` | Create checksum files (SFV, MD5, SHA256) |
+| `cm_createlink` | `Ctrl+Shift+F5` | Create a link or shortcut |
+| `cm_cursordown` | `ArrowDown` | Cursor down |
+| `cm_cursorfirst` | `Home` | Cursor to the first entry |
+| `cm_cursorlast` | `End` | Cursor to the last entry |
+| `cm_cursorleft` | `ArrowLeft` | Cursor to the previous column (brief view) |
+| `cm_cursorpagedown` | `PageDown` | Cursor a page down |
+| `cm_cursorpageup` | `PageUp` | Cursor a page up |
+| `cm_cursorright` | `ArrowRight` | Cursor to the next column (brief view) |
+| `cm_cursorup` | `ArrowUp` | Cursor up |
+| `cm_cuttoclipboard` | `Cmd+X` | Cut selected files to clipboard |
+| `cm_cycleseparatetree` | `Ctrl+Shift+F8` | Separate tree: off, one, two |
+| `cm_delete` | `F8`, `Delete` | Delete files |
+| `cm_deletepermanently` | `Shift+F8`, `Shift+Delete` | Delete permanently |
+| `cm_dirbranch` | `Ctrl+B` | Show branch view (tree of subdirectories) |
+| `cm_dirbranchsel` | `Ctrl+Shift+B` | Branch view with selection |
+| `cm_directoryhistory` | `Option+ArrowDown` | Show directory history |
+| `cm_directoryhotlist` | `Ctrl+D` | Show directory hotlist |
+| `cm_diskusage` | `Ctrl+Shift+L` | Disk usage |
+| `cm_edit` | `F4` | Edit file |
+| `cm_editnewfile` | `Shift+F4` | Create and edit new text file |
+| `cm_exchange` | `Ctrl+U` | Swap left and right panels |
+| `cm_exchangeselection` | `NumMultiply` | Invert selection |
+| `cm_exchangewithtabs` | `Ctrl+Shift+U` | Swap panels including their tabs |
+| `cm_executeinternalcommand` | None | Execute internal command... |
+| `cm_exit` | `F10` | Exit the program |
+| `cm_externalterminal` | None | Open the configured external terminal in the active local panel folder |
+| `cm_feedtolist` | None | Feed results from the open Search window to its source panel, like Feed to listbox; no default shortcut |
+| `cm_fileassociations` | None | Internal associations |
+| `cm_filefilter` | `Ctrl+F12` | User-defined file filter |
+| `cm_finderinfo` | None | Finder Get Info |
+| `cm_focusbuttonbar` | `Option+Shift+F11` | Keyboard into the button bar |
+| `cm_focusseparatetree` | `Shift+Tab` | Between the file list and its separate tree |
+| `cm_focusverticalbuttonbar` | `Option+Shift+F12` | Keyboard into the vertical button bar |
+| `cm_foldertreedialog` | `Option+F10` | Folder tree dialog |
+| `cm_ftpconnect` | `Cmd+F` | Open connection manager |
+| `cm_ftpdisconnect` | `Ctrl+Shift+F` | Disconnect current connection |
+| `cm_ftpnew` | `Ctrl+N` | Quick connect dialog |
+| `cm_gotonextdir` | `Option+ArrowRight` | Go to next directory in history |
+| `cm_gotoparent` | `Backspace`, `Ctrl+PageUp` | Go to parent folder |
+| `cm_gotopreviousdir` | `Option+ArrowLeft` | Go to previous directory in history |
+| `cm_gotoroot` | `Ctrl+\` | Go to root folder |
+| `cm_hostkeys` | None | Host keys... |
+| `cm_importsshconfig` | None | Import ssh_config... |
+| `cm_leftchangedrive` | `Option+F1` | Show drive menu for left panel |
+| `cm_list` | `F3` | View file externally |
+| `cm_locktab` | None | Lock or unlock the tab |
+| `cm_lockvault` | None | Lock vault |
+| `cm_maximizeterminal` | `Ctrl+[Quote]` | Terminal over the whole window width, and back |
+| `cm_mkdir` | `F7` | Create directory |
+| `cm_mountnetworkshare` | None | Map network drive... |
+| `cm_multirenamefiles` | `Ctrl+M` | Open multi-rename dialog |
+| `cm_open` | `Enter` | Open: show a folder, start a program, open a file, verify a checksum file |
+| `cm_opendirinnewtab` | `Ctrl+ArrowUp` | Open folder under cursor in new tab |
+| `cm_opendirinnewtabother` | `Ctrl+Shift+ArrowUp` | Open folder under cursor in new tab in other panel |
+| `cm_openentry` | `Ctrl+PageDown` | Open the entry under the cursor, also an archive |
+| `cm_opennewtab` | `Cmd+T` | Open new tab |
+| `cm_openterminal` | `Ctrl+Shift+[Semicolon]`, `Ctrl+Shift+[Backquote]` | New terminal, with a shell choice |
+| `cm_openterminalhere` | None | Terminal in the panel's folder |
+| `cm_openwith` | None | Open With |
+| `cm_operationqueue` | `Ctrl+Shift+Q` | Queue of the file operations |
+| `cm_packanddelete` | `Option+Shift+F5` | Pack and delete the packed files |
+| `cm_packfiles` | `Option+F5` | Pack files into archive |
+| `cm_packfileshere` | None | Open Pack with the active folder as the destination |
+| `cm_pastefromclipboard` | `Cmd+V` | Paste files from clipboard |
+| `cm_pasteimagetoterminal` | `Ctrl+Option+V` | Paste the clipboard's image into the terminal as a file path (image clipboard reading is currently unavailable) |
+| `cm_properties` | `Option+Enter` | Show file properties |
+| `cm_quickfilter` | `Ctrl+S` | Quick filter |
+| `cm_quicklook` | None | Quick Look |
+| `cm_remoteeditfiles` | None | Server files being edited |
+| `cm_renameonly` | `Shift+F6` | Rename file |
+| `cm_renametab` | None | Rename current tab |
+| `cm_renmov` | `F6` | Move files |
+| `cm_rereadsource` | `Ctrl+R`, `F2` | Refresh panel |
+| `cm_restoreselection` | `NumDivide` | Restore saved selection |
+| `cm_revealinfinder` | None | Reveal in Finder |
+| `cm_rightchangedrive` | `Option+F2` | Show drive menu for right panel |
+| `cm_saveselection` | None | Save selection names for restoring in either panel |
+| `cm_saveworkspace` | None | Save current state as... |
+| `cm_searchfor` | `Option+F7` | Find files dialog |
+| `cm_selectall` | `Cmd+A`, `Ctrl+NumAdd` | Select all files |
+| `cm_selectandcalculatesize` | `Space` | Select the entry under the cursor; count a folder's size |
+| `cm_selectcurrentextension` | `Option+NumAdd` | Select files with same extension |
+| `cm_selectdown` | `Shift+ArrowDown` | Select while moving down |
+| `cm_selectfirst` | `Shift+Home` | Select to the first entry |
+| `cm_selectlast` | `Shift+End` | Select to the last entry |
+| `cm_selectpagedown` | `Shift+PageDown` | Select a page down |
+| `cm_selectpageup` | `Shift+PageUp` | Select a page up |
+| `cm_selectup` | `Shift+ArrowUp` | Select while moving up |
+| `cm_services` | None | Services |
+| `cm_settings` | None | Settings |
+| `cm_settingsappearance` | None | Open Appearance settings |
+| `cm_settingsfolders` | None | Open Folders settings |
+| `cm_settingskeyboard` | None | Open Keyboard settings |
+| `cm_settingsprograms` | None | Open Programs settings |
+| `cm_settingsretention` | None | Open Retention settings |
+| `cm_settingsshortcuts` | None | Open Shortcuts settings |
+| `cm_settingsterminal` | None | Open Terminal settings |
+| `cm_settingstransfers` | None | Open Transfers settings |
+| `cm_share` | None | Share selected files |
+| `cm_shellexecute` | None | Open the item under the cursor with macOS; launch `.app` bundles instead of entering them |
+| `cm_showallfiles` | `Ctrl+F10` | Show all files |
+| `cm_showcmdlinehistory` | `Option+F8` | Show command line history |
+| `cm_showtree` | `Ctrl+F8` | Folder tree in the panel |
+| `cm_shrinkselection` | `NumSubtract` | Deselect by mask |
+| `cm_splitfile` | `Ctrl+Shift+F11` | Split file into parts |
+| `cm_spreadselection` | `NumAdd` | Select by mask |
+| `cm_srcbrief` | `Ctrl+F1` | Brief view |
+| `cm_srcbydatetime` | `Ctrl+F5` | Sort by date |
+| `cm_srcbyext` | `Ctrl+F4` | Sort by extension |
+| `cm_srcbyname` | `Ctrl+F3` | Sort by name |
+| `cm_srcbysize` | `Ctrl+F6` | Sort by size |
+| `cm_srcfull` | `Ctrl+F2` | Full view |
+| `cm_startmenu` | None | Change Start menu |
+| `cm_stopallforwards` | None | Stop all port forwards |
+| `cm_switchpanel` | `Tab` | Switch to the other panel |
+| `cm_switchtonexttab` | `Ctrl+Tab` | Switch to next tab |
+| `cm_switchtoprevioustab` | `Ctrl+Shift+Tab` | Switch to previous tab |
+| `cm_syncdirs` | `Option+Shift+F2` | Synchronize directories dialog |
+| `cm_tablist` | `Ctrl+Shift+A` | List of the tabs, or of the terminal's sessions |
+| `cm_tabmenu` | None | Open current tab menu |
+| `cm_thumbnails` | `Ctrl+Shift+F1` | Thumbnails view |
+| `cm_toggleautomaticcolumns` | None | Switch the automatic column sets on or off |
+| `cm_togglecommandline` | None | Show/hide the command line |
+| `cm_togglecommandlineandlist` | None | Switch focus between the command line and active file list, preserving command text; requires a visible command line and a local file panel |
+| `cm_toggledrivebar` | None | Show/hide the drive buttons |
+| `cm_togglefolderwatch` | None | Switch the file watcher on or off |
+| `cm_togglefunctionkeybar` | None | Show/hide the function-key bar |
+| `cm_togglehiddenfiles` | None | Show or hide hidden files |
+| `cm_toggleignorelist` | None | Switch the ignore list on or off |
+| `cm_toggleselection` | `Insert` | Select the entry under the cursor and move down |
+| `cm_togglestatusbar` | None | Show/hide the status bar |
+| `cm_toggleterminalandlist` | `Ctrl+[Semicolon]`, `Ctrl+[Backquote]` | Switch between the active panel's file list and embedded terminal (Commands > File list or terminal) |
+| `cm_transferleft` | `Cmd+ArrowLeft` | Transfer to left panel |
+| `cm_transferright` | `Cmd+ArrowRight` | Transfer to right panel |
+| `cm_unmountnetworkshare` | None | Disconnect network drive... |
+| `cm_unpackfiles` | `Option+F6`, `Option+F9` | Unpack archive |
+| `cm_unpackfileshere` | None | Open Unpack with the active folder as the destination |
+| `cm_unselectcurrentextension` | `Option+NumSubtract` | Deselect files with same extension |
+| `cm_usercommands` | None | User commands |
+| `cm_verifychecksums` | `Ctrl+Shift+F10` | Verify checksums |
+| `cm_viewmenu` | None | Open panel view menu |
+| `cm_viewwithdefaultapp` | `Option+F3` | Open with Default App |
+| `cm_visbuttonbar` | None | Toggle button bar visibility |
+| `cm_visbuttonbar2` | None | Toggle vertical button bar visibility |
+| `cm_workspaces` | `Ctrl+Shift+W` | Workspaces |
+
+## Start menu: Program entries and parameters
+
+In **Start > Change start menu**, add or edit an entry and select **Kind: Program**.
+A Program entry launches an external executable with arguments. These fields control the
+launch:
+
+| Field | What to enter |
+|---|---|
+| **Title** | The label shown in the Start menu. |
+| **Command** | The executable's path, such as `/usr/bin/open`, or a program name available on `PATH`. Put its arguments in Parameters. |
+| **Parameters** | Arguments for the executable, optionally containing the placeholders below. |
+| **Start folder** | The program's working directory. Leave empty to use the source panel's local folder. |
+| **Run with administrator privileges** | Request macOS authorization to run the program as root. This does not open an interactive terminal. |
+
+The **source panel** is the panel the entry runs for, normally the active panel. The
+**target panel** is the opposite panel. Values are taken from the current folders, cursor
+entries and selections when the program is launched. The same parameter expansion is
+available for Program actions in User Commands, button bars and file associations; file
+associations additionally have their own `%1` and `%2` substitutions.
+
+### Folder, file and selection placeholders
+
+| Parameter | Expansion |
+|---|---|
+| `%P` | Source folder with a trailing `/`. |
+| `%N` | Source cursor entry's full name, including its extension, without the folder. |
+| `%T` | Target folder with a trailing `/`. |
+| `%M` | Target cursor entry's full name, including its extension, without the folder. |
+| `%O` | Source cursor entry's name without its final extension. |
+| `%E` | Source cursor entry's final extension, without the dot. Empty when there is no extension. |
+| `%S` | Selected source entry names, each passed as a separate argument, in panel order. |
+| `%R` | Selected target entry names, each passed as a separate argument, in panel order. |
+| `%P%N` | Full path of the source cursor entry. |
+| `%T%M` | Full path of the target cursor entry. |
+| `%P%S` | Full paths of the selected source entries, each passed as a separate argument. |
+| `%T%R` | Full paths of the selected target entries, each passed as a separate argument. |
+
+Selection placeholders use the entry under that panel's cursor when nothing is selected.
+Add `%Y` to disable this fallback. Cursor-name placeholders expand to empty text when no
+entry is available. The name and extension placeholders always describe the cursor entry,
+independently of the selection.
+
+### Temporary list files
+
+The following placeholders create a text file and pass **its path as one argument**. The
+file contains source-panel selected entries, one per line and in panel order. Without a
+selection, it contains the cursor entry; `%Y` disables that fallback.
+
+| Parameter | File contents | Encoding on macOS |
+|---|---|---|
+| `%L` | Full entry paths. | UTF-8. |
+| `%F` | Entry names without folders. | UTF-8. |
+| `%UL` | Full entry paths. | UTF-8. |
+| `%UF` | Entry names without folders. | UTF-8. |
+| `%WL` | Full entry paths. | UTF-16 little-endian with a byte order mark (BOM). |
+| `%WF` | Entry names without folders. | UTF-16 little-endian with a byte order mark (BOM). |
+
+The legacy `%L` and `%F` variants also use UTF-8 on macOS. List files have LF line endings
+and remain available after the launched process returns, allowing applications to forward
+requests to an existing instance. They are cleaned up on eCommander exit, or on a later
+startup after the creating process has ended. The receiving program must support reading
+a file list; a list-file placeholder does not itself open every listed file.
+
+### Modifiers and literal characters
+
+| Syntax | Behavior |
+|---|---|
+| `?` at the beginning of Parameters | Ask the user to review or edit the arguments before expansion and launch. Leading whitespace before `?` is allowed. |
+| `%Y` | Use explicitly selected entries only for selection placeholders and list files. It applies throughout the template and inserts no text. For example, `%Y%P%S` passes selected full paths without falling back to the cursor entry. |
+| `%Q` | Accepted for Total Commander compatibility; it has no effect on macOS because expanded names already retain their argument boundaries. |
+| `%%` | Insert a literal `%`. |
+
+### Examples
+
+For an entry that opens the current file in TextEdit, use:
+
+| Field | Value |
+|---|---|
+| **Title** | `Open in TextEdit` |
+| **Kind** | `Program` |
+| **Command** | `/usr/bin/open` |
+| **Parameters** | `-a TextEdit %P%N` |
+| **Start folder** | Leave empty. |
+
+With the same Command, these Parameters provide other useful actions:
+
+| Parameters | Action |
+|---|---|
+| `%P%N` | Open the source cursor entry with its default macOS application. |
+| `-a TextEdit %P%S` | Open the selected source entries in TextEdit, falling back to the cursor entry. |
+| `%T` | Open the target folder in Finder. |
+| `?-a TextEdit %P%N` | Let the user edit the arguments before opening the source cursor entry. |
+
+For a tool that accepts a list-file option, a template such as `--file-list %UL` passes that
+option followed by the generated UTF-8 list's path. Use the option supported by your chosen
+tool; `--file-list` is an example, not an eCommander option.
+
+### Expansion rules
+
+- Panel-based placeholders require the relevant panel to show a **local folder**. Remote
+  and archive locations are not converted to local files or downloaded by this expansion.
+- Placeholders are **case-sensitive**. Lowercase variants such as `%p` and `%n`, unknown
+  placeholders, and Start menu uses of `%1` or `%2` remain literal text.
+- Arguments are split before placeholder values are inserted. Use single or double quotes
+  to group literal arguments containing spaces. Expanded names and paths containing spaces
+  or quotes remain within their arguments, so `%P%N` does not require additional quotes.
+- Programs launch directly. The parameter parser does not evaluate pipes, redirection,
+  wildcard globs or shell variables. Shell syntax requires explicitly launching a shell.
+- These placeholders belong to **Kind: Program**. Use the Command field's comma-separated
+  action names for **Kind: Internal**.
+
+## Working behavior
+
+### Source, target and file operations
+
+The active panel is normally the source of a file operation; the opposite panel supplies
+the default destination for **Copy** and **Move**. Explicit selections take priority over
+the entry under the cursor. When nothing is selected, operations that accept a cursor entry
+use that entry instead; the synthetic `..` row is not a file to operate on.
+
+If both panels show the same folder on the same backend, panel-to-panel Copy and Move show
+a status message and stop. This is checked before opening the dialog and again before
+submission. Identical path text on different servers or backends represents different
+locations.
+
+In a transfer dialog, **OK** submits the operation to run immediately, subject to the
+queue's scheduling and concurrency limits. **Queue**, or the dialog's default **F2**
+behavior, places it in the selected queue list. Closing or cancelling the input dialog
+submits no operation.
+
+The **Only files of this type** field filters files separately from the destination rename
+mask. For example, `*.json;*.txt` includes those file types, while
+`*.* | node_modules/ vendor/ .git/` excludes those directory trees. During a filtered move,
+nonmatching files and excluded directories remain at the source.
+
+### Selection and remembered selections
+
+**Save Selection** stores one set of entry names in memory, shared by both panels and all
+tabs. **Restore Selection** replaces the current selection with exact matching names in
+the panel where it runs. The record contains no folder or backend identity, so the same
+names can be restored in another folder.
+
+Saving an empty selection clears the record. Restoring an empty record leaves the current
+selection unchanged. Operations that use the panel's selection may update this same record
+automatically. It is not persisted across application restarts.
+
+The **Select/Unselect Group select folders too** setting is enabled by default and controls
+whether matching folders participate in mask-based selection. Explicitly saved preferences
+are respected.
+
+### Escape and command-line focus
+
+Escape follows the current UI context. Cancelling an open dialog or prompt, cancelling
+pending work, and leaving quick search, filtering or command entry take priority over file
+selection changes.
+
+In an idle file panel, plain Escape deselects that panel's entries when **The Escape key
+deselects all files** is enabled, as it is by default, and Escape has no explicit shortcut
+assignment. Keys captured by text fields or terminals do not trigger this panel deselection.
+
+Escape while entering a command clears the command-line draft and returns keyboard control
+to the file list. To keep the draft while switching focus, use
+`cm_togglecommandlineandlist` or assign it a shortcut. That action requires a visible
+command line and a local file panel.
+
+### Clipboard and drag and drop
+
+| Action | Behavior |
+|---|---|
+| Copy and paste into the same local folder | Create a duplicate using the next available numbered name, such as `report (2).txt` or `folder (2)`. |
+| Drop entries onto their existing folder | Skip entries already in that folder. A drop consisting only of those entries does nothing. |
+| Cut and paste into the original folder | Leave those entries in place. |
+| Cut in eCommander and paste elsewhere | Use process-local cut tracking to move the entries. After a successful paste, that cut intent is consumed. |
+| Paste file paths supplied by Finder or another application | Copy the files; foreign clipboard contents do not inherit an earlier eCommander cut operation. |
+
+Clipboard duplication is a separate action from panel-to-panel Copy, so it can create a
+sibling copy even when both panels show the same folder. Copying a directory this way also
+copies its nested files and empty directories.
+
+### Archive destinations and editing
+
+| Action | Default destination |
+|---|---|
+| **Pack** / `cm_packfiles` | Opposite panel. |
+| **Pack Here** / `cm_packfileshere` | Active panel. |
+| **Unpack** / `cm_unpackfiles` | Opposite panel. |
+| **Unpack Here** / `cm_unpackfileshere` | Active panel. |
+
+These UI actions open dialogs before submitting their jobs. The destination includes its
+backend identity, not just the path displayed in the field.
+
+ZIP and 7z packing support optional passwords and numbered volumes. RAR creation uses the
+configured external executable. Existing ZIP, 7z and TAR archives support adding or removing
+entries where supported; updating existing RAR archives and multipart archive sets is not
+supported. Opening an archive entry in an external application uses a read-only temporary
+copy rather than editing that entry in place.
+
+### Viewing, editing and remote write-back
+
+With the default shortcuts, **F3** uses the configured external viewer or the macOS default
+application, **Option+F3** bypasses the configured viewer, and **F4** uses the configured
+editor. Programs can be changed in Settings.
+
+Opening a remote file through the viewer/editor workflow downloads a local working copy.
+Changes to a watched copy can be uploaded back to its original server. The default
+**remote edit upload** behavior asks before uploading; the automatic option uploads detected
+changes without that prompt. Server-change checking is enabled by default and can prompt
+when the remote file has changed since it was fetched.
+
+The **Server files being edited** window manages these sessions. Modified working copies
+are retained with session information when eCommander quits and can be recovered at the
+next start. Archive temporary copies do not use this remote write-back workflow.
+
+### Settings and persistence
+
+By default, settings and saved configuration live in the application's macOS Application
+Support data folder. They are separate from the application executable and source checkout.
+
+| Storage | Contents |
+|---|---|
+| `ecommander.json` | Settings, including shortcut overrides. |
+| Per-table JSON files | User Commands, Start menu entries, button bars, themes, workspaces, tabs and other editable configuration. |
+| `ecommander.db` | Relational and secret-bearing data, including connections, credential records, vault metadata and operation queues. |
+
+Use the application's settings and managers for supported edits. Settings that support live
+application take effect through **Apply** or **OK**; settings marked as requiring a restart
+follow that requirement. Manual changes to `ecommander.json` are read on the next start;
+there is no live file watcher for external edits.
+
+### Keyboard and contextual shortcuts
+
+**Cmd** is the macOS Command key, **Ctrl** is Control, and **Option** is Alt. They are distinct
+modifiers. Option+letter character input remains available in text fields.
+
+Listed shortcuts, including Tab and Escape, can be changed, removed or reset in
+**Settings > Shortcuts**. Conflicting assignments use the existing confirmation flow, and
+saved overrides apply after Apply or OK. Dialog navigation, text editing and terminal input
+retain their contextual priority. Removing a shortcut does not remove the underlying action
+from its applicable menu or internal-command entry point.
+
+## Current limitations
+
+- **Platform and language:** macOS on Apple Silicon and an English interface are the current
+  supported scope. Portable mode is unavailable on macOS.
+- **External applications:** file viewing and editing use external applications; there is
+  no built-in file viewer. RAR creation requires a separately installed executable.
+- **General file/folder pickers:** general-purpose Browse dialogs are not implemented in
+  this build, so affected path fields use typed or recalled paths. Dedicated native
+  application pickers for configured viewer, editor and terminal applications are separate.
+- **Clipboard images:** pasting an image from the clipboard into a terminal is not
+  implemented. The corresponding command remains listed in the command catalogue.
+- **Archive updates:** existing RAR archives and multipart sets cannot be updated in place.
+- **Native integration coverage:** Quick Look, native icon fidelity and native focus/menu
+  behavior require interactive verification on macOS; headless tests cover only portions of
+  those flows. See [project state](docs/PROJECT_STATE.md) for recorded verification gaps.
+
+## Project status
+
+Under active development. Features and behavior may change between releases.
+
+The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`), and the
+interface is **English only**. This fork has its own scope and release cycle; features and
+platforms available in upstream rCommander are not necessarily available in eCommander.
+
+## Build and run
+
+Build on an Apple Silicon Mac with Apple's command line developer tools and Rust installed
+through [rustup](https://rustup.rs/). The repository pins its Rust toolchain in
+[`rust-toolchain.toml`](rust-toolchain.toml).
+
+```sh
 git clone https://github.com/ebolax/eCommander.git
 cd eCommander
-cargo build --release --locked -p ecommander
+scripts/cargo.sh run --bin ecommander
 ```
 
-The pinned Rust toolchain installs itself on the first build (`rust-toolchain.toml`). For a
-packaged `.app`, run:
+Use `scripts/cargo.sh` for Cargo commands that compile code. It applies the project's build
+settings and coordinates builds when `flock` is available. The first build needs network
+access to download dependencies; add `--offline` when they are already cached.
 
-```bash
-scripts/package-macos.sh
+### Checks and tests
+
+```sh
+scripts/cargo.sh check --workspace --all-targets --offline
+scripts/cargo.sh test -p ecommander --offline
+scripts/cargo.sh test -p rc-engine --offline
 ```
+
+Some native integration tests require macOS services or permissions that may be unavailable
+in restricted environments. Headless tests do not replace interactive UI verification.
+
+### macOS release packages
+
+```sh
+./scripts/package-macos.sh --profile release
+```
+
+For version `1.0.0`, this creates the following files under
+`artifacts/macos/ecommander-1.0.0-macos-aarch64/`:
+
+| Output | Contents |
+|---|---|
+| `eCommander.app` | Application bundle for Apple Silicon |
+| `ecommander-1.0.0-macos-aarch64.zip` | Application bundle ZIP, preserving executable permissions and macOS metadata |
+| `ecommander-1.0.0-macos-aarch64.dmg` | Compressed disk image containing the app and an Applications folder shortcut |
+| `1.0.0.zip` | Source code under `eCommander-1.0.0/` |
+
+Open the DMG, drag **eCommander.app** onto **Applications**, and eject the disk image
+before launching the installed app. No additional disk-image packaging tools are required.
+
+The source ZIP captures the current Git working tree, including modified files and
+non-ignored new files. It excludes Git metadata, build outputs, local application data,
+developer configuration and common credential files; test fixtures remain included.
+
+Use `--profile release-test` for the faster optimized test profile. Omitting `--profile`
+selects `release`. Output names follow the version in `Cargo.toml`. The script signs the
+app ad hoc and does not notarize it. The existing version guard rejects replacing a build
+from a different or dirty working tree; use `RC_REPACK=1` only when intentionally replacing
+that version's packages.
+
+### First launch and Gatekeeper
+
+Bundles produced by the packaging script are ad-hoc signed and are not notarized by Apple.
+When opening a downloaded build, macOS may block the first launch because it cannot verify
+the developer or check the app for malicious software.
+
+For a copy you built yourself or obtained from a source you trust:
+
+1. Move `eCommander.app` to your **Applications** folder.
+2. Try opening it in Finder. If macOS blocks the launch with a developer-verification
+   warning, dismiss the warning without moving the app to the Trash.
+3. Open **System Settings > Privacy & Security**.
+4. In the **Security** section, find the notice about eCommander and click **Open Anyway**.
+5. Authenticate if requested, then confirm **Open** in the follow-up dialog.
+
+The Open Anyway option appears after a blocked launch attempt. The exception applies to
+that application, and subsequent launches normally work without repeating these steps.
+Labels and dialog wording can vary with the macOS version.
+
+See Apple's [Safely open apps on your Mac](https://support.apple.com/en-us/102445) for the
+current instructions.
+
+#### Terminal alternative
+
+For a trusted copy installed in `/Applications`, you can also remove the app bundle's
+quarantine attribute from Terminal, then try opening eCommander again:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/eCommander.app/"
+```
+
+`-d` deletes the named `com.apple.quarantine` attribute; `-r` applies it recursively to the
+bundle's contents. Other extended attributes are preserved. This does not sign or notarize
+the app. If you installed eCommander elsewhere, replace the path with its actual location.
+
+
+### Recommended: Full Disk Access
+
+For smoother file management across macOS-protected locations, we recommend granting
+**Full Disk Access** to your trusted installation of eCommander. This helps avoid privacy
+permission errors when browsing, searching, copying or moving files in protected locations.
+
+1. Install `eCommander.app` in **Applications**.
+2. Open **System Settings > Privacy & Security > Full Disk Access**.
+3. Click **+**, select `/Applications/eCommander.app`, and enable its switch.
+4. Authenticate if requested, then quit and reopen eCommander for the change to take effect.
+
+Full Disk Access is optional for ordinary accessible folders. It does not override standard
+file permissions or System Integrity Protection, so some locations may remain restricted.
+You can revoke it in the same settings pane.
+
+See Apple's [Full Disk Access guidance](https://support.apple.com/en-us/149699) for details.
+
+## Documentation
+
+- [Commands and keyboard shortcuts](COMMANDS.md)
+- [Architecture and module responsibilities](docs/ARCHITECTURE.md)
+- [Project state and development notes](docs/PROJECT_STATE.md)
 
 ## Contributing
 
-Bug reports and ideas are welcome as issues.
+Bug reports and focused improvements are welcome through the
+[issue tracker](https://github.com/ebolax/eCommander/issues) and pull requests.
 
-## Privacy
+For bug reports, include the eCommander version, macOS version, reproduction steps and the
+expected and actual behavior. Keep credentials and other private data out of reports.
 
-eCommander collects nothing about you and has no telemetry and no crash reports. Its settings,
-connections, keys and credentials stay in its database on your computer, the secrets encrypted.
+## Credits and license
 
-- **Update check**: by default eCommander asks github.com once a day whether a new version is out.
-  GitHub sees your IP address and the version you run, as with any download; the request carries
-  nothing else. Turn it off under Settings > Updates; *Check now* still works.
-- **Connections**: eCommander reaches a server, a mirror or an inventory system only when you set
-  it up or open it.
-- **MCP**: the built-in MCP server listens on your own computer only (127.0.0.1) and needs its
-  access token. An AI agent you connect passes what it reads through eCommander to the provider
-  of its AI client, possibly in another country; the rights under Settings > MCP server decide
-  what it may read. eCommander itself contains no AI.
+**eCommander development and maintenance:** [ebolax](https://github.com/ebolax).
 
-## Trademarks
+**Original project:** [rCommander](https://github.com/degoya/rCommander), by
+Alexander Herling / DEGOYA.digital and its contributors. Their work provides the foundation
+for this fork. Original copyright and third-party notices remain applicable.
 
-Total Commander, Double Commander and macOS are trademarks or names of their respective owners,
-used here only to describe eCommander. eCommander is an independent project, not affiliated with,
-endorsed or sponsored by any of them.
+eCommander is licensed under the **GNU General Public License, version 3 or later**
+(`GPL-3.0-or-later`). See [LICENSE](LICENSE) for the license text.
 
-## Licence
+### Third-party licenses
 
-Copyright © 2026 eCommander Contributors
-
-eCommander is free software: you may pass it on and change it under the terms of the GNU General
-Public License, version 3 or (at your option) any later version, see [LICENSE](LICENSE). It is
-distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY, without even the implied
-warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE, to the extent permitted by
-applicable law.
+For third-party license texts and attribution details, see [NOTICE](NOTICE).
+Bundled third-party components retain their respective licenses.

@@ -25,13 +25,6 @@ RC_SHELLCHECK_SHA256="8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e
 RC_GITLEAKS_VERSION="8.30.1"
 # shellcheck disable=SC2034
 RC_GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
-# Fuzzing (RC-080-72): cargo-fuzz needs a nightly for libFuzzer's sanitizer flags, pinned by date
-# so a finding reproduces; the main workspace stays on rust-toolchain.toml's stable.
-# shellcheck disable=SC2034
-RC_FUZZ_NIGHTLY="nightly-2026-10-01"
-# shellcheck disable=SC2034
-RC_CARGO_FUZZ_VERSION="0.13.2"
-
 # The Rust toolchain checkout $1 pins: rust-toolchain.toml's `channel`.
 rc_rust_version() {
     sed -n 's/^channel = "\(.*\)"$/\1/p' "$1/rust-toolchain.toml" | head -n 1

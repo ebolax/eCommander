@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 publish = false
 
 [features]
@@ -27,8 +29,7 @@ secrecy.workspace = true
 serde.workspace = true
 sevenz-rust2.workspace = true
 tar.workspace = true
-# The file written onto a portable device, spooled until its size is known (`device/write.rs`,
-# RC-100-61): MTP takes a file whole, its size first.
+# Temporary storage for archive staging and spooled file data.
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

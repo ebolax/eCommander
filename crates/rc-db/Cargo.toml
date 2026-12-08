@@ -1,14 +1,15 @@
 [package]
 name = "rc-db"
-description = "rCommander's SQLite database: migrations, settings, one serialized writer, the error log and retention"
+description = "eCommander's persistence: SQLite records, JSON configuration, migrations, serialized writes and retention"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]
-# The digest of a staged restore (RC-080-09).
 directories.workspace = true
 # The times a row is stamped with (RC-110-36): UTC text, the same shape the old
 # `strftime` wrote.

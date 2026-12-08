@@ -7,7 +7,7 @@
 # pre-release cut to its three numbers), the icon, VERSION.txt, and the ad hoc signature over the
 # bundle. Also an unknown profile and an unknown switch.
 #
-# Pure bash and python3, a second.
+# Requires macOS ditto; cargo, codesign and hdiutil use stand-ins.
 #
 #   scripts/tests/package-macos.sh
 # shellcheck disable=SC2016,SC2034  # the conditions are single-quoted on purpose: expect_true
@@ -28,7 +28,8 @@ mkdir -p "$TREE/scripts/lib" "$TREE/crates/rcommander/resources/brand" \
     "$TREE/crates/rcommander/resources/licenses" "$BIN"
 cp "$ROOT/scripts/package-macos.sh" "$TREE/scripts/"
 cp "$ROOT/scripts/lib/jobs.sh" "$ROOT/scripts/lib/lock.sh" "$ROOT/scripts/lib/package.sh" \
-    "$ROOT/scripts/lib/workspace-version.sh" "$ROOT/scripts/lib/icns.py" "$TREE/scripts/lib/"
+    "$ROOT/scripts/lib/workspace-version.sh" "$ROOT/scripts/lib/icns.py" \
+    "$ROOT/scripts/lib/macos-artifacts.sh" "$ROOT/scripts/lib/source-archive.py" "$TREE/scripts/lib/"
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$TREE/scripts/set-version.sh"
 printf '%s\n' '[workspace]' '' '[workspace.package]' 'version = "1.2.3-beta.1"' > "$TREE/Cargo.toml"
 printf '%s\n' '/artifacts/' '/target/' > "$TREE/.gitignore"
@@ -36,6 +37,8 @@ printf 'readme\n' > "$TREE/README.md"
 printf 'licence\n' > "$TREE/LICENSE"
 printf 'notice\n' > "$TREE/NOTICE"
 printf 'texts\n' > "$TREE/crates/rcommander/resources/licenses/THIRD-PARTY-LICENSES"
+
+printf 'unrar licence\n' > "$TREE/crates/rcommander/resources/licenses/unrar-rs-LICENSE"
 
 # A PNG of $2 x $2 pixels as far as a reader of its header can tell, into $1.
 python3 -I - "$TREE/crates/rcommander/resources/brand/eCommander-icon.png" << 'PY'
@@ -73,6 +76,27 @@ printf '#!/bin/sh\necho fake ecommander\n' > "target/$target/$profile/ecommander
 chmod 755 "target/$target/$profile/ecommander"
 SH
 printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >> "$RC_FAKE_CODESIGN_LOG"' > "$BIN/codesign"
+cat > "$BIN/hdiutil" << 'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$1" == verify ]]; then
+    [[ -s "$2" ]]
+    exit
+fi
+[[ "${RC_FAKE_DMG_FAIL:-0}" != 1 ]] || exit 1
+src="" dest=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -srcfolder) src="$2"; shift 2 ;;
+        -o) dest="$2"; shift 2 ;;
+        *) shift ;;
+    esac
+done
+[[ -x "$src/eCommander.app/Contents/MacOS/ecommander" ]]
+[[ "$(readlink "$src/Applications")" == /Applications ]]
+[[ "$(find "$src" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" == 2 ]]
+printf 'verified drag-to-Applications layout\n' > "$dest"
+SH
 chmod +x "$TREE"/scripts/*.sh "$BIN"/*
 git -C "$TREE" init -q
 git -C "$TREE" add -A
@@ -104,8 +128,27 @@ for member in Info.plist Resources/README.md Resources/LICENSE Resources/NOTICE 
     Resources/THIRD-PARTY-LICENSES Resources/VERSION.txt Resources/ecommander.icns; do
     expect_true "eCommander.app holds Contents/$member" 'grep -q "^$CONTENTS/$member " <<< "$listing"'
 done
-expect_true "nothing lies beside eCommander.app at the top" \
-    '! grep -qv "^eCommander.app/" <<< "$listing"'
+for archive in ecommander-1.2.3-beta.1-macos-aarch64.zip ecommander-1.2.3-beta.1-macos-aarch64.dmg 1.2.3-beta.1.zip; do
+    expect_true "release contains $archive" '[[ -s "$STAGE/$archive" ]]'
+done
+if python3 -I - "$STAGE" << 'PYTEST'
+import stat
+import sys
+import zipfile
+from pathlib import Path
+stage = Path(sys.argv[1])
+with zipfile.ZipFile(stage / "ecommander-1.2.3-beta.1-macos-aarch64.zip") as archive:
+    executable = archive.getinfo("eCommander.app/Contents/MacOS/ecommander")
+    assert executable.external_attr >> 16 & stat.S_IXUSR
+with zipfile.ZipFile(stage / "1.2.3-beta.1.zip") as archive:
+    assert archive.read("eCommander-1.2.3-beta.1/README.md") == b"readme\n"
+    assert all("/artifacts/" not in name for name in archive.namelist())
+PYTEST
+then
+    ok "app ZIP preserves executable permissions and source ZIP contains source"
+else
+    fail "release ZIP contents"
+fi
 expect_true "no plugin folder comes back" '! grep -q "Resources/plugins/" <<< "$listing"'
 
 plist="$(stage_member "$CONTENTS/Info.plist")"
@@ -136,6 +179,12 @@ expect_status "the same commit packs again" 0
 
 package --profile release-test
 expect_status "the test profile packs too" 0
+
+run_status env PATH="$BIN:$PATH" RC_NO_LOCK=1 RC_MIN_FREE_MB=0 RC_NO_SCCACHE=1 \
+    RC_FAKE_CODESIGN_LOG="$CODESIGN_LOG" RC_FAKE_DMG_FAIL=1 "$TREE/scripts/package-macos.sh"
+expect_status "disk image failure stops packaging" 1
+expect_true "failed archives are not published and temporary staging is removed" \
+    '[[ "$(find "$STAGE" -mindepth 1 -maxdepth 1 | wc -l | tr -d " ")" == 1 ]]'
 
 package --profile nowhere
 expect_status "an unknown profile is refused" 2
