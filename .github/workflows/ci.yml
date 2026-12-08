@@ -35,7 +35,7 @@ jobs:
   clippy:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-rust
         with:
           components: clippy,rustfmt
@@ -46,7 +46,7 @@ jobs:
   test:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/rust-tests-cache
       - name: Every test
         run: cargo test --locked --workspace
@@ -58,7 +58,7 @@ jobs:
   scripts:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Script tests
         run: |
           set -e
@@ -68,13 +68,13 @@ jobs:
     needs: [clippy, test, scripts]
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/rust-tests-cache
       - name: Hold the one version (Cargo.toml and Cargo.lock together)
         run: scripts/set-version.sh --check
       - name: Build and stage the app bundle
         run: scripts/package-macos.sh --profile release-test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ecommander-macos-aarch64
           path: artifacts/macos/

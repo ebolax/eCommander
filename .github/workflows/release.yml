@@ -40,7 +40,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: version
         shell: bash
         run: |
@@ -59,7 +59,7 @@ jobs:
           find "ecommander-${{ steps.version.outputs.version }}-macos-aarch64" -type f -print0 \
             | LC_ALL=C sort -z | xargs -0 shasum -a 256 > SHA256SUMS
           shasum -a 256 -c --quiet SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bundle
           path: artifacts/macos/
@@ -72,8 +72,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: bundle
           path: artifacts/macos
@@ -89,7 +89,7 @@ jobs:
           ' RELEASE-NOTES.md > notes.md
           [[ -s notes.md ]] || { echo "!! RELEASE-NOTES.md has no section for $version" >&2; exit 1; }
       - name: Publish
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           body_path: notes.md
