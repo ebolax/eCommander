@@ -618,14 +618,9 @@ For version `1.0.0`, this creates the following files under
 | `eCommander.app` | Application bundle for Apple Silicon |
 | `ecommander-1.0.0-macos-aarch64.zip` | Application bundle ZIP, preserving executable permissions and macOS metadata |
 | `ecommander-1.0.0-macos-aarch64.dmg` | Compressed disk image containing the app and an Applications folder shortcut |
-| `1.0.0.zip` | Source code under `eCommander-1.0.0/` |
 
 Open the DMG, drag **eCommander.app** onto **Applications**, and eject the disk image
 before launching the installed app. No additional disk-image packaging tools are required.
-
-The source ZIP captures the current Git working tree, including modified files and
-non-ignored new files. It excludes Git metadata, build outputs, local application data,
-developer configuration and common credential files; test fixtures remain included.
 
 Use `--profile release-test` for the faster optimized test profile. Omitting `--profile`
 selects `release`. Output names follow the version in `Cargo.toml`. The script signs the

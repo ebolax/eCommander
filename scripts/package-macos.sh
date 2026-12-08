@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 #
 # Builds the macOS release on Apple Silicon and creates an app bundle, app ZIP,
-# drag-to-Applications DMG and source ZIP in the versioned output directory:
+# and drag-to-Applications DMG in the versioned output directory:
 #   artifacts/macos/ecommander-<version>-macos-aarch64/
 #     eCommander.app
 #     ecommander-<version>-macos-aarch64.zip
 #     ecommander-<version>-macos-aarch64.dmg
-#     <version>.zip
 #   Contents/Info.plist          bundle id org.ebolax.ecommander, the version from Cargo.toml
 #   Contents/MacOS/ecommander    the executable
 #   Contents/Resources/          ecommander.icns, README.md, LICENSE, NOTICE,
@@ -127,7 +126,7 @@ echo "==> signing ad hoc"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
-rc_macos_artifacts "$ROOT" "$APP" "$STAGE" "$version"
+rc_macos_artifacts "$APP" "$STAGE" "$version"
 
 echo "==> done"
 ls -la "$STAGE"

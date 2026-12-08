@@ -1,9 +1,7 @@
 # shellcheck shell=bash
 #
 # The development tools' versions, one source each. Rust is rust-toolchain.toml's `channel`; the
-# rest are pinned here. A GitHub workflow cannot source this file where an action takes the
-# version as a literal (`tool: nextest@...`), so `.github/actions/rust-tests-cache/action.yml`
-# holds the same number and points here (RC-110-33).
+# rest are pinned here for local development tooling.
 #
 # Pinned for platforms this fork does not build for went with them: cargo-xwin (the Windows
 # cross-build), wasm-tools (the plugin guest), komac (winget) and nfpm (deb and rpm).

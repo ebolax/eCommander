@@ -29,7 +29,7 @@ mkdir -p "$TREE/scripts/lib" "$TREE/crates/rcommander/resources/brand" \
 cp "$ROOT/scripts/package-macos.sh" "$TREE/scripts/"
 cp "$ROOT/scripts/lib/jobs.sh" "$ROOT/scripts/lib/lock.sh" "$ROOT/scripts/lib/package.sh" \
     "$ROOT/scripts/lib/workspace-version.sh" "$ROOT/scripts/lib/icns.py" \
-    "$ROOT/scripts/lib/macos-artifacts.sh" "$ROOT/scripts/lib/source-archive.py" "$TREE/scripts/lib/"
+    "$ROOT/scripts/lib/macos-artifacts.sh" "$TREE/scripts/lib/"
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$TREE/scripts/set-version.sh"
 printf '%s\n' '[workspace]' '' '[workspace.package]' 'version = "1.2.3-beta.1"' > "$TREE/Cargo.toml"
 printf '%s\n' '/artifacts/' '/target/' > "$TREE/.gitignore"
@@ -128,7 +128,7 @@ for member in Info.plist Resources/README.md Resources/LICENSE Resources/NOTICE 
     Resources/THIRD-PARTY-LICENSES Resources/VERSION.txt Resources/ecommander.icns; do
     expect_true "eCommander.app holds Contents/$member" 'grep -q "^$CONTENTS/$member " <<< "$listing"'
 done
-for archive in ecommander-1.2.3-beta.1-macos-aarch64.zip ecommander-1.2.3-beta.1-macos-aarch64.dmg 1.2.3-beta.1.zip; do
+for archive in ecommander-1.2.3-beta.1-macos-aarch64.zip ecommander-1.2.3-beta.1-macos-aarch64.dmg; do
     expect_true "release contains $archive" '[[ -s "$STAGE/$archive" ]]'
 done
 if python3 -I - "$STAGE" << 'PYTEST'
@@ -140,12 +140,13 @@ stage = Path(sys.argv[1])
 with zipfile.ZipFile(stage / "ecommander-1.2.3-beta.1-macos-aarch64.zip") as archive:
     executable = archive.getinfo("eCommander.app/Contents/MacOS/ecommander")
     assert executable.external_attr >> 16 & stat.S_IXUSR
-with zipfile.ZipFile(stage / "1.2.3-beta.1.zip") as archive:
-    assert archive.read("eCommander-1.2.3-beta.1/README.md") == b"readme\n"
-    assert all("/artifacts/" not in name for name in archive.namelist())
+assert {path.name for path in stage.iterdir()} == {
+    "eCommander.app", "ecommander-1.2.3-beta.1-macos-aarch64.zip",
+    "ecommander-1.2.3-beta.1-macos-aarch64.dmg",
+}
 PYTEST
 then
-    ok "app ZIP preserves executable permissions and source ZIP contains source"
+    ok "app ZIP preserves executable permissions and only app distributions are staged"
 else
     fail "release ZIP contents"
 fi
