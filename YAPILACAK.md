@@ -1,5 +1,3 @@
-- Feed to listbox dedikten sonra f harfi ve çıkış
-
 
 cargo run --bin ecommander
 
