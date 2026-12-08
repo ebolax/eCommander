@@ -26,6 +26,8 @@ const MIN_SIZE: Size = Size::new(640.0, 400.0);
 /// Coordinates, and sizes, beyond this are no screen's.
 const FAR: f32 = 16_000.0;
 
+const SAVE_DELAY: Duration = Duration::from_millis(500);
+
 /// What is stored: the inner size, the position of the window's corner when known, and
 /// whether it was maximized.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -109,6 +111,10 @@ impl WindowState {
 
     /// The window moved or changed size; `maximized` is its state at that moment.
     pub fn observe(&mut self, change: WindowChange, maximized: bool) {
+        self.observe_at(change, maximized, Instant::now());
+    }
+
+    fn observe_at(&mut self, change: WindowChange, maximized: bool, now: Instant) {
         let previous = self.geometry;
         self.geometry.maximized = maximized;
         if !maximized {
@@ -130,7 +136,13 @@ impl WindowState {
             }
         }
         if self.geometry != previous {
-            self.save_deadline = Some(Instant::now() + Duration::from_millis(500));
+            let deadline = now + SAVE_DELAY;
+            // The deadline also identifies the subscription and rejects stale callbacks.
+            // Consecutive clock reads can share a tick; still give each change a new key.
+            self.save_deadline = Some(
+                self.save_deadline
+                    .map_or(deadline, |old| deadline.max(old + Duration::from_nanos(1))),
+            );
         }
     }
 

@@ -135,6 +135,7 @@ pub(super) fn more() -> Vec<Command> {
             groups: Vec::new(),
         },
         Command::FindFilesDialog { panel: None },
+        Command::FeedSearchResults {},
         Command::MaximizeTerminal {
             panel: Some(PanelId::Right),
         },

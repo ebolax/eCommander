@@ -118,7 +118,7 @@ impl App {
         // In windows of their own (RC-080-15), these large dialogs draw there.
         let search = self.search.as_ref().filter(|dialog| dialog.open);
         let window = match search.filter(|_| !self.windowed(DialogWindow::Search)) {
-            Some(dialog) => stack![window, search::overlay(dialog, tokens)].into(),
+            Some(dialog) => stack![window, search::overlay(dialog, &self.keymap, tokens)].into(),
             None => window,
         };
         let rename = self.multi_rename.as_ref().filter(|dialog| dialog.open);

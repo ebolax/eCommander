@@ -50,6 +50,11 @@ pub struct DuplicatesRequest {
 /// This group's rows, sorted by id.
 pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
+        id: "files.feed_to_list",
+        class: CommandClass::Read,
+        summary: "Feed results from the open find-files dialog to its source panel",
+    },
+    CommandSpec {
         id: "files.find_dialog",
         class: CommandClass::Read,
         summary: "Open the find-files dialog in the window, starting in a panel's folder",
@@ -86,6 +91,8 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
 macro_rules! commands {
     ($next:ident, $rest:tt, { $($done:tt)* }) => {
         $next! { $rest, { $($done)*
+            /// The window owns search results; request the same action as Feed to listbox.
+            "files.feed_to_list" => FeedSearchResults {},
             "files.search" => SearchFiles(SearchRequest),
             /// Total Commander's "Find duplicate files": the groups of a duplicate search, page by
             /// page (RC-100-98).

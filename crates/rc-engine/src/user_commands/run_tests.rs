@@ -5,6 +5,47 @@ use crate::{
     user_commands::{AskSource, tc_names},
 };
 
+#[tokio::test]
+async fn feed_to_list_internal_command_dispatches_to_the_window_without_a_default_key() {
+    let root = tree(&[]);
+    let engine = headless_with_db(root.path()).await;
+    let mut events = engine.subscribe();
+    assert_eq!(
+        tc_names::row_of("CM_FeedToList"),
+        Some("files.feed_to_list")
+    );
+    engine
+        .dispatch(Command::SaveUserCommand {
+            id: None,
+            command: UserCommandDraft {
+                name: "em_feed".into(),
+                action: CommandRef {
+                    kind: CommandKind::Internal,
+                    command: "cm_feedtolist".into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+    engine
+        .dispatch(Command::RunUserCommand {
+            name: "em_feed".into(),
+            panel: None,
+            params: None,
+        })
+        .await
+        .unwrap();
+    let mut announced = false;
+    while let Ok(event) = events.try_recv() {
+        if matches!(event, crate::EngineEvent::WindowRow { name } if name == "files.feed_to_list") {
+            announced = true;
+        }
+    }
+    assert!(announced);
+}
+
 #[test]
 fn toggle_terminal_alias_uses_the_standard_binding_and_context() {
     assert!(

@@ -12,6 +12,8 @@ use iced::{
 
 use rc_engine::user_commands::tc_names;
 
+pub(super) mod picker;
+
 use crate::{
     app::{App, Effect, Message},
     i18n::t,
@@ -37,14 +39,16 @@ pub struct FilteredCommand {
 
 /// All internal commands with their descriptions.
 fn all_commands() -> Vec<FilteredCommand> {
-    tc_names::TC_NAMES
+    let mut commands: Vec<_> = tc_names::TC_NAMES
         .iter()
         .map(|(tc, row)| FilteredCommand {
             tc_name: tc,
             row,
             description: describe_row(row),
         })
-        .collect()
+        .collect();
+    commands.sort_by_key(|command| command.tc_name);
+    commands
 }
 
 /// A human-readable description for a keymap row.
@@ -52,6 +56,7 @@ fn describe_row(row: &str) -> String {
     // Try to find the row in the keymap for its summary
     // For now, use a simple mapping for common commands
     match row {
+        "files.feed_to_list" => t!("keys.files.feed_to_list").to_owned(),
         "copy" => t!("internal_cmd.desc.copy").to_owned(),
         "move" => t!("internal_cmd.desc.move").to_owned(),
         "delete" => t!("internal_cmd.desc.delete").to_owned(),
@@ -359,6 +364,7 @@ impl App {
         if matches!(
             row,
             "file.shell_execute"
+                | "files.feed_to_list"
                 | "terminal.external"
                 | "archive.pack_here"
                 | "archive.extract_here"

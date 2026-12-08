@@ -38,6 +38,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_exchangewithtabs", "swap_with_tabs"),
     ("cm_exit", "app.quit"),
     ("cm_externalterminal", "terminal.external"),
+    ("cm_feedtolist", "files.feed_to_list"),
     ("cm_ftpconnect", "connections.manager"),
     ("cm_ftpdisconnect", "disconnect"),
     ("cm_ftpnew", "connections.quick_connect"),

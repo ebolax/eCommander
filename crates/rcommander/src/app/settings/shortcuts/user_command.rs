@@ -21,10 +21,7 @@ use rc_engine::{StartItem, StartItemKind, UserCommand, own_command_key, start_ke
 
 use super::{Recording, Selected, ShortcutsMsg, page_message};
 use crate::{
-    app::{
-        App, Effect, Message,
-        palette::user_commands::{command_label, shown_name, start_label},
-    },
+    app::{App, Effect, Message, palette::user_commands::start_label, user_commands::picker},
     i18n::t,
     theme::{self, Tokens, fit, focus, icon::Icon, layout},
 };
@@ -72,18 +69,18 @@ pub enum CommandKeyMsg {
 }
 
 /// The panel's list for `kind`: every own command of `commands` or every entry of `items`, in
-/// their order, as the palette names them.
+/// alphabetic command-name order; Start menu entries retain their menu order.
 pub fn options(
     kind: CommandKeyKind,
     commands: &[UserCommand],
     items: &[StartItem],
 ) -> Vec<CommandOption> {
     match kind {
-        CommandKeyKind::Own => commands
-            .iter()
+        CommandKeyKind::Own => picker::choices(commands)
+            .into_iter()
             .map(|command| CommandOption {
-                name: command.name.clone(),
-                label: command_label(shown_name(command)),
+                label: command.to_string(),
+                name: command.name,
             })
             .collect(),
         CommandKeyKind::Start => items
@@ -214,3 +211,6 @@ pub fn panel<'a>(
     .into()
 }
 
+#[cfg(test)]
+#[path = "user_command_tests.rs"]
+mod tests;

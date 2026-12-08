@@ -154,3 +154,17 @@ fn shell_execute_alias_is_assignable_without_a_default_key() {
         Some("file.shell_execute")
     );
 }
+
+#[test]
+fn feed_to_list_alias_is_assignable_without_a_default_key() {
+    assert_eq!(
+        resolve(" CM_FeedToList ").as_deref(),
+        Some("files.feed_to_list")
+    );
+    assert!(
+        !Keymap::standard()
+            .rows()
+            .iter()
+            .any(|row| row.name == "files.feed_to_list")
+    );
+}

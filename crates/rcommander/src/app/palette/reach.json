@@ -424,6 +424,11 @@
     "how": "the find-files dialog: feed the hits to the panel"
   },
   {
+    "command": "files.feed_to_list",
+    "via": "files.find_dialog",
+    "how": "Feed to listbox or a user-assigned shortcut while the search dialog is open"
+  },
+  {
     "command": "secrets.import_key",
     "via": "connections.manager",
     "how": "the connection's form: a key file"

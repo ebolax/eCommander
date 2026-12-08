@@ -17,11 +17,17 @@ use crate::app::button_bar::SymbolKey;
 pub enum CmdMsg {
     Kind(CommandKind),
     Command(String),
+    InsertInternal(String),
+    SelectUserCommand(String),
     Params(String),
     Folder(String),
     Show(Show),
     Elevated(bool),
 }
+
+#[cfg(test)]
+#[path = "form_tests.rs"]
+mod tests;
 
 /// `message` applied to `action`.
 pub fn edit(action: &mut CommandRef, message: CmdMsg) {
@@ -33,11 +39,36 @@ pub fn edit(action: &mut CommandRef, message: CmdMsg) {
             }
         }
         CmdMsg::Command(text) => action.command = text,
+        CmdMsg::InsertInternal(name) => {
+            // Selection adds one row without replacing imported or hand-edited sequences.
+            if action.kind == CommandKind::Internal
+                && rc_engine::user_commands::tc_names::row_of(&name).is_some()
+            {
+                append_row(&mut action.command, &name);
+            }
+        }
+        CmdMsg::SelectUserCommand(name) => {
+            if rc_engine::own_command_key(&name).is_some() {
+                match action.kind {
+                    CommandKind::Own => action.command = name,
+                    CommandKind::Internal => append_row(&mut action.command, &name),
+                    CommandKind::Program => {}
+                }
+            }
+        }
         CmdMsg::Params(text) => action.params = text,
         CmdMsg::Folder(text) => action.folder = text,
         CmdMsg::Show(show) => action.show = show,
         CmdMsg::Elevated(on) => action.elevated = on && action.kind == CommandKind::Program,
     }
+}
+
+/// Keep existing rows verbatim, including a trailing separator in a partially edited draft.
+fn append_row(command: &mut String, name: &str) {
+    if !command.trim().is_empty() && !command.trim_end().ends_with(',') {
+        command.push(',');
+    }
+    command.push_str(name);
 }
 
 /// A change of an own command's form.
@@ -217,4 +248,3 @@ impl StartForm {
         }
     }
 }
-

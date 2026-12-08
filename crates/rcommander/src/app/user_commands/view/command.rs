@@ -168,6 +168,33 @@ pub(in crate::app) fn fields<'a>(
         .push(labeled(t!("user_commands.field.kind"), kind))
         .push(labeled(t!("user_commands.field.command"), command))
         .push(help(command_help, tokens));
+    if action.kind == CommandKind::Internal {
+        column = column.push(labeled(
+            t!("internal_cmd.add"),
+            crate::app::internal_command::picker::view(
+                None,
+                false,
+                move |name| to(CmdMsg::InsertInternal(name)),
+                t!("internal_cmd.add"),
+            ),
+        ));
+    }
+    if matches!(action.kind, CommandKind::Own | CommandKind::Internal) {
+        let caption = if action.kind == CommandKind::Internal {
+            t!("user_commands.picker.add")
+        } else {
+            t!("user_commands.picker.label")
+        };
+        let current = (action.kind == CommandKind::Own).then_some(action.command.as_str());
+        column = column.push(labeled(
+            caption,
+            crate::app::user_commands::picker::view(
+                current,
+                move |name| to(CmdMsg::SelectUserCommand(name)),
+                caption,
+            ),
+        ));
+    }
     if action.kind != CommandKind::Program {
         return column;
     }

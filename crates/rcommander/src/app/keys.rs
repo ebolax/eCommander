@@ -144,6 +144,7 @@ impl App {
             return effects;
         }
         match command {
+            Command::FeedSearchResults {} => return self.on_search(super::search::SearchMsg::Feed),
             // Num+ over a duplicate result: "Select duplicate files" (RC-100-98).
             Command::SelectByMask(rc_engine::MaskRequest { mask: None, .. })
                 if self.shows_duplicates(active) =>

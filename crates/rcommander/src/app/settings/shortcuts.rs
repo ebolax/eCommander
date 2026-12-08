@@ -86,7 +86,7 @@ pub struct ShortcutsPage {
     pub adding_workspace: Option<WorkspacePick>,
     /// "Add key for an own command..." or "...for a Start menu entry..." is open (RC-100-86).
     pub adding_command: Option<CommandPick>,
-    /// Internal command name entered before recording its key.
+    /// Internal command selected before recording its key.
     pub adding_internal: Option<String>,
 }
 

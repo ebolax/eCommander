@@ -143,7 +143,7 @@ impl App {
                 .search
                 .as_ref()
                 .filter(|dialog| dialog.open)
-                .map(|dialog| search::body(dialog, tokens)),
+                .map(|dialog| search::body(dialog, &self.keymap, tokens)),
             DialogWindow::MultiRename => self
                 .multi_rename
                 .as_ref()

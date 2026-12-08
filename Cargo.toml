@@ -8,7 +8,7 @@ exclude = ["vendor/block"]
 block = { path = "vendor/block" }
 
 [workspace.package]
-version = "0.3.1"
+version = "0.3.2"
 authors = ["eCommander Contributors"]
 edition = "2024"
 rust-version = "1.100"
@@ -177,6 +177,12 @@ split-debuginfo = "unpacked"        # deduplicates debug info instead of copying
 # build would never read. Off for both: the unit fingerprints still skip every crate that did not
 # change, and only a crate whose source was edited is compiled again, in its usual codegen units.
 incremental = false
+
+# The unoptimised app exceeds Apple's 16 MiB compact-unwind DWARF-offset limit.
+# Light optimisation shrinks its unwind tables while retaining panic recovery and backtraces;
+# keep other workspace crates unoptimised for fast development builds.
+[profile.dev.package.ecommander]
+opt-level = 1
 
 # SQLite itself: sqlx's `sqlite` feature builds the bundled amalgamation with `cc`, which takes the
 # package's `OPT_LEVEL` (`-O0` without this line), and every rc-db test opens databases.

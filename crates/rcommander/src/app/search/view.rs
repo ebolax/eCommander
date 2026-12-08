@@ -48,15 +48,23 @@ fn wrap(message: SearchMsg) -> Message {
 }
 
 /// The dialog over the window.
-pub fn overlay<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a, Message> {
+pub fn overlay<'a>(
+    dialog: &'a SearchDialog,
+    keymap: &'a rc_engine::Keymap,
+    tokens: &'static Tokens,
+) -> Element<'a, Message> {
     // A large dialog: the hit list takes the height the form leaves.
     let head = Message::titled_head(t!("search.title"));
-    theme::large_dialog(head, body(dialog, tokens), tokens)
+    theme::large_dialog(head, body(dialog, keymap, tokens), tokens)
 }
 
 /// The tabs, the form, the hits and the buttons: the card's content over the window, the whole
 /// of its own window (RC-080-15).
-pub fn body<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a, Message> {
+pub fn body<'a>(
+    dialog: &'a SearchDialog,
+    keymap: &'a rc_engine::Keymap,
+    tokens: &'static Tokens,
+) -> Element<'a, Message> {
     let tabs = row![
         tab(t!("search.tab_general"), Tab::General, dialog.tab, tokens),
         tab(t!("search.tab_advanced"), Tab::Advanced, dialog.tab, tokens),
@@ -74,15 +82,15 @@ pub fn body<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a
         Tab::General => general(dialog, tokens),
         Tab::Advanced => advanced(&dialog.form),
     };
-    column![
+    let content = column![
         tabs,
         container(page).width(Length::Fill),
         status(dialog, tokens),
         hit_list(dialog, tokens),
         buttons(dialog),
     ]
-    .spacing(10)
-    .into()
+    .spacing(10);
+    super::shortcut_guard::Guard::new(content, keymap).into()
 }
 
 /// What a flat panel says beside its path: a branch view or search hits, still reading, cut -
@@ -182,10 +190,10 @@ fn general<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a,
                     form.windows1252,
                     Flag::Windows1252
                 ),
-                line(t!("search.encoding_auto")),
             ]
             .spacing(16)
         ),
+        indented(line(t!("search.encoding_auto"))),
         indented(sources(dialog, tokens)),
     ]
     .spacing(8)

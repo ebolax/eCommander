@@ -10,6 +10,7 @@ use crate::{
     SortOrder,
     archives::entry_name,
     drives::drive_key,
+    flat::FlatSource,
     state::{by_name, list_sorted, unlisted},
 };
 
@@ -62,6 +63,14 @@ impl Engine {
     ) -> Result<Outcome, EngineError> {
         let id = self.resolve(panel);
         let current = self.state().panel(id).path.clone();
+        // Up first dismisses fed search results at their root, rather than skipping that folder.
+        let search_results =
+            self.state().panel(id).flat.as_ref().is_some_and(|flat| {
+                matches!(flat.source, FlatSource::Paths | FlatSource::Duplicates)
+            });
+        if target == ".." && search_results {
+            return self.show_path(id, current).await;
+        }
         let target = self.locate(&current, target).await?;
         match self.show_path(id, target.clone()).await {
             Err(error @ EngineError::Vfs(_)) if target.backend == BackendId::Local => {
@@ -283,6 +292,10 @@ impl Engine {
         Outcome::Panel(snapshot)
     }
 }
+
+#[cfg(test)]
+#[path = "panel_tests.rs"]
+mod tests;
 
 /// `target` against `current`: an absolute path as it is, a relative one joined, then `.` and
 /// `..` folded lexically (`..` at the root stays at the root). On Windows a path with a root but

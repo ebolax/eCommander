@@ -22,6 +22,7 @@
 mod feed;
 mod form;
 mod results;
+mod shortcut_guard;
 mod stream;
 mod view;
 
@@ -308,8 +309,18 @@ impl App {
 
     /// A key while the dialog is open: Enter starts, Escape stops a search or closes, the
     /// cursor keys move in the hits, F3 and F4 go to the hit and hand the key to the panel.
-    /// A key a text field took (`captured`) only counts for Escape.
+    /// Captured text input keeps priority, except for explicitly assigned Ctrl/Cmd shortcuts.
     fn find_key(&mut self, chord: &Chord, captured: bool) -> Vec<Effect> {
+        // Search owns its keyboard, so the normal panel shortcut dispatcher never sees this.
+        // Preserve Option/letter input captured by text fields on macOS.
+        if (!captured || chord.ctrl || chord.meta)
+            && matches!(
+                self.keymap.lookup(chord, rc_engine::PanelView::Files),
+                Some(rc_engine::Command::FeedSearchResults {})
+            )
+        {
+            return self.feed_hits();
+        }
         if !captured && let Some(effects) = super::field_walk::walk_key(chord) {
             return effects;
         }
@@ -367,7 +378,13 @@ impl App {
         dialog.cancel = None;
         dialog.stop_wanted = false;
         mru::SEARCH.remember(&mut dialog.history, dialog.form.name.trim());
-        let search = stream::search(self.engine.clone(), dialog.panel, paths, query, dialog.generation);
+        let search = stream::search(
+            self.engine.clone(),
+            dialog.panel,
+            paths,
+            query,
+            dialog.generation,
+        );
         let mut effects = vec![Effect::Task(search)];
         if let Some(db) = self.db.clone() {
             effects.push(Effect::Task(
@@ -395,3 +412,6 @@ async fn set_up(db: Option<Db>) -> Setup {
     Setup { archives }
 }
 
+#[cfg(test)]
+#[path = "search_tests.rs"]
+mod tests;

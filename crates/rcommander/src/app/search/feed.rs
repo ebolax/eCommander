@@ -44,7 +44,7 @@ impl App {
         let Some(dialog) = self
             .search
             .as_ref()
-            .filter(|dialog| !dialog.results.is_empty())
+            .filter(|dialog| dialog.open && !dialog.results.is_empty())
         else {
             return Vec::new();
         };

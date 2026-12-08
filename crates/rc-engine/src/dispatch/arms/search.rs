@@ -4,6 +4,12 @@
 macro_rules! arms {
     ($next:ident, $state:tt, $self:ident, { $($done:tt)* }) => {
         $next! { $state, $self, { $($done)*
+            Command::FeedSearchResults {} => {
+                $self.publish(crate::EngineEvent::WindowRow {
+                    name: "files.feed_to_list".to_owned(),
+                });
+                Ok(crate::Outcome::Panel($self.snapshot(None)))
+            }
             Command::SearchFiles(crate::SearchRequest {
                 panel,
                 paths,

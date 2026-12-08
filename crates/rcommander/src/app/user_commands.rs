@@ -19,6 +19,7 @@ mod calls;
 mod form;
 mod keys;
 pub mod known;
+pub(in crate::app) mod picker;
 mod list;
 mod update;
 mod view;

@@ -4,6 +4,7 @@ use crate::{Keymap, Overrides};
 fn internal_actions_without_default_keys_survive_reload_and_reset() {
     for name in [
         "file.shell_execute",
+        "files.feed_to_list",
         "terminal.external",
         "panel.save_selection",
         "archive.pack_here",

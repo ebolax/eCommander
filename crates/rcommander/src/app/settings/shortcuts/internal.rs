@@ -1,16 +1,15 @@
 //! Internal command entry feeds the existing recorder, conflict handling and settings draft.
 
 use iced::{
-    Alignment, Element, Length,
-    widget::{Id, column, operation, row, text_input},
+    Alignment, Element,
+    widget::{column, row},
 };
-use rc_engine::{Chord, Keymap, user_commands::tc_names};
 
 use super::{Recording, Selected, ShortcutsMsg, page_message};
 use crate::{
-    app::{App, Effect, Message},
+    app::{App, Effect, Message, internal_command::picker},
     i18n::t,
-    theme::{self, Tokens, fit, focus, icon::Icon, layout},
+    theme::{Tokens, fit, icon::Icon, layout},
 };
 
 #[derive(Debug, Clone)]
@@ -23,19 +22,7 @@ pub enum InternalKeyMsg {
 
 /// Resolve aliases and canonical row names through the same validation used on reload.
 fn resolve(input: &str) -> Option<String> {
-    let input = input.trim();
-    let name = tc_names::row_of(input).unwrap_or(input);
-    if !Keymap::shared_standard()
-        .bindings()
-        .iter()
-        .any(|row| row.name == name)
-        && !tc_names::TC_NAMES.iter().any(|(_, row)| *row == name)
-    {
-        return None;
-    }
-    let mut map = Keymap::shared_standard().clone();
-    map.assign(Chord::plain("F12")?, name).ok()?;
-    Some(name.to_owned())
+    picker::assignable_row(input)
 }
 
 impl App {
@@ -54,9 +41,6 @@ impl App {
                 page.adding_command = None;
                 page.adding_internal = Some(String::new());
                 dialog.note = None;
-                return vec![Effect::Task(operation::focus(Id::new(
-                    "shortcuts.internal",
-                )))];
             }
             InternalKeyMsg::Edit(input) => {
                 if let Some(value) = page.adding_internal.as_mut() {
@@ -91,16 +75,12 @@ impl App {
 pub fn panel<'a>(input: &str, tokens: &'static Tokens) -> Element<'a, Message> {
     let message = |msg| page_message(ShortcutsMsg::Internal(msg));
     let caption = t!("settings.shortcuts.internal.command");
-    let field = text_input(t!("settings.shortcuts.internal.placeholder"), input)
-        .id("shortcuts.internal")
-        .on_input(|value| page_message(ShortcutsMsg::Internal(InternalKeyMsg::Edit(value))))
-        .on_submit(message(InternalKeyMsg::Record))
-        .style(theme::text_field)
-        .font(theme::UI_FONT)
-        .size(theme::TEXT_SIZE)
-        .padding([5, 8])
-        .width(Length::Fill);
-    let field = layout::keyed(focus::Stop::field(field, caption), caption);
+    let field = picker::view(
+        Some(input),
+        true,
+        |value| page_message(ShortcutsMsg::Internal(InternalKeyMsg::Edit(value))),
+        caption,
+    );
     column![
         fit::prose(t!("settings.shortcuts.internal.help")).color(tokens.text_secondary),
         row![layout::caption(caption, None), field]
@@ -110,7 +90,7 @@ pub fn panel<'a>(input: &str, tokens: &'static Tokens) -> Element<'a, Message> {
             layout::secondary_icon_button(
                 Icon::Shortcut,
                 t!("settings.shortcuts.user_command.record"),
-                (!input.trim().is_empty()).then(|| message(InternalKeyMsg::Record))
+                resolve(input).map(|_| message(InternalKeyMsg::Record))
             ),
             layout::secondary_icon_button(
                 Icon::Close,

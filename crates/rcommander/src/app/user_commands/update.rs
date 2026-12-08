@@ -331,7 +331,11 @@ impl App {
     pub(in crate::app) fn window_row(&mut self, name: &str) -> Vec<Effect> {
         if matches!(
             name,
-            "archive.pack" | "archive.extract" | "archive.pack_here" | "archive.extract_here"
+            "archive.pack"
+                | "archive.extract"
+                | "archive.pack_here"
+                | "archive.extract_here"
+                | "files.feed_to_list"
         ) && let Some(command) = crate::app::palette::reach::palette_command(name)
         {
             return self.run_bound(command);

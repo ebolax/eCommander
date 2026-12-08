@@ -39,6 +39,7 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 | `cm_exchangewithtabs` | `swap_with_tabs` | Swap panels including their tabs |
 | `cm_exit` | `app.quit` | Exit the program (F10) |
 | `cm_externalterminal` | `terminal.external` | Open the configured external terminal in the active local panel folder |
+| `cm_feedtolist` | `files.feed_to_list` | Feed results from the open Search window to its source panel, like Feed to listbox; no default shortcut |
 | `cm_ftpconnect` | `connections.manager` | Open connection manager |
 | `cm_ftpdisconnect` | `disconnect` | Disconnect current connection |
 | `cm_ftpnew` | `connections.quick_connect` | Quick connect dialog |
@@ -99,6 +100,33 @@ This document lists the Total Commander internal commands (`cm_*`) that eCommand
 4. **Mapping source**: The mapping is defined in `crates/rc-engine/src/user_commands/tc_names.rs` (`TC_NAMES` constant).
 
 ## Usage Examples
+
+### Feed search results to a panel
+
+`cm_feedtolist` (`files.feed_to_list`) runs the Search window's **Feed to listbox** action.
+It transfers the current results to the search's source panel and closes the Search window.
+It does nothing when the Search window is closed or has no results. As with the button,
+results already found during an ongoing search can be fed; this stops that search.
+
+In the fed result list, **Backspace** first restores the result root's normal folder listing.
+Pressing it again goes to the parent folder. This also applies to duplicate-search results.
+
+There is no default shortcut. In **Settings > Shortcuts**, use **Add key for an internal command...**,
+select `cm_feedtolist` from the alphabetic list, record the desired shortcut, and Apply/OK. The assignment uses the
+existing conflict checks and is saved with the other shortcut overrides. Within Search,
+text fields retain captured character input, including Option+letter characters; use a
+Cmd/Ctrl combination or an available function key for reliable access while editing text.
+
+Internal actions in User Commands, Start menu entries, button bars and file associations share
+the same alphabetic picker. **Add internal command** appends the selected command to the
+command field; repeated selections build a comma-separated sequence. The field stays editable
+for removing or reordering rows and preserving imported definitions.
+
+The same forms offer a user-command picker, sorted by `em_*` name and showing each command's
+tooltip. For **Kind: User command**, selection replaces the single referenced command.
+For **Kind: Internal**, **Add user command** appends the selection to the command sequence.
+Shortcuts uses the same alphabetic user-command list. Existing references remain editable,
+including names whose user command has been deleted; selection does not create new commands.
 
 ### In own commands (`usercmd.ini`)
 ```ini
