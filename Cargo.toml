@@ -82,7 +82,7 @@ regex = "1"
 # SSH (rc-remote, rc-term): 0.65 since RC-100-58 (client API unchanged; the testkit server
 # takes `PublicKeyOffer`/`VerifiedPublicKey`); its `keys` re-export ssh-key (fingerprints,
 # randomart, OpenSSH public key parsing).
-russh = "0.65"
+russh = "0.66"
 # SFTP (rc-remote) over a russh channel; version 3 as in rDownloader.
 russh-sftp = "4"
 # TLS for FTPS (rc-remote) on aws-lc-rs, which russh already links; the platform verifier
@@ -122,9 +122,9 @@ url = "2"
 # `aes-crypto` reads AES-encrypted zips with a password (RC-030-03).
 bzip2 = "0.6"
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
-lzma-rust2 = { version = "0.25", default-features = false, features = ["encoder", "std", "xz"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["encoder", "std", "xz"] }
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["aes256", "bzip2", "compress", "ppmd"] }
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["aes256", "bzip2", "compress", "ppmd"] }
 tar = { version = "0.4", default-features = false }
 zip = { version = "9", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2", "deflate64"] }
 # The subject, issuer and validity of an FTPS certificate a person decides about (rc-remote,
