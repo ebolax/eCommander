@@ -11,6 +11,9 @@ use crate::{
 /// The later commands' samples, in the order they came.
 pub(super) fn more() -> Vec<Command> {
     vec![
+        Command::WindowAction {
+            name: "tree_dialog".into(),
+        },
         Command::ListLoginScripts,
         Command::GetLoginScript {
             id: LoginScriptId(1),

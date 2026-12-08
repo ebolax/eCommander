@@ -82,3 +82,48 @@ fn a_program_copy_past_the_limit_never_reaches_the_app() {
         matches!(&events[..], [Event::Copy(_, text)] if text.len() == rc_term::osc::MAX_CLIPBOARD)
     );
 }
+
+#[test]
+fn reserved_named_and_cmd_keys_do_not_match_other_modifiers_or_keys() {
+    let anywhere = Physical::Unidentified(NativeCode::Unidentified);
+    for (name, named) in [
+        ("F11", Named::F11),
+        ("Tab", Named::Tab),
+        ("Escape", Named::Escape),
+        ("ArrowUp", Named::ArrowUp),
+    ] {
+        let reserved = ReservedKey {
+            character: name.into(),
+            modifiers: Modifiers::LOGO,
+        };
+        assert!(reserved.matches(&Key::Named(named), anywhere, Modifiers::LOGO));
+        assert!(!reserved.matches(&Key::Named(named), anywhere, Modifiers::CTRL));
+        assert!(!reserved.matches(&Key::Character("x".into()), anywhere, Modifiers::LOGO));
+    }
+}
+
+#[test]
+fn reserved_space_plus_and_keypad_chords_match_the_apps_canonical_names() {
+    let anywhere = Physical::Unidentified(NativeCode::Unidentified);
+    for (name, text) in [("Space", " "), ("Plus", "+")] {
+        let reserved = ReservedKey {
+            character: name.into(),
+            modifiers: Modifiers::CTRL,
+        };
+        assert!(reserved.matches(&Key::Character(text.into()), anywhere, Modifiers::CTRL));
+    }
+    let reserved = ReservedKey {
+        character: "NumAdd".into(),
+        modifiers: Modifiers::LOGO,
+    };
+    assert!(reserved.matches(
+        &Key::Unidentified,
+        Physical::Code(Code::NumpadAdd),
+        Modifiers::LOGO
+    ));
+    assert!(!reserved.matches(
+        &Key::Character("+".into()),
+        Physical::Code(Code::Equal),
+        Modifiers::LOGO
+    ));
+}

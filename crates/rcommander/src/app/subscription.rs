@@ -77,6 +77,14 @@ impl App {
             }
             _ => None,
         });
+        // Capture the recording state with this subscription, so the Enter that activates
+        // Record is still ignored, while later keys captured by widgets can be recorded.
+        let input = input
+            .with(self.records_shortcut())
+            .map(|(recording, message)| match (recording, message) {
+                (true, Message::KeyCaptured(chord)) => Message::Key(chord),
+                (_, message) => message,
+            });
         let mut all = vec![
             input,
             Subscription::run_with(EngineEvents(self.engine.clone()), engine_events),
@@ -97,7 +105,7 @@ impl App {
         // The entries chosen in the menu bar (RC-080-18).
         all.push(super::palette::menu_bar::subscription());
         // The server inventories' schedule, `inventory.refresh_minutes` (RC-100-39).
-        
+
         // The pointer's moves only while a press on a row may become a drag (RC-080-01).
         if self.drag.tracking() {
             all.push(event::listen_with(super::drag::pointer_events));

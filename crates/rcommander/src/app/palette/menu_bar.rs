@@ -258,6 +258,12 @@ impl App {
 
     /// What the palette's row `name` runs.
     fn run_menu_entry(&mut self, name: &str) -> Vec<Effect> {
+        if matches!(
+            name,
+            "clipboard_copy_files" | "clipboard_cut_files" | "clipboard_paste_files"
+        ) {
+            return self.run_internal_row(name);
+        }
         let entries = super::entries(&self.keymap, &reach::standard(), self.drive_bar.network);
         match entries.into_iter().find(|entry| entry.name == name) {
             Some(entry) => self.run_palette(entry.action),
@@ -265,7 +271,7 @@ impl App {
         }
     }
 
-    fn open_menu_dialog(&mut self, dialog: Dialog) -> Vec<Effect> {
+    pub(in crate::app) fn open_menu_dialog(&mut self, dialog: Dialog) -> Vec<Effect> {
         match dialog {
             Dialog::Palette => self.open_palette(),
             Dialog::Page(page) => self.apply(Message::Settings(SettingsMessage::OpenPage(page))),

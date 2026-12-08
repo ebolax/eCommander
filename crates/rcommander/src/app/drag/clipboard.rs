@@ -1,9 +1,7 @@
-//! Files on the clipboard as in Total Commander and the Explorer (RC-080-01): Ctrl+C copies the
-//! active panel's selection (or the entry under the cursor) to the clipboard, Ctrl+X cuts it,
-//! Ctrl+V copies (after a cut: moves) the files on the clipboard into the active panel's folder
-//! through the operations queue. Remote entries are fetched into the temporary folder first and
-//! can only be copied. The keys are the window's (`keymap/default.json` reserves them): the
-//! system's clipboard is no engine state.
+//! File clipboard actions use the effective shortcuts (Cmd+C/X/V by default). Copy and cut
+//! retain the active file-panel selection or cursor entry; Paste submits the clipboard files
+//! to the existing operations queue. Remote entries can be fetched for copying; cut keeps its
+//! local-only safeguards. Native pasteboard state stays outside the engine.
 
 use std::path::PathBuf;
 
@@ -22,23 +20,29 @@ use crate::{
 };
 
 impl App {
-    /// Ctrl+C/X/V (Windows/Linux) or Meta+C/X/V (macOS Cmd) in a file list; `None` for any other key.
+    /// File clipboard shortcuts follow the effective keymap, including removals.
     pub(in crate::app) fn clipboard_key(&mut self, chord: &Chord) -> Option<Vec<Effect>> {
-        // Accept Ctrl (Win/Linux) or Meta (macOS Cmd), but not both, and not Shift/Alt
-        let is_ctrl = chord.ctrl && !chord.meta;
-        let is_meta = chord.meta && !chord.ctrl;
-        if !(is_ctrl || is_meta) || chord.shift || chord.alt || !clipboard_files::AVAILABLE {
-            return None;
+        let name = self
+            .keymap
+            .window_key(chord, self.pane(self.active).state.view)?;
+        matches!(
+            name,
+            "clipboard_copy_files" | "clipboard_cut_files" | "clipboard_paste_files"
+        )
+        .then(|| name.to_owned())
+        .map(|name| self.clipboard_action(&name))
+    }
+
+    /// Named clipboard actions retain the file-panel guard and native clipboard ownership.
+    pub(in crate::app) fn clipboard_action(&mut self, name: &str) -> Vec<Effect> {
+        if self.pane(self.active).state.view != PanelView::Files || !clipboard_files::AVAILABLE {
+            return Vec::new();
         }
-        let panel = self.active;
-        if self.pane(panel).state.view != PanelView::Files {
-            return None;
-        }
-        match chord.key.as_str() {
-            "c" => Some(self.copy_files(panel, false)),
-            "x" => Some(self.copy_files(panel, true)),
-            "v" => Some(paste()),
-            _ => None,
+        match name {
+            "clipboard_copy_files" => self.copy_files(self.active, false),
+            "clipboard_cut_files" => self.copy_files(self.active, true),
+            "clipboard_paste_files" => paste(),
+            _ => Vec::new(),
         }
     }
 

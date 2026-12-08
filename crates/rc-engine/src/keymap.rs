@@ -35,7 +35,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub use self::edit::{KeymapRow, Lock, Refusal};
+pub use self::edit::{KeymapRow, Refusal};
 pub use self::overrides::{MAX_OVERRIDE_TEXT, MAX_OVERRIDES, Override, Overrides};
 pub use self::physical::{PHYSICAL_KEYS, physical_code};
 pub use self::theme_keys::{MAX_THEME_KEY_ID, THEME_KEY_PREFIX, theme_key, theme_key_name};
@@ -279,8 +279,6 @@ pub enum KeymapError {
     Row { keys: String },
     #[error("{0:?} is no key override: write <keys>=<name>, or <keys>= for none")]
     Override(String),
-    #[error("{keys} is the window's own key and cannot be bound")]
-    Locked { keys: String },
     #[error(
         "the key overrides are more than {MAX_OVERRIDES} words or {MAX_OVERRIDE_TEXT} characters"
     )]
@@ -419,8 +417,3 @@ impl Default for Keymap {
         Self::standard()
     }
 }
-
-
-
-
-

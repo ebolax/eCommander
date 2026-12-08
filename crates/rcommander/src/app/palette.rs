@@ -132,6 +132,20 @@ pub fn entries(keymap: &Keymap, rows: &[ReachRow], network: bool) -> Vec<Entry> 
     for key in keymap.window().iter().filter(|key| key.name != OPEN_KEY) {
         add(&key.name, &key.chord);
     }
+    for key in Keymap::shared_standard().window() {
+        if key.name != OPEN_KEY
+            && !keymap.window().iter().any(|row| row.name == key.name)
+            && !keymap.bindings().iter().any(|row| row.name == key.name)
+        {
+            entries.push(entry(
+                &key.name,
+                String::new(),
+                Action::Bound(Box::new(Command::WindowAction {
+                    name: key.name.clone(),
+                })),
+            ));
+        }
+    }
     for binding in keymap.without_key() {
         let command = Box::new(binding.command.clone());
         entries.push(entry(&binding.name, String::new(), Action::Bound(command)));
@@ -362,7 +376,7 @@ impl App {
 
     /// Closes the palette and runs `action`: a chord as if pressed, a command for the active
     /// panel, or a dialog opened.
-    fn run_palette(&mut self, action: Action) -> Vec<Effect> {
+    pub(in crate::app) fn run_palette(&mut self, action: Action) -> Vec<Effect> {
         self.palette = None;
         match action {
             Action::Press(chord) => self.on_key(chord, false),

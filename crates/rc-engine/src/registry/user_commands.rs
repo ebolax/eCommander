@@ -62,6 +62,11 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         class: CommandClass::GuiOnly,
         summary: "Save an own command: a program with parameters, internal rows or another own command",
     },
+    CommandSpec {
+        id: "usercmd.window_action",
+        class: CommandClass::GuiOnly,
+        summary: "Run a known UI-owned internal action through the app",
+    },
 ];
 
 /// This group's [`super::Command`] variants, each after its id: `command.rs` gathers the
@@ -69,6 +74,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
 macro_rules! commands {
     ($next:ident, $rest:tt, { $($done:tt)* }) => {
         $next! { $rest, { $($done)*
+            "usercmd.window_action" => WindowAction { name: String },
             "usercmd.list" => ListUserCommands {},
             /// `id`: over that command; else a new one.
             "usercmd.save" => SaveUserCommand {

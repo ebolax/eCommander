@@ -15,12 +15,19 @@ pub(super) fn binding(chord: Chord, name: &str) -> Option<Binding> {
         "panel.save_selection" => Command::SaveSelection { panel: None },
         "archive.pack_here" => Command::ArchivePackHere {},
         "archive.extract_here" => Command::ArchiveExtractHere {},
+        _ if crate::user_commands::window_rows::contains(name) => Command::WindowAction {
+            name: name.to_owned(),
+        },
         _ => BarKind::of_toggle_row(name)?.toggle_command(),
     };
     Some(Binding {
         chord,
         name: name.to_owned(),
-        when: KeyContext::Files,
+        when: super::Keymap::shared_standard()
+            .window()
+            .iter()
+            .find(|row| row.name == name)
+            .map_or(KeyContext::Files, |row| row.when),
         command,
     })
 }

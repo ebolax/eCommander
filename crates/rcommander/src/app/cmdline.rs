@@ -240,7 +240,7 @@ impl App {
     }
 
     /// Whether the active panel's folder takes a command line.
-    fn line_enabled(&self) -> bool {
+    pub(in crate::app) fn line_enabled(&self) -> bool {
         runs_in(&self.pane(self.active).state.path)
     }
 
@@ -290,7 +290,7 @@ impl App {
 
     /// Ctrl+Enter (`full`: Ctrl+Shift+Enter): the name (path) under the cursor, quoted where it
     /// needs it, added to the line; nothing on the `..` row.
-    fn insert_name(&mut self, full: bool) -> Vec<Effect> {
+    pub(in crate::app) fn insert_name(&mut self, full: bool) -> Vec<Effect> {
         let pane = self.pane(self.active);
         let Some(entry) = pane.state.cursor_entry().filter(|_| !pane.on_parent()) else {
             return Vec::new();
@@ -305,7 +305,7 @@ impl App {
     }
 
     /// Ctrl+P: the panel's folder added to the line.
-    fn insert_folder(&mut self) -> Vec<Effect> {
+    pub(in crate::app) fn insert_folder(&mut self) -> Vec<Effect> {
         let folder = self.pane(self.active).state.path.path.to_string_lossy();
         let word = quote(&folder).into_owned();
         self.insert(&word)
@@ -358,7 +358,7 @@ impl App {
     }
 
     /// Alt+F8: the kept lines, the newest highlighted.
-    fn open_list(&mut self) -> Vec<Effect> {
+    pub(in crate::app) fn open_list(&mut self) -> Vec<Effect> {
         self.cmdline.list = Some(0);
         self.history_in_view()
     }
@@ -395,4 +395,3 @@ impl App {
         ))
     }
 }
-

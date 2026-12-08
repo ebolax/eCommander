@@ -15,7 +15,7 @@ use super::{
     shortcuts::{
         CommandKeyKind, CommandKeyMsg, CommandOption, Recording, Selected, ShortcutsMsg,
         ShortcutsPage, ThemeKeyMsg, ThemeOption, WorkspaceKeyMsg, WorkspaceOption, command_options,
-        command_panel, keymap_of, label, lock_reason, page_message, row_of, shown, theme_options,
+        command_panel, keymap_of, label, page_message, row_of, shown, theme_options,
         workspace_options,
     },
     view::hint,
@@ -110,6 +110,11 @@ pub fn view<'a>(
     if let (Some(_), Some(name)) = (page.recording, name) {
         let prompt = t!("settings.shortcuts.recording", name = label(name));
         body = body.push(fit::prose(prompt).color(tokens.accent));
+        body = body.push(layout::secondary_icon_button(
+            Icon::Close,
+            t!("settings.shortcuts.cancel_recording"),
+            Some(page_message(ShortcutsMsg::KeepIt)),
+        ));
     }
     if let (Some(conflict), Some(name)) = (&page.asking, name) {
         body = body.push(question(
@@ -173,15 +178,14 @@ fn key_row<'a>(
     let gone_workspace = workspaces::missing(&row.name, spaces);
     // An own command's or a Start menu entry's key whose command or entry is gone (RC-100-86).
     let gone_command = user_commands::missing(&row.name, &lists.0, &lists.1);
-    let mark = match (row.locked, row.changed) {
-        (Some(_), _) => t!("settings.shortcuts.locked"),
-        (None, _) if gone => t!("settings.shortcuts.theme_missing"),
-        (None, _) if gone_workspace => t!("settings.shortcuts.workspace_missing"),
-        (None, _) if gone_command => t!("settings.shortcuts.user_command_missing"),
-        (None, true) => t!("settings.shortcuts.changed"),
-        (None, false) => "",
+    let mark = match row.changed {
+        _ if gone => t!("settings.shortcuts.theme_missing"),
+        _ if gone_workspace => t!("settings.shortcuts.workspace_missing"),
+        _ if gone_command => t!("settings.shortcuts.user_command_missing"),
+        true => t!("settings.shortcuts.changed"),
+        false => "",
     };
-    let mark_cell = fit::cell(mark, mark_share, row.locked.is_some(), tokens);
+    let mark_cell = fit::cell(mark, mark_share, true, tokens);
     let words = themes::label_in(&row.name, known)
         .or_else(|| workspaces::label_in(&row.name, spaces))
         .or_else(|| user_commands::label_in(&row.name, &lists.0, &lists.1))
@@ -196,10 +200,6 @@ fn key_row<'a>(
         .padding([0, 6])
         .width(Length::Fill)
         .style(move |_| theme::striped_row(tokens, chosen, true, false, theme::alternate(index)));
-    let line: Element<'a, Message> = match row.locked {
-        Some(lock) => fit::tip(line, lock_reason(lock).to_owned(), tokens),
-        None => line.into(),
-    };
     mouse_area(line)
         .on_press(page_message(ShortcutsMsg::Select(this)))
         .into()
@@ -341,15 +341,14 @@ fn buttons<'a>(
         (idle && any).then(|| page_message(ShortcutsMsg::Command(CommandKeyMsg::Open(kind))))
     };
     let row_of_action = selected.filter(|row| idle && row.command.is_some());
-    let free = row_of_action.filter(|row| row.locked.is_none());
     let on = |row: Option<&KeymapRow>, message: ShortcutsMsg| row.map(|_| page_message(message));
-    let with_key = free.filter(|row| !row.keys.is_empty());
+    let with_key = row_of_action.filter(|row| !row.keys.is_empty());
     column![
         row![
             layout::secondary_icon_button(
                 Icon::Shortcut,
                 t!("settings.shortcuts.change"),
-                on(free, ShortcutsMsg::Record(Recording::Change)),
+                on(row_of_action, ShortcutsMsg::Record(Recording::Change)),
             ),
             layout::secondary_icon_button(
                 Icon::Shortcut,

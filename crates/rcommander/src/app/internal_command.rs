@@ -4,14 +4,15 @@
 
 use iced::{
     Alignment, Element, Length,
-    widget::{Space, button, column, container, mouse_area, row, scrollable, text_input},
     advanced::widget::Id,
     mouse::Interaction,
     widget::operation,
+    widget::{Space, button, column, container, mouse_area, row, scrollable, text_input},
 };
 
 use rc_engine::user_commands::tc_names;
 
+mod actions;
 pub(super) mod picker;
 
 use crate::{
@@ -157,7 +158,7 @@ fn describe_row(row: &str) -> String {
         "import.ssh_config" => t!("internal_cmd.desc.import_ssh").to_owned(),
         "usercmd.manager" => t!("internal_cmd.desc.usercmd").to_owned(),
         "button_bar.manager" => t!("internal_cmd.desc.button_bar").to_owned(),
-        _ => row.to_owned(),
+        _ => super::palette::label(row),
     }
 }
 
@@ -178,7 +179,10 @@ pub enum InternalCmdMsg {
 pub const FILTER_FIELD: &str = "internal_command.filter";
 
 /// The dialog's body.
-pub fn body<'a>(dialog: &'a InternalCommandDialog, tokens: &'static Tokens) -> Element<'a, Message> {
+pub fn body<'a>(
+    dialog: &'a InternalCommandDialog,
+    tokens: &'static Tokens,
+) -> Element<'a, Message> {
     let all = all_commands();
     let filtered: Vec<_> = if dialog.filter.trim().is_empty() {
         all
@@ -217,20 +221,21 @@ pub fn body<'a>(dialog: &'a InternalCommandDialog, tokens: &'static Tokens) -> E
 
     // The entries are one stop of the focus ring; the arrows choose.
     let indices: Vec<usize> = (0..filtered.len()).collect();
-    let list = focus::pick(list, "internal_cmd.entries", &indices, dialog.chosen.as_ref(), |index| {
-        Message::InternalCommand(InternalCmdMsg::Choose(index))
-    });
+    let list = focus::pick(
+        list,
+        "internal_cmd.entries",
+        &indices,
+        dialog.chosen.as_ref(),
+        |index| Message::InternalCommand(InternalCmdMsg::Choose(index)),
+    );
 
-    let filter_input = text_input(
-        t!("internal_cmd.filter_placeholder"),
-        &dialog.filter,
-    )
-    .font(theme::UI_FONT)
-    .size(theme::TEXT_SIZE)
-    .padding([5, 8])
-    .style(theme::text_field)
-    .on_input(|text| Message::InternalCommand(InternalCmdMsg::Filter(text)))
-    .id(FILTER_FIELD);
+    let filter_input = text_input(t!("internal_cmd.filter_placeholder"), &dialog.filter)
+        .font(theme::UI_FONT)
+        .size(theme::TEXT_SIZE)
+        .padding([5, 8])
+        .style(theme::text_field)
+        .on_input(|text| Message::InternalCommand(InternalCmdMsg::Filter(text)))
+        .id(FILTER_FIELD);
 
     let filter_field = layout::keyed(focus::Stop::field(filter_input, "filter"), "filter");
 
@@ -240,10 +245,7 @@ pub fn body<'a>(dialog: &'a InternalCommandDialog, tokens: &'static Tokens) -> E
             dialog.chosen.map(|_| InternalCmdMsg::Run),
         ),
         Space::new().width(Length::Fill),
-        action(
-            t!("internal_cmd.close"),
-            Some(InternalCmdMsg::Close),
-        ),
+        action(t!("internal_cmd.close"), Some(InternalCmdMsg::Close),),
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -359,35 +361,8 @@ impl App {
         Vec::new()
     }
 
-    /// Runs a binding through the same UI handling as its menu or keyboard action.
+    /// The selector and asynchronous engine handoff share one action dispatcher.
     fn run_keymap_row(&mut self, row: &str) -> Vec<Effect> {
-        if matches!(
-            row,
-            "file.shell_execute"
-                | "files.feed_to_list"
-                | "terminal.external"
-                | "archive.pack_here"
-                | "archive.extract_here"
-                | "panel.save_selection"
-                | "panel.toggle_terminal"
-                | "panel.restore_selection"
-                | "compare.select_differences"
-        ) && let Some(command) = crate::app::palette::reach::palette_command(row)
-        {
-            return self.run_bound(command);
-        }
-        // Find the binding with this name in the keymap
-        if let Some(binding) = self.keymap.bindings().iter().find(|b| b.name == row) {
-            let command = binding.command.clone();
-            return self.run_bound(command);
-        }
-        // Also check window keys
-        if let Some(_wk) = self.keymap.window().iter().find(|w| w.name == row) {
-            // Window keys are handled by the window itself; we can't dispatch them here.
-            // For now, just return empty - the window key would need special handling.
-            return Vec::new();
-        }
-        // Not found - could be a reserved key
-        Vec::new()
+        self.run_internal_row(row)
     }
 }

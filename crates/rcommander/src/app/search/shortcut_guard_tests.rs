@@ -81,7 +81,11 @@ async fn assigned_feed_shortcuts_do_not_publish_search_text_edits() {
             .expect("software renderer");
     for (binding, modifiers) in [
         ("Meta+f", Modifiers::LOGO),
-        ("Ctrl+Shift+f", Modifiers::CTRL | Modifiers::SHIFT),
+        // Ctrl+Shift+F belongs to Disconnect; use an available chord for this input test.
+        (
+            "Ctrl+Shift+Alt+f",
+            Modifiers::CTRL | Modifiers::SHIFT | Modifiers::ALT,
+        ),
     ] {
         let mut map = Keymap::standard();
         map.assign(binding.parse().unwrap(), "files.feed_to_list")

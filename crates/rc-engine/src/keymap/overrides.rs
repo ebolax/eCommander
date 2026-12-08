@@ -8,7 +8,7 @@
 //!
 //! The text is read as untrusted input - it comes back with an import (`config.import`): at
 //! most [`MAX_OVERRIDES`] words and [`MAX_OVERRIDE_TEXT`] characters, every chord one a chord
-//! can name and none the window keeps for itself ([`Keymap::locked`]), every name an i18n key
+//! can name, every name an i18n key
 //! part, a theme key's (`theme:<mode>:<id>`, RC-100-55), a workspace key's or a Start menu
 //! entry's (`start:<id>`, RC-100-86; an own command's `em_<name>` is an i18n key part), no chord
 //! twice.
@@ -18,9 +18,9 @@ use std::fmt;
 use super::{Chord, Keymap, KeymapError, is_name, start_key, theme_key, workspace_key};
 
 /// The most deviations the setting holds.
-pub const MAX_OVERRIDES: usize = 256;
+pub const MAX_OVERRIDES: usize = 512;
 /// The longest text of the setting, in characters (an export's longest field).
-pub const MAX_OVERRIDE_TEXT: usize = 8192;
+pub const MAX_OVERRIDE_TEXT: usize = 32768;
 
 /// One deviation from the standard keymap.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,7 +61,7 @@ impl Overrides {
     /// # Errors
     ///
     /// The text is too long or holds too many words, a word is no `<chord>=<name>` or
-    /// `<chord>=`, a chord is locked, or a chord is named twice.
+    /// `<chord>=`, or a chord is named twice.
     pub fn parse(text: &str) -> Result<Self, KeymapError> {
         if text.chars().count() > MAX_OVERRIDE_TEXT {
             return Err(KeymapError::TooLong);
@@ -72,11 +72,6 @@ impl Overrides {
             let wrong = || KeymapError::Override(word.to_owned());
             let (keys, name) = word.rsplit_once('=').ok_or_else(wrong)?;
             let chord: Chord = keys.parse().map_err(|_| wrong())?;
-            if Keymap::locked(&chord).is_some() {
-                return Err(KeymapError::Locked {
-                    keys: chord.to_string(),
-                });
-            }
             if rows.iter().any(|row| *row.chord() == chord) {
                 return Err(KeymapError::Duplicate {
                     keys: chord.to_string(),
@@ -117,26 +112,44 @@ impl Overrides {
 
     /// What turns `standard` into `effective`: an unbinding for every standard chord that runs
     /// nothing any more, a binding for every chord that runs another row than in the standard
-    /// or none there. Window keys never change ([`Keymap::locked`]).
+    /// or none there. Command bindings and window actions use the same persisted overrides.
     #[must_use]
     pub fn between(standard: &Keymap, effective: &Keymap) -> Self {
+        let standard_rows: Vec<_> = standard
+            .bindings()
+            .iter()
+            .map(|row| (&row.chord, row.name.as_str()))
+            .chain(
+                standard
+                    .window()
+                    .iter()
+                    .map(|row| (&row.chord, row.name.as_str())),
+            )
+            .collect();
+        let effective_rows: Vec<_> = effective
+            .bindings()
+            .iter()
+            .map(|row| (&row.chord, row.name.as_str()))
+            .chain(
+                effective
+                    .window()
+                    .iter()
+                    .map(|row| (&row.chord, row.name.as_str())),
+            )
+            .collect();
         let mut rows = Vec::new();
-        for kept in standard.bindings() {
-            if !effective.bindings().iter().any(|b| b.chord == kept.chord) {
+        for (chord, _) in &standard_rows {
+            if !effective_rows.iter().any(|(key, _)| key == chord) {
                 rows.push(Override::Unbind {
-                    chord: kept.chord.clone(),
+                    chord: (*chord).clone(),
                 });
             }
         }
-        for binding in effective.bindings() {
-            let standard_row = standard
-                .bindings()
-                .iter()
-                .any(|kept| kept.chord == binding.chord && kept.name == binding.name);
-            if !standard_row {
+        for (chord, name) in effective_rows {
+            if !standard_rows.contains(&(chord, name)) {
                 rows.push(Override::Bind {
-                    chord: binding.chord.clone(),
-                    name: binding.name.clone(),
+                    chord: chord.clone(),
+                    name: name.to_owned(),
                 });
             }
         }
@@ -155,4 +168,3 @@ impl fmt::Display for Overrides {
         Ok(())
     }
 }
-

@@ -327,32 +327,9 @@ impl App {
         effects
     }
 
-    /// UI-owned archive actions use their menu command; other window rows use their key.
+    /// Internal actions execute by identity, independently of shortcut assignments.
     pub(in crate::app) fn window_row(&mut self, name: &str) -> Vec<Effect> {
-        if matches!(
-            name,
-            "archive.pack"
-                | "archive.extract"
-                | "archive.pack_here"
-                | "archive.extract_here"
-                | "files.feed_to_list"
-        ) && let Some(command) = crate::app::palette::reach::palette_command(name)
-        {
-            return self.run_bound(command);
-        }
-        let chord = self
-            .keymap
-            .window()
-            .iter()
-            .find(|key| key.name == name)
-            .map(|key| key.chord.clone());
-        match chord {
-            Some(chord) => self.on_key(chord, false),
-            None => {
-                self.show_info(t!("user_commands.window_row_unbound", name = name));
-                Vec::new()
-            }
-        }
+        self.run_internal_row(name)
     }
 }
 

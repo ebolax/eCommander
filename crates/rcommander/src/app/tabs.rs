@@ -374,7 +374,11 @@ impl App {
     }
 
     /// What a popup row does for `panel`.
-    fn popup_action(&mut self, panel: PanelId, action: PopupAction) -> Vec<Effect> {
+    pub(in crate::app) fn popup_action(
+        &mut self,
+        panel: PanelId,
+        action: PopupAction,
+    ) -> Vec<Effect> {
         let command = match action {
             PopupAction::HistoryJump(index) => Command::HistoryJump(HistoryJumpRequest {
                 panel: Some(panel),
@@ -487,4 +491,3 @@ impl App {
         }
     }
 }
-

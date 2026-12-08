@@ -35,9 +35,9 @@ pub use crate::import::ssh_config_apply::{
     SshConfigHost, SshConfigReport, SshConfigSkip, SshConfigWarning,
 };
 pub use crate::keymap::{
-    Binding, Chord, KeyContext, Keymap, KeymapError, KeymapRow, Lock, MAX_OVERRIDE_TEXT,
-    MAX_OVERRIDES, MAX_THEME_KEY_ID, Override, Overrides, PHYSICAL_KEYS, Refusal, Reserved,
-    THEME_KEY_PREFIX, WindowKey, physical_code, theme_key, theme_key_name,
+    Binding, Chord, KeyContext, Keymap, KeymapError, KeymapRow, MAX_OVERRIDE_TEXT, MAX_OVERRIDES,
+    MAX_THEME_KEY_ID, Override, Overrides, PHYSICAL_KEYS, Refusal, Reserved, THEME_KEY_PREFIX,
+    WindowKey, physical_code, theme_key, theme_key_name,
 };
 pub use crate::properties::{DirSize, ItemProperties, NameFormat, PathUsage, PropertiesReport};
 pub use crate::read_guard::{RDM_EXPORT_PASSWORDS, ReadJudge, SSH_PRIVATE_FILE, TC_FTP_PASSWORDS};
@@ -45,9 +45,9 @@ pub use crate::registry::{
     COMMANDS, ChecksumDialog, ChecksumFilesRequest, ChecksumJob, ChecksumRequest, CombineRequest,
     Command, CommandClass, CommandSpec, CursorStep, CursorTarget, DeleteRequest, DuplicatesRequest,
     ErrorLogRequest, ImportKeyRequest, MaskRequest, MoveConnectionRequest, MoveFolderRequest,
-    QuickConnectRequest, RetentionRequest, SaveConnectionRequest, SaveFields,
-    SearchRequest, SecretChange, SplitRequest, SshConfigImportRequest, SshExecRequest,
-    TransferRequest, ZoomStep, spec,
+    QuickConnectRequest, RetentionRequest, SaveConnectionRequest, SaveFields, SearchRequest,
+    SecretChange, SplitRequest, SshConfigImportRequest, SshExecRequest, TransferRequest, ZoomStep,
+    spec,
 };
 pub use crate::remote::{
     FTP_SCHEME, ftp_location,

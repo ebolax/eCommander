@@ -40,7 +40,7 @@ pub enum Event {
 }
 
 /// A chord the app keeps for itself: the widget neither sends it to the program nor captures
-/// it. A character key, matched by the character the layout gives it without modifiers (lower
+/// it. Named keys match their Iced names. A character key is matched by the character the layout gives it without modifiers (lower
 /// case), or a key named by where it sits, `[Semicolon]` - the W3C code in brackets -, matched by
 /// its place whatever the layout prints on it (RC-100-48); as the app's keymap reads keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +53,20 @@ impl ReservedKey {
     /// Whether `key`, pressed on `physical` with `modifiers`, is this chord.
     #[must_use]
     pub fn matches(&self, key: &Key, physical: Physical, modifiers: Modifiers) -> bool {
+        use iced::keyboard::key::Code;
+        if modifiers != self.modifiers {
+            return false;
+        }
+        let keypad = match self.character.as_str() {
+            "NumAdd" => Some(Code::NumpadAdd),
+            "NumSubtract" => Some(Code::NumpadSubtract),
+            "NumMultiply" => Some(Code::NumpadMultiply),
+            "NumDivide" => Some(Code::NumpadDivide),
+            _ => None,
+        };
+        if let Some(code) = keypad {
+            return physical == Physical::Code(code);
+        }
         let place = self
             .character
             .strip_prefix('[')
@@ -61,11 +75,17 @@ impl ReservedKey {
             Some(code) => {
                 matches!(physical, Physical::Code(pressed) if format!("{pressed:?}") == code)
             }
-            None => {
-                matches!(key, Key::Character(character) if character.to_lowercase() == self.character)
-            }
+            None => match key {
+                Key::Character(character) => {
+                    character.to_lowercase() == self.character
+                        || (self.character == "Plus" && character.as_str() == "+")
+                        || (self.character == "Space" && character.as_str() == " ")
+                }
+                Key::Named(named) => format!("{named:?}") == self.character,
+                _ => false,
+            },
         };
-        same_key && modifiers == self.modifiers
+        same_key
     }
 }
 

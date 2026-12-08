@@ -3,8 +3,7 @@
 //! with a search by name or key; for the selected row "Change key" and "Add key" take the next
 //! key pressed, "Remove key" takes it away, "Reset" gives the row its standard keys again and
 //! "Reset all" every row. A key another row holds asks first whether to take it from that row; a
-//! key the window keeps (Tab, Escape, Alt with a letter, the window's own keys) is refused with
-//! its reason, and the rows that hold one say why in a tooltip. Changed rows are marked.
+//! window action is edited in the same way as any command. Changed rows are marked.
 //!
 //! What the tab edits is the draft's text of the setting `keys.overrides`, through the engine's
 //! keymap ([`Keymap::with_overrides`], [`Keymap::overrides`]); OK and Apply store it with
@@ -12,8 +11,8 @@
 //! (`apply.rs`).
 //!
 //! Keys while the tab is shown: the arrows select a row, Delete removes its key; while a key is
-//! being recorded every key is the recording's - Escape cancels it - and nothing else of the
-//! window sees it ([`App::shortcut_recording`]); while the question is open Enter takes the key
+//! being recorded every key, including Escape and Tab, is recorded; Cancel recording stops it.
+//! Nothing else of the window sees it ([`App::shortcut_recording`]); while the question is open Enter takes the key
 //! and Escape keeps it where it is.
 //!
 //! "Add key for a theme..." adds a key that chooses a colour theme (RC-100-55, `theme.rs`); its
@@ -26,7 +25,7 @@ mod theme;
 mod user_command;
 mod workspace;
 
-use rc_engine::{Chord, Keymap, KeymapRow, Lock, Overrides, Refusal, settings::KEYMAP_KEY};
+use rc_engine::{Chord, Keymap, KeymapRow, Overrides, Refusal, settings::KEYMAP_KEY};
 
 use self::theme::ThemePick;
 pub use self::theme::{ThemeKeyMsg, ThemeOption, options as theme_options};
@@ -147,16 +146,6 @@ pub fn shown(keymap: &Keymap, search: &str) -> Vec<KeymapRow> {
 /// The action's name as the palette shows it - a theme key's by its theme (RC-100-55).
 pub fn label(name: &str) -> String {
     crate::app::palette::label(name)
-}
-
-/// Why the window keeps a key.
-pub fn lock_reason(lock: Lock) -> &'static str {
-    match lock {
-        Lock::Focus => t!("settings.shortcuts.locked.focus"),
-        Lock::Escape => t!("settings.shortcuts.locked.escape"),
-        Lock::AccessKey => t!("settings.shortcuts.locked.access_key"),
-        Lock::Window => t!("settings.shortcuts.locked.window"),
-    }
 }
 
 /// The row of `keymap` that is `selected`.
@@ -297,19 +286,10 @@ impl App {
             Message::KeyCaptured(_) => return Some(Vec::new()),
             _ => return None,
         };
-        let plain = chord.is_plain();
-        if chord.key == "Escape" && plain {
-            return Some(self.shortcuts_message(ShortcutsMsg::KeepIt));
-        }
         let dialog = self.settings.as_mut()?;
         let draft = dialog.draft.as_mut()?;
         let page = &mut dialog.shortcuts;
         let selected = page.selected.clone()?;
-        if let Some(lock) = Keymap::locked(&chord) {
-            // The recording goes on: another key may follow.
-            dialog.note = Some((refused(&chord, Refusal::Locked(lock)), true));
-            return Some(Vec::new());
-        }
         page.recording = None;
         dialog.note = None;
         let mut keymap = keymap_of(draft);
@@ -447,7 +427,6 @@ fn commit(
 /// The note of a refused edit.
 fn refused(chord: &Chord, refusal: Refusal) -> String {
     let reason = match refusal {
-        Refusal::Locked(lock) => lock_reason(lock),
         Refusal::UnknownName => t!("settings.shortcuts.unknown"),
     };
     let key = crate::keymap::label(chord);

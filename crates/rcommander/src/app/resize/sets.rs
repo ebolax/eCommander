@@ -91,7 +91,7 @@ impl App {
     }
 
     /// The menu of the views of `panel` (a right click on its column header).
-    pub(super) fn column_sets_menu(&mut self, panel: PanelId) -> Vec<Effect> {
+    pub(in crate::app) fn column_sets_menu(&mut self, panel: PanelId) -> Vec<Effect> {
         let mode = self.pane(panel).state.mode;
         self.tabs.popup = Some(Popup::views(panel, self.resize.sets(), mode));
         Vec::new()
@@ -104,4 +104,3 @@ impl App {
         effects
     }
 }
-

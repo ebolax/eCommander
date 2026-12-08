@@ -4,6 +4,14 @@
 macro_rules! arms {
     ($next:ident, $state:tt, $self:ident, { $($done:tt)* }) => {
         $next! { $state, $self, { $($done)*
+            Command::WindowAction { name } => {
+                if !crate::user_commands::window_rows::contains(&name) {
+                    Err(crate::user_commands::UserCommandError::UnknownRow { row: name }.into())
+                } else {
+                    $self.publish(crate::EngineEvent::WindowRow { name });
+                    Ok(crate::Outcome::Panel($self.snapshot(None)))
+                }
+            }
             Command::DeleteStartItem { id } => $self.delete_start_item(id).await,
             Command::ListStartMenu {} => $self.list_start_menu().await,
             Command::StartMenuManager {} => Ok($self.user_commands_window(true)),

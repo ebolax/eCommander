@@ -1,10 +1,9 @@
 //! The effective keymap - the standard with the person's deviations ([`Overrides`]) - and the
 //! edits of the settings' Shortcuts tab (RC-100-21): a key given to a row of the standard,
-//! taken away, a row reset; which keys the window keeps for itself ([`Keymap::locked`]); and
-//! the rows the editor and `keymap.list` show ([`KeymapRow`]).
+//! taken away, a row reset; and the rows the editor and `keymap.list` show ([`KeymapRow`]).
 //!
-//! Only bindings change. A window key stays where it is: what it does is the window's own state,
-//! and the window takes most of them by their chord before the keymap.
+//! Command and window-action keys share assignment, removal, reset and persistence. Dialog
+//! navigation remains contextual UI behavior rather than a global shortcut reservation.
 
 use std::sync::OnceLock;
 
@@ -16,25 +15,9 @@ use super::{
 };
 use crate::Command;
 
-/// Why the window keeps a chord for itself: no row runs on it but its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Lock {
-    /// Tab and Shift+Tab walk a dialog's controls.
-    Focus,
-    /// Escape closes a dialog and stops a wait.
-    Escape,
-    /// Alt with a letter or digit opens the menu bar's menus and presses a dialog's buttons.
-    AccessKey,
-    /// A key the window handles itself: the command line's, the clipboard's, the palette's.
-    Window,
-}
-
 /// Why an edit is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
-    /// The chord is the window's.
-    Locked(Lock),
     /// The name has neither a standard binding nor a supported dynamic action.
     UnknownName,
 }
@@ -47,14 +30,11 @@ pub struct KeymapRow {
     /// The i18n key of its name is `keys.<name>`.
     pub name: String,
     pub when: KeyContext,
-    /// The registry command it runs; none for a key the window handles itself.
+    /// The command it runs, including the app handoff for a window action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<Command>,
     /// It differs from the standard keymap.
     pub changed: bool,
-    /// Why it cannot change; none for a row the person may change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub locked: Option<Lock>,
 }
 
 impl Keymap {
@@ -65,32 +45,6 @@ impl Keymap {
         STANDARD.get_or_init(|| {
             Self::parse(super::DEFAULT).expect("keymap/default.json reads (keymap_tests)")
         })
-    }
-
-    /// Why the window keeps `chord` for itself; `None` for a chord the person may bind.
-    #[must_use]
-    pub fn locked(chord: &Chord) -> Option<Lock> {
-        let one_alphanumeric =
-            chord.key.chars().count() == 1 && chord.key.chars().all(char::is_alphanumeric);
-        if chord.key == "Tab" && !chord.ctrl && !chord.alt && !chord.meta {
-            Some(Lock::Focus)
-        } else if chord.key == "Escape" && !chord.meta {
-            Some(Lock::Escape)
-        } else if cfg!(target_os = "macos") {
-            // On macOS, Alt/Option + letter produces special characters, not menu access.
-            // Menu access uses Ctrl+F2 or the menu bar directly. So Alt+Letter is not locked.
-            None
-        } else if chord.alt && !chord.ctrl && !chord.meta && one_alphanumeric {
-            Some(Lock::AccessKey)
-        } else if Self::shared_standard()
-            .window()
-            .iter()
-            .any(|key| key.chord == *chord)
-        {
-            Some(Lock::Window)
-        } else {
-            None
-        }
     }
 
     /// The standard keymap with `overrides` applied in their order, and the deviations that no
@@ -104,8 +58,7 @@ impl Keymap {
             let fits = match row {
                 Override::Bind { chord, name } => keymap.assign(chord.clone(), name).is_ok(),
                 Override::Unbind { chord } => {
-                    keymap.bindings.iter().any(|b| b.chord == *chord)
-                        && keymap.unassign(chord).is_ok()
+                    keymap.holder(chord).is_some() && keymap.unassign(chord).is_ok()
                 }
             };
             if !fits {
@@ -145,12 +98,8 @@ impl Keymap {
     ///
     /// # Errors
     ///
-    /// The chord is the window's, or the standard has no binding `name` and it names no theme
-    /// key.
+    /// The name is not a supported standard, internal or dynamic action.
     pub fn assign(&mut self, chord: Chord, name: &str) -> Result<(), Refusal> {
-        if let Some(lock) = Self::locked(&chord) {
-            return Err(Refusal::Locked(lock));
-        }
         let template = Self::shared_standard()
             .bindings
             .iter()
@@ -174,12 +123,10 @@ impl Keymap {
     ///
     /// # Errors
     ///
-    /// The chord is the window's.
+    /// Currently infallible; retained as a result for the shared editor mutation flow.
     pub fn unassign(&mut self, chord: &Chord) -> Result<(), Refusal> {
-        if let Some(lock) = Self::locked(chord) {
-            return Err(Refusal::Locked(lock));
-        }
         self.bindings.retain(|binding| binding.chord != *chord);
+        self.window.retain(|key| key.chord != *chord);
         Ok(())
     }
 
@@ -187,15 +134,23 @@ impl Keymap {
     /// a theme key, which the standard does not have, goes.
     pub fn reset(&mut self, name: &str) {
         self.bindings.retain(|binding| binding.name != name);
+        self.window.retain(|key| key.name != name);
         let standard = Self::shared_standard();
         for binding in standard.bindings.iter().filter(|b| b.name == name) {
             self.place(binding.clone());
+        }
+        for key in standard.window.iter().filter(|key| key.name == name) {
+            self.bindings.retain(|binding| binding.chord != key.chord);
+            self.window.retain(|kept| kept.chord != key.chord);
+            self.reserved.retain(|kept| kept.chord != key.chord);
+            self.window.push(key.clone());
         }
     }
 
     /// `binding` after the last row of its name - or at the end -, alone on its chord.
     fn place(&mut self, binding: Binding) {
         self.bindings.retain(|kept| kept.chord != binding.chord);
+        self.window.retain(|kept| kept.chord != binding.chord);
         self.reserved.retain(|kept| kept.chord != binding.chord);
         let at = self
             .bindings
@@ -212,6 +167,12 @@ impl Keymap {
             .iter()
             .find(|binding| binding.name == name)
             .map(|binding| &binding.chord)
+            .or_else(|| {
+                self.window
+                    .iter()
+                    .find(|key| key.name == name)
+                    .map(|key| &key.chord)
+            })
     }
 
     /// The key that runs here what `chord` runs in the standard keymap: `chord` itself unless the
@@ -222,9 +183,15 @@ impl Keymap {
         let name = Self::shared_standard()
             .bindings
             .iter()
-            .find(|binding| binding.chord == *chord)?
-            .name
-            .as_str();
+            .find(|binding| binding.chord == *chord)
+            .map(|binding| binding.name.as_str())
+            .or_else(|| {
+                Self::shared_standard()
+                    .window
+                    .iter()
+                    .find(|key| key.chord == *chord)
+                    .map(|key| key.name.as_str())
+            })?;
         let unmoved = self
             .bindings
             .iter()
@@ -273,14 +240,17 @@ impl Keymap {
                 let kept = standard
                     .bindings
                     .iter()
-                    .any(|b| b.chord == binding.chord && b.name == name);
+                    .any(|b| b.chord == binding.chord && b.name == name)
+                    || standard
+                        .window
+                        .iter()
+                        .any(|key| key.chord == binding.chord && key.name == name);
                 rows.push(KeymapRow {
                     keys: binding.chord.to_string(),
                     name: name.to_owned(),
                     when: binding.when,
                     command: Some(binding.command.clone()),
                     changed: !kept,
-                    locked: Self::locked(&binding.chord),
                 });
             }
             for key in self.window.iter().filter(|key| key.name == name) {
@@ -288,9 +258,23 @@ impl Keymap {
                     keys: key.chord.to_string(),
                     name: name.to_owned(),
                     when: key.when,
-                    command: None,
+                    command: Some(Command::WindowAction {
+                        name: key.name.clone(),
+                    }),
                     changed: !standard.window.contains(key),
-                    locked: Some(Lock::Window),
+                });
+            }
+            if rows.len() == before
+                && let Some(key) = standard.window.iter().find(|key| key.name == name)
+            {
+                rows.push(KeymapRow {
+                    keys: String::new(),
+                    name: name.to_owned(),
+                    when: key.when,
+                    command: Some(Command::WindowAction {
+                        name: name.to_owned(),
+                    }),
+                    changed: true,
                 });
             }
             let template = standard.bindings.iter().find(|b| b.name == name);
@@ -301,7 +285,6 @@ impl Keymap {
                     when: template.when,
                     command: Some(template.command.clone()),
                     changed: true,
-                    locked: None,
                 });
             }
         }
@@ -309,3 +292,6 @@ impl Keymap {
     }
 }
 
+#[cfg(test)]
+#[path = "edit_tests.rs"]
+mod tests;

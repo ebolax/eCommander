@@ -124,7 +124,12 @@ impl App {
         let (Message::Key(chord) | Message::KeyCaptured(chord)) = &message else {
             return Some(message);
         };
-        if *chord != f10() {
+        if *chord != f10()
+            || !matches!(
+                self.keymap.lookup(chord, rc_engine::PanelView::Files),
+                Some(rc_engine::Command::Quit {})
+            )
+        {
             return Some(message);
         }
         match self.quit.f10 {
@@ -339,4 +344,3 @@ pub async fn f10_mode(db: rc_db::Db) -> F10Mode {
     let value = stored_setting(&db, F10_KEY).await;
     F10Mode::from_value(value.as_ref().and_then(|value| value.as_str()))
 }
-

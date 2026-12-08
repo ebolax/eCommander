@@ -21,7 +21,7 @@ use raw_window_handle::RawWindowHandle;
 use tokio::sync::oneshot;
 
 use super::{
-    Anchor, ShellEntry, ShellOutcome, ShellRequest, open_with, quick_look,
+    Anchor, ShellAction, ShellEntry, ShellOutcome, ShellRequest, open_with, quick_look,
     services::{FileResponder, ServicesScope},
 };
 use crate::{i18n::t, platform::clipboard_files};
@@ -50,6 +50,14 @@ pub(super) fn show(
     window: &dyn window::Window,
     request: ShellRequest,
 ) -> oneshot::Receiver<ShellOutcome> {
+    show_action(window, request, None)
+}
+
+pub(super) fn show_action(
+    window: &dyn window::Window,
+    request: ShellRequest,
+    requested: Option<ShellAction>,
+) -> oneshot::Receiver<ShellOutcome> {
     let Some(mtm) = MainThreadMarker::new() else {
         return ready(ShellOutcome::Failed);
     };
@@ -65,6 +73,28 @@ pub(super) fn show(
     let Some(native_window) = view.window() else {
         return ready(ShellOutcome::Failed);
     };
+    match requested {
+        Some(ShellAction::Reveal) => {
+            NSWorkspace::sharedWorkspace()
+                .activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&urls));
+            return ready(ShellOutcome::Invoked);
+        }
+        Some(ShellAction::Info) => {
+            return ready(if clipboard_files::finder_info(&paths) {
+                ShellOutcome::Invoked
+            } else {
+                ShellOutcome::ActionFailed(t!("context_menu.finder_info_unavailable").to_owned())
+            });
+        }
+        Some(ShellAction::QuickLook) => {
+            return ready(if quick_look::show(&native_window, &urls, mtm) {
+                ShellOutcome::Invoked
+            } else {
+                ShellOutcome::ActionFailed(t!("context_menu.quick_look_unavailable").to_owned())
+            });
+        }
+        _ => {}
+    }
     let source = FileResponder::new(mtm, paths.clone());
     let menu = new_menu("", mtm);
     menu.setAutoenablesItems(false);
@@ -147,6 +177,14 @@ pub(super) fn show(
         );
     }
     SHARE.set(Some(picker.clone()));
+    if requested == Some(ShellAction::Share) {
+        picker.showRelativeToRect_ofView_preferredEdge(
+            NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1.0, 1.0)),
+            &view,
+            NSRectEdge::MaxY,
+        );
+        return ready(ShellOutcome::Invoked);
+    }
     let services = new_menu(t!("context_menu.services"), mtm);
     submenu(&menu, t!("context_menu.services"), &services, mtm);
     let Some(scope) = ServicesScope::attach(native_window.clone(), source.clone(), &services, mtm)
@@ -159,7 +197,12 @@ pub(super) fn show(
         }
         Anchor::Window { x, y } => window_point(x, y, view.bounds(), view.isFlipped()),
     };
-    let chosen = menu.popUpMenuPositioningItem_atLocation_inView(None, at, Some(&view));
+    let tracked_menu = match requested {
+        Some(ShellAction::OpenWith) => &applications,
+        Some(ShellAction::Services) => &services,
+        _ => &menu,
+    };
+    let chosen = tracked_menu.popUpMenuPositioningItem_atLocation_inView(None, at, Some(&view));
     drop(scope);
     match source
         .ivars()

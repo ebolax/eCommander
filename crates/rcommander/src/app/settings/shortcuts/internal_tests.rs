@@ -76,7 +76,9 @@ async fn internal_shortcut_validates_cancels_and_confirms_conflicts() {
         InternalKeyMsg::Edit("cm_packfileshere".into()),
     );
     send(&mut harness, InternalKeyMsg::Record);
-    harness.press("Escape").await;
+    harness
+        .send(shortcuts::page_message(ShortcutsMsg::KeepIt))
+        .await;
     assert!(
         harness
             .app
@@ -166,5 +168,123 @@ fn feed_to_list_alias_is_assignable_without_a_default_key() {
             .rows()
             .iter()
             .any(|row| row.name == "files.feed_to_list")
+    );
+}
+
+#[tokio::test]
+async fn window_rows_change_through_the_recorder_and_tab_escape_are_recorded() {
+    use shortcuts::{Recording, Selected};
+    let (_root, mut harness) = Harness::temp().await;
+    open(&mut harness);
+    harness
+        .app
+        .shortcuts_message(ShortcutsMsg::Select(Selected {
+            name: "tree_dialog".into(),
+            keys: "Alt+F10".into(),
+        }));
+    harness
+        .app
+        .shortcuts_message(ShortcutsMsg::Record(Recording::Change));
+    harness.press("Tab").await;
+    assert!(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .shortcuts
+            .asking
+            .is_some()
+    );
+    harness.app.shortcuts_message(ShortcutsMsg::Replace);
+    let map = shortcuts::keymap_of(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .draft
+            .as_ref()
+            .unwrap(),
+    );
+    assert_eq!(map.holder(&"Tab".parse().unwrap()), Some("tree_dialog"));
+    assert_eq!(map.holder(&"Alt+F10".parse().unwrap()), None);
+    let (reloaded, stale) =
+        Keymap::with_overrides(&Overrides::parse(&map.overrides().to_string()).unwrap());
+    assert!(stale.is_empty());
+    assert_eq!(
+        reloaded.holder(&"Tab".parse().unwrap()),
+        Some("tree_dialog")
+    );
+    harness
+        .app
+        .shortcuts_message(ShortcutsMsg::Record(Recording::Add));
+    harness.press("Escape").await;
+    let map = shortcuts::keymap_of(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .draft
+            .as_ref()
+            .unwrap(),
+    );
+    assert_eq!(map.holder(&"Escape".parse().unwrap()), Some("tree_dialog"));
+    harness
+        .app
+        .shortcuts_message(ShortcutsMsg::Record(Recording::Add));
+    harness.app.shortcuts_message(ShortcutsMsg::KeepIt);
+    assert!(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .shortcuts
+            .recording
+            .is_none()
+    );
+    let unchanged = shortcuts::keymap_of(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .draft
+            .as_ref()
+            .unwrap(),
+    );
+    assert_eq!(unchanged.overrides(), map.overrides());
+    harness.app.shortcuts_message(ShortcutsMsg::Reset);
+    let reset = shortcuts::keymap_of(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .draft
+            .as_ref()
+            .unwrap(),
+    );
+    assert_eq!(
+        reset.holder(&"Alt+F10".parse().unwrap()),
+        Some("tree_dialog")
+    );
+    assert_eq!(reset.holder(&"Escape".parse().unwrap()), None);
+    harness.app.shortcuts_message(ShortcutsMsg::ResetAll);
+    assert!(
+        shortcuts::keymap_of(
+            harness
+                .app
+                .settings
+                .as_ref()
+                .unwrap()
+                .draft
+                .as_ref()
+                .unwrap()
+        )
+        .overrides()
+        .is_empty()
     );
 }

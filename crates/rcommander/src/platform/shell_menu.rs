@@ -78,6 +78,31 @@ pub enum ShellOutcome {
     ActionFailed(String),
 }
 
+/// Native actions on the same validated local selection as the context menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellAction {
+    Reveal,
+    Info,
+    QuickLook,
+    Share,
+    OpenWith,
+    Services,
+}
+
+pub fn invoke(request: ShellRequest, action: ShellAction) -> Option<Task<ShellOutcome>> {
+    request.paths()?;
+    Some(window::oldest().then(move |id| {
+        let Some(id) = id else {
+            return Task::done(ShellOutcome::Failed);
+        };
+        let request = request.clone();
+        window::run(id, move |window| {
+            native::show_action(window, request, Some(action))
+        })
+        .then(|result| Task::perform(result, |result| result.unwrap_or(ShellOutcome::Failed)))
+    }))
+}
+
 pub fn show(request: ShellRequest) -> Option<Task<ShellOutcome>> {
     request.paths()?;
     Some(window::oldest().then(move |id| {

@@ -76,7 +76,10 @@ impl App {
             // The field's own Escape took its keyboard; the line goes too.
             return (chord.key == "Escape" && self.cmdline.focused).then(|| self.clear_line());
         }
-        if let Some(effects) = self.start_search(chord, typed.as_deref()) {
+        if self.keymap.lookup(chord, PanelView::Files).is_none()
+            && self.keymap.window_key(chord, PanelView::Files).is_none()
+            && let Some(effects) = self.start_search(chord, typed.as_deref())
+        {
             return Some(effects);
         }
         self.line_key(chord, typed)
@@ -324,6 +327,19 @@ impl App {
     /// The command line's keys, and its typed characters.
     fn line_key(&mut self, chord: &Chord, typed: Option<String>) -> Option<Vec<Effect>> {
         let enabled = self.line_enabled();
+        if enabled
+            && let Some(name) = self.keymap.window_key(chord, PanelView::Files)
+            && matches!(
+                name,
+                "cmdline_insert_name"
+                    | "cmdline_insert_path"
+                    | "cmdline_insert_folder"
+                    | "cmdline_history"
+            )
+        {
+            let name = name.to_owned();
+            return Some(self.run_internal_row(&name));
+        }
         if let Some(typed) = typed {
             let takes = enabled
                 && (!self.cmdline.text.is_empty()
@@ -334,9 +350,6 @@ impl App {
         let (ctrl, shift, alt, meta) = (chord.ctrl, chord.shift, chord.alt, chord.meta);
         match chord.key.as_str() {
             "Enter" if !ctrl && !alt && !meta && has_text && enabled => Some(self.run_line(shift)),
-            "Enter" if ctrl && !alt && !meta && enabled => Some(self.insert_name(shift)),
-            "p" if ctrl && !shift && !alt && !meta && enabled => Some(self.insert_folder()),
-            "F8" if alt && !ctrl && !shift && !meta && enabled => Some(self.open_list()),
             "Escape"
                 if chord.is_plain() && (!self.cmdline.text.is_empty() || self.cmdline.focused) =>
             {
@@ -361,4 +374,3 @@ impl App {
         }
     }
 }
-

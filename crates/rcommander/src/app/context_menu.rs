@@ -53,6 +53,8 @@ pub enum ContextMessage {
     Close,
     /// The native menu closed: the menu it was opened for, and how it ended.
     Shell(Box<ContextMenu>, ShellOutcome),
+    /// Result of an internal command invoking a native action directly.
+    InternalShell(PanelId, ShellOutcome),
 }
 
 impl App {
@@ -76,6 +78,22 @@ impl App {
                 Vec::new()
             }
             ContextMessage::Shell(menu, outcome) => self.shell_closed(*menu, outcome),
+            ContextMessage::InternalShell(panel, outcome) => {
+                if outcome == ShellOutcome::Invoked {
+                    return vec![Effect::Dispatch(
+                        panel,
+                        vec![Command::Refresh { panel: Some(panel) }],
+                    )];
+                }
+                match outcome {
+                    ShellOutcome::ActionFailed(error) => self.show_info(error),
+                    ShellOutcome::Failed => self.show_info(
+                        crate::i18n::t!("context_menu.native_action_unavailable").to_owned(),
+                    ),
+                    _ => {}
+                }
+                Vec::new()
+            }
         }
     }
 

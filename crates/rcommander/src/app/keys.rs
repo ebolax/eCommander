@@ -90,7 +90,7 @@ impl App {
         if !captured && let Some(effects) = self.counting_escape(&chord) {
             return effects;
         }
-        // Ctrl+C, Ctrl+X and Ctrl+V: files on the clipboard (RC-080-01).
+        // File clipboard actions follow the effective shortcuts.
         if !captured && let Some(effects) = self.clipboard_key(&chord) {
             return effects;
         }
@@ -100,7 +100,7 @@ impl App {
         } else {
             self.pane(active).state.view
         };
-        // Ctrl+Shift+F, the window's own key: the active panel's connection closes.
+        // The effective Disconnect shortcut closes the active panel's connection.
         if let Some(effects) = self.disconnect_key(&chord, view) {
             return effects;
         }
@@ -124,6 +124,8 @@ impl App {
             && view == PanelView::Files
             && !self.dialog_open()
             && self.escape_deselects_all
+            && self.keymap.lookup(&chord, view).is_none()
+            && self.keymap.window_key(&chord, view).is_none()
         {
             return self.run_bound(Command::DeselectAll {
                 panel: Some(active),
@@ -144,6 +146,7 @@ impl App {
             return effects;
         }
         match command {
+            Command::WindowAction { name } => return self.run_internal_row(&name),
             Command::FeedSearchResults {} => return self.on_search(super::search::SearchMsg::Feed),
             // Num+ over a duplicate result: "Select duplicate files" (RC-100-98).
             Command::SelectByMask(rc_engine::MaskRequest { mask: None, .. })

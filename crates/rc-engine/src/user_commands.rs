@@ -174,3 +174,6 @@ pub(crate) fn one_of_each() -> Vec<crate::Command> {
         Command::StartMenuManager {},
     ]
 }
+
+/// UI-owned internal actions shared with the app and shortcut editor.
+pub mod window_rows;

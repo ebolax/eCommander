@@ -63,25 +63,30 @@ impl App {
         }
     }
 
-    /// Ctrl+Shift+F in the file list: the connection the active panel shows is closed. A panel
-    /// on a local folder has none; the key does nothing there.
+    /// The effective Disconnect shortcut closes the active file panel's connection.
+    /// A local folder has no connection, so the action does nothing there.
     pub(in crate::app) fn disconnect_key(
         &self,
         chord: &Chord,
         view: PanelView,
     ) -> Option<Vec<Effect>> {
-        if !(chord.ctrl && chord.shift && !chord.alt && chord.key == "f")
-            || view != PanelView::Files
-        {
+        if self.keymap.window_key(chord, view) != Some("disconnect") {
             return None;
         }
+        Some(self.disconnect_active())
+    }
+
+    /// Named internal commands share the keyboard action without synthesizing a key press.
+    pub(in crate::app) fn disconnect_active(&self) -> Vec<Effect> {
+        if self.pane(self.active).state.view != PanelView::Files {
+            return Vec::new();
+        }
         let Some(connection_id) = self.pane(self.active).state.path.backend.connection_id() else {
-            return Some(Vec::new());
+            return Vec::new();
         };
         let disconnect = Command::DisconnectSession {
             id: ConnectionId(connection_id),
         };
-        Some(vec![Effect::Dispatch(self.active, vec![disconnect])])
+        vec![Effect::Dispatch(self.active, vec![disconnect])]
     }
 }
-

@@ -366,7 +366,7 @@ pub fn expand_variables(text: &str) -> String {
 }
 
 /// What a row of the keymap is.
-enum RowCommand {
+pub(super) enum RowCommand {
     /// A binding: the command it runs (boxed: a command is far larger than a name).
     Binding(Box<Command>),
     /// A row needing UI handling, by its menu or window-key name.
@@ -374,7 +374,7 @@ enum RowCommand {
 }
 
 /// Resolve archive dialogs, standard keymap rows and bar palette rows (RC-110-15).
-fn row_command(name: &str) -> Option<RowCommand> {
+pub(super) fn row_command(name: &str) -> Option<RowCommand> {
     if name == "files.feed_to_list" {
         return Some(RowCommand::Binding(Box::new(Command::FeedSearchResults {})));
     }
@@ -387,8 +387,15 @@ fn row_command(name: &str) -> Option<RowCommand> {
     // Direct registry calls with explicit parameters keep the normal engine execution path.
     if matches!(
         name,
-        "archive.pack" | "archive.extract" | "archive.pack_here" | "archive.extract_here"
+        "archive.pack"
+            | "archive.extract"
+            | "archive.pack_here"
+            | "archive.extract_here"
+            | "pack_and_delete"
     ) {
+        return Some(RowCommand::Window(name.to_owned()));
+    }
+    if super::window_rows::contains(name) {
         return Some(RowCommand::Window(name.to_owned()));
     }
     let standard = Keymap::shared_standard();
