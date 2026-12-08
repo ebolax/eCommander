@@ -1,9 +1,7 @@
 name: Set up Rust
 description: >
-  The workspace's Rust toolchain, the `channel` of rust-toolchain.toml, with the components and
-  targets a job asks for, and RUSTUP_TOOLCHAIN for every later step of the job (RC-100-31,
-  adapted from rDownloader's action of the same name). RUSTUP_TOOLCHAIN outranks the toolchain
-  file, so the file's own target list is not installed here: a job names the targets it builds.
+  Install the Rust version pinned in rust-toolchain.toml and the requested components and
+  targets. Export RUSTUP_TOOLCHAIN for the remaining steps.
 inputs:
   components:
     description: Comma-separated rustup components (rustfmt, clippy, ...)

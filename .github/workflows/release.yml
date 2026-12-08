@@ -1,98 +1,112 @@
 name: Release
 
-# A version tag builds, packages and publishes eCommander (RC-100-31, RC-100-44): the app bundle
-# of the one platform this fork ships - macOS on Apple Silicon - from scripts/package-macos.sh,
-# then SHA256SUMS over it and the GitHub release, whose text is the version's section of
-# RELEASE-NOTES.md.
-#
-# What upstream's release did beside this went with the platforms and the subsystems the owner
-# removed (docs/PROJECT_STATE.md): the Windows MSVC and Linux tarballs, the deb and rpm packages
-# and the signed apt and dnf repository, the Homebrew/Scoop/winget channels, the bundled plugins
-# and their signed packages, the CycloneDX SBOMs and the signed update manifests - self-update is
-# not in this fork, so no package needs to carry what an updater would read.
-#
-# The only workflow that needs write rights on a release; it reads no secret, since there is no
-# signing key and no notarisation: the bundle is signed ad hoc and Gatekeeper asks once.
+# Tags must match Cargo.toml (for example v1.0.0). Packages are ad-hoc signed, not notarized.
 on:
   push:
     tags:
       - "v*.*.*"
 
-# Nothing by default; `release` names what it writes.
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_BUILD_JOBS: 2
   RC_NO_LOCK: 1
   RC_MIN_FREE_MB: 0
+  RC_JOBS: 2
 
 jobs:
-  # The bundle of the tag's commit, staged under artifacts/macos/ (scripts/package-macos.sh
-  # writes a folder and no archive; the release uploads it as one artifact).
   bundle:
     runs-on: macos-15
-    permissions:
-      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - id: version
+      - name: Validate tag and workspace version
+        id: version
         shell: bash
         run: |
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
           scripts/set-version.sh --check
-      - uses: ./.github/actions/rust-tests-cache
-        with:
-          save: "true"
-      - name: Build and stage the bundle
-        run: scripts/package-macos.sh
-      - name: SHA256SUMS over what the release carries
+          version="$(scripts/set-version.sh)"
+          [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
+            echo "::error::Tag $GITHUB_REF_NAME does not match workspace version $version"
+            exit 1
+          }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
-          set -e
-          cd artifacts/macos
-          find "ecommander-${{ steps.version.outputs.version }}-macos-aarch64" -type f -print0 \
-            | LC_ALL=C sort -z | xargs -0 shasum -a 256 > SHA256SUMS
-          shasum -a 256 -c --quiet SHA256SUMS
+          python3 -I - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          version = os.environ["RELEASE_VERSION"]
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          heading = re.search(r"^## " + re.escape(version) + r"(?: - [^\n]+)?\s*$", text, re.MULTILINE)
+          if heading is None:
+              raise SystemExit(f"CHANGELOG.md has no section for {version}")
+          body = re.split(r"^## ", text[heading.end():], maxsplit=1, flags=re.MULTILINE)[0].strip()
+          if not body:
+              raise SystemExit(f"CHANGELOG.md has no release notes for {version}")
+          (Path(os.environ["RUNNER_TEMP"]) / "release-notes.md").write_text(body + "\n", encoding="utf-8")
+          PY
+      - uses: ./.github/actions/rust-tests-cache
+      - name: Build release ZIP and drag-to-Applications DMG
+        run: scripts/package-macos.sh --profile release
+      - name: Create and verify package checksums
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "artifacts/macos/ecommander-$RELEASE_VERSION-macos-aarch64"
+          name="ecommander-$RELEASE_VERSION-macos-aarch64"
+          shasum -a 256 "$name.zip" "$name.dmg" > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+          cp "$RUNNER_TEMP/release-notes.md" release-notes.md
       - uses: actions/upload-artifact@v4
         with:
-          name: bundle
-          path: artifacts/macos/
+          name: ecommander-release-${{ steps.version.outputs.version }}
+          path: |
+            artifacts/macos/ecommander-${{ steps.version.outputs.version }}-macos-aarch64/*.zip
+            artifacts/macos/ecommander-${{ steps.version.outputs.version }}-macos-aarch64/*.dmg
+            artifacts/macos/ecommander-${{ steps.version.outputs.version }}-macos-aarch64/SHA256SUMS
+            artifacts/macos/ecommander-${{ steps.version.outputs.version }}-macos-aarch64/release-notes.md
           if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
-  # The release itself: the notes' section for this version, the bundle and its sums.
   release:
     needs: bundle
     runs-on: macos-15
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: bundle
-          path: artifacts/macos
-      - name: The version's section of RELEASE-NOTES.md
-        shell: bash
-        run: |
-          set -e
-          version="${{ needs.bundle.outputs.version }}"
-          awk -v want="## $version" '
-              index($0, want) == 1 {keep = 1; next}
-              keep && /^## / {exit}
-              keep {print}
-          ' RELEASE-NOTES.md > notes.md
-          [[ -s notes.md ]] || { echo "!! RELEASE-NOTES.md has no section for $version" >&2; exit 1; }
-      - name: Publish
+          name: ecommander-release-${{ needs.bundle.outputs.version }}
+          path: release
+      - name: Verify downloaded packages
+        working-directory: release
+        run: shasum -a 256 -c SHA256SUMS
+      - name: Publish eCommander release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          body_path: notes.md
+          name: eCommander ${{ needs.bundle.outputs.version }}
+          body_path: release/release-notes.md
+          prerelease: ${{ contains(needs.bundle.outputs.version, '-') }}
+          fail_on_unmatched_files: true
           files: |
-            artifacts/macos/ecommander-${{ needs.bundle.outputs.version }}-macos-aarch64/eCommander.app
-            artifacts/macos/SHA256SUMS
+            release/ecommander-${{ needs.bundle.outputs.version }}-macos-aarch64.zip
+            release/ecommander-${{ needs.bundle.outputs.version }}-macos-aarch64.dmg
+            release/SHA256SUMS

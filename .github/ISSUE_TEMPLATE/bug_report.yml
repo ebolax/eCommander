@@ -1,30 +1,19 @@
 name: Bug report
-description: Something in rCommander does not work as it should.
+description: Something in eCommander does not work as it should.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting a problem. **A security vulnerability does not belong here** - please report it privately, as [SECURITY.md](https://github.com/degoya/rCommander/blob/main/SECURITY.md) describes.
-
-        This repository is an export of the development repository; [CONTRIBUTING.md](https://github.com/degoya/rCommander/blob/main/CONTRIBUTING.md) explains what that means for issues and pull requests.
+        Report problems with eCommander on macOS Apple Silicon here.
+        Do not include credentials, private keys, connection exports or other personal data.
+        See the [README](https://github.com/ebolax/eCommander#readme) for installation and usage details.
   - type: input
     id: version
     attributes:
       label: Version
-      description: Settings, page About - the version and the commit.
-      placeholder: "0.9.0 (1a2b3c4d)"
-    validations:
-      required: true
-  - type: dropdown
-    id: platform
-    attributes:
-      label: Platform
-      options:
-        - Windows
-        - Linux
-        - macOS
-        - Other
+      description: The release version, or the version and commit you built from.
+      placeholder: "1.0.0 (1a2b3c4d)"
     validations:
       required: true
   - type: dropdown
@@ -32,7 +21,7 @@ body:
     attributes:
       label: Install type
       options:
-        - Release archive from GitHub Releases or rcommander.net
+        - ZIP or DMG from GitHub Releases
         - Built from source
         - Other
     validations:
@@ -41,8 +30,8 @@ body:
     id: environment
     attributes:
       label: Environment details
-      description: Operating system version, and where the files are - a local disk, WSL, an SFTP or FTP server (its software if you know it), an archive.
-      placeholder: "Windows 11 24H2, SFTP to OpenSSH 9.6"
+      description: macOS version, Mac model, and file location (local disk, network volume, SFTP/FTP server or archive).
+      placeholder: "macOS 15, Apple Silicon, SFTP to OpenSSH"
   - type: textarea
     id: what-happened
     attributes:
@@ -68,18 +57,12 @@ body:
         3. ...
     validations:
       required: true
-  - type: input
-    id: plugins
-    attributes:
-      label: Plugins involved
-      description: The plugin names and versions involved, if any (Settings, page Plugins).
-      placeholder: "csv-viewer 0.3.1"
   - type: textarea
     id: logs
     attributes:
       label: Error messages
       description: |
-        The exact text of any error the window showed, or of an MCP answer if an agent was involved.
+        The exact text of any error the window showed.
         **Check it for private data before you paste it** - secrets are masked, but host names and paths remain, and this issue is public.
       render: text
   - type: checkboxes

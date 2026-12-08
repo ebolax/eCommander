@@ -1,20 +1,10 @@
 name: CI
 
-# The checks of every push and pull request (RC-100-31): clippy with -D warnings, the repository's
-# own rules (`repo_lints`) and every test, on the one platform eCommander builds for - macOS on
-# Apple Silicon - plus the app bundle the release ships (RC-100-44, scripts/package-macos.sh under
-# its fast profile).
-#
-# The Windows and Linux runners this once had went with those platforms (docs/PROJECT_STATE.md):
-# there is no MSVC build, no deb or rpm, no WSL cross-build and no plugin guest to lint for
-# wasm32. The local gate is the same commands by hand:
-#   cargo clippy --workspace --all-targets -- -D warnings
-#   cargo test --workspace
-#   cargo test -p ecommander --test repo_lints
 on:
   push:
     branches: [main, "ci/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,42 +16,43 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  # A runner runs one job at a time: the build lock and the memory gate of scripts/lib/lock.sh
-  # are for a shared workstation.
+  CARGO_BUILD_JOBS: 2
+  # Each hosted runner has an isolated checkout and build directory.
   RC_NO_LOCK: 1
   RC_MIN_FREE_MB: 0
+  RC_JOBS: 2
 
 jobs:
   clippy:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-rust
-        with:
-          components: clippy,rustfmt
       - uses: ./.github/actions/rust-tests-cache
-      - name: Clippy over the workspace, its tests and its lints
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        with:
+          components: clippy
+      - name: Check workspace versions
+        run: scripts/set-version.sh --check
+      - name: Clippy over the workspace and all targets
+        run: scripts/cargo.sh clippy --locked --workspace --all-targets -- -D warnings
 
   test:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/rust-tests-cache
-      - name: Every test
-        run: cargo test --locked --workspace
-      - name: The repository's own rules
-        run: cargo test --locked -p ecommander --test repo_lints
+        with:
+          save: "true"
+      - name: Workspace tests, repository rules and doc tests
+        run: scripts/cargo.sh test --locked --workspace
 
-  # The scripts that carry the release: the build lock, the packaging helpers, the cache pruner
-  # and the bundle (scripts/tests/*.sh).
   scripts:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Script tests
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           for test in scripts/tests/*.sh; do bash "$test"; done
 
   package:
@@ -70,13 +61,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/rust-tests-cache
-      - name: Hold the one version (Cargo.toml and Cargo.lock together)
-        run: scripts/set-version.sh --check
-      - name: Build and stage the app bundle
+      - name: Build ZIP and drag-to-Applications DMG
         run: scripts/package-macos.sh --profile release-test
+      # Upload the archives rather than the raw app bundle, preserving its signature and modes.
       - uses: actions/upload-artifact@v4
         with:
-          name: ecommander-macos-aarch64
-          path: artifacts/macos/
+          name: ecommander-macos-aarch64-release-test
+          path: |
+            artifacts/macos/ecommander-*-macos-aarch64/*.zip
+            artifacts/macos/ecommander-*-macos-aarch64/*.dmg
           if-no-files-found: error
+          compression-level: 0
           retention-days: 14
