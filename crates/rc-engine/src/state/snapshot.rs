@@ -22,7 +22,7 @@ pub struct PanelSnapshot {
     pub view: PanelView,
     /// The order of the entries.
     pub sort: SortOrder,
-    /// Full, brief, a column set or the comments (RC-100-90).
+    /// Full, brief, a column set or thumbnails (RC-100-90).
     pub mode: ListMode,
     /// Whether hidden and system entries are listed.
     pub show_hidden: bool,

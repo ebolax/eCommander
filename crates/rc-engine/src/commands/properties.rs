@@ -32,7 +32,7 @@ impl Engine {
         })
     }
 
-    /// `file.properties`: each entry with its details and comment; a folder's contents counted
+    /// `file.properties`: each entry with its details; a folder's contents counted
     /// with `count`; sums when there are several.
     pub(crate) async fn properties(
         &self,
@@ -51,7 +51,6 @@ impl Engine {
             } else {
                 None
             };
-            let comment = self.comment_of(&vfs, path).await;
             // A photo's EXIF block, found by its extension: no other file is opened.
             let exif = if entry.kind == EntryKind::File && exif::is_photo_name(&path.path) {
                 exif::photo_summary(Arc::clone(&vfs), &path.path).await
@@ -63,7 +62,6 @@ impl Engine {
                 entry,
                 details,
                 usage,
-                comment,
                 exif,
             });
         }
@@ -245,4 +243,3 @@ fn sum(items: &[ItemProperties]) -> DirUsage {
     }
     total
 }
-

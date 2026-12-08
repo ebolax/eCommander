@@ -143,9 +143,8 @@ pub const MENUS: &[Menu] = &[
             Separator,
             Entry("toggle_bar.button_bar"),
             Entry("toggle_bar.vertical_button_bar"),
-            // The comments view, the automatic switch and the column sets (RC-100-90).
+            // The automatic switch and the column sets (RC-100-90).
             Separator,
-            Entry("panel.toggle_comments"),
             Entry("panel.toggle_auto_columns"),
             Slot::Dialog("columns.configure", Dialog::ColumnSets),
         ],

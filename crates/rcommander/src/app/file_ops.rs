@@ -26,6 +26,7 @@ mod run;
 mod strip;
 mod submit;
 mod totals;
+mod transfer;
 mod view;
 mod window;
 
@@ -259,6 +260,9 @@ impl App {
                 Vec::new()
             };
         }
+        if self.refuse_same_panel_transfer(panel, kind) {
+            return Vec::new();
+        }
         if let Some(effects) = self.archive_route(panel, kind) {
             return effects;
         }
@@ -387,46 +391,6 @@ impl App {
             FileOpsMsg::Compare(job) => return self.compare_question(job),
         }
         Vec::new()
-    }
-
-    /// OK in the dialog: its command, or the reason it has none shown in the dialog. "Queue"
-    /// (F2) puts a copy or move into the chosen queue list and remembers it (RC-010-15).
-    fn start(&mut self, background: bool) -> Vec<Effect> {
-        let Some(dialog) = &mut self.file_ops.dialog else {
-            return Vec::new();
-        };
-        let submitted = if background && dialog.queues() {
-            self.file_ops.queue_target = dialog.queue;
-            dialog.submit_queued()
-        } else {
-            dialog.submit()
-        };
-        let (command, follow) = match submitted {
-            Ok(submitted) => submitted,
-            Err(code) => {
-                dialog.error = Some(code);
-                return Vec::new();
-            }
-        };
-        let (panel, kind) = (dialog.panel, dialog.kind);
-        let mask = dialog
-            .supports_file_mask()
-            .then(|| dialog.file_mask.clone());
-        let mut effects = self.remember_transfer_mask(mask.as_deref());
-        self.file_ops.dialog = None;
-        if kind == FileDialog::NewText {
-            // No job: the file is made and handed to the editor at once.
-            let mut commands = vec![command];
-            commands.extend(run::follow_commands(panel, &follow, true));
-            return vec![Effect::Dispatch(panel, commands)];
-        }
-        effects.push(Effect::Ops(Submit {
-            panel,
-            command,
-            follow,
-            background,
-        }));
-        effects
     }
 
     /// Enter in the rename editor: the rename as a background job; a name that will not do

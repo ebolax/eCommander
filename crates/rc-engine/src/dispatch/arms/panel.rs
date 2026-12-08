@@ -25,7 +25,6 @@ macro_rules! arms {
                 descending,
             } => Ok($self.sort(panel, key, descending)),
             Command::SetListMode { panel, mode } => $self.set_list_mode(panel, mode).await,
-            Command::ToggleComments { panel } => $self.toggle_comments(panel).await,
             Command::ToggleAutoColumns {} => $self.toggle_auto_columns().await,
             Command::ToggleWatch {} => $self.toggle_watch().await,
             Command::ToggleHidden { show } => $self.toggle_hidden(show).await,

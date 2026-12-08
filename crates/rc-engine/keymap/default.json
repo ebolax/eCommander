@@ -119,7 +119,6 @@
   { "keys": "Ctrl+Shift+F8", "command": "panel.cycle_separate_tree" },
   { "keys": "Alt+F10", "window": "tree_dialog" },
   { "keys": "Shift+Tab", "window": "tree_focus" },
-  { "keys": "Ctrl+Shift+F2", "command": "panel.toggle_comments" },
   { "keys": "Ctrl+Shift+F1", "command": "panel.set_view", "name": "view_thumbnails", "params": {"mode": "thumbnails"} },
   { "keys": "Alt+Shift+F11", "command": "button_bar.focus", "name": "button_bar_focus", "params": {"bar": "horizontal"} },
   { "keys": "Alt+Shift+F12", "command": "button_bar.focus", "name": "vertical_button_bar_focus", "params": {"bar": "vertical"} }

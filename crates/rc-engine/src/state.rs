@@ -18,11 +18,11 @@ use crate::{
     SessionStatus, SessionTestReport, SettingValue, SortOrder, SshConfigReport, TerminalInfo,
     TreeItem, VaultStatus,
     compare::FileComparison,
+    file_content::{HexWindow, TextWindow},
     flat::FlatView,
     properties::{DirSize, PathUsage, PropertiesReport},
     sort::{names_for, sort_entries},
     sync::DirComparison,
-    file_content::{HexWindow, TextWindow},
 };
 
 mod file_digest;
@@ -53,10 +53,10 @@ pub struct PanelState {
     pub view: PanelView,
     /// The order of the entries; kept when the panel moves to another directory.
     pub sort: SortOrder,
-    /// Full, brief, a column set or the comments; kept when the panel moves to another
+    /// Full, brief, a column set or thumbnails; kept when the panel moves to another
     /// directory, unless a column set's folder mask switches it (RC-100-90).
     pub mode: ListMode,
-    /// How the mode was chosen and the folder's comments while the mode shows them (RC-100-90).
+    /// Whether the mode was chosen manually or by a folder mask (RC-100-90).
     pub columns: crate::columns::PanelColumns,
     /// Whether the entries include hidden and system ones (one switch for both panels).
     pub show_hidden: bool,
@@ -111,7 +111,7 @@ impl PanelState {
 
     /// The state after this one when the panel shows `path` with `entries`, listed in `sort`
     /// order with `show_hidden`: view, sort and mode stay, and the
-    /// quick filter and the comments in the same directory. Entries listed in another order than
+    /// quick filter in the same directory. Entries listed in another order than
     /// the panel has by now are sorted again.
     pub(crate) fn next(
         &self,
@@ -128,7 +128,7 @@ impl PanelState {
             view: self.view,
             sort: self.sort,
             mode: self.mode,
-            columns: self.columns.next(same_folder),
+            columns: self.columns.clone(),
             show_hidden,
             ..Self::showing(path, entries)
         };
@@ -136,7 +136,6 @@ impl PanelState {
             next.git.clone_from(&self.git);
         }
         next.carry_filter(self);
-        next.order_by_comments();
         next
     }
 

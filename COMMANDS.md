@@ -169,7 +169,6 @@ through its menu/internal command or assigned a key in Settings > Shortcuts.
 | `cm_toggleautomaticcolumns` | None | - | `panel.toggle_auto_columns` | Switch the automatic column sets on or off |
 | `cm_togglecommandline` | None | - | `toggle_bar.command_line` | Show/hide the command line |
 | `cm_togglecommandlineandlist` | None | File list/command line | `cmdline_toggle_focus` | Switch focus between the command line and active file list, preserving command text; requires a visible command line and a local file panel |
-| `cm_togglecomments` | `Ctrl+Shift+F2` | File list/tree | `panel.toggle_comments` | Comments view |
 | `cm_toggledrivebar` | None | - | `toggle_bar.drive_bar` | Show/hide the drive buttons |
 | `cm_togglefolderwatch` | None | - | `panel.toggle_watch` | Switch the file watcher on or off |
 | `cm_togglefunctionkeybar` | None | - | `toggle_bar.function_key_bar` | Show/hide the function-key bar |

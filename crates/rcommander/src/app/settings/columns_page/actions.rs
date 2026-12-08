@@ -151,9 +151,9 @@ pub(super) fn apply(page: &mut ColumnsPage, engine: &Engine, message: ColumnsMsg
         ColumnsMsg::AddRow => edit(page, |editor| {
             if editor.rows.len() < MAX_COLUMNS {
                 editor.rows.push(Row {
-                    field: Field::Comment,
+                    field: Field::Created,
                     title: String::new(),
-                    width: Field::Comment.default_width().to_string(),
+                    width: Field::Created.default_width().to_string(),
                     align: Align::Left,
                 });
             }

@@ -81,18 +81,16 @@ impl Layout<'_> {
 }
 
 /// What a row shows of an entry beyond the entry itself: inside an archive what it says about
-/// it, a folder's counted size, the entry's comment where the panel read them (RC-100-90), its
-/// git mark (RC-100-97).
+/// it, a folder's counted size and its git mark (RC-100-97).
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct About<'a> {
     pub archive: Option<&'a ArchiveInfo>,
     pub counted: Option<&'a DirSize>,
-    pub comment: Option<&'a str>,
     pub git: Option<GitMark>,
 }
 
 /// One entry's row; inside an archive with its packed size and its marks, a folder with its
-/// counted size (Space, Alt+Shift+Enter) when it has one, and its comment ([`About`]).
+/// counted size (Space, Alt+Shift+Enter) when it has one ([`About`]).
 pub(super) fn entry_row<'a>(
     entry: &'a Entry,
     icon: Option<Handle>,
@@ -104,7 +102,6 @@ pub(super) fn entry_row<'a>(
     let About {
         archive,
         counted,
-        comment,
         git,
     } = about;
     let info = archive.and_then(|archive| archive.get(&entry.name));
@@ -127,9 +124,6 @@ pub(super) fn entry_row<'a>(
         Column::Attributes => crate::format::attributes(entry),
         Column::User => owned(entry, width, state, |owner| &owner.user),
         Column::Group => owned(entry, width, state, |owner| &owner.group),
-        Column::Comment => comment
-            .map(|comment| comment.replace('\n', " "))
-            .unwrap_or_default(),
         Column::Git => git_marks::word(git).to_owned(),
     });
     let cells = Cells {

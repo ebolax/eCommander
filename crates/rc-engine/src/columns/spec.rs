@@ -66,15 +66,13 @@ pub enum Field {
     Owner,
     /// The owning group.
     Group,
-    /// The comment of `descript.ion`.
-    Comment,
     /// The git status as a word, where `panels.git_status` lets git run (RC-100-97).
     Git,
 }
 
 impl Field {
     /// Every field, in the order the editor offers them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 12] = [
         Self::Name,
         Self::Ext,
         Self::Size,
@@ -86,7 +84,6 @@ impl Field {
         Self::Rights,
         Self::Owner,
         Self::Group,
-        Self::Comment,
         Self::Git,
     ];
 
@@ -105,7 +102,6 @@ impl Field {
             Self::Rights => "rights",
             Self::Owner => "owner",
             Self::Group => "group",
-            Self::Comment => "comment",
             Self::Git => "git",
         }
     }
@@ -121,7 +117,6 @@ impl Field {
             Self::Modified => Some(SortKey::Date),
             Self::Created => Some(SortKey::Created),
             Self::Accessed => Some(SortKey::Accessed),
-            Self::Comment => Some(SortKey::Comment),
             Self::Packed
             | Self::Attributes
             | Self::Rights
@@ -135,7 +130,7 @@ impl Field {
     #[must_use]
     pub fn default_width(self) -> u16 {
         match self {
-            Self::Name | Self::Comment => 240,
+            Self::Name => 240,
             Self::Ext => 56,
             Self::Size | Self::Packed => 96,
             Self::Modified | Self::Created | Self::Accessed => 128,
@@ -239,19 +234,6 @@ impl ColumnSetSpec {
         }
     }
 
-    /// The comments view (Ctrl+Shift+F2, Total Commander's `cm_SrcComments`): name, extension
-    /// and comment.
-    #[must_use]
-    pub fn comments() -> Self {
-        Self::of(&[Field::Name, Field::Ext, Field::Comment])
-    }
-
-    /// Whether a column shows `field`.
-    #[must_use]
-    pub fn shows(&self, field: Field) -> bool {
-        self.columns.iter().any(|column| column.field == field)
-    }
-
     /// The spec in `text`, as the database keeps it: checked like any input.
     ///
     /// # Errors
@@ -264,9 +246,18 @@ impl ColumnSetSpec {
                 max: MAX_SPEC_BYTES,
             });
         }
-        let value: Value = serde_json::from_str(text).map_err(|error| ColumnSetError::Invalid {
-            reason: error.to_string(),
-        })?;
+        let mut value: Value =
+            serde_json::from_str(text).map_err(|error| ColumnSetError::Invalid {
+                reason: error.to_string(),
+            })?;
+        // Drop legacy comment columns without losing the rest of a saved set or its masks.
+        if let Some(columns) = value.get_mut("columns").and_then(Value::as_array_mut) {
+            let previous = columns.len();
+            columns.retain(|column| column.get("field").and_then(Value::as_str) != Some("comment"));
+            if previous > 0 && columns.is_empty() {
+                columns.push(serde_json::json!({ "field": "name", "width": 240 }));
+            }
+        }
         Self::from_value(value)
     }
 
@@ -384,3 +375,7 @@ pub fn clean_name(name: &str) -> Result<String, ColumnSetError> {
     }
     Ok(name.to_owned())
 }
+
+#[cfg(test)]
+#[path = "spec_tests.rs"]
+mod tests;

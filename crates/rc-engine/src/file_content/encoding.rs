@@ -1,5 +1,5 @@
 //! Which encoding a file's text is in, and decoding it: the one text decoding of the engine
-//! (RC-080-21). Bounded reads, the compare window, `descript.ion` comments, the Total Commander
+//! (RC-080-21). Bounded reads, the compare window, the Total Commander
 //! INI import and the content search's automatic mode all detect and decode here, so the same
 //! bytes read the same everywhere.
 //!
@@ -363,4 +363,3 @@ pub fn encode_char(c: char, encoding: TextEncoding) -> Option<Vec<u8>> {
         }
     }
 }
-

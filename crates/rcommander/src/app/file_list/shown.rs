@@ -1,5 +1,5 @@
 //! The columns a list draws (RC-100-90): the full view's, whose widths are the settings
-//! `columns.*_width`, or a column set's (`ListMode::Custom`) and the comments view's, whose
+//! `columns.*_width`, or a column set's (`ListMode::Custom`), whose
 //! widths are the set's own. Either way each column has a width at the default list font size
 //! (the name none: it takes the rest), the least it gives way to, its alignment, its title and
 //! what its grip drags. As in Total Commander's custom columns the name always stands first; a
@@ -44,9 +44,8 @@ pub(in crate::app) fn full(columns: &[Column], widths: &ColumnWidths) -> Vec<Sho
         .collect()
 }
 
-/// The columns of `spec`, the name first; the widths a grip drags are the set `set`'s (none for
-/// the comments view, whose widths are fixed).
-pub(in crate::app) fn custom(spec: &ColumnSetSpec, set: Option<i64>) -> Vec<Shown> {
+/// The columns of `spec`, the name first; grips edit the widths in column set `set`.
+pub(in crate::app) fn custom(spec: &ColumnSetSpec, set: i64) -> Vec<Shown> {
     let name_title = spec
         .columns
         .iter()
@@ -70,7 +69,7 @@ pub(in crate::app) fn custom(spec: &ColumnSetSpec, set: Option<i64>) -> Vec<Show
             least: f32::from(MIN_WIDTH),
             right: column.align == Align::Right,
             title: column.title.clone(),
-            grip: set.map(|set| Target::SetColumn { set, index }),
+            grip: Some(Target::SetColumn { set, index }),
         });
     }
     shown
@@ -90,8 +89,6 @@ pub(in crate::app) fn column_of(field: Field) -> Column {
         Field::Rights => Column::Rights,
         Field::Owner => Column::User,
         Field::Group => Column::Group,
-        Field::Comment => Column::Comment,
         Field::Git => Column::Git,
     }
 }
-

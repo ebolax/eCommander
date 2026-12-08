@@ -18,9 +18,6 @@ pub struct ItemProperties {
     /// A folder's contents, when they were counted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<DirUsage>,
-    /// The `descript.ion` comment.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub comment: Option<String>,
     /// A photo's EXIF: camera, capture time, exposure, size, position (RC-100-99); only for a
     /// JPEG, PNG or WebP that has it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -129,7 +129,6 @@ fn title(shown: Column) -> &'static str {
         Column::Attributes => t!("column.field.attributes"),
         Column::User => t!("column.field.owner"),
         Column::Group => t!("column.field.group"),
-        Column::Comment => t!("column.field.comment"),
         Column::Git => t!("column.field.git"),
     }
 }

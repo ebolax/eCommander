@@ -298,18 +298,17 @@ pub(super) fn one_of_each() -> Vec<Command> {
             step: crate::ZoomStep::In,
         },
         Command::ToggleHidden { show: Some(true) },
-        Command::ToggleComments { panel: None },
         Command::ToggleAutoColumns {},
         Command::ToggleWatch {},
         Command::ListColumnSets {},
         Command::GetColumnSet { id: 1 },
         Command::CreateColumnSet {
             name: "Photos".into(),
-            spec: crate::ColumnSetSpec::comments(),
+            spec: crate::ColumnSetSpec::of(&[crate::Field::Name, crate::Field::Ext]),
         },
         Command::UpdateColumnSet {
             id: 1,
-            spec: crate::ColumnSetSpec::comments(),
+            spec: crate::ColumnSetSpec::of(&[crate::Field::Name, crate::Field::Ext]),
         },
         Command::RenameColumnSet {
             id: 1,

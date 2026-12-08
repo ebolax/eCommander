@@ -162,3 +162,29 @@ fn file_menu_places_here_actions_immediately_after_their_original_actions() {
         assert_eq!(text.replace('&', ""), label);
     }
 }
+
+#[test]
+fn file_comments_have_no_menu_palette_internal_command_or_shortcut_entry_points() {
+    let name = "panel.toggle_comments";
+    assert!(
+        MENUS
+            .iter()
+            .all(|menu| !menu.slots.contains(&Slot::Entry(name)))
+    );
+    let mut keymap = Keymap::standard();
+    assert!(!keymap.bindings().iter().any(|binding| binding.name == name));
+    assert!(
+        keymap
+            .assign("Meta+Shift+F12".parse().unwrap(), name)
+            .is_err()
+    );
+    assert!(rc_engine::user_commands::tc_names::row_of("cm_togglecomments").is_none());
+    assert!(
+        serde_json::from_value::<rc_engine::Command>(
+            serde_json::json!({"command": name, "params": {}})
+        )
+        .is_err()
+    );
+    let entries = super::super::entries(&keymap, &reach::standard(), false);
+    assert!(!entries.iter().any(|entry| entry.name == name));
+}

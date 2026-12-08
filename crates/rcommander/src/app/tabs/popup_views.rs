@@ -1,5 +1,5 @@
 //! The menu of the views a panel shows (RC-100-90, Total Commander's `cm_SrcCustomViewMenu`): a
-//! right click on the column header opens it - the full and the brief view, the comments, every
+//! right click on the column header opens it - the full and the brief view, every
 //! column set in the person's order, and "Configure..." for the settings' Columns tab. The view
 //! the panel shows is marked and holds the cursor.
 
@@ -14,7 +14,6 @@ impl Popup {
         let fixed = [
             (t!("columns.menu.full").to_owned(), ListMode::Full),
             (t!("columns.menu.brief").to_owned(), ListMode::Brief),
-            (t!("columns.menu.comments").to_owned(), ListMode::Comments),
         ];
         let named = sets
             .iter()
@@ -40,4 +39,3 @@ impl Popup {
         }
     }
 }
-

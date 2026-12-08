@@ -120,10 +120,6 @@ impl Engine {
             .map_err(|error| write_error(error, &shown))?
             .ok_or(ColumnSetError::Unknown { id })?;
         self.publish(EngineEvent::ColumnSetsChanged);
-        // A panel showing the set draws its new columns, and reads comments it now shows.
-        for panel in self.panels_showing(id) {
-            self.columns_follow(panel, false).await;
-        }
         Ok(answer(ColumnSetsOutcome::Done {}))
     }
 
@@ -153,7 +149,6 @@ impl Engine {
                 if state.panel(panel).mode == gone {
                     let shown = state.panel_mut(panel);
                     shown.mode = ListMode::Full;
-                    shown.columns.comments = None;
                 }
                 for tab in state.tabs.set_mut(panel).tabs_mut() {
                     if tab.mode == gone {
@@ -181,4 +176,3 @@ impl Engine {
             .collect()
     }
 }
-

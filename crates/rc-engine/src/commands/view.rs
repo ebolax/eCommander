@@ -44,8 +44,6 @@ impl Engine {
                 let name = panel.cursor_entry().map(|entry| entry.name.clone());
                 panel.relist(sorted.into());
                 panel.cursor = name.and_then(|name| panel.index_of(&name)).unwrap_or(0);
-                // By comment once the panel has read them (RC-100-90).
-                panel.order_by_comments();
             }
             panel.snapshot(id, active)
         };
@@ -131,4 +129,3 @@ impl Engine {
         failure.map_or(Ok(()), Err)
     }
 }
-

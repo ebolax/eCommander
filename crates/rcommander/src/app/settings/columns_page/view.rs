@@ -49,7 +49,6 @@ fn field_name(field: Field) -> &'static str {
         Field::Rights => t!("column.field.rights"),
         Field::Owner => t!("column.field.owner"),
         Field::Group => t!("column.field.group"),
-        Field::Comment => t!("column.field.comment"),
         Field::Git => t!("column.field.git"),
     }
 }

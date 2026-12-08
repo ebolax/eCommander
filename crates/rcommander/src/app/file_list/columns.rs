@@ -55,8 +55,6 @@ pub enum Column {
     User,
     /// A column set's owning group.
     Group,
-    /// A column set's or the comments view's `descript.ion` comment.
-    Comment,
     /// A column set's git status as a word (RC-100-97).
     Git,
 }
@@ -82,7 +80,6 @@ impl Column {
             Self::Date => Some(SortKey::Date),
             Self::Created => Some(SortKey::Created),
             Self::Accessed => Some(SortKey::Accessed),
-            Self::Comment => Some(SortKey::Comment),
             Self::Packed
             | Self::Rights
             | Self::Owner
@@ -107,7 +104,6 @@ impl Column {
             | Self::Attributes
             | Self::User
             | Self::Group
-            | Self::Comment
             | Self::Git => None,
             Self::Ext => Some(EXT_WIDTH_KEY),
             Self::Size => Some(SIZE_WIDTH_KEY),
@@ -251,4 +247,3 @@ pub(super) fn brief_width(width: f32, columns: usize, icon: bool) -> f32 {
     // The row's padding, the pill and the 6 after it.
     (inner / columns - 6.0 * 2.0 - 3.0 - 6.0 - icon).max(0.0)
 }
-

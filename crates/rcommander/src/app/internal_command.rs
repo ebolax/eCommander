@@ -148,7 +148,6 @@ fn describe_row(row: &str) -> String {
         "terminal.maximize" => t!("internal_cmd.desc.terminal_max").to_owned(),
         "center_divider" => t!("internal_cmd.desc.center_divider").to_owned(),
         "file.associations" => t!("internal_cmd.desc.associations").to_owned(),
-        "panel.toggle_comments" => t!("internal_cmd.desc.toggle_comments").to_owned(),
         "panel.toggle_auto_columns" => t!("internal_cmd.desc.toggle_auto_cols").to_owned(),
         "columns.configure" => t!("internal_cmd.desc.configure_cols").to_owned(),
         "start_menu.manager" => t!("internal_cmd.desc.start_menu").to_owned(),

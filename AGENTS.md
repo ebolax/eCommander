@@ -8,7 +8,7 @@ Read `docs/PROJECT_STATE.md` for the handoff and `docs/ARCHITECTURE.md` for owne
 
 - The Iced app and macOS bridges live in `crates/rcommander`. `rc-engine` owns GUI-independent state, dispatch and backend coordination. `rc-vfs` / `rc-ops` own file access and operations; `rc-db` / `rc-vault` own persistence and secrets. Keep these boundaries and Iced.
 - Check `git status` and relevant diffs before editing. Scope searches to the task; preserve unrelated/untracked work. **Never delete `YAPILACAK.md`**, the owner's personal backlog; its reports are not confirmed bugs.
-- Removed features must stay removed unless requested: Edit Comment, Test Archives, selection save/load to/from files, selection loading from clipboard, Commands > Load list file and View > Programs. Reading existing comments, archive extraction checks and in-memory Save/Restore Selection remain.
+- Removed features must stay removed unless requested: Edit Comment, Test Archives, selection save/load to/from files, selection loading from clipboard, Commands > Load list file and View > Programs. File comment reading, display, columns and sorting are also removed. Archive extraction checks and in-memory Save/Restore Selection remain.
 - Prefer minimal changes in the owning module. Remove features only at the owner's request. Explain retained disabled code and use narrow `#[allow(dead_code)]` where necessary.
 - Do not add Windows/Linux, WSL, X11 or Win32 implementations. Preserve foreign-path parsing used by archives and supported imports.
 - Change versions only when requested, with `scripts/set-version.sh`. Preserve existing manifest/lockfile edits. Avoid blanket staging; inspect `git diff --cached Cargo.toml` before committing.

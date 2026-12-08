@@ -50,7 +50,7 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 | Menus/toolbars | App `app/palette/menu_bar{.rs,/spec.rs}`, `palette/reach.json`, `context_menu{.rs,/menu.rs,/view.rs}`, `button_bar/`; `rc-db/src/button_bars.rs` |
 | Settings/shortcuts | `rc-engine/src/settings/schema/`; app `app/settings/{page,tabs,draft,save,apply,view,shortcuts,shortcuts_view}.rs`, `shortcuts/internal.rs` |
 | Panels/images | App `app/{panel,file_list,icons,thumbnails}.rs` and submodules; `platform/file_icons.rs` |
-| File inspection | `rc-engine/src/file_content/`, `commands/{file_read,file_ops,comment}.rs`, `comments.rs`, `remote_edit/` |
+| File inspection | `rc-engine/src/file_content/`, `commands/{file_read,file_ops}.rs`, `remote_edit/` |
 | Tests | Adjacent `*_tests.rs`, app `app/harness.rs`, `rcommander/tests/repo_lints/`, `rc-engine/tests/live/` |
 
 ## Command and UI routing
@@ -73,7 +73,7 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 - Toolbar direct/overflow/sub-bar selection/archive actions use `run_bound`; programs/multi-row commands use engine execution. Internal archive rows publish `WindowRow`; app `user_commands/update.rs` opens their dialogs. The event has no panel/completion token, so UI delivery uses the then-active panel and does not pause internal sequences.
 - Execute Internal Command has separate routing in `app/internal_command.rs`: Here actions, Save/Restore Selection and Compare Directories have explicit handling independent of assigned shortcuts. Engine internal execution resolves no-default-key Save Selection as well as standard keymap and toolbar-toggle rows. Compare Directories uses the existing alias/command, not a new registry ID.
 - Entry context menus use Here aliases for native and drawn choices. Right-click activates the target panel and adjusts selection/cursor; background menus omit archive actions.
-- File archive order is Pack, Pack Here, Unpack, Unpack Here. Mark places Save Selection immediately before Restore Selection. Edit Comment, Test Archives and selection file/clipboard import/export are removed. Existing comment reading remains. Commands > Load list file, `panel.load_list` and their reader/picker routing are removed. `commands/panel_list_settings.rs` retains shared ignore-list settings; search-result flat views remain.
+- File archive order is Pack, Pack Here, Unpack, Unpack Here. Mark places Save Selection immediately before Restore Selection. Edit Comment, Test Archives and selection file/clipboard import/export are removed. File comment reading, display, columns and sorting are removed as well. Commands > Load list file, `panel.load_list` and their reader/picker routing are removed. `commands/panel_list_settings.rs` retains shared ignore-list settings; search-result flat views remain.
 - Mark places Copy names immediately before Copy names with path. `palette.rs` adds `copy_names` as `Action::Bound(Command::CopyNames { format: Names, .. })`; `run_bound` reaches the same properties/clipboard operation as context-menu Copy name. This app palette row is not a new engine command or default key.
 
 Save/Restore Selection is ephemeral engine state shared across panels/tabs: exact entry names only, with no directory/backend identity. Restore replaces the target selection with current matching entries when the record is nonempty; an empty record is a no-op. Saving empty clears the record. Implicit-source file operations can snapshot nonempty selections into the same record. No per-panel selection memory remains.

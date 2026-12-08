@@ -141,7 +141,6 @@ impl Engine {
             panel: id,
             change: PanelChange::Navigated,
         });
-        self.columns_follow(id, false).await;
         Ok(self.tabs_outcome(id))
     }
 
@@ -202,7 +201,6 @@ impl Engine {
             panel: id,
             change: PanelChange::Navigated,
         });
-        self.columns_follow(id, false).await;
         Ok(self.tabs_outcome(id))
     }
 
@@ -361,4 +359,3 @@ impl Engine {
         Err(first.unwrap_or(EngineError::BackendUnavailable))
     }
 }
-

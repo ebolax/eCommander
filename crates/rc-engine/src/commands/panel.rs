@@ -142,7 +142,6 @@ impl Engine {
         if let Some(arriving) = arriving {
             arriving.follow(self.clone(), id, Placing { wanted, placed });
         }
-        self.columns_follow(id, false).await;
         // A panel that shows its terminal takes the shell along (RC-040-04).
         self.terminal_follows_panel(id).await;
         Ok(Outcome::Panel(snapshot))
@@ -205,8 +204,6 @@ impl Engine {
             panel: id,
             change: PanelChange::Navigated,
         });
-        // The comments are read again with the folder (F2, a comment set; RC-100-90).
-        self.columns_follow(id, true).await;
         Ok(Outcome::Panel(snapshot))
     }
 

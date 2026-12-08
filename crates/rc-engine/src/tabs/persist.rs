@@ -306,9 +306,6 @@ impl Engine {
             panel,
             change: PanelChange::Navigated,
         });
-        self.columns_follow(panel, false).await;
         Ok(())
     }
 }
-
-

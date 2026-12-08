@@ -4,7 +4,7 @@
 //! switch. A panel on a server adds the rights column,
 //! as `ls -l` prints them: always over SFTP, over FTP when the server lists them (RC-070-03). The
 //! owner column follows where it is switched on and the backend names owners (RC-060-02). A column
-//! set or the comments view (RC-100-90) shows its own columns instead (`shown.rs`). While a long
+//! set (RC-100-90) shows its own columns instead (`shown.rs`). While a long
 //! listing still arrives, the status line counts what came so far. In a git repository, with
 //! `panels.git_status` on, the rows carry their git marks and the status line the branch
 //! (`git_marks.rs`, RC-100-97).
@@ -20,7 +20,7 @@ use iced::{
     Alignment, Element, Length,
     widget::{Space, column, container, mouse_area, row, sensor},
 };
-use rc_engine::{ColumnSetSpec, ListMode, PanelId};
+use rc_engine::{ListMode, PanelId};
 use rc_vfs::{BackendId, Entry};
 
 use super::{
@@ -106,7 +106,6 @@ impl App {
                     let about = About {
                         archive,
                         counted: pane.state.dir_sizes.get(&entry.name),
-                        comment: pane.state.comment(&entry.name),
                         git: mark,
                     };
                     entry_row(entry, icon, about, state, layout, tokens)
@@ -251,11 +250,10 @@ fn status_text<'a>(pane: &'a Pane, tokens: &'static Tokens) -> Element<'a, Messa
 /// The columns of `pane`'s full view, the rows' and the header's.
 fn shown_columns(pane: &Pane, resize: &Resize) -> Vec<Shown> {
     match pane.state.mode {
-        ListMode::Comments => return shown::custom(&ColumnSetSpec::comments(), None),
         ListMode::Custom { set } => {
             // A set not known (deleted, not read yet) shows the full view.
             if let Some(found) = resize.set(set) {
-                return shown::custom(&found.spec, Some(set));
+                return shown::custom(&found.spec, set);
             }
         }
         ListMode::Full | ListMode::Brief | ListMode::Thumbnails => {}

@@ -147,9 +147,6 @@ fn facts<'a>(report: &'a PropertiesReport, tokens: &'static Tokens) -> Element<'
     if let Some(links) = item.details.links.filter(|links| *links > 1) {
         rows = rows.push(fact(t!("props.links"), links.to_string(), tokens));
     }
-    if let Some(comment) = &item.comment {
-        rows = rows.push(fact(t!("props.comment"), comment.clone(), tokens));
-    }
     for (label, value) in item.exif.iter().flat_map(super::exif::facts) {
         rows = rows.push(fact(label, value, tokens));
     }

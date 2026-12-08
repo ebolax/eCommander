@@ -63,7 +63,7 @@ catalogue keys and stored sorting values are preserved.
 | Settings > Folders > Drives never watched (`panels.watch_exclude`), drive-list validation and exclusion filtering | Local/network/background watcher controls remain; legacy exclusion values are ignored |
 | Settings > Folders > Follow the other panel on the same drive from a typed drive letter (`drives.follow_on_own_drive`) | The separate `drives.follow_other_panel` option still follows when switching to a different drive; legacy same-drive values are ignored |
 | Settings > Programs > External compare program and its arguments; external-process launch and copy notice | Compare by content, overwrite-conflict Compare and sync-row comparison use the built-in diff window; legacy external-tool settings are ignored |
-| File > Edit Comment, `file.set_comment`, `cm_editcomment`, Ctrl+Z | Read-only `descript.ion` parsing and displayed comments |
+| All file comments: Edit Comment, Comments view, `cm_togglecomments`, `panel.toggle_comments`, comment columns/sorting and Properties display | `descript.ion` files remain ordinary user files; old Comments modes/sorts fall back to Full/Name and stored column sets omit legacy comment columns |
 | File > Test Archives, `archive.test`, `cm_testarchive`, Alt+Shift+F9 and its job/runner | Ordinary archive read/pack/extract integrity handling |
 | Selection save/load to/from files and loading selection from clipboard | Shared in-memory Save/Restore Selection |
 | Commands > Load list file, `panel.load_list`, reader/parser, picker routing, errors/catalogue | Ignore-list settings and search-result flat views |

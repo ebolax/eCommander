@@ -49,20 +49,19 @@ pub enum PanelView {
 }
 
 /// How a file list lays out its entries: Total Commander's full and brief views, a column set,
-/// the comments view (RC-100-90) and the thumbnails (RC-100-89).
+/// or thumbnails (RC-100-89).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ListMode {
     /// One entry per line with name, extension, size and date (Ctrl+F2).
     #[default]
+    #[serde(alias = "comments")] // Older saved tabs and workspaces use the full view.
     Full,
     /// Names only, in several columns side by side (Ctrl+F1).
     Brief,
     /// One entry per line with the columns of the column set `set`; a set deleted since shows
     /// the full view.
     Custom { set: i64 },
-    /// One entry per line with name, extension and comment (Ctrl+Shift+F2).
-    Comments,
     /// A grid of square tiles, a picture's thumbnail or an icon over each name (Ctrl+Shift+F1,
     /// RC-100-89).
     Thumbnails,

@@ -62,7 +62,7 @@
 //! `..` at its root leaves it.
 //! A file opened from inside one gets a read-only copy in a temporary folder ([`unpacked`]),
 //! which the app removes at exit, or at a later start once its process has ended.
-//! Properties, attributes and times, links, occupied space, `descript.ion` comments and names
+//! Properties, attributes and times, links, occupied space and names
 //! for the clipboard are the `file.*` commands of RC-020-06 (`commands/properties.rs`); the size
 //! column's folder counts run in the background per panel (`commands/dir_count.rs`).
 //! FTPS certificates the system roots do not vouch for wait for a person too (`certs.rs`,
@@ -81,7 +81,6 @@ mod certs;
 pub mod columns;
 pub mod command_line;
 mod commands;
-mod comments;
 pub mod compare;
 mod connections;
 pub mod device_transfer;
@@ -90,6 +89,7 @@ mod dispatch;
 mod drives;
 mod error;
 mod event;
+pub mod file_content;
 pub mod file_filter;
 mod flat;
 pub mod forwards;
@@ -127,7 +127,6 @@ mod transfers;
 pub mod tree;
 pub mod unpacked;
 pub mod user_commands;
-pub mod file_content;
 mod watch;
 pub mod workspaces;
 mod zone;

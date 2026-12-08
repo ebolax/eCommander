@@ -173,11 +173,6 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         summary: "Switch the automatic column sets by folder mask on or off; the choice is stored",
     },
     CommandSpec {
-        id: "panel.toggle_comments",
-        class: CommandClass::Read,
-        summary: "Switch a panel between the comments view (name, extension, descript.ion comment) and the view before it",
-    },
-    CommandSpec {
         id: "panel.toggle_cursor_selection",
         class: CommandClass::Read,
         summary: "Select or deselect the entry under a panel's cursor, then move the cursor down",
@@ -291,18 +286,13 @@ macro_rules! commands {
                 #[serde(default)]
                 descending: Option<bool>,
             },
-            /// `full`, `brief`, `comments`, `thumbnails` (RC-100-89) or
+            /// `full`, `brief`, `thumbnails` (RC-100-89) or
             /// `{"custom": {"set": <id>}}` (RC-100-90), chosen by hand: it stays until the panel
             /// enters a folder of another set's mask.
             "panel.set_view" => SetListMode {
                 #[serde(default)]
                 panel: Option<PanelId>,
                 mode: ListMode,
-            },
-            /// Ctrl+Shift+F2 (Total Commander's `cm_SrcComments`): the comments view, or back.
-            "panel.toggle_comments" => ToggleComments {
-                #[serde(default)]
-                panel: Option<PanelId>,
             },
             /// Total Commander's `cm_ToggleAutoViewModeSwitch`: `columns.auto_switch` switched.
             "panel.toggle_auto_columns" => ToggleAutoColumns {},

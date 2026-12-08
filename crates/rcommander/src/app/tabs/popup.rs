@@ -36,7 +36,7 @@ pub enum PopupAction {
     /// Show a terminal session (the list of sessions).
     ShowTerminal(TermId),
     CloseTerminal(TermId),
-    /// Show the panel in this view: full, brief, a column set, the comments (RC-100-90).
+    /// Show the panel in this view: full, brief, a column set or thumbnails (RC-100-90).
     View(rc_engine::ListMode),
     /// Open the Columns tab of the settings.
     ConfigureColumns,
@@ -388,4 +388,3 @@ impl Popup {
         None
     }
 }
-
