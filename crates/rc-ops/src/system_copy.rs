@@ -1,12 +1,11 @@
 //! A copy from disk to disk through the operating system's own call (RC-110-65,
-//! `rc_vfs::Vfs::copy_file`): `CopyFileExW` on Windows - a copy within one SMB share stays on the
-//! server -, `copy_file_range` on Linux - a reflink where the file system has one. A file of
+//! `rc_vfs::Vfs::copy_file`): APFS cloning on macOS where supported. A file of
 //! [`SYSTEM_COPY_MIN`] bytes or more takes it between two places on this machine's disks, unless
 //! the job verifies (the stream computes the source's checksum on its way) or the file's part is
 //! continued; everything else is streamed (`stream_pair.rs`).
 //!
-//! It keeps what the stream keeps: the progress counts the bytes the system copied, a pause
-//! holds the copy at its next piece and a cancel stops it; the file is written under a hidden
+//! It keeps what the stream keeps: the progress counts the cloned bytes, pause/cancel is
+//! checked before and after the short clone call; the file is written under a hidden
 //! temporary name ([`system_copy_path`]) and takes its target's name as a part does
 //! ([`Runner::settle`], the overwrite rules with it), then gets its zone ([`Runner::keep_zone`],
 //! RC-110-56) and its time and attributes ([`Runner::preserve`]). A cancel, a failure or a name
@@ -62,6 +61,7 @@ impl Runner {
             return Ok(None);
         }
         let temp = system_copy_path(&placement.dest, self.job.id);
+        let _writing = crate::temp_name::writing(BackendId::Local, &temp);
         // What a run killed in the middle left there, and a part an earlier copy left that is
         // not continued: the stream would write over it.
         remove_leftover(self.dst.as_ref(), &temp).await;
@@ -86,7 +86,13 @@ impl Runner {
         };
         // Never compared: a job that verifies streams its files.
         let not_verified = blake3::Hasher::new().finalize();
-        let landed = match self.check_copy(item, &temp, &not_verified, copied).await {
+        // A clone may finish before the monitor's next tick. Honor a pause/cancel received
+        // with its final progress report before publishing it over an existing target.
+        let checked = match self.checkpoint().await {
+            Ok(()) => self.check_copy(item, &temp, &not_verified, copied).await,
+            Err(stop) => Err(stop.into()),
+        };
+        let landed = match checked {
             Ok(()) => self
                 .settle(&temp, &placement.dest, placement.mode)
                 .await

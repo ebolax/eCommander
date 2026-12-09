@@ -14,6 +14,10 @@ pub const EXT_WIDTH_KEY: &str = "columns.ext_width";
 pub const SIZE_WIDTH_KEY: &str = "columns.size_width";
 /// The packed size column's width, inside an archive.
 pub const PACKED_WIDTH_KEY: &str = "columns.packed_width";
+/// The shared date/time pattern for Modified, Created and Accessed columns.
+pub const DATE_TIME_FORMAT_KEY: &str = "columns.datetime_format";
+/// ISO-style local date and time, including seconds.
+pub const DEFAULT_DATE_TIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 /// The date column's width.
 pub const DATE_WIDTH_KEY: &str = "columns.date_width";
 /// The rights column's width, on a server.
@@ -77,10 +81,21 @@ pub(super) const PACKED_WIDTH: SettingSpec = width(
     "setting.columns.packed_width",
     "setting.columns.packed_width.help",
 );
+pub(super) const DATE_TIME_FORMAT: SettingSpec = SettingSpec {
+    key: DATE_TIME_FORMAT_KEY,
+    page: SettingPage::Appearance,
+    kind: SettingKind::DateTimeFormat {
+        default: DEFAULT_DATE_TIME_FORMAT,
+    },
+    label: "setting.columns.datetime_format",
+    help: "setting.columns.datetime_format.help",
+    protected: false,
+    restart: false,
+};
 pub(super) const DATE_WIDTH: SettingSpec = width(
     DATE_WIDTH_KEY,
     48,
-    128,
+    168,
     "setting.columns.date_width",
     "setting.columns.date_width.help",
 );
@@ -190,3 +205,7 @@ pub(super) const ROW_HEIGHT_PADDING: SettingSpec = SettingSpec {
     protected: false,
     restart: false,
 };
+
+#[cfg(test)]
+#[path = "datetime_tests.rs"]
+mod datetime_tests;

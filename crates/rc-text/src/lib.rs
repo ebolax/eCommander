@@ -98,7 +98,9 @@ impl Decoder {
         let whole = bytes.len() - bytes.len() % 2;
         units.extend(
             bytes[..whole]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| join(pair[0], pair[1], self.encoding == Encoding::Utf16Le)),
         );
         self.consume(&bytes[whole..], units, out);
@@ -161,7 +163,7 @@ fn utf16_char(unit: u16, low: Option<u16>) -> char {
 
 /// A Windows-1252 byte as a character: the C1 range it repurposes, Latin-1 elsewhere.
 fn char_of_1252(byte: u8) -> char {
-    let high = match byte {
+    match byte {
         0x80 => '\u{20AC}',
         0x82 => '\u{201A}',
         0x83 => '\u{0192}',
@@ -190,8 +192,7 @@ fn char_of_1252(byte: u8) -> char {
         0x9E => '\u{017E}',
         0x9F => '\u{0178}',
         // The rest of the C1 range, and every other byte, is Latin-1's own.
-        0x81 | 0x8D | 0x8F | 0x90 | 0x9D => return char::REPLACEMENT_CHARACTER,
-        _ => return char::from(byte),
-    };
-    high
+        0x81 | 0x8D | 0x8F | 0x90 | 0x9D => char::REPLACEMENT_CHARACTER,
+        _ => char::from(byte),
+    }
 }

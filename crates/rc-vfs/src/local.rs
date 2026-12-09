@@ -8,6 +8,7 @@ mod describe;
 mod links;
 pub(crate) mod space;
 mod system_copy;
+mod timestamps;
 mod unix;
 
 use unix as platform;
@@ -181,9 +182,7 @@ impl Vfs for LocalFs {
     }
 
     async fn rename(&self, from: &Path, to: &Path) -> Result<()> {
-        tokio::fs::rename(from, to)
-            .await
-            .map_err(io_err(from))
+        tokio::fs::rename(from, to).await.map_err(io_err(from))
     }
 
     /// `fsync` of the file and of its folder, which makes a rename into it durable.
@@ -234,12 +233,16 @@ impl Vfs for LocalFs {
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         let shown = path.to_path_buf();
         blocking(WORK, path, move || {
-            // Follows a link, as before; the access time stays.
-            std::fs::set_times(
-                &shown,
-                std::fs::FileTimes::new().set_modified(modified),
-            )
-            .map_err(io_err(&shown))
+            timestamps::set_modified(&shown, modified)
+        })
+        .await
+    }
+
+    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
+        let shown = original.to_path_buf();
+        let (original, replacement) = (original.to_path_buf(), replacement.to_path_buf());
+        blocking(WORK, &shown, move || {
+            timestamps::preserve_created(&original, &replacement)
         })
         .await
     }

@@ -11,7 +11,7 @@
 //! the operating system's own copy instead, with the same progress, pause and cancel
 //! (`system_copy.rs`, RC-110-65).
 //!
-//! A copy to or from a server goes through `<name>.rcpart` on the target, also onto a local disk -
+//! A copy to or from a server goes through `.<name>.ecpart` on the target, also onto a local disk -
 //! a download that broke off must leave its part to be continued - and survives a lost
 //! connection (`resume.rs`, RC-060-07). A copy from disk to disk goes the same way (RC-080-04,
 //! unlike Total Commander, which writes in place): a process killed in the middle must not leave
@@ -446,6 +446,11 @@ impl Runner {
         self.failed_on = None;
         // Staged, the copy is written under a part name, replaced when it is left over.
         let part = self.staged.then(|| part_path(dest));
+        let _writing = part.as_ref().and_then(|part| {
+            self.dst_id
+                .clone()
+                .map(|backend| crate::temp_name::writing(backend, part))
+        });
         let written = part.as_deref().unwrap_or(dest);
         let pair = self.one_ftp_pair().await?;
         let size = self.size_first(item).await;

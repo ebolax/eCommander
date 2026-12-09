@@ -448,6 +448,69 @@ mask. For example, `*.json;*.txt` includes those file types, while
 `*.* | node_modules/ vendor/ .git/` excludes those directory trees. During a filtered move,
 nonmatching files and excluded directories remain at the source.
 
+For copies to a local macOS filesystem, **Keep time stamps and permissions** controls the
+source's modification time and permissions. With it enabled, the destination receives the
+source's Modified time and permissions; with it disabled, Modified reflects the copy and
+permissions follow normal file-creation rules. The source file is not modified.
+
+When overwriting an existing regular file, its destination **Created** time is preserved
+regardless of that option. A newly created destination keeps its own creation time. Copies
+still use a temporary file before replacing the old target. Creation-time preservation is
+performed before replacement; if it fails, the old target remains intact. Filesystems and
+remote backends that do not expose creation-time support may behave differently.
+
+Copies use a hidden temporary file beside the destination (`.filename.ecpart`, or
+`.filename.job.ecpart` for native copies) and rename it
+to the final name only after the copy completes. eCommander hides only temporary paths
+currently owned by its writers, even with **Show hidden files** enabled. Leftover `.ecpart`
+and legacy `.rcpart` files remain visible in ordinary file lists for recovery or cleanup,
+including when hidden files are disabled. Legacy copy parts can still be resumed; they are
+migrated to the new name without replacing an existing new-format part. Safety checks,
+overwrite protection, timestamp preservation and transfer resumption remain in place.
+
+Fresh local copies of at least 1 MiB can use APFS copy-on-write cloning when both locations
+are on a supporting filesystem. The files remain independent when edited. Cloning can be
+very fast because it initially shares data blocks; it does not measure physical disk-write
+throughput. Unsupported filesystems, source files with custom extended attributes or flags,
+verified copies and transfers continued from partial files use the existing buffered stream.
+Source metadata is not silently adopted by the fast path: destination creation time and the
+**Keep timestamps and permissions** option retain the behavior described above. A successful
+clone may complete its progress bar immediately.
+
+In dialogs and tool windows, **Tab** and **Shift+Tab** move forwards and backwards through
+the active window's input fields and enabled controls, wrapping at either end. This includes
+the **Pause/Resume**, **Background** and **Cancel** buttons in Copying/Moving. Enter/Space
+activates a focused button. Tab in the main file panels keeps its panel-switching behavior;
+Ctrl+Tab and other modified shortcuts keep their existing actions.
+
+Sending a running operation to **Background** (button, F2 or Escape in its progress window)
+hides the progress window and lets it continue without opening or raising Queue.
+The bottom background bar shows a live progress bar and percentage even when collapsed.
+For multiple unfinished jobs it combines their progress by bytes, or by file count when
+there are no byte totals (such as moving items to Trash). `~` marks estimated progress
+while some jobs are still being counted. Expand the bar to see individual job progress.
+The **Queue (F2)** button or F2 in the initial Copy/Move dialog opens the Queue window
+after the operation is accepted into the queue.
+
+Successfully completed operations disappear from the Queue list automatically. Failed,
+cancelled and partially completed operations (with skipped or failed files) remain listed
+for inspection.
+Once all queued work finishes successfully and the list is empty, the Queue window closes
+automatically. Pending work in another list keeps it open. A manually opened empty Queue
+window stays open. After answering an overwrite/error question for a background operation,
+focus returns to Queue while it remains open.
+
+When dialogs use separate windows, overwrite and error questions are **modal**: answer or
+cancel the question before interacting with the progress window, the main window or another
+tool window. Background mouse and keyboard input is blocked. Tab/Shift+Tab navigates the
+question. Arrow keys select the nearest enabled button in that screen direction, preferring
+the same row or column and skipping text fields. If there is no button in that direction,
+focus stays put. Tab/Shift+Tab keeps reading order and wraps. Enter/Space activates the focused button. Arrow keys in the
+rename field continue to move its text cursor. The question's **Compare** action
+opens a child comparison; close it to return to the question. The Copying/Moving progress
+window is hidden while the question is open and returns when the foreground operation continues. Progress state is retained, and normal interaction
+resumes once the question is answered.
+
 ### Selection and remembered selections
 
 **Save Selection** stores one set of entry names in memory, shared by both panels and all
@@ -541,6 +604,47 @@ Use the application's settings and managers for supported edits. Settings that s
 application take effect through **Apply** or **OK**; settings marked as requiring a restart
 follow that requirement. Manual changes to `ecommander.json` are read on the next start;
 there is no live file watcher for external edits.
+
+### File-list date and time format
+
+In **Settings > Appearance > Columns**, set **DateTime format** using `strftime` codes.
+The default is `%Y-%m-%d %H:%M:%S`, which displays `2026-12-08 21:55:12`.
+**Apply** or **OK** updates both panels immediately, including Modified, Created and Accessed
+columns in custom column sets. Times use the Mac's current local time zone; sorting still
+uses the original timestamps. Missing timestamps remain blank.
+
+| Code | Meaning | Example |
+|---|---|---|
+| `%Y` | Four-digit year | `2026` |
+| `%y` | Two-digit year | `26` |
+| `%m` | Month, zero-padded | `12` |
+| `%d` | Day, zero-padded | `08` |
+| `%H` | Hour on a 24-hour clock | `21` |
+| `%I` | Hour on a 12-hour clock | `09` |
+| `%M` | Minutes | `55` |
+| `%S` | Seconds | `12` |
+| `%p` | AM or PM | `PM` |
+| `%a` / `%A` | Abbreviated / full weekday name | `Tue` / `Tuesday` |
+| `%b` / `%B` | Abbreviated / full month name | `Dec` / `December` |
+| `%F` | Date, equivalent to `%Y-%m-%d` | `2026-12-08` |
+| `%T` | Time, equivalent to `%H:%M:%S` | `21:55:12` |
+| `%z` / `%:z` | Local UTC offset (example: UTC+03:00) | `+0300` / `+03:00` |
+| `%%` | A literal percent sign | `%` |
+
+Ordinary characters such as spaces, `/`, `-`, `.` and `:` are copied literally.
+Weekday and month names are English.
+
+| Pattern | Example output |
+|---|---|
+| `%Y-%m-%d %H:%M:%S` | `2026-12-08 21:55:12` |
+| `%d.%m.%Y %H:%M` | `08.12.2026 21:55` |
+| `%m/%d/%Y %I:%M:%S %p` | `12/08/2026 09:55:12 PM` |
+| `%a, %d %b %Y` | `Tue, 08 Dec 2026` |
+| `%F %T %:z` | `2026-12-08 21:55:12 +03:00` |
+
+Invalid, empty or multiline formats cannot be saved. The pattern is stored as
+`columns.datetime_format` in `ecommander.json`. Existing column widths are preserved;
+drag a column divider to widen it if a longer pattern is clipped.
 
 ### Keyboard and contextual shortcuts
 

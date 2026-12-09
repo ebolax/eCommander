@@ -223,11 +223,18 @@ pub fn active() -> Option<Arc<IgnoreList>> {
 
 /// Whether the list in force hides `entry` of the folder `dir`.
 pub(crate) fn ignored(dir: &VfsPath, entry: &Entry) -> bool {
-    active().is_some_and(|list| list.hides(dir, entry))
+    live_temp(dir, entry) || active().is_some_and(|list| list.hides(dir, entry))
+}
+
+fn live_temp(dir: &VfsPath, entry: &Entry) -> bool {
+    rc_ops::temp_name::is_temp_name(&entry.name)
+        && rc_ops::temp_name::is_active(&dir.join(&entry.name))
 }
 
 /// `entries` of the folder `dir` without what the list in force hides.
 pub(crate) fn retain_shown(dir: &VfsPath, entries: &mut Vec<Entry>) {
+    // Exact live ownership, independent of the user's ignore and hidden-file switches.
+    entries.retain(|entry| !live_temp(dir, entry));
     if let Some(list) = active() {
         entries.retain(|entry| !list.hides(dir, entry));
     }
@@ -274,4 +281,3 @@ pub fn checked_lines(text: &str) -> Result<String, String> {
     }
     Ok(lines.join("\n"))
 }
-

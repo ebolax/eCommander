@@ -206,11 +206,11 @@ async fn a_download_whose_ftp_server_stops_sending_pauses_with_its_part() {
         "nothing under the target's name"
     );
     assert!(
-        here.path().join("slow.bin.rcpart").exists(),
+        here.path().join(".slow.bin.ecpart").exists(),
         "the part waits to be continued"
     );
     harness.queue.cancel(id).expect("cancel");
     let done = harness.finish(id).await;
     assert_eq!(done.state, JobState::Cancelled);
-    assert!(!here.path().join("slow.bin.rcpart").exists(), "removed");
+    assert!(!here.path().join(".slow.bin.ecpart").exists(), "removed");
 }

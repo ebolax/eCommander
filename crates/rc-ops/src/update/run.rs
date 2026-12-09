@@ -149,6 +149,7 @@ impl Runner {
             .await?;
         let (members, mut added_items): (Vec<Member>, Vec<Item>) = members.into_iter().unzip();
         let temp = crate::temp_name::pack_path(&old, self.job.id);
+        let _writing = crate::temp_name::writing(rc_vfs::BackendId::Local, &temp);
         // A run that ended without cleaning up (a crash) may have left one under this job's name.
         remove_temp(&temp).await;
         let job = Rewrite {

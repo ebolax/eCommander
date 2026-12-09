@@ -19,13 +19,32 @@ use crate::{
         self, Tokens,
         fit::{self, line},
         icon::Icon,
-        layout::{button_row, secondary_button, secondary_icon_button},
+        layout::{button_row, secondary_button, secondary_button_id, secondary_icon_button},
     },
 };
 
+pub(super) const OVERWRITE_FOCUS: &str = "file_ops.conflict.overwrite";
+pub(super) const RETRY_FOCUS: &str = "file_ops.error.retry";
+
 /// A button of a question: an answer, or Cancel.
 fn button<'a>(label: &'static str, message: FileOpsMsg) -> Element<'a, Message> {
-    secondary_button(label, Some(wrap(message)))
+    let id = match &message {
+        FileOpsMsg::Conflict {
+            choice: ConflictChoice::Overwrite,
+            for_all: false,
+            ..
+        } => Some(OVERWRITE_FOCUS),
+        FileOpsMsg::Error {
+            choice: ErrorChoice::Retry,
+            all: false,
+            ..
+        } => Some(RETRY_FOCUS),
+        _ => None,
+    };
+    match id {
+        Some(id) => secondary_button_id(label, Some(wrap(message)), id),
+        None => secondary_button(label, Some(wrap(message))),
+    }
 }
 
 /// The Cancel of `job`'s question, which Escape and the card's X answer with; `None` for a

@@ -42,10 +42,11 @@ pub use schema::drives::{
 pub use schema::folders::ESCAPE_DESELECT_KEY;
 pub use schema::folders::OVERWRITE_TIME_DIFF_KEY;
 pub use schema::ftp::{FTP_ASK_PLAINTEXT_KEY, FTP_RESOLVE_LINKS_KEY};
-pub use schema::git::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_STATUS_KEY};
+pub use schema::git::GIT_STATUS_KEY;
 pub use schema::layout::{
-    DATE_WIDTH_KEY, EXT_WIDTH_KEY, MENU_BAR_KEY, OWNER_COLUMN_KEY, OWNER_WIDTH_KEY,
-    PACKED_WIDTH_KEY, PANEL_SPLIT_KEY, RIGHTS_WIDTH_KEY, ROW_HEIGHT_PADDING_KEY, SIZE_WIDTH_KEY,
+    DATE_TIME_FORMAT_KEY, DATE_WIDTH_KEY, DEFAULT_DATE_TIME_FORMAT, EXT_WIDTH_KEY, MENU_BAR_KEY,
+    OWNER_COLUMN_KEY, OWNER_WIDTH_KEY, PACKED_WIDTH_KEY, PANEL_SPLIT_KEY, RIGHTS_WIDTH_KEY,
+    ROW_HEIGHT_PADDING_KEY, SIZE_WIDTH_KEY,
 };
 pub use schema::login_scripts::WARN_SECRET_PROMPT_KEY;
 pub use schema::remote_edit::{
@@ -353,8 +354,8 @@ impl Engine {
                 .forwards
                 .show(value.as_bool().unwrap_or(true));
         }
-        // The panels' git marks follow a changed `panels.git_*` switch at once (RC-100-97).
-        if spec.key.starts_with("panels.git_") {
+        // Refresh panel marks when the Git status scope changes.
+        if spec.key == GIT_STATUS_KEY {
             self.git_follow_both();
         }
         self.publish(EngineEvent::SettingChanged {

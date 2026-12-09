@@ -16,8 +16,17 @@ use iced::{
 };
 
 /// Shows the dialog window `id`, opened invisible.
-pub fn show<T: Send + 'static>(id: window::Id, _owner: Option<window::Id>, _modal: bool) -> Task<T> {
+pub fn show<T: Send + 'static>(
+    id: window::Id,
+    _owner: Option<window::Id>,
+    _modal: bool,
+) -> Task<T> {
     shown(id)
+}
+
+/// Reveal a progress window without taking the keyboard from a pending job question.
+pub fn show_unfocused<T: Send + 'static>(id: window::Id) -> Task<T> {
+    window::set_mode(id, Mode::Windowed)
 }
 
 /// Closes the dialog window `id`; `front` takes the keyboard.

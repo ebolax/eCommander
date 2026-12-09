@@ -2,6 +2,80 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.1 - 2026-12-09
+
+### Added
+
+- **DateTime format** in Settings > Appearance > Columns, shared by the Modified,
+  Created and Accessed columns. The default is `%Y-%m-%d %H:%M:%S`, using local time
+  with seconds. Changes apply immediately; invalid formats are rejected, and invalid
+  stored values fall back to the default. Increased the default date-column width.
+- Live progress bars and percentages in the collapsed background-operation strip.
+  Multiple unfinished jobs are combined by bytes, with a file-count fallback and an
+  estimate marker while totals are still being counted. Individual progress remains
+  available when the strip is expanded.
+- APFS copy-on-write acceleration for eligible fresh, unverified local copies of at
+  least 1 MiB. Unsupported filesystems, custom source attributes or flags, verification
+  and partial-file continuation retain the buffered, resumable copy path.
+
+### Changed
+
+- Overwrite and file-operation error questions are application-modal: background
+  windows cannot accept input until the question is answered. Copying/Moving progress
+  windows are hidden during the question and restored for foreground operations.
+  Compare opens as an interactive child and returns to the unanswered question when closed.
+- Tab/Shift+Tab navigates enabled controls and input fields within the active dialog
+  or tool window, including Copying/Moving. Overwrite/Retry receives initial focus;
+  Enter/Space activates the focused button. Main-panel Tab still switches panels.
+- Arrow keys in overwrite/error questions follow button positions, preferring the
+  same row or column. Focus stays put at an edge without a directional neighbor;
+  text inputs retain their cursor keys, and Tab navigation keeps its reading-order wrap.
+- Queue/F2 in the initial Copy/Move dialog automatically opens or raises Queue after
+  successful submission. Background/F2/Escape in a running operation only dismisses
+  its progress window and lets the operation continue.
+- Fully successful operations disappear from Queue automatically. Failed, cancelled
+  and partially completed operations remain available for inspection. Queue closes
+  once its list is empty and all queued work has succeeded; outstanding or unsuccessful
+  work in other lists prevents closure. Manually opening an empty Queue keeps it open.
+- Copy staging files now use `.filename.ecpart`; native-copy and archive staging use
+  `.filename.job.ecpart`. Only exact temporary paths owned by active writers are hidden,
+  including with hidden files enabled. Orphaned `.ecpart` and legacy `.rcpart` files
+  remain visible in ordinary file lists for recovery or cleanup. Legacy copy parts
+  can be migrated and resumed without replacing an existing new-format part.
+
+### Fixed
+
+- Overwrite questions appearing behind progress windows or retaining keyboard focus
+  in another window. Focus traversal is scoped to the active window, preserving
+  existing dialog-specific keyboard handling and shortcut recording.
+- Queue dropping behind the main window after answering an overwrite/error question
+  for a background operation. Focus returns to Queue while it remains open and avoids
+  windows that are closing or taking focus away from another application.
+- Local overwrites now preserve the existing target's Created time regardless of
+  **Keep timestamps and permissions**. That option controls source Modified time and
+  permissions; newly created targets retain their own creation time. Applying an older
+  Modified time no longer implicitly changes Created time. Preservation failures leave
+  the original target intact.
+- Native clones now receive normal fresh-copy timestamps and permissions before the
+  existing preservation policy is applied. Cancellation received with the final native
+  progress report is honored before replacing the old target; cleanup removes only
+  the temporary inode created by that copy.
+
+### Removed
+
+- **Dim the files git ignores** and **Git branch in the status line** from Settings >
+  Folders, together with their status collection, models and presentation code. Git
+  file-change badges and deleted-file counts remain available.
+
+### Maintenance and documentation
+
+- Resolved compiler/Clippy warnings in `rc-text` decoding and `rc-vfs` ZIP-volume handling.
+- Expanded regression coverage for date formatting, distinct file timestamps, overwrite
+  metadata, modal focus, keyboard navigation, queue lifecycle, temporary-file ownership,
+  legacy-part recovery and native-copy safety. Added an opt-in local-copy benchmark.
+- Updated README and project documentation for the new settings, keyboard behavior,
+  queue and background progress, temporary files, timestamp preservation and APFS copying.
+
 ## 1.0.0 - 2026-12-08
 
 ### Initial release

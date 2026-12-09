@@ -1,14 +1,8 @@
-//! The reader of `git status --porcelain=v2 -z --branch` (RC-100-97): the headers
-//! `# branch.oid`, `# branch.head`, `# branch.upstream` and `# branch.ab`, and the records `1`
-//! (changed), `2` (renamed or copied, followed by the path it came from), `u` (unmerged), `?`
-//! (untracked) and `!` (ignored), each ended by a NUL. Paths are relative to the repository's
-//! root, `/`-separated, unquoted; a folder git names whole ends with `/`.
-//!
-//! The answer is a foreign program's about a folder anyone may have prepared: a record cut short
-//! or a field missing is an error, never a panic (the fuzz target `git_porcelain`). Headers and
-//! record types this reader does not know are skipped, as a newer git may add some.
+//! Read NUL-delimited `git status --porcelain=v2` change records. Paths are relative to the
+//! repository root; a directory named whole ends in `/`. Unsupported records are skipped,
+//! including branch headers and ignored entries, which the status call does not request.
 
-use super::{GitBranch, GitMark};
+use super::GitMark;
 
 /// What a record says of its path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +24,6 @@ pub struct Item {
 /// What one run of `git status` said.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Status {
-    pub branch: GitBranch,
     pub items: Vec<Item>,
 }
 
@@ -71,7 +64,6 @@ pub fn parse(bytes: &[u8]) -> Result<Status, PorcelainError> {
         };
         let rest = chars.as_str();
         match kind {
-            '#' => header(rest, &mut status.branch)?,
             '1' => {
                 let fields = fields(rest, 8, kind)?;
                 status
@@ -95,9 +87,6 @@ pub fn parse(bytes: &[u8]) -> Result<Status, PorcelainError> {
             '?' => status
                 .items
                 .push(item(rest, Change::Mark(GitMark::Untracked))?),
-            '!' => status
-                .items
-                .push(item(rest, Change::Mark(GitMark::Ignored))?),
             _ => {}
         }
     }
@@ -153,30 +142,27 @@ fn changed(xy: &str, kind: char) -> Result<Change, PorcelainError> {
     ))
 }
 
-/// One `# branch.*` header into `branch`; any other header is skipped.
-fn header(rest: &str, branch: &mut GitBranch) -> Result<(), PorcelainError> {
-    let malformed = PorcelainError::Malformed { kind: '#' };
-    let (name, value) = rest.split_once(' ').unwrap_or((rest, ""));
-    match name {
-        "branch.oid" => {
-            branch.oid = (value != "(initial)" && !value.is_empty()).then(|| value.to_owned());
-        }
-        "branch.head" => {
-            branch.head = (value != "(detached)" && !value.is_empty()).then(|| value.to_owned());
-        }
-        "branch.upstream" => branch.upstream = (!value.is_empty()).then(|| value.to_owned()),
-        "branch.ab" => {
-            let (ahead, behind) = value.split_once(' ').ok_or(malformed)?;
-            branch.ahead = count(ahead, '+').ok_or(malformed)?;
-            branch.behind = count(behind, '-').ok_or(malformed)?;
-        }
-        _ => {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn change_records_keep_marks_paths_and_deletions() {
+        let status = parse(include_bytes!(
+            "../../tests/fixtures/git_porcelain/changes.bin"
+        ))
+        .unwrap();
+        assert_eq!(status.items.len(), 9);
+        assert_eq!(status.items[0].change, Change::Mark(GitMark::Modified));
+        assert_eq!(status.items[1].change, Change::Mark(GitMark::Added));
+        assert_eq!(status.items[1].path, "src/new file.rs");
+        assert_eq!(status.items[2].change, Change::Mark(GitMark::Renamed));
+        assert_eq!(status.items[2].path, "docs/neu name.md");
+        assert_eq!(status.items[3].change, Change::Mark(GitMark::Conflict));
+        assert_eq!(status.items[4].change, Change::Deleted);
+        assert_eq!(status.items[5].change, Change::Deleted);
+        assert_eq!(status.items[6].path, "src/\u{c4}nderung.txt");
+        assert_eq!(status.items[7].change, Change::Mark(GitMark::Untracked));
+        assert_eq!(status.items[8].change, Change::Mark(GitMark::Untracked));
     }
-    Ok(())
 }
-
-/// `+3` or `-0` as the number after its `sign`.
-fn count(text: &str, sign: char) -> Option<u32> {
-    text.strip_prefix(sign)?.parse().ok()
-}
-

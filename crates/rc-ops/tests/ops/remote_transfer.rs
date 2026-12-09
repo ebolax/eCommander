@@ -104,7 +104,7 @@ async fn an_upload_appears_under_its_name_only_when_complete() {
         .expect("accepted")
         .id;
     wait_for_state(&harness.queue, id, JobState::Paused).await;
-    assert!(exists(&server, "/up/big.bin.rcpart").await, "written aside");
+    assert!(exists(&server, "/up/.big.bin.ecpart").await, "written aside");
     assert!(
         !exists(&server, "/up/big.bin").await,
         "nothing half-written"
@@ -116,7 +116,7 @@ async fn an_upload_appears_under_its_name_only_when_complete() {
     assert_eq!(read(&server, "/up/big.bin").await, payload(SIZE, 5));
     assert_eq!(read(&server, "/up/tree/a.txt").await, b"alpha");
     assert_eq!(read(&server, "/up/tree/sub/b.bin").await, payload(9000, 3));
-    assert!(!exists(&server, "/up/big.bin.rcpart").await);
+    assert!(!exists(&server, "/up/.big.bin.ecpart").await);
     assert!(exists(&local, "/big.bin").await, "a copy keeps its source");
 }
 
@@ -139,7 +139,7 @@ async fn a_download_brings_the_tree_back_unchanged() {
     assert_eq!(read(&back, "/back/tree/a.txt").await, b"alpha");
     assert_eq!(read(&back, "/back/tree/sub/b.bin").await, payload(SIZE, 7));
     assert!(
-        !exists(&back, "/back/tree/sub/b.bin.rcpart").await,
+        !exists(&back, "/back/tree/sub/.b.bin.ecpart").await,
         "no part file on a local target"
     );
 }
@@ -155,7 +155,7 @@ async fn a_cancel_inside_a_file_leaves_nothing_under_the_target_name() {
         .await;
     assert_eq!(done.state, JobState::Cancelled, "{done:?}");
     assert!(!exists(&server, "/up/big.bin").await);
-    assert!(!exists(&server, "/up/big.bin.rcpart").await, "removed");
+    assert!(!exists(&server, "/up/.big.bin.ecpart").await, "removed");
     assert!(exists(&local, "/big.bin").await);
 }
 
@@ -222,7 +222,7 @@ async fn a_move_whose_copy_comes_up_short_keeps_its_source() {
     assert_eq!(codes, ["verify_failed"]);
     assert_eq!(read(&local, "/big.bin").await, payload(SIZE, 5), "kept");
     assert!(!exists(&target, "/up/big.bin").await);
-    assert!(!exists(&target, "/up/big.bin.rcpart").await);
+    assert!(!exists(&target, "/up/.big.bin.ecpart").await);
 }
 
 #[tokio::test]
@@ -305,7 +305,7 @@ async fn a_link_under_the_part_name_is_removed_not_written_through() {
     std::fs::create_dir(&up).expect("mkdir");
     let victim = dir.path().join("victim.txt");
     std::fs::write(&victim, b"keep me").expect("write");
-    std::os::unix::fs::symlink(&victim, up.join("big.bin.rcpart")).expect("link");
+    std::os::unix::fs::symlink(&victim, up.join(".big.bin.ecpart")).expect("link");
     let done = harness
         .run(spec(
             JobKind::Copy {
@@ -327,5 +327,5 @@ async fn a_link_under_the_part_name_is_removed_not_written_through() {
         std::fs::read(up.join("big.bin")).expect("read"),
         payload(SIZE, 5)
     );
-    assert!(!up.join("big.bin.rcpart").exists());
+    assert!(!up.join(".big.bin.ecpart").exists());
 }

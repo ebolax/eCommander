@@ -26,6 +26,14 @@ icon-resource instructions are no longer advertised. SFTP case options describe 
 rather than assume a server OS; Windows-1252 remains a supported encoding name. Existing
 catalogue keys and stored sorting values are preserved.
 
+### File-list date formatting
+
+Settings > Appearance > Columns includes **DateTime format** (`columns.datetime_format`).
+The default `%Y-%m-%d %H:%M:%S` uses local time with seconds. Apply/OK updates Modified,
+Created and Accessed columns in both panels without restarting. Invalid or multiline patterns
+are rejected; invalid stored values fall back to the default. README lists format codes.
+The default Date width is 168 pixels; stored widths are preserved.
+
 ### Selection, shortcuts and internal commands
 
 - `State::remembered_selection` is one ephemeral name set shared by both panels/all tabs. Save replaces it; Restore replaces the target selection with matching current names when nonempty. Empty memory is a no-op; saving empty clears it. Implicit-source operations can snapshot a nonempty selection into the same record. No path/backend identity or persistence.
@@ -36,6 +44,82 @@ catalogue keys and stored sorting values are preserved.
 - Engine `keymap/internal_keys.rs` supplies no-default-key Save Selection, Here archive and toolbar-toggle bindings; standard bindings retain parameters/context.
 - `cm_comparedirs` already maps to `compare.select_differences` (Mark > Compare directories, Shift+F2). Execute Internal Command now runs it even after removing its default shortcut; description is Compare Directories. Menu, selector, User Command and reassigned-key behavior are tested.
 - Internal actions split comma-separated rows and ignore `CommandRef.params`; Program actions own parameters/placeholders and `?` prompting.
+
+### File-operation window focus
+
+Queue list filtering automatically removes fully successful completed rows on the next job
+update or refresh, including named lists and run-at-once jobs. Completed jobs with skipped
+files or failures, failed jobs and cancelled jobs remain visible. The existing refresh path
+repairs selection and marks; backend snapshots remain available for job completion follow-ups.
+Queue auto-close is armed by observing work or explicitly sending work to Queue, including
+jobs completed before the first draw. It closes only when its visible rows are empty and
+all retained queue jobs succeeded without failures or skips; empty manual opens and manual
+clears do not close it. Pending/failed/cancelled work in other lists prevents auto-close.
+Closing a background job question restores Queue ahead of the main-window opener, unless
+another wanted modal window takes priority or Queue is itself closing. No focus is taken
+when the closing question no longer owns the keyboard.
+
+Sending a foreground operation to Background (button, F2 or Escape in progress) only hides
+progress; it does not open or raise Queue. Stale job messages are ignored and execution
+continues unchanged.
+The collapsed background-strip header always includes a live progress bar and percentage.
+It aggregates the cached unfinished-job snapshots through `Totals` (bytes, with file-count
+fallback and an estimate marker for uncounted jobs); expanded per-job rows remain available.
+Normal progress events update these snapshots without new polling or filesystem work.
+Submitting Copy/Move with Queue/F2 opens or raises Queue after successful submission;
+validation errors and refused submissions do not open it. Inline rename remains unaffected.
+
+Dialog input routing provides a scoped Tab/Shift+Tab fallback for every native tool/dialog
+window when its own handler leaves Tab unhandled. Existing focus callbacks and the trust
+questions' answer cursors retain their handling; captured keys and modified shortcuts do not
+trigger the fallback. File-operation windows bypass the generic modeless-window interceptor,
+so progress receives Tab/Shift+Tab and its F2/Escape actions. Main-panel Tab remains unchanged.
+
+Overwrite/conflict and job-error questions are application-modal. While a question waits,
+background window roots reject mouse, touch and keyboard input and expose no popup overlays.
+Global key handling, file drops and background close requests are blocked as well. The progress window is excluded from the wanted windows while a modal job question waits,
+then returns if the job remains in the foreground. Its tracked progress is retained. Progress
+is modeless when no question waits. Tab/Shift+Tab is scoped to the active window; the
+question initially focuses Overwrite/Retry. Plain arrows use enabled button layout bounds
+to choose a neighbor in that direction, preferring the same row/column, without edge wrapping.
+Text fields retain their cursor keys; Tab/Shift+Tab retains its reading-order wrap.
+Compare opened by the question becomes its modal
+child; closing it returns to the still-unanswered question. Normal background updates continue.
+
+### Copy timestamp behavior
+
+Fresh, unverified Local-to-Local files >=1 MiB now try exclusive `fclonefileat` via
+`rc-vfs/local/system_copy.rs` and its private native boundary. User/file-provider xattrs and
+nonzero source flags decline cloning (system-added provenance is allowed). Fresh mode and
+birth/mtime/atime are normalized before existing rc-ops metadata/publication policy applies.
+Unsupported/cross-filesystem copies, verification and partial-file continuation stream as
+before. No fcopyfile physical-copy path was retained: its measured gain was negligible and
+the streaming path preserves crash resumption. Pause/cancel is checked before publication,
+including cancellation received with a clone's final progress event. Failed/cancelled native
+output cleanup only removes the inode created by this call. Trickle test backends explicitly
+decline native copying to preserve their stream-delay contract.
+
+Opt-in queue benchmark: `scripts/cargo.sh test --locked -p rc-ops --test ops
+copy_benchmark::local_copy_comparison -- --ignored --nocapture`. Development measurements
+(debug build, warm cache, same APFS filesystem, three-run median): 128 MiB stream ~23–25 ms,
+native clone ~0.95–1.2 ms; 400 x 4 KiB files ~230 ms in either route. These are not cross-disk
+throughput claims. The existing 1 MiB threshold and 4 x 256 KiB stream buffers are unchanged.
+
+Copy staging uses `.filename.ecpart`; archive/system-copy staging uses `.filename.job.ecpart`.
+Scoped live-writer guards register exact backend/path ownership before creation, releasing on
+all return/drop paths. Listing filters hide owned paths regardless of ignore/hidden settings;
+ordinary listings expose orphan `.ecpart` and legacy `.rcpart` entries for recovery even when
+hidden files are off. Resumable legacy parts migrate with no-replace rename only when the new
+part is absent; an existing new-format part wins without modifying its legacy counterpart.
+Restored-job cancellation cleans whichever format is present. Copy publication and birth-time
+preservation still use the existing staged settle path.
+
+Local staged overwrites preserve the existing regular target's creation time independently
+of `keep_attributes`. The completed part receives that time before replacement, so failure
+leaves the old target intact. Local `set_mtime` supplies the existing creation time explicitly
+to avoid macOS implicitly lowering it when applying an older source modification time.
+New copies retain their own creation time. The preservation option still controls source
+modification time and permissions; remote backends without birth-time support are unchanged.
 
 ### Clipboard, notifications and rename
 
@@ -63,6 +147,7 @@ catalogue keys and stored sorting values are preserved.
 | Settings > Folders > Drives never watched (`panels.watch_exclude`), drive-list validation and exclusion filtering | Local/network/background watcher controls remain; legacy exclusion values are ignored |
 | Settings > Folders > Follow the other panel on the same drive from a typed drive letter (`drives.follow_on_own_drive`) | The separate `drives.follow_other_panel` option still follows when switching to a different drive; legacy same-drive values are ignored |
 | Settings > Programs > External compare program and its arguments; external-process launch and copy notice | Compare by content, overwrite-conflict Compare and sync-row comparison use the built-in diff window; legacy external-tool settings are ignored |
+| Settings > Folders > Dim the files git ignores and Git branch in the status line, ignored-file dimming and branch/upstream metadata | Git change letters, folder dots, custom Git columns and deleted-file counts remain; legacy display keys are ignored and Git requests neither ignored entries nor branch metadata |
 | All file comments: Edit Comment, Comments view, `cm_togglecomments`, `panel.toggle_comments`, comment columns/sorting and Properties display | `descript.ion` files remain ordinary user files; old Comments modes/sorts fall back to Full/Name and stored column sets omit legacy comment columns |
 | File > Test Archives, `archive.test`, `cm_testarchive`, Alt+Shift+F9 and its job/runner | Ordinary archive read/pack/extract integrity handling |
 | Selection save/load to/from files and loading selection from clipboard | Shared in-memory Save/Restore Selection |

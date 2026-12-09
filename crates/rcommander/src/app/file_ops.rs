@@ -185,11 +185,13 @@ impl App {
             Message::Press if ops.modal() => return Some(Vec::new()),
             _ => return None,
         };
+        let window_keys = self.file_ops_have_keys();
         let plain = chord.is_plain();
         let key = |name: &str| plain && chord.key == name;
         // Tab and Shift+Tab walk the focus ring of the question, the dialog or the progress
         // window (RC-080-16).
         if !captured
+            && window_keys
             && ops.modal()
             && let Some(effects) = super::field_walk::walk_key(chord)
         {
@@ -198,13 +200,22 @@ impl App {
         // In its window of its own the question leaves the keys to the dialog's or the progress
         // window while that has the keyboard (RC-080-23).
         if let Some(job) = ops.jobs.asking().filter(|_| self.job_question_has_keys()) {
+            if !captured
+                && let Some(effects) = super::field_walk::arrow_key(
+                    chord,
+                    self.question_window()
+                        .map(|kind| iced::widget::Id::new(kind.key())),
+                )
+            {
+                return Some(effects);
+            }
             // A question waits for one of its buttons; Escape is its Cancel (RC-080-15).
             return Some(match question::cancel(job).filter(|_| key("Escape")) {
                 Some(cancel) => self.on_file_ops(cancel),
                 None => Vec::new(),
             });
         }
-        if let Some(dialog) = &ops.dialog {
+        if let Some(dialog) = ops.dialog.as_ref().filter(|_| window_keys) {
             return Some(if key("Escape") {
                 self.file_ops.dialog = None;
                 Vec::new()
@@ -217,10 +228,15 @@ impl App {
                 Vec::new()
             });
         }
-        if let Some(job) = ops.jobs.foreground().map(jobs::Tracked::id) {
+        if let Some(job) = ops
+            .jobs
+            .foreground()
+            .filter(|_| window_keys)
+            .map(jobs::Tracked::id)
+        {
             // F2 as in the copy dialog: the job goes on behind the window (RC-010-26).
             if key("Escape") || key("F2") {
-                self.file_ops.jobs.set_foreground(job, false);
+                return Some(self.background_job(job));
             }
             return Some(Vec::new());
         }
@@ -341,7 +357,7 @@ impl App {
                 return self.steer_all(job, |job| Command::OpsResume { job });
             }
             FileOpsMsg::Abort(job) => return self.steer_all(job, |job| Command::OpsCancel { job }),
-            FileOpsMsg::Background(job) => self.file_ops.jobs.set_foreground(job, false),
+            FileOpsMsg::Background(job) => return self.background_job(job),
             FileOpsMsg::Foreground(job) => self.file_ops.jobs.set_foreground(job, true),
             FileOpsMsg::Expand(open) => self.file_ops.expanded = open,
             FileOpsMsg::All(all) => return self.steer_background(all),

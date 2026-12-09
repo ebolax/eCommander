@@ -1,6 +1,6 @@
 //! The names rCommander gives a file beside its target for a while, in one place (RC-080-48): a
-//! copy's part file `<name>.rcpart`, a packed archive's and a copy through the operating
-//! system's (RC-110-65) `.<name>.<job>.rcpart`, a case-only
+//! copy's part file `.<name>.ecpart`, a packed archive's and a copy through the operating
+//! system's (RC-110-65) `.<name>.<job>.ecpart`, a case-only
 //! rename's `.rc-tmp-<process>-<time>-<n>`, the compare window's save `.rc-tmp-<process>-<time>-save`
 //! (RC-100-94) and a multi-rename's `.rc-rename-<tag>-<n>` - the last
 //! made by `rc_rename`, which this crate builds on, from its [`rc_rename::TEMP_PREFIX`].
@@ -9,15 +9,28 @@
 use std::path::{Path, PathBuf};
 
 /// What a part file adds to its target's name.
-pub(crate) const PART_SUFFIX: &str = ".rcpart";
+pub(crate) const PART_SUFFIX: &str = ".ecpart";
+
+#[path = "temp_name/active.rs"]
+mod active;
+pub use active::is_active;
+pub(crate) use active::writing;
 
 /// How a case-only rename's temporary name starts.
 pub(crate) const CASE_PREFIX: &str = ".rc-tmp-";
 
-/// The part file of `dest`: `<name>.rcpart` beside it.
+/// The part file of `dest`: `.<name>.ecpart` beside it, preserving non-UTF-8 names.
 pub(crate) fn part_path(dest: &Path) -> PathBuf {
-    let mut name = dest.file_name().unwrap_or_default().to_os_string();
+    let mut name = std::ffi::OsString::from(".");
+    name.push(dest.file_name().unwrap_or_default());
     name.push(PART_SUFFIX);
+    dest.with_file_name(name)
+}
+
+/// The previous copy-part name, accepted when continuing transfers made by older versions.
+pub(crate) fn legacy_part_path(dest: &Path) -> PathBuf {
+    let mut name = dest.file_name().unwrap_or_default().to_os_string();
+    name.push(".rcpart");
     dest.with_file_name(name)
 }
 
@@ -31,7 +44,7 @@ pub(crate) fn pack_path(dest: &Path, job: u64) -> PathBuf {
 }
 
 /// The file a copy through the operating system's own call (RC-110-65) is written to before it
-/// takes `dest`'s name: hidden beside it, as [`pack_path`] - never `<name>.rcpart`, which a
+/// takes `dest`'s name: hidden beside it, as [`pack_path`] - never `.<name>.ecpart`, which a
 /// restart continues, while a system copy broken off may hold its whole length with only a part
 /// of it written (`CopyFileExW` sets the size first).
 pub(crate) fn system_copy_path(dest: &Path, job: u64) -> PathBuf {
@@ -62,6 +75,7 @@ pub fn save_path(dest: &Path, nanos: u32) -> PathBuf {
 #[must_use]
 pub fn is_temp_name(name: &str) -> bool {
     name.ends_with(PART_SUFFIX)
+        || name.ends_with(".rcpart")
         || name.starts_with(CASE_PREFIX)
         || name.starts_with(rc_rename::TEMP_PREFIX)
 }

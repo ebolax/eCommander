@@ -219,3 +219,7 @@ impl Runner {
 #[cfg(test)]
 #[path = "copy_dirs_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "overwrite_timestamps_tests.rs"]
+mod overwrite_timestamps_tests;

@@ -137,7 +137,7 @@ async fn a_folder_goes_from_one_server_to_another_byte_for_byte_past_this_disk()
     let kept = fs::metadata(two.on_disk("/in/src/a.txt")).and_then(|meta| meta.modified());
     assert_eq!(kept.expect("a time"), when, "the time went along");
     assert!(
-        !two.on_disk(&format!("/in/src/sub/{marker}.bin.rcpart"))
+        !two.on_disk(&format!("/in/src/sub/.{marker}.bin.ecpart"))
             .exists()
     );
     assert!(

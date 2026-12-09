@@ -121,7 +121,7 @@ async fn an_overwrite_removes_the_old_file_and_renames_the_part() {
     let done = harness.run(upload()).await;
     assert_eq!(done.state, JobState::Completed, "{done:?}");
     assert_eq!(read(&served.fs, "/in/big.bin").await, data);
-    assert!(!exists(&served.fs, "/in/big.bin.rcpart").await);
+    assert!(!exists(&served.fs, "/in/.big.bin.ecpart").await);
     assert_eq!(
         *served.removed.lock().expect("removed"),
         [PathBuf::from("/in/big.bin")]
@@ -149,7 +149,7 @@ async fn a_rename_refused_after_the_old_file_went_keeps_the_part() {
         "the old file went"
     );
     assert_eq!(
-        read(&served.fs, "/in/big.bin.rcpart").await,
+        read(&served.fs, "/in/.big.bin.ecpart").await,
         data,
         "the new file stays under its part name"
     );
@@ -169,7 +169,7 @@ async fn a_server_with_a_rename_that_replaces_never_loses_its_target() {
     let done = harness.run(upload()).await;
     assert_eq!(done.state, JobState::Completed, "{done:?}");
     assert_eq!(read(&served.fs, "/in/big.bin").await, data);
-    assert!(!exists(&served.fs, "/in/big.bin.rcpart").await);
+    assert!(!exists(&served.fs, "/in/.big.bin.ecpart").await);
     assert!(
         served.removed.lock().expect("removed").is_empty(),
         "nothing was removed"

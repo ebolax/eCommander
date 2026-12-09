@@ -26,7 +26,7 @@ use crate::{
     resume::{Reconnect, RetryPolicy},
     runner::{Resumption, Setup, Stop},
     staging::{is_remote, remove_leftover},
-    temp_name::part_path,
+    temp_name::{legacy_part_path, part_path},
 };
 
 impl Queue {
@@ -184,7 +184,15 @@ impl Queue {
             && let Some(backend) = target_of(&spec.kind)
             && let Ok(backend) = self.backend(backend)
         {
-            remove_leftover(backend.vfs.as_ref(), &part_path(target)).await;
+            let path = part_path(target);
+            if matches!(
+                backend.vfs.stat(&path).await,
+                Err(VfsError::NotFound { .. })
+            ) {
+                remove_leftover(backend.vfs.as_ref(), &legacy_part_path(target)).await;
+            } else {
+                remove_leftover(backend.vfs.as_ref(), &path).await;
+            }
         }
         if let (Some(store), Some(record)) = (resume.store, resume.record) {
             store.forget(record).await;

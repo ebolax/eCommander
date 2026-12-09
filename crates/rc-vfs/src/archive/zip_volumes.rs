@@ -35,15 +35,15 @@ pub(crate) fn expects_other_disks(source: &super::source::Source) -> crate::Resu
         if (disk != u16::MAX && disk > 0) || (cd_disk != u16::MAX && cd_disk > 0) {
             return Ok(true);
         }
-        if disk == u16::MAX
+        if (disk == u16::MAX
             || cd_disk == u16::MAX
             || u16_at(end, 10) == u16::MAX
             || u32_at(end, 12) == u32::MAX
-            || u32_at(end, 16) == u32::MAX
+            || u32_at(end, 16) == u32::MAX)
+            && at >= 20
+            && &tail[at - 20..at - 16] == b"PK\x06\x07"
         {
-            if at >= 20 && &tail[at - 20..at - 16] == b"PK\x06\x07" {
-                return Ok(u32_at(&tail, at - 4) > 1);
-            }
+            return Ok(u32_at(&tail, at - 4) > 1);
         }
         Ok(false)
     };

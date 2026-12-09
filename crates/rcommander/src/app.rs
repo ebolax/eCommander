@@ -40,6 +40,7 @@ pub(crate) mod harness;
 mod hostkeys;
 mod icons;
 mod intercepts;
+mod internal_command;
 mod keys;
 mod known;
 mod list_window;
@@ -71,7 +72,6 @@ mod terminal_image;
 mod terminal_maximize;
 mod terminal_pane;
 mod terminal_view;
-mod internal_command;
 mod thumbnails;
 mod tools;
 mod tree;
@@ -96,13 +96,10 @@ pub use message::{Effect, Job, Message};
 pub use startup::run;
 
 use self::{
-    keys::Prompt, message::JobQueue, panel::Pane,
-    properties::PropsDialog, terminal_pane::TermPanes, window_state::WindowState,
+    keys::Prompt, message::JobQueue, panel::Pane, properties::PropsDialog,
+    terminal_pane::TermPanes, window_state::WindowState,
 };
-use crate::{
-    i18n,
-    theme,
-};
+use crate::{i18n, theme};
 
 pub struct App {
     engine: Engine,
@@ -279,8 +276,13 @@ impl App {
 
     /// Changes the app's state for `message` and says what is left to do.
     pub fn apply(&mut self, message: Message) -> Vec<Effect> {
+        if let Some(effects) = self.job_modal_input(&message) {
+            return effects;
+        }
         // A key recorded for the Shortcuts tab is that key, F10 and Escape too (RC-100-21).
-        if let Some(effects) = self.shortcut_recording(&message) {
+        if self.job_modal_window().is_none()
+            && let Some(effects) = self.shortcut_recording(&message)
+        {
             return effects;
         }
         // F10 closes a dialog as Escape does, or quits, as `keys.f10` says (RC-080-17).
@@ -466,5 +468,3 @@ impl App {
         Vec::new()
     }
 }
-
-

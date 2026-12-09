@@ -6,24 +6,40 @@ use super::{case_path, is_temp_name, pack_path, part_path, save_path, system_cop
 fn a_part_file_sits_beside_its_target() {
     assert_eq!(
         part_path(Path::new("/up/big.bin")),
-        PathBuf::from("/up/big.bin.rcpart")
+        PathBuf::from("/up/.big.bin.ecpart")
     );
+    assert_ne!(
+        part_path(Path::new("/up/file")),
+        part_path(Path::new("/up/.file"))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn copy_part_names_preserve_non_utf8_file_names() {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let name = OsString::from_vec(vec![b'f', 0xff]);
+    let target = Path::new("/up").join(name);
+    let expected = OsString::from_vec(vec![
+        b'.', b'f', 0xff, b'.', b'e', b'c', b'p', b'a', b'r', b't',
+    ]);
+    assert_eq!(part_path(&target).file_name(), Some(expected.as_os_str()));
 }
 
 #[test]
 fn the_temporary_archive_is_hidden_beside_the_target() {
     assert_eq!(
         pack_path(Path::new("/out/site.zip"), 7),
-        PathBuf::from("/out/.site.zip.7.rcpart")
+        PathBuf::from("/out/.site.zip.7.ecpart")
     );
 }
 
 #[test]
 fn a_system_copy_is_hidden_beside_its_target_and_never_a_part_to_continue() {
     let temp = system_copy_path(Path::new("/up/big.bin"), 7);
-    assert_eq!(temp, PathBuf::from("/up/.big.bin.7.rcpart"));
+    assert_eq!(temp, PathBuf::from("/up/.big.bin.7.ecpart"));
     assert_ne!(temp, part_path(Path::new("/up/big.bin")));
-    assert!(is_temp_name(".big.bin.7.rcpart"));
+    assert!(is_temp_name(".big.bin.7.ecpart"));
 }
 
 #[test]
@@ -48,7 +64,8 @@ fn every_scheme_is_known_as_a_temporary_name() {
         .map(|name| name.to_string_lossy().into_owned());
     for name in [
         "big.bin.rcpart",
-        ".site.zip.7.rcpart",
+        ".big.bin.ecpart",
+        ".site.zip.7.ecpart",
         case.as_deref().unwrap_or_default(),
         ".rc-rename-t-1",
         ".rc-rename-4",

@@ -58,10 +58,18 @@ impl App {
             Effect::ShowTerminal(panel) => self.show_terminal(panel),
             Effect::FocusTerminal(panel) => self.focus_terminal(panel),
             Effect::Task(task) => task,
-            Effect::WalkFields { back, then } => match then {
-                Some(then) => field_walk::walk(back).chain(field_walk::focused().map(then)),
-                None => field_walk::walk(back),
-            },
+            Effect::WalkFields { back, then } => {
+                let kind = self.dialog_windows.focused_kind();
+                let scope = Some(iced::widget::Id::new(kind.map_or(
+                    "window.main.focus",
+                    super::dialog_windows::DialogWindow::key,
+                )));
+                let walk = field_walk::walk(back, scope.clone());
+                match then {
+                    Some(then) => walk.chain(field_walk::focused_in(scope).map(then)),
+                    None => walk,
+                }
+            }
             Effect::HostKey(job) => Task::perform(job.run(self.engine.clone()), Message::HostKey),
             Effect::Ops(submit) => Task::perform(submit.run(self.engine.clone()), |done| {
                 Message::FileOps(file_ops::FileOpsMsg::Submitted(Box::new(done)))

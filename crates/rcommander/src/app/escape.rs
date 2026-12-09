@@ -65,13 +65,14 @@ impl App {
             || self.context_menu.is_some()
             || (self.search.as_ref().is_some_and(|dialog| dialog.open)
                 && self.has_keys(DialogWindow::Search));
-        let questions = self.vault_offer
+        let questions = self.job_modal_window().is_some()
+            || self.vault_offer
             || self.quit.asking.is_some()
             || self.quit.remote.asks()
             || self.quit.remote.list.is_some()
             || self.host_keys.shown().is_some()
             || self.cert_trust.shown().is_some()
-            || self.file_ops.modal()
+            || (self.file_ops.modal() && self.file_ops_have_keys())
             || self.drag.asking()
             || self.terms.paste.is_some()
             || self.terms.picker.is_some()

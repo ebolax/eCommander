@@ -23,6 +23,7 @@ impl SettingSpec {
             | SettingKind::Id { default }
             | SettingKind::Path { default }
             | SettingKind::Font { default }
+            | SettingKind::DateTimeFormat { default }
             | SettingKind::Associations { default }
             | SettingKind::Keymap { default }
             | SettingKind::Colour { default }
@@ -100,6 +101,22 @@ impl SettingSpec {
                 } else {
                     Err("expected an absolute path".to_owned())
                 }
+            }
+            SettingKind::DateTimeFormat { .. } => {
+                let text = value
+                    .as_str()
+                    .ok_or_else(|| "expected a date/time format".to_owned())?;
+                if text.trim().is_empty() || text.len() > 256 || text.chars().any(char::is_control)
+                {
+                    return Err("expected a nonempty date/time format up to 256 bytes without control characters".to_owned());
+                }
+                let sample = jiff::Timestamp::UNIX_EPOCH.to_zoned_datetime(jiff::tz::TimeZone::UTC);
+                let formatted = jiff::fmt::strtime::format(text, &sample)
+                    .map_err(|_| "invalid date/time format".to_owned())?;
+                if formatted.trim().is_empty() || formatted.chars().any(char::is_control) {
+                    return Err("date/time format must produce visible single-line text".to_owned());
+                }
+                Ok(Value::from(text))
             }
             SettingKind::Font { .. } => {
                 let text = value.as_str().ok_or_else(|| "expected a text".to_owned())?;
@@ -187,6 +204,7 @@ impl SettingSpec {
             SettingKind::Id { .. } => "id",
             SettingKind::Path { .. } => "path",
             SettingKind::Font { .. } => "font",
+            SettingKind::DateTimeFormat { .. } => "datetime_format",
             SettingKind::Associations { .. } => "associations",
             SettingKind::Keymap { .. } => "keymap",
             SettingKind::Colour { .. } => "colour",

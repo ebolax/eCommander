@@ -21,7 +21,8 @@ impl App {
     /// - except while a shortcut is recorded, when every key is the recording's.
     pub(in crate::app) fn window_root(&self, id: window::Id) -> Element<'_, Message> {
         mnemonic::Scope::new(self.window_view(id))
-            .paused(self.records_shortcut())
+            .paused(self.records_shortcut() && self.job_modal_window().is_none())
+            .blocked(self.job_window_blocked(id))
             .into()
     }
 
@@ -58,4 +59,3 @@ impl App {
 async fn underline_always(db: Db) -> bool {
     stored_bool(&db, UNDERLINE_ACCESS_KEYS_KEY).await
 }
-

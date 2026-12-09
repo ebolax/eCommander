@@ -1,10 +1,9 @@
 //! The file operations in windows of their own (RC-080-23, stage 2; owner 2026-10-19): the
 //! dialogs of F5, F6 and Shift+F5 (`Transfer`), F7 and Shift+F4 (`NewItem`), F8 and Shift+F8
 //! (`Delete`), a job's conflict and error questions (`Conflict`, `JobError`) and the progress
-//! window (`Progress`), each modal to the main window as in Total Commander. What one card over
-//! the main window showed at a time - a question first, else the dialog, else the progress - is
-//! now a window each: a job's question on top of the dialog or the progress window beside it,
-//! and of another modal dialog's window too - a background job's question does not wait for it.
+//! window (`Progress`). Job questions are modal and replace the visible progress window.
+//! A modal job question hides the progress window until answered; the job and its progress
+//! stay tracked throughout. The foreground progress window returns when the operation resumes.
 //! What each window draws is `file_ops/window.rs`.
 //!
 //! The keys: a file operation's window has them before the other dialogs while no other modal
@@ -35,7 +34,8 @@ impl App {
                 .as_ref()
                 .and_then(|dialog| dialog_window(dialog.kind)),
         );
-        if ops.jobs.foreground().is_some() {
+        // The job and its progress state stay intact while its modal question is answered.
+        if ops.jobs.foreground().is_some() && self.question_window().is_none() {
             open.push(DialogWindow::Progress);
         }
         open
@@ -54,27 +54,23 @@ impl App {
         }
     }
 
-    /// Whether `message` goes to the file operations before every other dialog: input, while one
-    /// of their windows is open and no other modal dialog's window has the keyboard - there a
-    /// background job's question waits until it is clicked.
-    pub(in crate::app) fn file_ops_first(&self, message: &Message) -> bool {
-        is_input(message)
-            && !self.file_ops_windows().is_empty()
-            && !self
+    /// Whether keyboard input belongs to a file-operation window or its in-window card.
+    pub(in crate::app) fn file_ops_have_keys(&self) -> bool {
+        !self.dialog_windows.own
+            || self
                 .dialog_windows
                 .focused_kind()
-                .is_some_and(|kind| kind.modal() && !kind.file_ops())
+                .is_some_and(DialogWindow::file_ops)
     }
 
-    /// Whether a job's question has the keys: as a card always, in its window but while another
-    /// modal dialog's window has the keyboard - the dialog's, the progress window, another
-    /// dialog's.
+    /// A file-operation window takes input first only while the user has focused it.
+    pub(in crate::app) fn file_ops_first(&self, message: &Message) -> bool {
+        is_input(message) && self.dialog_windows.own && self.file_ops_have_keys()
+    }
+
+    /// Job questions take keys only in their focused window, or as the main window's card.
     pub(in crate::app) fn job_question_has_keys(&self) -> bool {
-        self.question_window().is_none()
-            || !self
-                .dialog_windows
-                .focused_kind()
-                .is_some_and(|kind| kind.modal() && !kind.asks())
+        self.question_window()
+            .is_none_or(|kind| self.dialog_windows.has_focus(kind))
     }
 }
-

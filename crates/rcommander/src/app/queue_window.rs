@@ -55,6 +55,9 @@ use super::{App, Effect, Message};
 /// The open queue window.
 #[derive(Debug, Default)]
 pub struct QueueWindow {
+    /// Armed by observing work or explicitly sending work to this window. A manually opened
+    /// empty queue stays open until it has work to finish.
+    pub(super) close_when_done: bool,
     /// The queue as last read, in its order.
     pub entries: Vec<QueueEntry>,
     /// The job of the cursor row; the actions take it while no job is marked.
@@ -119,6 +122,14 @@ pub fn all_toggle(entries: &[QueueEntry]) -> AllToggle {
 }
 
 impl QueueWindow {
+    fn completed_and_empty(&mut self, all_entries: &[QueueEntry]) -> bool {
+        self.close_when_done |= !self.entries.is_empty();
+        self.close_when_done
+            && self.entries.is_empty()
+            && !all_entries.is_empty()
+            && all_entries.iter().all(|entry| shown::succeeded(&entry.job))
+    }
+
     pub fn entry(&self, job: JobId) -> Option<&QueueEntry> {
         self.entries.iter().find(|entry| entry.job.id == job)
     }
@@ -183,17 +194,28 @@ pub fn concerns(event: &EngineEvent) -> bool {
 }
 
 impl App {
+    /// Work sent here should also close the manager when it finishes before the first draw.
+    pub(super) fn open_background_queue(&mut self) -> Vec<Effect> {
+        let effects = self.on_queue_event(&EngineEvent::QueueWindow);
+        if let Some(window) = self.queue_window.as_mut() {
+            window.close_when_done = true;
+        }
+        self.refresh_queue_window();
+        effects
+    }
+
     /// An event of [`concerns`].
     pub(super) fn on_queue_event(&mut self, event: &EngineEvent) -> Vec<Effect> {
         let mut effects = Vec::new();
-        if *event == EngineEvent::QueueWindow {
-            match self.queue_window {
-                None => self.queue_window = Some(QueueWindow::default()),
-                // In a window of its own, Ctrl+Shift+Q brings it to the front.
-                Some(_) => effects.extend(self.queue_window_front()),
-            }
+        let already_open = self.queue_window.is_some();
+        if *event == EngineEvent::QueueWindow && !already_open {
+            self.queue_window = Some(QueueWindow::default());
         }
         self.refresh_queue_window();
+        // Refresh may auto-close a completed queue; never raise that closing window.
+        if *event == EngineEvent::QueueWindow && already_open && self.queue_window.is_some() {
+            effects.extend(self.queue_window_front());
+        }
         effects.extend(self.read_saved_lists());
         effects
     }
@@ -220,6 +242,9 @@ impl App {
             window.selected = window.entries.first().map(|entry| entry.job.id);
         }
         window.keep_listed();
+        if window.completed_and_empty(&entries) {
+            self.queue_window = None;
+        }
     }
 
     /// While the window is open it has the keys, and clicks reach no panel; `None` for a
@@ -402,4 +427,3 @@ impl App {
         vec![Effect::Dispatch(self.active, vec![command])]
     }
 }
-

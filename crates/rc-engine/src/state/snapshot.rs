@@ -38,10 +38,6 @@ pub struct PanelSnapshot {
     /// The listing is still arriving: `entry_count` counts what came so far (RC-060-02).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loading: bool,
-    /// The branch of the folder's git repository, ahead and behind, once git answered with
-    /// `panels.git_branch` on (RC-100-97).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub git: Option<crate::git::GitBranch>,
 }
 
 impl PanelState {
@@ -64,7 +60,6 @@ impl PanelState {
             flat: self.flat.clone(),
             terminal: None,
             loading: self.listing.is_some(),
-            git: self.git.as_ref().and_then(|git| git.branch.clone()),
         }
     }
 }

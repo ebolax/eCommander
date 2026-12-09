@@ -2,9 +2,8 @@
 //! repository's root; the panel shows one folder, `prefix` below the root. A path in that
 //! folder marks its entry; a path deeper down gives the sub-folder it lies in a dot, in the
 //! colour of the most important change below it (conflict, modified, added, renamed,
-//! untracked); something ignored or deleted deeper down gives no dot of its own colour - a
-//! deletion counts as a change. A file deleted in the folder itself is only counted. When git
-//! names the folder itself, or one above it, whole (untracked, ignored), every entry has that mark.
+//! untracked). A deletion deeper down counts as a change; one in the folder itself is only
+//! counted. An untracked folder named whole gives every entry that mark.
 
 use std::collections::BTreeMap;
 
@@ -19,14 +18,8 @@ pub(crate) struct FolderMarks {
 }
 
 /// The marks of the entries of the folder `prefix` (relative to the root, `/`-separated, empty
-/// for the root), from `items`; ignored entries only with `ignored`. With `fold_case` names
-/// are compared, and keyed, in lower case.
-pub(crate) fn summarize(
-    items: &[Item],
-    prefix: &str,
-    ignored: bool,
-    fold_case: bool,
-) -> FolderMarks {
+/// for the root), from `items`. With `fold_case`, names are compared and keyed in lower case.
+pub(crate) fn summarize(items: &[Item], prefix: &str, fold_case: bool) -> FolderMarks {
     let fold = |text: &str| {
         if fold_case {
             text.to_lowercase()
@@ -38,10 +31,7 @@ pub(crate) fn summarize(
     let mut summary = FolderMarks::default();
     for item in items {
         let path = fold(&item.path);
-        let change = match item.change {
-            Change::Mark(GitMark::Ignored) if !ignored => continue,
-            change => change,
-        };
+        let change = item.change;
         // The folder shown, or one above it, named whole.
         if let Some(folder) = path.strip_suffix('/')
             && within(&prefix, folder)
@@ -67,7 +57,6 @@ pub(crate) fn summarize(
                 summary.deleted += 1;
                 continue;
             }
-            (Change::Mark(GitMark::Ignored), true) => continue,
             (Change::Deleted, true) => GitMark::Modified,
             (Change::Mark(mark), _) => mark,
         };
@@ -93,4 +82,3 @@ fn below<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
     }
     path.strip_prefix(prefix)?.strip_prefix('/')
 }
-

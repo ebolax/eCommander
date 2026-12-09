@@ -283,7 +283,7 @@ pub fn primary_icon_button<'a, Message: Clone + 'a>(
     label: &'a str,
     on_press: Option<Message>,
 ) -> Element<'a, Message> {
-    dialog_button(icon, label, button::primary, on_press)
+    dialog_button(icon, label, button::primary, on_press, None)
 }
 
 /// Any other button of a dialog: Cancel, Close, Apply, the extra actions.
@@ -300,7 +300,16 @@ pub fn secondary_icon_button<'a, Message: Clone + 'a>(
     label: &'a str,
     on_press: Option<Message>,
 ) -> Element<'a, Message> {
-    dialog_button(icon, label, button::secondary, on_press)
+    dialog_button(icon, label, button::secondary, on_press, None)
+}
+
+/// A secondary button that can receive explicit keyboard focus when its dialog opens.
+pub fn secondary_button_id<'a, Message: Clone + 'a>(
+    label: &'a str,
+    on_press: Option<Message>,
+    id: &'static str,
+) -> Element<'a, Message> {
+    dialog_button(None, label, button::secondary, on_press, Some(id))
 }
 
 /// A small secondary button that shows only `icon`, with `label` in a tooltip and as the name of
@@ -335,6 +344,7 @@ fn dialog_button<'a, Message: Clone + 'a>(
     label: &'a str,
     style: fn(&iced::Theme, button::Status) -> button::Style,
     on_press: Option<Message>,
+    id: Option<&'static str>,
 ) -> Element<'a, Message> {
     let marked = Label::parse(label);
     let letter = marked.letter;
@@ -342,9 +352,11 @@ fn dialog_button<'a, Message: Clone + 'a>(
         .padding(BUTTON_PADDING)
         .style(style)
         .on_press_maybe(on_press.clone());
-    focus::Stop::button(control, label, on_press)
-        .letter(letter)
-        .into()
+    let stop = focus::Stop::button(control, label, on_press).letter(letter);
+    match id {
+        Some(id) => stop.id(id).into(),
+        None => stop.into(),
+    }
 }
 
 /// A button's face: `icon`, then `label`; the label alone without one. The icon is a glyph
@@ -425,4 +437,3 @@ pub fn button_row<'a, Message: 'a>(
         .width(Length::Fill)
         .into()
 }
-

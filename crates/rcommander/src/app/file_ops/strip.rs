@@ -28,7 +28,7 @@ use rc_engine::{
 
 use super::{
     FileOpsMsg,
-    jobs::{self, Tracked, share_of},
+    jobs::{self, Totals, Tracked, share_of},
     view::{action, kind_title},
     wrap,
 };
@@ -40,6 +40,26 @@ use crate::{
 
 /// How many jobs the bar lists while the setting is not read.
 pub const DEFAULT_ROWS: usize = 5;
+
+#[cfg(test)]
+#[path = "strip_tests.rs"]
+mod tests;
+
+/// Use the already-updated queue snapshots; rendering never polls the filesystem or queue.
+fn background_progress(jobs: &[&QueueEntry]) -> (f32, String) {
+    let mut totals = Totals::default();
+    for entry in jobs {
+        totals.add(&entry.job);
+    }
+    let share = totals.share();
+    let percent = crate::format::percent(share);
+    let label = if totals.is_estimate() {
+        format!("~{percent}")
+    } else {
+        percent
+    };
+    (share, label)
+}
 
 /// The settings the file operations read, as stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -237,6 +257,7 @@ pub(super) fn background_bar<'a>(
     look: &Look,
     tokens: &'static Tokens,
 ) -> Element<'a, Message> {
+    let (share, percent) = background_progress(jobs);
     let marker = if look.expanded {
         "\u{25be}"
     } else {
@@ -246,8 +267,14 @@ pub(super) fn background_bar<'a>(
         row![
             fit::line(marker).color(tokens.accent),
             fit::line(t!("ops.background", count = jobs.len())).color(tokens.text_secondary),
+            progress_bar(0.0..=1.0, share)
+                .length(160)
+                .girth(6)
+                .style(theme::progress),
+            fit::line(percent).color(tokens.text_secondary),
         ]
-        .spacing(6),
+        .spacing(6)
+        .align_y(Alignment::Center),
     )
     .on_press(wrap(FileOpsMsg::Expand(!look.expanded)));
     let pause = if jobs.iter().all(|entry| entry.job.state == JobState::Paused) {
@@ -321,4 +348,3 @@ fn background_row<'a>(entry: &'a QueueEntry, tokens: &'static Tokens) -> Element
     .align_y(Alignment::Center)
     .into()
 }
-

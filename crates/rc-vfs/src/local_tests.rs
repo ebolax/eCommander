@@ -197,3 +197,65 @@ async fn a_local_listing_carries_the_last_access() {
     );
 }
 
+/// Local listings must preserve birth time independently of modification and access times.
+#[tokio::test]
+async fn local_created_modified_and_accessed_times_remain_distinct() {
+    use std::{fs, time::Duration};
+
+    let root = tempfile::tempdir().expect("tempdir");
+    let path = root.path().join("timestamps.txt");
+    fs::write(&path, b"timestamps").expect("create file");
+    let created = fs::metadata(&path)
+        .expect("metadata")
+        .created()
+        .expect("birth time");
+    let modified = created + Duration::from_secs(86_400);
+    let accessed = created + Duration::from_secs(43_200);
+    fs::set_times(
+        &path,
+        fs::FileTimes::new()
+            .set_modified(modified)
+            .set_accessed(accessed),
+    )
+    .expect("set independent timestamps");
+    let metadata = fs::metadata(&path).expect("metadata");
+    assert_eq!(metadata.created().expect("creation time"), created);
+    let check = |entry: &Entry| {
+        assert_eq!(entry.created, Some(created));
+        assert_eq!(entry.modified, metadata.modified().ok());
+        assert_eq!(entry.accessed, metadata.accessed().ok());
+        assert_ne!(entry.created, entry.modified);
+    };
+    let local = LocalFs::new();
+    check(&local.stat(&path).await.expect("stat"));
+    let entries = local.list(root.path()).await.expect("list");
+    check(
+        entries
+            .iter()
+            .find(|entry| entry.name == "timestamps.txt")
+            .expect("timestamp entry"),
+    );
+    let details = local.list_details(root.path()).await.expect("details");
+    check(
+        &details
+            .iter()
+            .find(|(entry, _)| entry.name == "timestamps.txt")
+            .expect("timestamp entry")
+            .0,
+    );
+    let (sender, mut receiver) = tokio::sync::mpsc::channel(4);
+    local
+        .list_batches(root.path(), sender)
+        .await
+        .expect("batches");
+    let mut entries = Vec::new();
+    while let Some(batch) = receiver.recv().await {
+        entries.extend(batch);
+    }
+    check(
+        entries
+            .iter()
+            .find(|entry| entry.name == "timestamps.txt")
+            .expect("timestamp entry"),
+    );
+}

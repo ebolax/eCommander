@@ -365,6 +365,7 @@ impl Runner {
         let (members, items): (Vec<Member>, Vec<Item>) =
             self.members(group, settings).into_iter().unzip();
         let temp = crate::temp_name::pack_path(&dest, self.job.id);
+        let _writing = crate::temp_name::writing(rc_vfs::BackendId::Local, &temp);
         let (bytes, seen) = watch::channel(0_u64);
         let feed = Feed::new(Arc::clone(&self.src), self.job.control.clone(), bytes)
             .map_err(|error| OpsError::from_io(error, &group.dest))?;

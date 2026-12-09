@@ -216,6 +216,7 @@ pub struct JobOptions {
     pub file_mask: Option<String>,
     /// Keep the time stamps and rights of what is copied: the modification time, and the Unix
     /// mode where both sides have one (else the read-only flag). On by default.
+    /// Existing local targets keep their creation time independently of this option.
     pub keep_attributes: bool,
     /// The job reads no file the queue's read guard keeps from MCP ([`crate::ReadGuards`]):
     /// set by the queue for a job submitted or loaded inside an MCP call, kept across a

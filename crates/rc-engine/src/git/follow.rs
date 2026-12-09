@@ -2,7 +2,7 @@
 //!
 //! A panel that shows a folder anew - navigated, read again (F2, Ctrl+R, after an operation, on
 //! the window's return), a tab - asks for its marks ([`Engine::git_follow`], from the engine's
-//! announcement of it); a changed `panels.git_*` setting asks for both panels'. Each panel waits
+//! announcement of it); a changed `panels.git_status` setting asks for both panels'. Each panel waits
 //! [`DEBOUNCE`] first: a quick walk through folders runs git once, at its end. A newer request of
 //! the same panel stops the older one, its git process killed. Both panels showing the same
 //! folder share one run: the newer one stops the other's and its answer reaches both. Until the
@@ -29,7 +29,7 @@ use crate::{
     DriveKind, Engine, EngineEvent, Outcome, PanelChange, PanelId,
     drives::drive_key,
     recover::{LockOrRecover as _, LogPanic as _},
-    settings::{GIT_BRANCH_KEY, GIT_IGNORED_KEY, GIT_STATUS_KEY, stored_bool, stored_setting},
+    settings::{GIT_STATUS_KEY, stored_setting},
 };
 
 /// The pause after a panel showed a folder before git is asked.
@@ -62,12 +62,10 @@ struct Slot {
     folder: Option<PathBuf>,
 }
 
-/// The `panels.git_*` settings as one run reads them.
+/// The Git status scope as one run reads it.
 #[derive(Debug, Clone, Default)]
 struct GitSettings {
     scope: GitScope,
-    ignored: bool,
-    branch: bool,
 }
 
 /// What a run comes to.
@@ -100,14 +98,14 @@ impl Engine {
         slot.task = Some(task.abort_handle());
     }
 
-    /// Both panels ask for their marks again: a `panels.git_*` setting changed.
+    /// Both panels ask for their marks again: the Git status scope changed.
     pub(crate) fn git_follow_both(&self) {
         for id in PanelId::BOTH {
             self.git_follow(id);
         }
     }
 
-    /// `panel.git_status`: the marks and the branch the panel knows; starts no process.
+    /// `panel.git_status`: the marks the panel knows; starts no process.
     pub(crate) fn git_status(&self, panel: Option<PanelId>) -> Outcome {
         let id = self.resolve(panel);
         let git = self.state().panel(id).git.as_deref().cloned().map(Box::new);
@@ -167,13 +165,11 @@ impl Engine {
         }
         // macOS compares names without regard to case, so git's two spellings are one entry.
         let fold_case = true;
-        match run::status(&host, &dir, &pathspec, settings.ignored, run::TIME_LIMIT).await {
+        match run::status(&host, &dir, &pathspec, run::TIME_LIMIT).await {
             Ok(status) => {
-                let summary =
-                    marks::summarize(&status.items, &pathspec, settings.ignored, fold_case);
+                let summary = marks::summarize(&status.items, &pathspec, fold_case);
                 Found::Marks(Some(GitView {
                     folder: path.clone(),
-                    branch: settings.branch.then_some(status.branch),
                     marks: summary.marks,
                     whole: summary.whole,
                     deleted: summary.deleted,
@@ -197,8 +193,6 @@ impl Engine {
                 .as_ref()
                 .and_then(Value::as_str)
                 .map_or(GitScope::Off, GitScope::from_setting),
-            ignored: stored_bool(db, GIT_IGNORED_KEY).await,
-            branch: stored_bool(db, GIT_BRANCH_KEY).await,
         }
     }
 

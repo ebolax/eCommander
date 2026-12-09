@@ -88,7 +88,7 @@ impl<'a> Screen<'a> {
         }
     }
 
-    fn run(&mut self, operation: &mut dyn Operation) {
+    pub(super) fn run(&mut self, operation: &mut dyn Operation) {
         self.element.as_widget_mut().operate(
             &mut self.tree,
             Layout::new(&self.node),

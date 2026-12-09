@@ -18,6 +18,7 @@ mod checksum;
 mod conflicts;
 mod connection_faults;
 mod control;
+mod copy_benchmark;
 mod crash_restart;
 mod device_transfer;
 mod errors;

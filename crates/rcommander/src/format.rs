@@ -111,7 +111,8 @@ pub fn date_in(modified: Option<SystemTime>, pattern: &str) -> String {
 /// `at` in local time, written with the `strftime` `pattern`; nothing for a pattern that does
 /// not write.
 fn stamp_in(at: Timestamp, pattern: &str) -> String {
-    jiff::fmt::strtime::format(pattern, TimeZone::system().to_datetime(at)).unwrap_or_default()
+    jiff::fmt::strtime::format(pattern, &at.to_zoned_datetime(TimeZone::system()))
+        .unwrap_or_default()
 }
 
 /// A local date and time as an instant: the earlier of two when the clock went back, none when

@@ -51,7 +51,7 @@ impl App {
         let kind = self
             .dialog_windows
             .focused_kind()
-            .filter(|kind| !kind.modal() && kind.takes_questions())
+            .filter(|kind| !kind.modal() && kind.takes_questions() && !kind.file_ops())
             .filter(|kind| self.windowed(*kind))?;
         // The login-script editor and "Run command" in windows of their own take their input
         // there.

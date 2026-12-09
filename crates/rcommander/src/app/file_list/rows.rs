@@ -6,7 +6,7 @@
 //! list's chosen font (RC-010-17): its size sets the row's height and the fixed columns' widths.
 //! The widths come in from the list (`columns::split_shown`), worked out once for all its rows;
 //! a column set's columns (RC-100-90) are formatted only for the rows drawn, as the full view's.
-//! A name cell ends in its entry's git mark, an ignored entry is dimmed (`git_marks.rs`).
+//! A name cell ends in its entry's git change mark (`git_marks.rs`).
 
 use iced::{
     Alignment, Color, Element, Font, Length,
@@ -47,6 +47,7 @@ pub(super) struct RowState {
 pub(super) struct Layout<'a> {
     pub columns: &'a [Shown],
     pub sizes: &'a [f32],
+    pub date_time_format: &'a str,
 }
 
 /// A fixed column's text in a row, its width, whether it stands right, and its column.
@@ -116,11 +117,11 @@ pub(super) fn entry_row<'a>(
             None => t!("panel.dir_marker").to_owned(),
         },
         Column::Packed => archive_view::packed(info),
-        Column::Date => crate::format::date(entry.modified),
+        Column::Date => crate::format::date_in(entry.modified, layout.date_time_format),
         Column::Rights => crate::format::rights(&entry.kind, entry.attributes.mode),
         Column::Owner => owner(entry, width, state),
-        Column::Created => crate::format::date(entry.created),
-        Column::Accessed => crate::format::date(entry.accessed),
+        Column::Created => crate::format::date_in(entry.created, layout.date_time_format),
+        Column::Accessed => crate::format::date_in(entry.accessed, layout.date_time_format),
         Column::Attributes => crate::format::attributes(entry),
         Column::User => owned(entry, width, state, |owner| &owner.user),
         Column::Group => owned(entry, width, state, |owner| &owner.group),
@@ -142,7 +143,6 @@ pub(super) fn entry_row<'a>(
         warn,
         rule: theme::colour_rules::name_colour(&entry.name, entry.is_dir_like(), tokens.dark),
         badge: git_marks::badge(git, entry.is_dir_like(), tokens),
-        dim: git_marks::dimmed(git),
         values,
     };
     list_row(cells, state, tokens)
@@ -169,7 +169,6 @@ pub(super) fn parent_row<'a>(
         warn: false,
         rule: None,
         badge: None,
-        dim: false,
         values,
     };
     list_row(cells, state, tokens)
@@ -216,8 +215,6 @@ struct Cells<'a> {
     rule: Option<Color>,
     /// The git mark at the name cell's right edge and its colour (RC-100-97).
     badge: Option<(&'static str, Color)>,
-    /// An entry git ignores: its name dimmed.
-    dim: bool,
     /// The fixed columns' texts in their order, each with its width, its side and its column.
     values: Vec<Value>,
 }
@@ -275,7 +272,7 @@ fn list_row<'a>(
         cells.name,
         cells.full,
         room,
-        (state, rule, cells.dim),
+        (state, rule),
         tokens,
         |name| {
             let mark = sized(cells.mark.clone(), font, size);
@@ -337,8 +334,7 @@ pub(super) fn brief_cell<'a>(
     let folder = entry.is_none_or(Entry::is_dir_like);
     let badge = git_marks::badge(git, folder, tokens);
     let room = room - badge_width(badge, state);
-    let dim = git_marks::dimmed(git);
-    let name = shortened_name(&label, &label, room, (state, rule, dim), tokens, |name| {
+    let name = shortened_name(&label, &label, room, (state, rule), tokens, |name| {
         row![name]
     });
     let name = with_badge(name, badge, state);
@@ -359,7 +355,7 @@ fn shortened_name<'a>(
     name: &str,
     full: &str,
     room: f32,
-    (state, rule, dim): (RowState, Option<Color>, bool),
+    (state, rule): (RowState, Option<Color>),
     tokens: &'static Tokens,
     parts: impl FnOnce(text::Text<'a>) -> iced::widget::Row<'a, Message>,
 ) -> Element<'a, Message> {
@@ -378,11 +374,9 @@ fn shortened_name<'a>(
         (false, Some(rule)) => Some(rule),
         (false, None) => None,
     };
-    // An ignored entry's name is dimmed in whatever colour it has (RC-100-97).
-    let text = match (colour, dim) {
-        (colour, true) => text.color(git_marks::dim(colour.unwrap_or(tokens.list_text))),
-        (Some(colour), false) => text.color(colour),
-        (None, false) => text,
+    let text = match colour {
+        Some(colour) => text.color(colour),
+        None => text,
     };
     let clipped = container(parts(text)).width(Length::Fill).clip(true);
     if shortened {

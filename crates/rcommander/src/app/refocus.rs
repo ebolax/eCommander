@@ -177,6 +177,13 @@ impl App {
         if !focused {
             return Vec::new();
         }
+        if self.job_modal_window().is_some() {
+            return if self.job_window_blocked(id) {
+                self.focus_job_modal()
+            } else {
+                Vec::new()
+            };
+        }
         self.dialog_windows
             .hand_back(id, now)
             .map(|top| Effect::Task(window::gain_focus(top)))
@@ -201,4 +208,3 @@ impl App {
             .collect()
     }
 }
-

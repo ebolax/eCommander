@@ -18,7 +18,7 @@
 //! overwritten: `Overwrite` there fails the file with `kind_mismatch`.
 //!
 //! A copy to or from a server that finds the part file of an interrupted copy where its target
-//! would be (`<name>.rcpart`) asks too, with the part as the target: "resume" continues it (as
+//! would be (`.<name>.ecpart`) asks too, with the part as the target: "resume" continues it (as
 //! Total Commander's overwrite dialog offers), "overwrite" starts it over (RC-060-07).
 
 use std::path::{Path, PathBuf};
@@ -63,7 +63,7 @@ pub enum ConflictChoice {
     RenameExisting,
     /// Stop the job.
     Cancel,
-    /// Continue the part file (`<name>.rcpart`) an interrupted copy left, from its length on
+    /// Continue the part file (`.<name>.ecpart`) an interrupted copy left, from its length on
     /// (RC-060-07); where the target is no such part, or one larger than the source, skip.
     Resume,
 }
@@ -106,7 +106,7 @@ impl EntryInfo {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Question {
     /// The target exists; answer with [`Answer::Conflict`]. The target may be the part file an
-    /// interrupted copy left (`<name>.rcpart`) where the target's name is free; `resumable` then
+    /// interrupted copy left (`.<name>.ecpart`) where the target's name is free; `resumable` then
     /// says it can be continued ([`ConflictChoice::Resume`]).
     Conflict {
         source: EntryInfo,

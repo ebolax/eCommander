@@ -125,9 +125,8 @@ pub trait Vfs: Send + Sync {
     }
 
     /// Copies the file `from` to `to`, a new file of this backend, through the operating
-    /// system's own copy (RC-110-65): on the local backend `CopyFileExW` on Windows - within one
-    /// share the server copies - and `copy_file_range` on Linux - a reflink where the file system
-    /// has one. Only the contents arrive (on Windows with the file's other streams): `to` gets no
+    /// system's own copy (RC-110-65): on macOS, clone eligible files on a supporting filesystem.
+    /// Unsupported files and filesystems use the caller's resumable stream. Only contents arrive: `to` gets no
     /// time and no attribute of `from`, as a file written through [`Vfs::open_write`] does not.
     /// `watch` sees the bytes as they go, holds the copy while it is paused and stops it once
     /// cancelled (`cancelled`). The length of `to` when done.
@@ -175,6 +174,13 @@ pub trait Vfs: Send + Sync {
 
     /// Sets the modification time.
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()>;
+
+    /// Preserve an existing regular file's creation time on its completed replacement.
+    /// Called before publishing a staged overwrite. Backends without creation-time support
+    /// leave the replacement unchanged; failure must leave the original untouched.
+    async fn preserve_created(&self, _original: &Path, _replacement: &Path) -> Result<()> {
+        Ok(())
+    }
 
     /// Changes permissions or attributes; a field the platform has no notion of fails with
     /// `Unsupported` before anything changes.

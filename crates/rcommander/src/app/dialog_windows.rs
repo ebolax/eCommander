@@ -44,6 +44,7 @@ mod book;
 mod dialog_window;
 mod file_ops;
 mod front;
+mod job_modal;
 mod kinds;
 mod own;
 mod placing;
@@ -54,7 +55,7 @@ use std::time::Instant;
 
 use iced::{
     Element, Length, Task,
-    widget::{Id, Space, Stack, opaque, operation},
+    widget::{Id, Space, Stack, container, opaque, operation},
     window,
 };
 use rc_engine::Command;
@@ -81,9 +82,7 @@ pub enum DialogWindowMsg {
         reused: bool,
     },
 }
-use super::{
-    App, Effect, Message, connections, ssh_exec, window_state::WindowChange, workspaces,
-};
+use super::{App, Effect, Message, connections, ssh_exec, window_state::WindowChange, workspaces};
 use crate::{
     platform,
     theme::{self, Tokens},
@@ -99,7 +98,11 @@ impl App {
         let tokens = theme::tokens(self.dark);
         let kind = self.dialog_windows.kind_of(id);
         let mut layers = match kind {
-            Some(DialogWindow::Queue) => return self.queue_window_view(tokens),
+            Some(DialogWindow::Queue) => {
+                return container(self.queue_window_view(tokens))
+                    .id(DialogWindow::Queue.key())
+                    .into();
+            }
             Some(kind) => self.dialog_layers(kind, tokens),
             // A dialog's window on its way out.
             None if self.dialog_windows.main().is_some_and(|main| main != id) => Vec::new(),
@@ -114,7 +117,9 @@ impl App {
         if self.question_home() == kind {
             layers.extend(self.question_layers(tokens));
         }
-        stacked(layers)
+        container(stacked(layers))
+            .id(kind.map_or("window.main.focus", DialogWindow::key))
+            .into()
     }
 
     /// The main window and the connection manager over it while it has no window of its own.
@@ -255,7 +260,13 @@ impl App {
     /// window owns stays in front of it.
     fn question_to_front(&mut self) -> Task<Message> {
         match self.front_for_question() {
-            Some(id) => window::gain_focus(id),
+            Some(id) => {
+                let focus = self
+                    .dialog_windows
+                    .kind_of(id)
+                    .map_or_else(Task::none, |kind| self.opening_focus(kind));
+                window::gain_focus(id).chain(focus)
+            }
             None => Task::none(),
         }
     }
@@ -320,7 +331,12 @@ impl App {
                 // is there: the focus asked for with the dialog reached no window yet.
                 let focus = self.opening_focus(kind);
                 let shown = DialogWindowMsg::Shown { id, since, reused };
-                let show = platform::dialog_window::show(id, main, kind.modal())
+                let show = if kind == DialogWindow::Progress && self.question_window().is_some() {
+                    platform::dialog_window::show_unfocused(id)
+                } else {
+                    platform::dialog_window::show(id, main, kind.modal())
+                };
+                let show = show
                     .chain(focus)
                     .chain(Task::done(Message::DialogWindow(shown)));
                 vec![Effect::Task(show)]
@@ -333,7 +349,7 @@ impl App {
                     millis = since.elapsed().as_millis(),
                     "a dialog window is shown"
                 );
-                Vec::new()
+                self.shown_dialog_focus(id)
             }
         }
     }
@@ -374,7 +390,7 @@ impl App {
         if let Some(closed) = self.close_question_first(id) {
             return closed;
         }
-        let front = self.dialog_windows.front_after(id);
+        let front = self.closing_dialog_front(id);
         let closing = self.dialog_windows.closed(id);
         let modal = closing.as_ref().is_none_or(|(kind, _)| kind.modal())
             && !self.dialog_windows.modal_open();
@@ -407,6 +423,9 @@ impl App {
     /// as F10 quits - `app.quit`, which asks first while jobs run or wait (owner, 2026-10-18;
     /// RC-080-17), then stores the tabs and the places and ends the app (`quit.rs`).
     pub(super) fn close_requested(&mut self, id: window::Id) -> Vec<Effect> {
+        if self.job_window_blocked(id) {
+            return self.focus_job_modal();
+        }
         match self.dialog_windows.kind_of(id) {
             // Its X closes it whichever window has the keyboard; the queue runs on.
             Some(DialogWindow::Queue) => {
@@ -444,4 +463,3 @@ fn stacked(mut layers: Vec<Element<'_, Message>>) -> Element<'_, Message> {
     }
     Stack::with_children(layers).into()
 }
-

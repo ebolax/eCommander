@@ -327,7 +327,10 @@ impl Filler {
         );
         while let Some(event) = walk.next().await {
             match event {
-                SearchEvent::Hit(hit) if shown || !is_hidden(&hit.entry) => {
+                SearchEvent::Hit(hit)
+                    if (shown || !is_hidden(&hit.entry))
+                        && !rc_ops::temp_name::is_active(&hit.path) =>
+                {
                     let mut entry = hit.entry;
                     entry.name = flat_name(&root.path, &hit.path.path);
                     self.push(entry);
@@ -414,4 +417,3 @@ impl Filler {
         panel.flat.as_ref().is_some_and(|flat| flat.run == self.run)
     }
 }
-

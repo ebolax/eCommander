@@ -44,6 +44,20 @@ pub fn follow_commands(panel: PanelId, follow: &FollowUp, done: bool) -> Vec<Com
 }
 
 impl App {
+    /// Dismiss the progress window while its operation continues in the background.
+    pub(super) fn background_job(&mut self, job: JobId) -> Vec<Effect> {
+        if !self
+            .file_ops
+            .jobs
+            .get(job)
+            .is_some_and(|job| job.foreground)
+        {
+            return Vec::new();
+        }
+        self.file_ops.jobs.set_foreground(job, false);
+        Vec::new()
+    }
+
     /// The engine took a job, or the jobs of one operation (or refused it): the window follows
     /// each from the queue's own snapshot, which holds what the job did and asked before this
     /// message came. Of several, the first that has not finished goes into the progress window,
@@ -85,6 +99,13 @@ impl App {
                 return Vec::new();
             }
         };
+        let show_queue = background
+            && snapshots.iter().any(|job| {
+                matches!(
+                    job.kind,
+                    JobKind::Copy { .. } | JobKind::Move { .. } | JobKind::Delete { .. }
+                )
+            });
         let mut effects = Vec::new();
         if follow == (FollowUp::Transfer { deselect: false }) {
             let kinds = snapshots.iter().map(|snapshot| &snapshot.kind);
@@ -129,6 +150,9 @@ impl App {
                 .batch
                 .is_some_and(|batch| last_of.get(&batch) != Some(&at));
             effects.extend(self.job_finished(done, later));
+        }
+        if show_queue {
+            effects.extend(self.open_background_queue());
         }
         effects
     }

@@ -360,6 +360,7 @@ fn setting_row<'a>(
         SettingKind::Colour { .. }
         | SettingKind::Theme { .. }
         | SettingKind::Associations { .. }
+        | SettingKind::DateTimeFormat { .. }
         // field-label: the setting's label in its row
         | SettingKind::Keymap { .. } => text_input("", text)
             .on_input(move |text| wrap(SettingsMessage::Edit(key, text)))

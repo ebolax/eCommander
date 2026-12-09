@@ -366,7 +366,7 @@
   },
   {
     "command": "panel.git_status",
-    "shown": "the git letters and dots beside the names and the branch in the panel's status line, with panels.git_status on"
+    "shown": "the git letters and dots beside the names and deleted-file counts in the panel's status line, with panels.git_status on"
   },
   {
     "command": "panel.list_dir",

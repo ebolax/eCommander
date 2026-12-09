@@ -110,8 +110,15 @@ impl App {
 
     /// The field the dialog's window of `kind` gives the keyboard when it shows, with the part
     /// of it selected the card selects (Shift+F5: the name without its extension); nothing for
-    /// a question, the progress window and a delete.
+    /// progress and delete; job questions focus their first explicit answer.
     pub(in crate::app) fn file_ops_focus(&self, kind: DialogWindow) -> Task<Message> {
+        if let Some(id) = match kind {
+            DialogWindow::Conflict => Some(question::OVERWRITE_FOCUS),
+            DialogWindow::JobError => Some(question::RETRY_FOCUS),
+            _ => None,
+        } {
+            return operation::focus(Id::new(id));
+        }
         match &self.file_ops.dialog {
             Some(dialog) if dialog.has_field() && dialog_window(dialog.kind) == Some(kind) => {
                 focus_task(FIELD_ID, dialog.selection())

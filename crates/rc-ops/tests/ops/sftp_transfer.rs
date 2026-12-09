@@ -202,7 +202,7 @@ async fn an_overwrite_replaces_the_file_on_a_server_that_does_not_replace_on_ren
         fs::read(fixture.on_disk("/up/a.txt")).expect("read"),
         b"the new one"
     );
-    assert!(!fixture.on_disk("/up/a.txt.rcpart").exists());
+    assert!(!fixture.on_disk("/up/.a.txt.ecpart").exists());
 }
 
 #[tokio::test]
@@ -229,7 +229,7 @@ async fn a_cancel_inside_an_upload_leaves_nothing_under_the_name() {
         .await;
     assert_eq!(done.state, JobState::Cancelled, "{done:?}");
     assert!(!fixture.on_disk("/up/big.bin").exists());
-    assert!(!fixture.on_disk("/up/big.bin.rcpart").exists(), "removed");
+    assert!(!fixture.on_disk("/up/.big.bin.ecpart").exists(), "removed");
     assert!(source.exists());
 }
 

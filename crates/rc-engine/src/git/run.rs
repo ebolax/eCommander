@@ -181,9 +181,9 @@ pub(crate) fn filters_call(dir: &str) -> Call {
 }
 
 /// The status of `pathspec` (a folder relative to the root, `.` for the root) in the
-/// repository rooted at `dir`, with every one of `filters` emptied; ignored entries with
-/// `ignored`.
-pub(crate) fn status_call(dir: &str, pathspec: &str, filters: &[String], ignored: bool) -> Call {
+/// repository rooted at `dir`, with every one of `filters` emptied. Branch metadata and
+/// ignored entries are excluded regardless of repository configuration.
+pub(crate) fn status_call(dir: &str, pathspec: &str, filters: &[String]) -> Call {
     let mut args: Vec<OsString> = [
         "--no-optional-locks",
         "-c",
@@ -195,16 +195,14 @@ pub(crate) fn status_call(dir: &str, pathspec: &str, filters: &[String], ignored
         "status",
         "--porcelain=v2",
         "-z",
-        "--branch",
+        "--no-branch",
+        "--ignored=no",
         "--untracked-files=normal",
         "--ignore-submodules=all",
     ]
     .into_iter()
     .map(OsString::from)
     .collect();
-    if ignored {
-        args.push("--ignored=traditional".into());
-    }
     args.push("--".into());
     args.push(if pathspec.is_empty() { "." } else { pathspec }.into());
     Call {
@@ -315,7 +313,6 @@ pub(crate) async fn status(
     host: &Host,
     dir: &str,
     pathspec: &str,
-    ignored: bool,
     limit: Duration,
 ) -> Result<Status, GitError> {
     let (ended, bytes) = capture(host.command(&filters_call(dir)), limit, OUTPUT_LIMIT).await?;
@@ -325,7 +322,7 @@ pub(crate) async fn status(
         Some(1) => Vec::new(),
         _ => return Err(GitError::Failed(ended)),
     };
-    let call = status_call(dir, pathspec, &filters, ignored);
+    let call = status_call(dir, pathspec, &filters);
     let (ended, bytes) = capture(host.command(&call), limit, OUTPUT_LIMIT).await?;
     if !ended.success() {
         return Err(GitError::Failed(ended));

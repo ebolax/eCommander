@@ -35,7 +35,7 @@ pub const MARK_MIN_BYTES: u64 = 1024 * 1024;
 pub struct FileMark {
     /// The file, on the job's source backend.
     pub source: PathBuf,
-    /// Where it lands, on the target backend; its part file is `<target>.rcpart`.
+    /// Where it lands, on the target backend; its part file is `.<target>.ecpart`.
     pub target: PathBuf,
     /// The source's size when the file started.
     pub size: u64,

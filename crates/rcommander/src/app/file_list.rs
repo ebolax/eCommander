@@ -6,7 +6,7 @@
 //! owner column follows where it is switched on and the backend names owners (RC-060-02). A column
 //! set (RC-100-90) shows its own columns instead (`shown.rs`). While a long
 //! listing still arrives, the status line counts what came so far. In a git repository, with
-//! `panels.git_status` on, the rows carry their git marks and the status line the branch
+//! `panels.git_status` on, the rows carry their git marks and the status line counts deleted files
 //! (`git_marks.rs`, RC-100-97).
 //!
 //! Widgets are built only for [`Pane::visible_range`], one screen of rows whatever the
@@ -82,6 +82,7 @@ impl App {
         let layout = Layout {
             columns,
             sizes: &sizes,
+            date_time_format: &self.resize.date_time_format,
         };
         let line = move |row: usize| {
             if let Some(editor) = self.rename_editor(side, row, tokens) {
@@ -234,7 +235,7 @@ fn status_text<'a>(pane: &'a Pane, tokens: &'static Tokens) -> Element<'a, Messa
     } else {
         t!("panel.hidden_off")
     };
-    // Cut at its end in the room the branch and the switch leave; they stay whole (RC-110-17).
+    // Leave room for the deleted-file count and hidden-files switch.
     let message = fit::status_message(message, theme::STATUS_SIZE, color, tokens);
     let toggle = mouse_area(
         cell(hidden, theme::UI_FONT)
@@ -242,7 +243,7 @@ fn status_text<'a>(pane: &'a Pane, tokens: &'static Tokens) -> Element<'a, Messa
             .color(tokens.accent),
     )
     .on_press(Message::ToggleHidden);
-    // The branch stands right, before the hidden-files switch (RC-100-97).
+    // Deleted-file counts stand before the hidden-files switch.
     let git = git_marks::status_part(pane.state.git.as_deref(), tokens);
     row![message].push(git).push(toggle).spacing(8).into()
 }

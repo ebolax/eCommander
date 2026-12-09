@@ -73,14 +73,14 @@ async fn a_failing_target_ends_both_streams_and_names_the_target() {
     assert_eq!(failure.path, at(&FROM, "/srv/big.bin"), "the file");
     assert_eq!(
         failure.target,
-        Some(Box::new(at(&TO, "/in/big.bin.rcpart"))),
+        Some(Box::new(at(&TO, "/in/.big.bin.ecpart"))),
         "the side that failed"
     );
     assert!(
         !exists(&to.fs, "/in/big.bin").await,
         "nothing under the name"
     );
-    assert!(!exists(&to.fs, "/in/big.bin.rcpart").await, "the part went");
+    assert!(!exists(&to.fs, "/in/.big.bin.ecpart").await, "the part went");
     let read_ahead = from.link().read - to.link().written;
     assert!(
         read_ahead <= 5 * 4096,
@@ -101,7 +101,7 @@ async fn a_target_that_refuses_the_part_file_is_named_as_the_side_that_failed() 
     assert_eq!(failure.path, at(&FROM, "/srv/big.bin"), "the file");
     assert_eq!(
         failure.target,
-        Some(Box::new(at(&TO, "/in/big.bin.rcpart"))),
+        Some(Box::new(at(&TO, "/in/.big.bin.ecpart"))),
         "the side that failed"
     );
     assert_eq!(to.link().written, 0, "nothing was written");
@@ -123,7 +123,7 @@ async fn a_target_that_refuses_the_final_rename_is_named_as_the_side_that_failed
         "the side that failed"
     );
     assert!(!exists(&to.fs, "/in/big.bin").await);
-    assert!(!exists(&to.fs, "/in/big.bin.rcpart").await, "the part went");
+    assert!(!exists(&to.fs, "/in/.big.bin.ecpart").await, "the part went");
 }
 
 #[tokio::test]
@@ -141,7 +141,7 @@ async fn a_failing_source_ends_both_streams_and_names_no_target() {
     assert_eq!(failure.path, at(&FROM, "/srv/big.bin"));
     assert_eq!(failure.target, None, "the source failed, not the target");
     assert!(!exists(&to.fs, "/in/big.bin").await);
-    assert!(!exists(&to.fs, "/in/big.bin.rcpart").await);
+    assert!(!exists(&to.fs, "/in/.big.bin.ecpart").await);
     let (read, written) = (from.link().read, to.link().written);
     assert!(read >= HALF);
     assert_eq!(written, read, "what was read before the break was written");
@@ -169,13 +169,13 @@ async fn a_lost_target_connection_keeps_the_part_and_pauses_until_resumed() {
         !exists(&to.fs, "/in/big.bin").await,
         "nothing under the name"
     );
-    assert!(exists(&to.fs, "/in/big.bin.rcpart").await, "the part stays");
+    assert!(exists(&to.fs, "/in/.big.bin.ecpart").await, "the part stays");
 
     harness.queue.resume(id).expect("resume");
     let job = harness.finish(id).await;
     assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
     assert_eq!(read(&to.fs, "/in/big.bin").await, data);
-    assert!(!exists(&to.fs, "/in/big.bin.rcpart").await);
+    assert!(!exists(&to.fs, "/in/.big.bin.ecpart").await);
     assert!(harness.changes(id).contains(&JobChange::Paused));
 }
 
@@ -190,7 +190,7 @@ async fn a_lost_source_connection_continues_where_the_part_ends() {
     let job = harness.run(across(ErrorPolicy::Ask)).await;
     assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
     assert_eq!(read(&to.fs, "/in/big.bin").await, data, "never spliced");
-    assert!(!exists(&to.fs, "/in/big.bin.rcpart").await);
+    assert!(!exists(&to.fs, "/in/.big.bin.ecpart").await);
     assert_eq!(
         to.link().written,
         SIZE as u64,
@@ -212,5 +212,5 @@ async fn a_cancel_mid_stream_leaves_nothing_on_the_target() {
     let job = harness.run(across(ErrorPolicy::Ask)).await;
     assert_eq!(job.state, JobState::Cancelled, "{job:?}");
     assert!(!exists(&to.fs, "/in/big.bin").await);
-    assert!(!exists(&to.fs, "/in/big.bin.rcpart").await);
+    assert!(!exists(&to.fs, "/in/.big.bin.ecpart").await);
 }

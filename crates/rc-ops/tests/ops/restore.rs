@@ -129,7 +129,7 @@ async fn a_transfer_is_kept_marked_and_forgotten_once_complete() {
 #[tokio::test]
 async fn a_restored_job_waits_paused_and_continues_its_part() {
     let (harness, store, _local, server, data) = start().await;
-    write(&server.fs, "/up/big.bin.rcpart", &data[..HALF]).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &data[..HALF]).await;
     let restored = harness
         .queue
         .restore(SavedJob {
@@ -150,7 +150,7 @@ async fn a_restored_job_waits_paused_and_continues_its_part() {
     let job = harness.finish(restored.id).await;
     assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
     assert_eq!(read(&server.fs, "/up/big.bin").await, data);
-    assert!(!exists(&server.fs, "/up/big.bin.rcpart").await);
+    assert!(!exists(&server.fs, "/up/.big.bin.ecpart").await);
     assert_eq!(server.link().written, (SIZE - HALF) as u64, "only the rest");
     assert!(
         store.saved.lock().expect("saved").is_empty(),
@@ -163,7 +163,7 @@ async fn a_restored_job_waits_paused_and_continues_its_part() {
 async fn a_changed_source_starts_the_file_over() {
     let (harness, _store, _local, server, data) = start().await;
     // What the part holds came from the source as it was: another size then.
-    write(&server.fs, "/up/big.bin.rcpart", &vec![0_u8; HALF]).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &vec![0_u8; HALF]).await;
     let restored = harness
         .queue
         .restore(SavedJob {
@@ -186,7 +186,7 @@ async fn files_already_complete_count_as_done_without_a_question() {
     set_mtime(&local, "/home/a.txt", 1_600_000_000).await;
     write(&server.fs, "/up/a.txt", b"alpha").await;
     set_mtime(&server.fs, "/up/a.txt", 1_600_000_000).await;
-    write(&server.fs, "/up/big.bin.rcpart", &data[..HALF]).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &data[..HALF]).await;
     let restored = harness
         .queue
         .restore(SavedJob {
@@ -210,7 +210,7 @@ async fn a_restored_move_removes_the_sources_of_files_already_complete() {
     set_mtime(&local, "/home/a.txt", 1_600_000_000).await;
     write(&server.fs, "/up/a.txt", b"alpha").await;
     set_mtime(&server.fs, "/up/a.txt", 1_600_000_000).await;
-    write(&server.fs, "/up/big.bin.rcpart", &data[..HALF]).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &data[..HALF]).await;
     let restored = harness
         .queue
         .restore(SavedJob {
@@ -242,21 +242,23 @@ async fn a_restored_move_removes_the_sources_of_files_already_complete() {
 
 #[tokio::test]
 async fn a_cancelled_restored_job_is_discarded() {
-    let (harness, store, _local, server, data) = start().await;
-    write(&server.fs, "/up/big.bin.rcpart", &data[..HALF]).await;
-    let restored = harness
-        .queue
-        .restore(SavedJob {
-            record: 9,
-            spec: upload(&["/home/big.bin"]),
-            mark: Some(mark(SIZE as u64)),
-        })
-        .expect("restored");
-    harness.queue.cancel(restored.id).expect("cancel");
-    let job = harness.finish(restored.id).await;
-    assert_eq!(job.state, JobState::Cancelled);
-    assert!(!exists(&server.fs, "/up/big.bin.rcpart").await, "discarded");
-    assert_eq!(*store.forgotten.lock().expect("forgotten"), vec![9]);
+    for part in ["/up/.big.bin.ecpart", "/up/big.bin.rcpart"] {
+        let (harness, store, _local, server, data) = start().await;
+        write(&server.fs, part, &data[..HALF]).await;
+        let restored = harness
+            .queue
+            .restore(SavedJob {
+                record: 9,
+                spec: upload(&["/home/big.bin"]),
+                mark: Some(mark(SIZE as u64)),
+            })
+            .expect("restored");
+        harness.queue.cancel(restored.id).expect("cancel");
+        let job = harness.finish(restored.id).await;
+        assert_eq!(job.state, JobState::Cancelled);
+        assert!(!exists(&server.fs, part).await, "discarded");
+        assert_eq!(*store.forgotten.lock().expect("forgotten"), vec![9]);
+    }
 }
 
 /// Opens the server on demand, or fails while `fail` holds.
@@ -279,7 +281,7 @@ impl Reconnect for Opener {
 async fn a_restored_job_opens_its_server_when_resumed() {
     let (harness, _store, _local, server, data) = start().await;
     harness.queue.unregister(&SERVER);
-    write(&server.fs, "/up/big.bin.rcpart", &data[..HALF]).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &data[..HALF]).await;
     let opener = Arc::new(Opener {
         server: server.clone(),
         fail: Mutex::new(true),

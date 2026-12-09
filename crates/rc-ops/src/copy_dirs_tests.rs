@@ -131,3 +131,59 @@ async fn a_directory_name_taken_concurrently_is_not_merged_into() {
         b"source"
     );
 }
+
+#[tokio::test]
+async fn local_copy_respects_keep_timestamps_and_permissions_switch() {
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        time::{Duration, SystemTime},
+    };
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("old.txt");
+    fs::write(&source, b"copy test").unwrap();
+    let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1_500_000_000);
+    fs::set_times(&source, fs::FileTimes::new().set_modified(modified)).unwrap();
+    fs::set_permissions(&source, fs::Permissions::from_mode(0o700)).unwrap();
+    let original = fs::metadata(&source).unwrap();
+    let queue = Queue::new(QueueConfig::default(), Arc::new(|_| {}));
+    queue.register(BackendId::Local, Backend::new(Arc::new(LocalFs)));
+    for keep_attributes in [false, true] {
+        let destination = root
+            .path()
+            .join(if keep_attributes { "keep" } else { "fresh" });
+        let job = queue
+            .submit(JobSpec {
+                kind: JobKind::Copy {
+                    sources: vec![VfsPath::local(&source)],
+                    target: VfsPath::local(&destination),
+                },
+                options: JobOptions {
+                    keep_attributes,
+                    ..JobOptions::default()
+                },
+            })
+            .unwrap();
+        let done = tokio::time::timeout(Duration::from_secs(10), queue.wait(job.id))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(done.state, JobState::Completed, "{done:?}");
+        let copied = fs::metadata(destination.join("old.txt")).unwrap();
+        eprintln!(
+            "keep={keep_attributes}: source created={:?}, modified={:?}; target created={:?}, modified={:?}",
+            original.created(),
+            original.modified(),
+            copied.created(),
+            copied.modified()
+        );
+        if keep_attributes {
+            assert_eq!(copied.modified().unwrap(), modified);
+            assert_eq!(copied.permissions().mode() & 0o777, 0o700);
+        } else {
+            assert_ne!(copied.modified().unwrap(), modified);
+            assert_eq!(copied.permissions().mode() & 0o111, 0);
+        }
+        assert_eq!(fs::read(destination.join("old.txt")).unwrap(), b"copy test");
+    }
+}

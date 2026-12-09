@@ -3,13 +3,32 @@
 mod access_keys;
 mod button_icons;
 
+#[cfg(test)]
+mod window_tab_tests;
+
 use super::{App, Effect, Message, dialog_windows::DialogWindow};
 
 impl App {
+    /// Keep each dialog's own focus bookkeeping, with a common Tab walk for windows that
+    /// leave the key unhandled. The main window retains its panel-switching shortcut.
+    pub(super) fn intercept(&mut self, message: &Message) -> Option<Vec<Effect>> {
+        let taken = self.intercept_dialog(message);
+        if taken.as_ref().is_none_or(Vec::is_empty)
+            && let Message::Key(chord) = message
+            && let Some(kind) = self.dialog_windows.focused_kind()
+            // These trust questions track their selected answer themselves, without an effect.
+            && !kind.has_answer_cursor()
+            && let Some(walk) = super::field_walk::walk_key(chord)
+        {
+            return Some(walk);
+        }
+        taken
+    }
+
     /// The effects of the first dialog that takes `message`, or `None` when none does. The
     /// question of an MCP call goes over every other dialog, a host-key question over the rest:
     /// a call or a connection waits for a person.
-    pub(super) fn intercept(&mut self, message: &Message) -> Option<Vec<Effect>> {
+    fn intercept_dialog(&mut self, message: &Message) -> Option<Vec<Effect>> {
         // The underline of the access keys follows Alt and its setting (RC-080-16).
         if let Some(effects) = self.access_keys_intercept(message) {
             return Some(effects);

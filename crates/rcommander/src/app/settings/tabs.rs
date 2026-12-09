@@ -140,7 +140,11 @@ pub const APPEARANCE: &[(Tab, &[&str])] = &[
     ),
     (
         Tab::Columns,
-        &["columns.auto_switch", "columns.auto_default"],
+        &[
+            "columns.datetime_format",
+            "columns.auto_switch",
+            "columns.auto_default",
+        ],
     ),
     (
         Tab::Thumbnails,

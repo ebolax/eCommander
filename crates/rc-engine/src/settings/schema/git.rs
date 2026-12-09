@@ -1,17 +1,10 @@
-//! The git status in the file lists (RC-100-97, owner 2026-11-07). Where git may run is off by
-//! default and protected: nothing starts `git` unasked, not even when an agent navigates; the
-//! person switches it on. Whether ignored entries are dimmed and the branch is shown are an
-//! agent's to switch. The executable is discovered from the system PATH.
+//! Git change marks in file lists. Git runs only after the person enables a scope.
+//! The executable is discovered from the system PATH.
 
 use super::{Choice, SettingKind, SettingPage, SettingSpec};
 
 /// Where git runs for the panels' folders: `off`, `local`, `local_network`.
 pub const GIT_STATUS_KEY: &str = "panels.git_status";
-/// Whether ignored entries are asked for and dimmed.
-pub const GIT_IGNORED_KEY: &str = "panels.git_ignored";
-/// Whether the branch stands in the panel's status line.
-pub const GIT_BRANCH_KEY: &str = "panels.git_branch";
-
 const SCOPES: &[Choice] = &[
     Choice {
         value: "off",
@@ -37,25 +30,5 @@ pub(super) const STATUS: SettingSpec = SettingSpec {
     label: "setting.panels.git_status",
     help: "setting.panels.git_status.help",
     protected: true,
-    restart: false,
-};
-
-pub(super) const IGNORED: SettingSpec = SettingSpec {
-    key: GIT_IGNORED_KEY,
-    page: SettingPage::Folders,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.panels.git_ignored",
-    help: "setting.panels.git_ignored.help",
-    protected: false,
-    restart: false,
-};
-
-pub(super) const BRANCH: SettingSpec = SettingSpec {
-    key: GIT_BRANCH_KEY,
-    page: SettingPage::Folders,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.panels.git_branch",
-    help: "setting.panels.git_branch.help",
-    protected: false,
     restart: false,
 };

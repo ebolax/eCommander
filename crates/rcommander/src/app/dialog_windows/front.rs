@@ -34,15 +34,20 @@ pub struct Up {
 }
 
 /// The window on top of the others that keeps the keyboard: the question's - one at a time -,
-/// else the modal dialog's opened last; `None` while neither is up.
+/// then a job question, else the modal dialog opened last. Progress never outranks a prompt.
 #[must_use]
 pub fn top(up: &[Up]) -> Option<window::Id> {
     up.iter()
         .rev()
         .find(|window| window.kind.is_question())
+        .or_else(|| up.iter().rev().find(|window| window.kind.asks()))
         .or_else(|| up.iter().rev().find(|window| window.kind.modal()))
         .map(|window| window.id)
 }
+
+#[cfg(test)]
+#[path = "front_tests.rs"]
+mod tests;
 
 /// The window that takes the keyboard once a dialog's window went that had it: the [`top`] one
 /// of those still `up`, else the window it was opened from (`opener`) while that is the main
@@ -71,6 +76,12 @@ pub fn under(
     let top = top(up)?;
     if id == top {
         return None;
+    }
+    if up
+        .iter()
+        .any(|window| window.id == top && window.kind.asks())
+    {
+        return Some(top);
     }
     let below = match up.iter().find(|window| window.id == id) {
         Some(window) => {
@@ -111,4 +122,3 @@ impl HandBack {
         Some(target)
     }
 }
-

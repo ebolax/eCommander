@@ -1,6 +1,6 @@
 //! Where a copied file lands (RC-060-05): on a server it is written under a part name beside its
 //! target and renamed once it is complete, so a cancel, a failure or a lost connection never
-//! leaves a half file under the target's name - only `<name>.rcpart`. An overwritten file on a
+//! leaves a half file under the target's name - only `.<name>.ecpart`. An overwritten file on a
 //! server stays as it was until the new one is complete. A download from a server is written
 //! the same way onto a local disk, and so is a copy from disk to disk (RC-080-04): a process
 //! killed in the middle leaves its part, never a half file under the target's name, and the job
@@ -29,7 +29,7 @@ use rc_vfs::{BackendId, Entry, SetAttributes, Vfs, VfsError, WriteMode, WriteStr
 use crate::{
     resume::Placement,
     runner::{Runner, Step},
-    temp_name::part_path,
+    temp_name::{legacy_part_path, part_path},
     walk::Item,
 };
 
@@ -165,7 +165,27 @@ impl Runner {
         if !self.resumable {
             return Ok(None);
         }
-        match self.dst.stat(&part_path(dest)).await {
+        let path = part_path(dest);
+        let found = match self.dst.stat(&path).await {
+            Err(VfsError::NotFound { .. }) => {
+                let legacy = legacy_part_path(dest);
+                match self.dst.stat(&legacy).await {
+                    Ok(entry) if !entry.is_dir_like() => {
+                        // Never replace a new-format part that appeared during this lookup.
+                        match self.dst.rename_no_replace(&legacy, &path).await {
+                            Ok(()) | Err(VfsError::AlreadyExists { .. }) => {
+                                self.dst.stat(&path).await
+                            }
+                            Err(error) => Err(error),
+                        }
+                    }
+                    Ok(_) | Err(VfsError::NotFound { .. }) => return Ok(None),
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            other => other,
+        };
+        match found {
             Ok(part) if !part.is_dir_like() => Ok(Some(part)),
             Ok(_) | Err(VfsError::NotFound { .. }) => Ok(None),
             Err(error) => Err(error.into()),
@@ -242,6 +262,15 @@ impl Runner {
         mode: WriteMode,
     ) -> Result<(), Unsettled> {
         let local = self.dst_id == Some(BackendId::Local);
+        if mode == WriteMode::Truncate {
+            self.dst
+                .preserve_created(dest, part)
+                .await
+                .map_err(|error| Unsettled {
+                    step: self.target_refused(error, dest),
+                    keep_part: false,
+                })?;
+        }
         let renamed = match mode {
             WriteMode::CreateNew if local => self.dst.rename_no_replace(part, dest).await,
             WriteMode::Truncate => match replace_by_rename(self.dst.as_ref(), part, dest).await {

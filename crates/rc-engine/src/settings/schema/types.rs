@@ -49,6 +49,10 @@ pub enum SettingKind {
     Path {
         default: &'static str,
     },
+    /// A strftime pattern for local file-list timestamps.
+    DateTimeFormat {
+        default: &'static str,
+    },
     /// A font family's name, or empty for the area's default (RC-010-17).
     Font {
         default: &'static str,

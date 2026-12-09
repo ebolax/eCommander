@@ -100,6 +100,9 @@ pub trait Forward: Send + Sync {
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         self.inner().set_mtime(path, modified).await
     }
+    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
+        self.inner().preserve_created(original, replacement).await
+    }
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {
         self.inner().set_attributes(path, change).await
     }
@@ -163,6 +166,9 @@ impl<T: Forward> Vfs for T {
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         Forward::set_mtime(self, path, modified).await
     }
+    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
+        Forward::preserve_created(self, original, replacement).await
+    }
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {
         Forward::set_attributes(self, path, change).await
     }
@@ -192,6 +198,14 @@ impl Forward for Trickle {
     async fn open_read(&self, path: &Path) -> Result<ReadStream> {
         let inner = self.0.open_read(path).await?;
         Ok(Box::new(Slowly { inner, wait: None }))
+    }
+    // This backend deliberately slows streams so tests can interrupt them mid-file.
+    // A native clone would bypass that behavior entirely.
+    async fn copy_file(&self, from: &Path, _to: &Path, _watch: Arc<CopyWatch>) -> Result<u64> {
+        Err(VfsError::Unsupported {
+            path: from.to_path_buf(),
+            operation: "trickling stream",
+        })
     }
 }
 

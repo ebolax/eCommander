@@ -13,7 +13,7 @@
 //! feature) has what such tests wrap a backend with. [`TimeoutFs`] holds any
 //! backend to a time limit and lets its waiting calls be stopped: a share that does not answer
 //! never holds the caller (RC-080-04). [`Vfs::copy_file`] copies a file through the operating
-//! system's own call where the backend has one - the local disk's `fcopyfile` -, watched by a
+//! system's own call where the backend has one - APFS cloning for eligible local files -, watched by a
 //! [`CopyWatch`] (RC-110-65). A portable device (a phone over MTP) would be [`BackendId::Device`];
 //! macOS offers no such call, so nothing is ever listed ([`device`], RC-100-61).
 

@@ -1,5 +1,5 @@
 //! Resuming a transfer (RC-060-07): a copy to or from a server - or from disk to disk, RC-080-04 -
-//! writes `<name>.rcpart` and keeps it when the connection goes, waits, reconnects and continues
+//! writes `.<name>.ecpart` and keeps it when the connection goes, waits, reconnects and continues
 //! from what the part holds.
 //!
 //! A file continues only when that is safe; otherwise it starts over, and a spliced file never
@@ -149,6 +149,10 @@ impl Runner {
         if let Some(moved) = self.copy_by_system(item, placement).await? {
             return Ok(moved);
         }
+        let _writing = self
+            .dst_id
+            .clone()
+            .map(|backend| crate::temp_name::writing(backend, &part));
         let start = self.progress.bytes_done;
         let mut resume = placement.resume;
         let mut retries = 0_u32;

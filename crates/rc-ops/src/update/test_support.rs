@@ -52,7 +52,7 @@ pub(super) fn job(kind: Kind, old: &Path, remove: &[u64], members: Vec<Member>) 
 
 /// Where a test's new archive is written: beside the old one.
 pub(super) fn temp_of(old: &Path) -> PathBuf {
-    old.with_file_name("new.rcpart")
+    old.with_file_name(".new.ecpart")
 }
 
 /// Runs `job` as the job does: on a blocking thread, the new entries read through a backend.

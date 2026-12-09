@@ -260,6 +260,11 @@ impl Vfs for TimeoutFs {
             .await
     }
 
+    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
+        self.request(original, self.inner.preserve_created(original, replacement))
+            .await
+    }
+
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {
         self.request(path, self.inner.set_attributes(path, change))
             .await

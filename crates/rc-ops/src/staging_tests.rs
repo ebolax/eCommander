@@ -13,9 +13,9 @@ use super::*;
 fn a_part_file_sits_beside_its_target() {
     assert_eq!(
         part_path(Path::new("/srv/data/report.pdf")),
-        Path::new("/srv/data/report.pdf.rcpart")
+        Path::new("/srv/data/.report.pdf.ecpart")
     );
-    assert_eq!(part_path(Path::new("/a")), Path::new("/a.rcpart"));
+    assert_eq!(part_path(Path::new("/a")), Path::new("/.a.ecpart"));
 }
 
 #[test]
@@ -91,7 +91,7 @@ struct Version3 {
 impl Version3 {
     async fn with(posix: bool) -> Self {
         let fs = MemoryFs::new();
-        for (path, bytes) in [("/f.txt.rcpart", b"new"), ("/f.txt", b"old")] {
+        for (path, bytes) in [("/.f.txt.ecpart", b"new"), ("/f.txt", b"old")] {
             let mut file = fs
                 .open_write(Path::new(path), WriteMode::CreateNew)
                 .await
@@ -137,7 +137,7 @@ impl rc_vfs::testing::Forward for Version3 {
     }
 }
 
-const PART: &str = "/f.txt.rcpart";
+const PART: &str = "/.f.txt.ecpart";
 const TARGET: &str = "/f.txt";
 
 /// RC-110-25: where the rename does not replace, the old target goes first and the file takes
@@ -184,7 +184,7 @@ async fn a_rename_that_replaces_never_removes_the_target() {
 #[tokio::test]
 async fn a_missing_file_fails_with_the_target_still_there() {
     let server = Version3::with(false).await;
-    let unreplaced = replace_by_rename(&server, Path::new("/none.rcpart"), Path::new("/free.txt"))
+    let unreplaced = replace_by_rename(&server, Path::new("/.none.ecpart"), Path::new("/free.txt"))
         .await
         .expect_err("not found");
     assert!(!unreplaced.target_gone);

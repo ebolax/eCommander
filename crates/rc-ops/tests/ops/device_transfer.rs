@@ -106,7 +106,7 @@ async fn a_file_is_copied_onto_the_device_in_place() {
         payload(300_000, 7)
     );
     assert!(
-        !exists(&phone, "/Internal storage/photo.jpg.rcpart").await,
+        !exists(&phone, "/Internal storage/.photo.jpg.ecpart").await,
         "no part file on a device"
     );
     assert!(source.exists(), "the source stays");

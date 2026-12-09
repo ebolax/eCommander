@@ -114,6 +114,85 @@ async fn both_ways_land_the_same_file() {
     assert_eq!(system, streamed, "the same contents and modification time");
 }
 
+#[tokio::test]
+async fn native_overwrites_keep_target_birth_time_and_obey_attribute_option() {
+    use rc_ops::ConflictChoice;
+    use std::os::{
+        darwin::fs::FileTimesExt,
+        unix::fs::{MetadataExt, PermissionsExt},
+    };
+    let root = tempfile::tempdir().expect("root");
+    let file = source(root.path());
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).expect("source mode");
+    let source_mtime = fs::metadata(&file)
+        .expect("source")
+        .modified()
+        .expect("mtime");
+    let birth = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    let harness = Harness::start();
+    harness.local();
+    for keep in [false, true] {
+        let target_dir = root.path().join(format!("target-{keep}"));
+        fs::create_dir(&target_dir).expect("dir");
+        let target = target_dir.join("big.bin");
+        fs::write(&target, b"old target").expect("old target");
+        fs::set_times(
+            &target,
+            fs::FileTimes::new().set_created(birth).set_modified(birth),
+        )
+        .expect("old dates");
+        let started = SystemTime::now() - Duration::from_secs(1);
+        let mut spec = copy(&file, &target_dir, false);
+        spec.options.keep_attributes = keep;
+        spec.options.on_conflict = Some(ConflictChoice::Overwrite);
+        let done = harness.run(spec).await;
+        assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
+        let metadata = fs::metadata(&target).expect("target");
+        assert_eq!(metadata.created().expect("created"), birth);
+        if keep {
+            assert_eq!(metadata.modified().expect("modified"), source_mtime);
+            assert_eq!(metadata.mode() & 0o777, 0o640);
+        } else {
+            assert!(metadata.modified().expect("modified") >= started);
+            assert_eq!(metadata.mode() & 0o777, 0o666 & !rc_vfs::umask());
+        }
+        assert_eq!(fs::read(&target).expect("content"), payload(SIZE, 4));
+        assert_eq!(names(&target_dir), ["big.bin"]);
+    }
+}
+
+#[tokio::test]
+async fn cancelling_at_native_completion_keeps_the_old_target_and_removes_the_part() {
+    use rc_ops::ConflictChoice;
+    let root = tempfile::tempdir().expect("root");
+    let file = source(root.path());
+    let target_dir = root.path().join("target");
+    fs::create_dir(&target_dir).expect("dir");
+    fs::write(target_dir.join("big.bin"), b"original target").expect("target");
+    let harness = Harness::start();
+    harness.local();
+    let mut cancelled = false;
+    harness.on_event(move |queue, event| {
+        if !cancelled
+            && let JobChange::Progress { progress } = &event.change
+            && progress.bytes_done >= SIZE as u64
+        {
+            cancelled = true;
+            queue.cancel(event.job).expect("cancel before publication");
+        }
+    });
+    let mut spec = copy(&file, &target_dir, false);
+    spec.options.on_conflict = Some(ConflictChoice::Overwrite);
+    let done = harness.run(spec).await;
+    assert_eq!(done.state, JobState::Cancelled);
+    assert_eq!(
+        fs::read(target_dir.join("big.bin")).expect("old target"),
+        b"original target"
+    );
+    assert_eq!(names(&target_dir), ["big.bin"]);
+    assert!(file.exists());
+}
+
 /// The local disk whose system copy stops halfway: half the file written and reported, then it
 /// waits until the job pauses and goes on (the rest) or cancels (nothing left).
 #[derive(Default)]
@@ -236,4 +315,3 @@ async fn a_pause_holds_the_system_copy_and_resume_finishes_it() {
         payload(SIZE, 4)
     );
 }
-

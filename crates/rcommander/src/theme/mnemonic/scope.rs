@@ -34,6 +34,7 @@ use crate::theme::{
 pub struct Scope<'a, Message, Renderer = iced::Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
     paused: bool,
+    blocked: bool,
 }
 
 impl<'a, Message, Renderer> Scope<'a, Message, Renderer> {
@@ -41,7 +42,15 @@ impl<'a, Message, Renderer> Scope<'a, Message, Renderer> {
         Self {
             content: content.into(),
             paused: false,
+            blocked: false,
         }
+    }
+
+    /// Disable a background window's user input while leaving its state and drawing intact.
+    #[must_use]
+    pub fn blocked(mut self, blocked: bool) -> Self {
+        self.blocked = blocked;
+        self
     }
 
     /// Whether the scope lets every key through untouched - while a shortcut is recorded, the
@@ -316,6 +325,15 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        if self.blocked
+            && matches!(
+                event,
+                Event::Keyboard(_) | Event::Mouse(_) | Event::Touch(_)
+            )
+        {
+            shell.capture_event();
+            return;
+        }
         let content = &mut tree.children[0];
         let mut target = None;
         if !self.paused
@@ -386,6 +404,9 @@ where
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
+        if self.blocked {
+            return mouse::Interaction::Idle;
+        }
         self.content.as_widget().mouse_interaction(
             &tree.children[0],
             layout,
@@ -403,6 +424,9 @@ where
         viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        if self.blocked {
+            return None;
+        }
         self.content.as_widget_mut().overlay(
             &mut tree.children[0],
             layout,

@@ -77,7 +77,7 @@ pub struct PanelState {
     /// The run of a listing still arriving (RC-060-02): `entries` are what came so far, and more
     /// follow (`commands/panel_listing.rs`); `None` once the listing is complete.
     pub listing: Option<u64>,
-    /// The folder's git marks and branch once git answered (RC-100-97); kept while the panel
+    /// The folder's git change marks once git answered (RC-100-97); kept while the panel
     /// reads the same folder again, until the new answer.
     pub git: Option<Arc<crate::git::GitView>>,
 }
@@ -173,8 +173,14 @@ pub(crate) async fn list_sorted(
 /// Whether a panel hides `entry` unless hidden files are shown: a dot file, or on Windows the
 /// hidden or the system attribute, which Total Commander's switch covers together.
 pub(crate) fn is_hidden(entry: &Entry) -> bool {
-    entry.hidden || entry.attributes.windows.is_some_and(|flags| flags.system)
+    // Unowned copy parts stay discoverable for recovery even with hidden files switched off.
+    let recoverable = entry.name.ends_with(".ecpart") || entry.name.ends_with(".rcpart");
+    (entry.hidden && !recoverable) || entry.attributes.windows.is_some_and(|flags| flags.system)
 }
+
+#[cfg(test)]
+#[path = "active_temp_tests.rs"]
+mod active_temp_tests;
 
 /// What a command answers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -435,7 +441,7 @@ pub enum Outcome {
     ColumnSets(Box<crate::ColumnSetsOutcome>),
     /// What a `usercmd.*` or `start_menu.*` command answers (RC-100-86).
     UserCommands(Box<crate::UserCommandsOutcome>),
-    /// The git marks and branch a panel knows (`panel.git_status`, RC-100-97); `None` without
+    /// The git change marks a panel knows (`panel.git_status`, RC-100-97); `None` without
     /// an answer of git (switched off, no repository, not yet answered).
     GitStatus {
         panel: PanelId,

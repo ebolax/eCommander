@@ -109,9 +109,8 @@ impl DialogWindow {
     /// Commander's configuration, multi-rename, whose run renames the panel's files under it
     /// (owner, 2026-10-18), and the standalone dialogs, modal in Total Commander too; a restore
     /// or an import rewrites the database the panels read (RC-080-23), and the file operations'
-    /// dialogs, questions and progress window, whose main window waits in Total Commander too.
-    /// The queue, connection manager, find files, compare, checksum results and login-script
-    /// editor stay non-modal so the person can keep working.
+    /// input dialogs. Job questions block the other application windows until answered;
+    /// progress, the queue and ordinary result windows are otherwise modeless.
     pub fn modal(self) -> bool {
         match self {
             Self::Settings
@@ -128,10 +127,10 @@ impl DialogWindow {
             | Self::Delete
             | Self::Conflict
             | Self::JobError
-            | Self::Progress
             | Self::Tree
             | Self::SelectDuplicates => true,
-            Self::Queue
+            Self::Progress
+            | Self::Queue
             | Self::Connections
             | Self::Search
             | Self::Compare
@@ -150,6 +149,14 @@ impl DialogWindow {
     /// Whether it is a small question's window (`questions.rs`), not a dialog's.
     pub fn is_question(self) -> bool {
         matches!(self, Self::Question(_))
+    }
+
+    /// Trust questions move an answer cursor synchronously instead of walking widget focus.
+    pub fn has_answer_cursor(self) -> bool {
+        matches!(
+            self,
+            Self::Question(Question::HostKey | Question::Certificate)
+        )
     }
 
     /// Whether the small questions (an MCP call, a host key, a certificate, the vault, quitting)

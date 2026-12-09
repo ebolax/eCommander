@@ -59,6 +59,8 @@ use crate::{
 pub struct CompareUi {
     pub diff: Option<DiffWindow>,
     pub sync: Option<SyncDialog>,
+    /// The job question that opened this comparison as its modal child.
+    pub(super) question_job: Option<JobId>,
     /// Numbers the comparisons of both.
     generation: u64,
 }
@@ -377,7 +379,10 @@ impl App {
                     _ => None,
                 });
         match pair {
-            Some((source, target)) => self.compare_pair(source, target),
+            Some((source, target)) => {
+                self.compare.question_job = Some(job);
+                self.compare_pair(source, target)
+            }
             None => Vec::new(),
         }
     }

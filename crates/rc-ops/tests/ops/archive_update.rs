@@ -91,7 +91,7 @@ async fn slow_source(harness: &Harness, len: usize) -> VfsPath {
 
 /// Whether a temporary file of an update lies in `dir`.
 fn has_part(dir: &Path) -> bool {
-    others(dir, "").iter().any(|name| name.ends_with(".rcpart"))
+    others(dir, "").iter().any(|name| name.ends_with(".ecpart"))
 }
 
 #[tokio::test]
@@ -359,7 +359,7 @@ fn a_crash_leaves_the_old_archive() {
     assert!(fs::read(&archive).expect("read") == before);
     let left = others(dir.path(), "a.zip");
     assert!(
-        left.len() <= 1 && left.iter().all(|name| name.ends_with(".rcpart")),
+        left.len() <= 1 && left.iter().all(|name| name.ends_with(".ecpart")),
         "{left:?}"
     );
     drop(harness);

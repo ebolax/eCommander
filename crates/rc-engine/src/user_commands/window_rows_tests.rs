@@ -11,7 +11,7 @@ use crate::{
 fn aliases_are_lowercase_sorted_documented_and_resolve_to_runnable_actions() {
     let aliases = tc_names::TC_NAMES;
     assert!(aliases.windows(2).all(|pair| pair[0].0 < pair[1].0));
-    let docs = include_str!("../../../../COMMANDS.md");
+    let docs = include_str!("../../../../README.md");
     for (alias, row) in aliases {
         assert!(
             alias

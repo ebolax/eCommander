@@ -12,13 +12,16 @@ use iced::{
     Rectangle, Task,
     advanced::widget::{
         Id, Operation, operate,
-        operation::{Focusable, Outcome},
+        operation::{self, Focusable, Outcome},
     },
 };
 use rc_engine::Chord;
 
 use super::{Effect, Message};
 use crate::theme::layout::Cards;
+
+mod buttons;
+pub(super) use buttons::arrow_key;
 
 /// Tab (`Some(false)`) or Shift+Tab (`Some(true)`); `None` for any other key.
 pub fn tab(chord: &Chord) -> Option<bool> {
@@ -40,14 +43,17 @@ pub fn walk_key(chord: &Chord) -> Option<Vec<Effect>> {
 }
 
 /// The task behind [`Effect::WalkFields`].
-pub fn walk(back: bool) -> Task<Message> {
-    operate(Survey {
+pub fn walk(back: bool, scope: Option<Id>) -> Task<Message> {
+    let survey = Survey {
         back,
         cards: Cards::default(),
         fields: Vec::new(),
         focused: None,
-    })
-    .discard()
+    };
+    match scope {
+        Some(id) => operate(operation::scope(id, survey)).discard(),
+        None => operate(survey).discard(),
+    }
 }
 
 /// The id of the stop or field of the top card that has the keyboard; `None` for one without an
@@ -57,6 +63,20 @@ pub fn focused() -> Task<Option<Id>> {
         cards: Cards::default(),
         found: None,
     })
+}
+
+/// The focused control of the same window used by a scoped Tab walk.
+pub fn focused_in(scope: Option<Id>) -> Task<Option<Id>> {
+    match scope {
+        None => focused(),
+        Some(id) => operate(operation::scope(
+            id,
+            Focused {
+                cards: Cards::default(),
+                found: None,
+            },
+        )),
+    }
 }
 
 /// The field after (`back`: before) `focused` among `total`, round the end; the first (last)
@@ -201,15 +221,10 @@ impl Operation<Option<Id>> for Focused {
     }
 }
 
-
 #[cfg(test)]
 #[path = "focus_probe.rs"]
 mod probe;
 
-
-
-
-
-
-
-
+#[cfg(test)]
+#[path = "keyboard_window_tests.rs"]
+mod keyboard_window_tests;

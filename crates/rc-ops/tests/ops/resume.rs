@@ -69,7 +69,7 @@ async fn an_upload_whose_connection_breaks_continues_from_the_offset() {
     assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
     assert!(job.failures.is_empty());
     assert_eq!(read(&server.fs, "/up/big.bin").await, data);
-    assert!(!exists(&server.fs, "/up/big.bin.rcpart").await);
+    assert!(!exists(&server.fs, "/up/.big.bin.ecpart").await);
     assert_eq!(
         server.link().written,
         SIZE as u64,
@@ -98,7 +98,7 @@ async fn a_download_whose_connection_breaks_continues_from_the_offset() {
         .await;
     assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
     assert_eq!(read(&local, "/down/big.bin").await, data);
-    assert!(!exists(&local, "/down/big.bin.rcpart").await);
+    assert!(!exists(&local, "/down/.big.bin.ecpart").await);
     assert_eq!(
         server.link().read,
         SIZE as u64 + TAIL_CHECK,
@@ -157,7 +157,7 @@ async fn spent_retries_pause_the_job_as_resumable_until_it_is_resumed() {
     assert!(why.path.path.ends_with("big.bin"), "{why:?}");
     assert!(!why.message.is_empty(), "{why:?}");
     assert!(
-        exists(&server.fs, "/up/big.bin.rcpart").await,
+        exists(&server.fs, "/up/.big.bin.ecpart").await,
         "the part stays"
     );
     server.link().write_breaks = 0;
@@ -195,12 +195,12 @@ async fn a_cancel_while_waiting_for_a_retry_removes_the_part() {
     harness.queue.cancel(id).expect("cancel");
     let job = harness.finish(id).await;
     assert_eq!(job.state, JobState::Cancelled);
-    assert!(!exists(&server.fs, "/up/big.bin.rcpart").await);
+    assert!(!exists(&server.fs, "/up/.big.bin.ecpart").await);
     assert!(!exists(&server.fs, "/up/big.bin").await);
 }
 
 #[tokio::test]
-async fn a_part_found_is_offered_to_resume_and_continued() {
+async fn a_legacy_part_is_migrated_offered_to_resume_and_continued() {
     let (harness, _local, server, data) = start(3, quick()).await;
     write(&server.fs, "/up/big.bin.rcpart", &data[..HALF as usize]).await;
     let offered = Arc::new(Mutex::new(None));
@@ -223,9 +223,11 @@ async fn a_part_found_is_offered_to_resume_and_continued() {
     let job = harness.run(upload(JobOptions::default())).await;
     assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
     let offered = offered.lock().expect("offered").clone();
-    assert_eq!(offered, Some(("/up/big.bin.rcpart".into(), true)));
+    assert_eq!(offered, Some(("/up/.big.bin.ecpart".into(), true)));
     assert_eq!(read(&server.fs, "/up/big.bin").await, data);
     assert_eq!(server.link().written, SIZE as u64 - HALF, "only the rest");
+    assert!(!exists(&server.fs, "/up/big.bin.rcpart").await);
+    assert!(!exists(&server.fs, "/up/.big.bin.ecpart").await);
     // The file's bar continues from the part's end (RC-010-07).
     let file: Vec<u64> = harness
         .changes(job.id)
@@ -244,7 +246,7 @@ async fn a_part_found_is_offered_to_resume_and_continued() {
 #[tokio::test]
 async fn a_resumed_file_that_verifies_is_checked_whole() {
     let (harness, _local, server, data) = start(3, quick()).await;
-    write(&server.fs, "/up/big.bin.rcpart", &data[..HALF as usize]).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &data[..HALF as usize]).await;
     let options = JobOptions {
         on_conflict: Some(ConflictChoice::Resume),
         verify: true,
@@ -260,7 +262,12 @@ async fn a_resumed_file_that_verifies_is_checked_whole() {
 async fn a_part_that_is_not_the_sources_starts_over() {
     let (harness, _local, server, data) = start(3, quick()).await;
     // Another file's bytes: the tail does not match.
-    write(&server.fs, "/up/big.bin.rcpart", &vec![0_u8; HALF as usize]).await;
+    write(
+        &server.fs,
+        "/up/.big.bin.ecpart",
+        &vec![0_u8; HALF as usize],
+    )
+    .await;
     let options = JobOptions {
         on_conflict: Some(ConflictChoice::Resume),
         ..JobOptions::default()
@@ -274,7 +281,7 @@ async fn a_part_that_is_not_the_sources_starts_over() {
 #[tokio::test]
 async fn a_part_larger_than_the_source_is_not_resumed() {
     let (harness, _local, server, _data) = start(3, quick()).await;
-    write(&server.fs, "/up/big.bin.rcpart", &payload(SIZE + 10, 1)).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &payload(SIZE + 10, 1)).await;
     let options = JobOptions {
         on_conflict: Some(ConflictChoice::Resume),
         ..JobOptions::default()
@@ -283,7 +290,26 @@ async fn a_part_larger_than_the_source_is_not_resumed() {
     assert_eq!(job.state, JobState::Completed);
     assert_eq!(job.skipped, 1);
     assert!(!exists(&server.fs, "/up/big.bin").await);
-    assert!(exists(&server.fs, "/up/big.bin.rcpart").await);
+    assert!(exists(&server.fs, "/up/.big.bin.ecpart").await);
+}
+
+#[tokio::test]
+async fn a_new_format_part_takes_precedence_without_touching_an_existing_legacy_part() {
+    let (harness, _local, server, data) = start(3, quick()).await;
+    write(&server.fs, "/up/.big.bin.ecpart", &data[..HALF as usize]).await;
+    write(&server.fs, "/up/big.bin.rcpart", b"older partial data").await;
+    let options = JobOptions {
+        on_conflict: Some(ConflictChoice::Resume),
+        ..JobOptions::default()
+    };
+    let job = harness.run(upload(options)).await;
+    assert_eq!(job.state, JobState::Completed, "{:?}", job.failures);
+    assert_eq!(read(&server.fs, "/up/big.bin").await, data);
+    assert_eq!(
+        read(&server.fs, "/up/big.bin.rcpart").await,
+        b"older partial data"
+    );
+    assert!(!exists(&server.fs, "/up/.big.bin.ecpart").await);
 }
 
 /// RC-080-70: a part file that is a link - to a file holding the source's first bytes, so its
@@ -300,7 +326,7 @@ async fn a_part_that_is_a_link_is_not_continued() {
     std::fs::write(src.join("big.bin"), &data).expect("write");
     let victim = root.path().join("victim.bin");
     std::fs::write(&victim, &data[..HALF as usize]).expect("write");
-    std::os::unix::fs::symlink(&victim, dst.join("big.bin.rcpart")).expect("symlink");
+    std::os::unix::fs::symlink(&victim, dst.join(".big.bin.ecpart")).expect("symlink");
     let harness = Harness::start();
     harness.local();
     let job = harness
@@ -324,7 +350,7 @@ async fn a_part_that_is_a_link_is_not_continued() {
         "the file behind the link is untouched"
     );
     assert!(
-        std::fs::symlink_metadata(dst.join("big.bin.rcpart")).is_err(),
+        std::fs::symlink_metadata(dst.join(".big.bin.ecpart")).is_err(),
         "no part is left"
     );
     let landed = std::fs::symlink_metadata(dst.join("big.bin")).expect("stat");

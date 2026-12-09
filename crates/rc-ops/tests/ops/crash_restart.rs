@@ -98,8 +98,9 @@ fn queue(scheduling: Scheduling, local: Backend, store: &Arc<Disk>) -> Queue {
 }
 
 fn part_of(path: &Path) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".rcpart");
+    let mut name = std::ffi::OsString::from(".");
+    name.push(path.file_name().unwrap_or_default());
+    name.push(".ecpart");
     path.with_file_name(name)
 }
 

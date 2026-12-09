@@ -70,7 +70,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "panel.git_status",
         class: CommandClass::Read,
-        summary: "The git marks and branch a panel knows of its folder; starts no process",
+        summary: "The git change marks a panel knows of its folder; starts no process",
     },
     CommandSpec {
         id: "panel.invert_selection",

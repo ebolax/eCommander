@@ -72,6 +72,33 @@ async fn different_folders_open_copy_and_move_but_converged_panels_cannot_submit
             assert_eq!(h.app.info.as_deref(), Some(t!("ops.same_panel_folder")));
             assert!(h.app.engine().ops().jobs().is_empty());
             assert!(!right.path().join("file.txt").exists());
+            assert!(h.app.queue_window.is_none());
+        }
+    }
+}
+
+#[tokio::test]
+async fn copy_and_move_queue_button_and_f2_open_queue_after_submission() {
+    for key in ["F5", "F6"] {
+        for via_button in [false, true] {
+            let left = tree(&[("file.txt", "original")]);
+            let right = tree(&[]);
+            let mut h = Harness::open(left.path(), right.path()).await;
+            h.app.dialog_windows.own = false;
+            h.press("ArrowDown").await;
+            h.press(key).await;
+            assert!(h.app.file_ops.dialog.is_some());
+            assert!(h.app.queue_window.is_none());
+            if via_button {
+                h.send(Message::FileOps(FileOpsMsg::Start { background: true }))
+                    .await;
+            } else {
+                h.press("F2").await;
+            }
+            assert!(h.app.file_ops.dialog.is_none());
+            assert!(h.app.queue_window.is_some(), "{key}, button: {via_button}");
+            assert!(h.app.file_ops.jobs.foreground().is_none());
+            assert!(!h.app.engine().ops().jobs().is_empty());
         }
     }
 }

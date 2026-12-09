@@ -1,6 +1,6 @@
 //! Uploading a copy: the server's file looked at first (`remote_edit.check_server_changes`), a
 //! file with links or another owner asked about, then a job of the queue - the copy into the
-//! server's folder through `<name>.rcpart` and a rename (RC-060-05) - or, after "Overwrite in
+//! server's folder through `.<name>.ecpart` and a rename (RC-060-05) - or, after "Overwrite in
 //! place", a write into the file itself. The Unix mode of the baseline is given back where the
 //! backend has modes (the rename would leave the upload's own) - not after a write in place,
 //! which keeps the file's mode and is chosen where the file is someone else's, whose mode the
