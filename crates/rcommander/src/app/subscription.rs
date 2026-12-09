@@ -87,6 +87,7 @@ impl App {
             });
         let mut all = vec![
             input,
+            Subscription::run(admin_prompts),
             Subscription::run_with(EngineEvents(self.engine.clone()), engine_events),
             Subscription::run_with(
                 Jobs {
@@ -176,4 +177,12 @@ fn job_results(jobs: &Jobs) -> impl Stream<Item = Message> + use<> {
             Some((message, (engine, receiver, waiting)))
         },
     )
+}
+
+fn admin_prompts() -> impl Stream<Item = Message> {
+    stream::unfold((), |()| async {
+        rc_vfs::privileged::next_prompt()
+            .await
+            .map(|prompt| (Message::AdminPrompt(prompt), ()))
+    })
 }

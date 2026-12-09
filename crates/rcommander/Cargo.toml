@@ -37,7 +37,7 @@ muda.workspace = true
 # AppKit's file dragging session; kept behind platform::drag_out (RC-080-01).
 objc2 = "0.6.5"
 block2 = "0.6.2"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSApplication", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSColor", "NSColorPanel", "NSColorSpace", "NSControl", "NSImageRep", "objc2-core-graphics", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphicsContext", "NSImage", "NSMenu", "NSMenuItem", "NSPasteboard", "NSOpenPanel", "NSPanel", "NSSavePanel", "NSResponder", "NSRunningApplication", "NSSharingService", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSApplication", "NSAlert", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSColor", "NSColorPanel", "NSColorSpace", "NSControl", "NSImageRep", "objc2-core-graphics", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphicsContext", "NSImage", "NSMenu", "NSMenuItem", "NSPasteboard", "NSOpenPanel", "NSPanel", "NSSavePanel", "NSResponder", "NSRunningApplication", "NSSharingService", "NSView", "NSWindow", "NSWorkspace"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 raw-window-handle = "0.6"
 rc-db = { path = "../rc-db" }

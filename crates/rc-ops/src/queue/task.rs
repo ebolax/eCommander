@@ -48,7 +48,13 @@ pub(super) async fn run(
         job.finish(Err(Stop::Cancelled), None);
         return;
     };
-    work(job, kind, turn, setup).await;
+    let consent = job
+        .batch
+        .as_ref()
+        .map(|batch| batch.admin_consent.clone())
+        .unwrap_or_else(|| Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let control = job.control.clone();
+    rc_vfs::privileged::operation(consent, work(job, kind, turn, setup), control.cancelled()).await;
 }
 
 /// Records a transfer with the store, once: a submitted job when it is accepted, a loaded one

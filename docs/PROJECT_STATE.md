@@ -2,6 +2,54 @@
 
 Reviewed against current source, manifests and Git diff on 2026-12-06. Source and diff are authoritative; headless tests do not establish working native UI behavior.
 
+## Local operations through a root helper (2026-12-09)
+
+Local file writes/creation, mkdir, rename/move, removal, timestamps, permissions and links
+can retry through a root helper after an explicit permission confirmation. The application
+stays unprivileged. On first use, macOS requests administrator authorization to start the
+helper as root; a private authenticated socket is reused until application exit. Passwords are neither received nor stored by Rust.
+Consent for all items is ephemeral and shared only by the current queue batch/operation.
+New operations ask again. Protected Trash fallback moves into the invoking user's private
+Trash with exclusive collision handling and never substitutes permanent deletion.
+
+Helper mode runs before app/store initialization, accepts typed filesystem operations and
+transfers opened descriptors to the existing VFS streams. It preserves new-file ownership,
+exclusive creation, staged publication and cancellation before queued privileged requests.
+I/O deadlines exclude authorization waits. Root cannot bypass SIP/read-only volumes or
+all macOS privacy controls; external editors remain unprivileged. Native authorization and
+actual protected `/Library` operations still require interactive verification.
+
+Validation: workspace/all-targets check passed; 72 engine tests, 164 app tests and all
+36 repo lints passed (24 live SFTP tests and one IconServices test ignored). The 15 new
+noninteractive authorization tests passed, including pending-consent cancellation,
+operation-scoped consent, descriptor transfer, path quoting, exclusive placement and Trash
+collision handling. Both delete unit tests passed, including cancelled authorization.
+Ops unit run: 193 passed, two existing native Trash tests denied by `trashItemAtURL`, four
+installed-RAR tests ignored. The Unix socket peer-identity test cannot bind its listener in
+this environment (`Operation not permitted`). Existing VFS access-time assertions also fail
+intermittently; the timestamp failure was reproduced using HEAD's unchanged `local.rs`.
+No tests or production timestamp behavior were weakened to hide these failures. At that point native
+password entry, session reuse and real protected-location operations were unverified; see
+the owner-confirmed deletion and follow-up below.
+Builds ran sequentially with `RC_NO_LOCK=1`: restricted process inspection prevents the
+wrapper from recognizing its own lock owner and otherwise causes recursive lock waiting.
+No release build, packaging or protected-system-file modification was performed.
+
+### Successful deletion followed by an error (2026-12-09)
+
+Owner testing confirmed the permission confirmation, macOS password prompt and actual
+protected-file deletion, but an error question appeared afterward. The nonblocking listener
+can pass O_NONBLOCK to accepted sockets on Darwin. The client then reads before the helper
+reply arrives, reports EAGAIN/WouldBlock and drops a connection whose mutation may already
+have completed. Accepted connections now explicitly switch to blocking mode before the
+handshake and request/reply protocol.
+
+A socket-pair regression uses the real helper request loop with a delayed reply: delete
+acknowledgement, real ENOENT on repeated deletion, and a successful subsequent mkdir on the
+same connection. Without the fix it fails with Darwin error 35 (WouldBlock); with the fix
+all 16 runnable authorization tests pass. The listener-bind identity test remains blocked
+by this command environment. Live protected-location retesting of this follow-up is pending.
+
 ## Handoff snapshot
 
 - Version `0.1.5`, HEAD `928a9c9`. No manifest/lockfile changes. `scripts/set-version.sh --check` passed during this documentation review. Nothing staged at review; no commit or release requested.

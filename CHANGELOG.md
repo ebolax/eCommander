@@ -2,6 +2,43 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.3 - 2026-12-09
+
+### Added
+
+- A root helper for protected local file operations, including file and
+  folder creation, copying, moving, renaming, deletion, links and metadata changes.
+  Permission failures open a confirmation before requesting macOS administrator authorization
+  to start the helper as root.
+- Session reuse of the root helper: macOS asks for a password on first use, and
+  later approved operations reuse the helper until eCommander exits. Each new operation
+  asks for confirmation; **Do this for all protected items in this operation** applies
+  only to that operation or queue batch. Passwords are handled by macOS and are not stored.
+
+### Changed
+
+- Authorization waits no longer consume the normal file-access timeout. Cancelling a
+  pending authorization stops the operation without opening another file-error question
+  or submitting its privileged request afterward.
+- Newly created files and folders belong to the requesting user. Protected Trash operations
+  move items into that user's private Trash without replacing existing items or falling
+  back to permanent deletion. The interface and external editors retain normal user rights.
+
+### Fixed
+
+- A successful deletion through the root helper could be followed by **This file failed** because
+  the helper connection did not wait for its reply on macOS. The connection now waits
+  for the result and remains available for subsequent operations.
+- Local no-replace moves now use an atomic exclusive rename, protecting existing
+  destinations when another process creates a conflicting item during the operation.
+
+### Maintenance and documentation
+
+- Added regression coverage for operation-scoped consent, cancellation, helper replies,
+  session reuse, file descriptor transfer, literal paths, ownership and Trash collisions.
+- Updated README and project documentation with macOS authorization and root helper
+  behavior, session lifetime and macOS verification limits.
+
 ## 1.0.2 - 2026-12-09
 
 ### Added

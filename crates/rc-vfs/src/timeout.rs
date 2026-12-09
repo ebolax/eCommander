@@ -113,7 +113,7 @@ impl TimeoutFs {
             () = stop => Err(VfsError::Cancelled {
                 path: path.to_path_buf(),
             }),
-            answer = tokio::time::timeout(limit, call) => answer.unwrap_or_else(|_| {
+            answer = crate::privileged::timed(limit, call) => answer.unwrap_or_else(|| {
                 Err(VfsError::TimedOut {
                     path: path.to_path_buf(),
                     seconds: limit.as_secs(),

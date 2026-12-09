@@ -359,6 +359,10 @@ impl Runner {
         path: &VfsPath,
         error: OpsError,
     ) -> Result<ErrorChoice, Stop> {
+        if matches!(error, OpsError::Vfs(VfsError::Cancelled { .. })) {
+            self.job.cancel_siblings();
+            return Err(Stop::Cancelled);
+        }
         let mut failure = Failure::new(path, &error);
         failure.target = self.failed_on.take().map(Box::new);
         let choice = match self.options.on_error {
@@ -466,6 +470,11 @@ impl Runner {
         if choice == ConflictChoice::Resume && resumable {
             return Ok(Decision::Resume);
         }
-        Ok(decide(choice, source.1, target.1, self.options.time_diff_sec))
+        Ok(decide(
+            choice,
+            source.1,
+            target.1,
+            self.options.time_diff_sec,
+        ))
     }
 }

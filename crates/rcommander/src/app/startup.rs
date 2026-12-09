@@ -71,6 +71,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             return Err(error.into());
         }
     };
+    rc_vfs::privileged::enable();
     exit::prepare(runtime.handle().clone());
     let shown = iced::daemon(
         move || App::boot(setup.clone()),
@@ -87,6 +88,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     .font(theme::icon::FONT_BYTES)
     .font(theme::symbols::FONT_BYTES)
     .run();
+    rc_vfs::privileged::shutdown();
     tracing::debug!("iced ended");
     // A window that never opened (a second start among them, RC-100-67) ends without a word on
     // screen: its reason goes into the error log.

@@ -49,10 +49,16 @@ impl Trash for SystemTrash {
     async fn trash(&self, path: &Path) -> Result<(), OpsError> {
         let path = path.to_path_buf();
         let shown = path.clone();
-        tokio::task::spawn_blocking(move || macos::trash(&path))
+        let result = tokio::task::spawn_blocking(move || macos::trash(&path))
             .await
             .log_panic("ops.trash")
-            .map_err(|join| OpsError::from_io(std::io::Error::other(join), shown))?
+            .map_err(|join| OpsError::from_io(std::io::Error::other(join), &shown))?;
+        if result.is_err() && rc_vfs::privileged::trash_permission_denied(&shown) {
+            return rc_vfs::privileged::trash(&shown)
+                .await
+                .map_err(OpsError::from);
+        }
+        result
     }
 }
 

@@ -12,8 +12,8 @@ use tokio::sync::mpsc;
 
 use super::{
     archive_ops, browse, cert_trust, checksum, cmdline, compare, connections, context_menu,
-    dialog_windows, drag, drive_bar, file_ops, hostkeys, icons, login_scripts,
-    multi_rename, palette,
+    dialog_windows, drag, drive_bar, file_ops, hostkeys, icons, login_scripts, multi_rename,
+    palette,
     properties::{PropsJob, PropsMsg},
     queue_window, quick_connect, quit, resize, search, settings, ssh_exec, tabs,
     terminal_pane::TermMessage,
@@ -30,6 +30,8 @@ use crate::theme::{
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    AdminPrompt(rc_vfs::privileged::Prompt),
+    AdminFinished,
     /// A transient status message reached its display deadline.
     InfoExpired(std::time::Instant),
     /// A panel warning reached its display deadline.

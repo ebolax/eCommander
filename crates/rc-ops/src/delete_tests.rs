@@ -76,3 +76,40 @@ async fn trash_moves_an_unlistable_tree_whole_and_counts_selected_entries() {
     assert_eq!(done.progress.files_total, 1);
     assert_eq!(done.progress.files_done, 1);
 }
+
+struct CancelledAuthorization;
+#[async_trait]
+impl Trash for CancelledAuthorization {
+    async fn trash(&self, path: &Path) -> Result<(), OpsError> {
+        Err(rc_vfs::VfsError::Cancelled { path: path.into() }.into())
+    }
+}
+
+#[tokio::test]
+async fn cancelled_authorization_stops_without_an_error_question_or_deletion() {
+    let fs = MemoryFs::new();
+    fs.mkdir(Path::new("/protected"), false).await.unwrap();
+    let queue = Queue::new(QueueConfig::default(), Arc::new(|_| {}));
+    queue.register(
+        BackendId::Memory(1),
+        Backend::new(Arc::new(fs.clone())).with_trash(Some(Arc::new(CancelledAuthorization))),
+    );
+    let job = queue
+        .submit(JobSpec {
+            kind: JobKind::Delete {
+                sources: vec![VfsPath {
+                    backend: BackendId::Memory(1),
+                    path: "/protected".into(),
+                }],
+                mode: DeleteMode::Trash,
+            },
+            options: JobOptions::default(),
+        })
+        .unwrap();
+    let done = tokio::time::timeout(std::time::Duration::from_secs(2), queue.wait(job.id))
+        .await
+        .expect("cancel must not wait for an error question")
+        .unwrap();
+    assert_eq!(done.state, JobState::Cancelled);
+    assert!(fs.stat(Path::new("/protected")).await.is_ok());
+}

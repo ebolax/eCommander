@@ -129,6 +129,27 @@ Settings > Terminal exposes `terminal.external_app` as an application path with 
 - F3/configured viewer, Alt+F3/default app, read-only archive temporary copies and remote watched write-back live in engine/app file-opening paths. Iced defaults and `web-colors` stay disabled for native rendering; typography helpers do not replace terminal fonts.
 - `rc-term/src/{shell_paths,cwd_sync,osc,shells,integration}.rs` and `local_pty/` own terminal integration; shutdown escalates SIGHUP to SIGTERM to SIGKILL. File/folder dialogs and image-clipboard reading are stubs; the device hub exposes no portable devices.
 
+Local operation authorization lives in `rc-vfs/src/privileged{.rs,/}`. The GUI enables it
+after startup and handles `Prompt`s through `platform/admin.rs` using an AppKit modal alert
+on `window::run`. Only local permission failures within an engine command or queue operation
+can request escalation. Queue batches share ephemeral consent; later operations start fresh.
+`TimeoutFs` suspends its I/O deadline during authorization while retaining cancellation.
+
+The first approved retry starts the same binary's hidden `--privileged-file-helper` mode
+as root through macOS administrator authorization. The authorizing administrator account
+is distinct from the root user running the helper. The helper enters before GUI/database
+initialization, accepts only typed filesystem requests, validates absolute paths, and exits
+on connection EOF.
+A private Unix socket authenticates the user/PID on the helper side and root credentials on
+the GUI side. Open file descriptors pass over SCM_RIGHTS; transfer streams, staging,
+conflicts, metadata and progress remain in the ordinary operation pipeline. Helper requests
+are serialized, never replayed after disconnect, and cancelled callers cannot submit work
+after waiting for authorization. Shutdown closes the socket without waiting for a UI prompt.
+The helper creates files/folders for the invoking user, uses atomic exclusive renames, and
+never follows final symlinks when opening privileged files. Protected Trash fallback only
+renames into the user's private Trash; it does not fall back to permanent deletion or copy
+across volumes. This does not grant external editors or bypass SIP/privacy enforcement.
+
 Theme colors use `platform/colour_picker.rs`: an independent modal `NSColorPanel`
 opened on the event-loop thread via `window::run`, initially in wheel mode. Native
 buttons/delegate stay retained until completion, close/Escape cancel, and accepted

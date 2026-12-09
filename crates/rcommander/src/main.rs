@@ -1,6 +1,9 @@
 //! The `ecommander` binary: the window - two panels over `rc-engine`.
 
-#![cfg_attr(test, allow(dead_code, unused_imports, reason = "the binary's tests drive the app"))]
+#![cfg_attr(
+    test,
+    allow(dead_code, unused_imports, reason = "the binary's tests drive the app")
+)]
 
 mod app;
 mod format;
@@ -33,6 +36,9 @@ const LONG_VERSION: &str = concat!(
 struct Cli {}
 
 fn main() -> ExitCode {
+    if let Some(code) = rc_vfs::privileged::helper_entry() {
+        return ExitCode::from(code as u8);
+    }
     // The About page and `app.about` name the build, in the window and over `ecommander mcp`.
     rc_engine::about::stamp_build(env!("RC_BUILD_COMMIT"), env!("RC_BUILD_TIME"));
     Cli::parse();

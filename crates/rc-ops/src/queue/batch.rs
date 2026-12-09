@@ -45,6 +45,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 /// The jobs of one operation.
 pub(crate) struct Batch {
     pub(crate) id: BatchId,
+    pub(crate) admin_consent: Arc<std::sync::atomic::AtomicBool>,
     state: Mutex<Siblings>,
     /// The lane of a batch run at once: one job at a time, in their order.
     turns: Option<Arc<Lanes>>,
@@ -68,6 +69,7 @@ impl Batch {
     fn new(at_once: bool) -> Arc<Self> {
         Arc::new(Self {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
+            admin_consent: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             state: Mutex::new(Siblings {
                 remembered: None,
                 members: Vec::new(),

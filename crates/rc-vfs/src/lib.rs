@@ -28,6 +28,7 @@ mod local;
 #[cfg(any(test, feature = "memory"))]
 mod memory;
 mod paths;
+pub mod privileged;
 mod props;
 mod read;
 mod recover;

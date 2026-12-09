@@ -11,6 +11,7 @@ mod system_copy;
 mod timestamps;
 mod unix;
 
+use crate::privileged::{self, Request};
 use unix as platform;
 
 use std::{
@@ -69,11 +70,19 @@ async fn open_file(path: &Path) -> Result<tokio::fs::File> {
             let is_dir = tokio::fs::metadata(&real)
                 .await
                 .is_ok_and(|meta| meta.is_dir());
-            return Err(if is_dir {
-                is_a_directory()
-            } else {
-                VfsError::from_io(error, path)
-            });
+            if is_dir {
+                return Err(is_a_directory());
+            }
+            return privileged::retry(
+                Err(VfsError::from_io(error, path)),
+                path,
+                Request::Open {
+                    path: path.into(),
+                    mode: 0,
+                },
+                |file| Ok(tokio::fs::File::from_std(file.expect("open descriptor"))),
+            )
+            .await;
         }
         Err(error) => return Err(VfsError::from_io(error, path)),
     };
@@ -143,7 +152,21 @@ impl Vfs for LocalFs {
         if mode == WriteMode::Append {
             options.custom_flags(nix::libc::O_NOFOLLOW);
         }
-        let file = options.open(path).await.map_err(io_err(path))?;
+        let result = options.open(path).await.map_err(io_err(path));
+        let file = privileged::retry(
+            result,
+            path,
+            Request::Open {
+                path: path.into(),
+                mode: match mode {
+                    WriteMode::CreateNew => 1,
+                    WriteMode::Truncate => 2,
+                    WriteMode::Append => 3,
+                },
+            },
+            |file| Ok(tokio::fs::File::from_std(file.expect("open descriptor"))),
+        )
+        .await?;
         Ok(Box::new(file))
     }
 
@@ -178,18 +201,35 @@ impl Vfs for LocalFs {
         } else {
             tokio::fs::create_dir(real).await
         };
-        made.map_err(io_err(path))
+        privileged::unit(
+            made.map_err(io_err(path)),
+            path,
+            Request::Mkdir {
+                path: path.into(),
+                recursive,
+            },
+        )
+        .await
     }
 
     async fn rename(&self, from: &Path, to: &Path) -> Result<()> {
-        tokio::fs::rename(from, to).await.map_err(io_err(from))
+        privileged::unit(
+            tokio::fs::rename(from, to).await.map_err(io_err(from)),
+            from,
+            Request::Rename {
+                from: from.into(),
+                to: to.into(),
+                exclusive: false,
+            },
+        )
+        .await
     }
 
     /// `fsync` of the file and of its folder, which makes a rename into it durable.
     async fn sync(&self, path: &Path) -> Result<()> {
         let real = path.to_path_buf();
         let shown = path.to_path_buf();
-        blocking(WORK, path, move || {
+        let result = blocking(WORK, path, move || {
             let synced = (|| -> io::Result<()> {
                 let file = std::fs::OpenOptions::new().read(true).open(&real)?;
                 file.sync_all()?;
@@ -203,20 +243,48 @@ impl Vfs for LocalFs {
             })();
             synced.map_err(|error| VfsError::from_io(error, &shown))
         })
-        .await
+        .await;
+        privileged::unit(result, path, Request::Sync { path: path.into() }).await
     }
 
-    /// macOS has no rename that refuses an existing target in one call, so the caller looks
-    /// first (`vfs::rename_after_look`).
+    /// Darwin's exclusive rename also protects privileged publication from racing targets.
     async fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<()> {
-        crate::vfs::rename_after_look(self, from, to).await
+        let result = blocking(WORK, from, {
+            let (from, to) = (from.to_path_buf(), to.to_path_buf());
+            move || privileged::rename_exclusive(&from, &to).map_err(io_err(&from))
+        })
+        .await;
+        privileged::unit(
+            result,
+            from,
+            Request::Rename {
+                from: from.into(),
+                to: to.into(),
+                exclusive: true,
+            },
+        )
+        .await
+        .map_err(|error| match error {
+            VfsError::AlreadyExists { .. } => VfsError::AlreadyExists { path: to.into() },
+            error => error,
+        })
     }
 
     async fn remove_file(&self, path: &Path) -> Result<()> {
         let shown = path.to_path_buf();
-        blocking(WORK, path, move || {
+        let result = blocking(WORK, path, move || {
             platform::remove_file(&shown).map_err(io_err(&shown))
         })
+        .await;
+        privileged::unit(
+            result,
+            path,
+            Request::Remove {
+                path: path.into(),
+                directory: false,
+                recursive: false,
+            },
+        )
         .await
     }
 
@@ -227,29 +295,61 @@ impl Vfs for LocalFs {
         } else {
             tokio::fs::remove_dir(real).await
         };
-        removed.map_err(io_err(path))
+        privileged::unit(
+            removed.map_err(io_err(path)),
+            path,
+            Request::Remove {
+                path: path.into(),
+                directory: true,
+                recursive,
+            },
+        )
+        .await
     }
 
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         let shown = path.to_path_buf();
-        blocking(WORK, path, move || {
+        let result = blocking(WORK, path, move || {
             timestamps::set_modified(&shown, modified)
         })
+        .await;
+        privileged::unit(
+            result,
+            path,
+            Request::Modified {
+                path: path.into(),
+                time: modified,
+            },
+        )
         .await
     }
 
     async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
+        let request = Request::Created {
+            original: original.into(),
+            replacement: replacement.into(),
+        };
         let shown = original.to_path_buf();
         let (original, replacement) = (original.to_path_buf(), replacement.to_path_buf());
-        blocking(WORK, &shown, move || {
+        let result = blocking(WORK, &shown, move || {
             timestamps::preserve_created(&original, &replacement)
         })
-        .await
+        .await;
+        privileged::unit(result, &shown, request).await
     }
 
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {
         let shown: PathBuf = path.to_path_buf();
-        blocking(WORK, path, move || platform::set_attributes(&shown, change)).await
+        let result = blocking(WORK, path, move || platform::set_attributes(&shown, change)).await;
+        privileged::unit(
+            result,
+            path,
+            Request::Attributes {
+                path: path.into(),
+                change,
+            },
+        )
+        .await
     }
 
     async fn free_space(&self, path: &Path) -> Result<Option<u64>> {
@@ -278,15 +378,26 @@ impl Vfs for LocalFs {
 
     async fn set_properties(&self, path: &Path, change: PropertyChange) -> Result<()> {
         let shown = path.to_path_buf();
-        blocking(WORK, path, move || platform::set_properties(&shown, change)).await
+        let request = Request::Properties {
+            path: path.into(),
+            change: change.clone(),
+        };
+        let result = blocking(WORK, path, move || platform::set_properties(&shown, change)).await;
+        privileged::unit(result, path, request).await
     }
 
     async fn create_link(&self, link: &Path, target: &Path, kind: LinkKind) -> Result<()> {
         let (shown, target) = (link.to_path_buf(), target.to_path_buf());
-        blocking(WORK, link, move || {
+        let request = Request::Link {
+            path: link.into(),
+            target: target.clone(),
+            kind,
+        };
+        let result = blocking(WORK, link, move || {
             links::create_link(&shown, &target, kind)
         })
-        .await
+        .await;
+        privileged::unit(result, link, request).await
     }
 }
 

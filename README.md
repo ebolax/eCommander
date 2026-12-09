@@ -2,6 +2,7 @@
 
 A two-panel file manager for **macOS on Apple Silicon**, built with Rust and Iced.
 
+[![eCommander screenshot](screenshot1.png)](screenshot1.png)
 [![eCommander screenshot](screenshot.png)](screenshot.png)
 
 **Developed and maintained by [ebolax](https://github.com/ebolax).**
@@ -32,7 +33,24 @@ on an English-language macOS experience.
 - **Terminal workflow:** embedded local and SSH terminals, a command line, and configurable
   external terminal, viewer and editor applications.
 - **Customization:** editable shortcuts, user commands, button bars, themes and workspaces.
+- **Light and Dark themes:** built-in color palettes, automatic switching with macOS appearance
+  and custom themes for the interface, file panels and embedded terminals.
 - **macOS integration:** native menus, file icons, file clipboard support and drag and drop.
+
+## Themes and appearance
+
+eCommander supports **Light**, **Dark** and **System** appearance modes. System follows
+the Mac's appearance as it changes. Choose the mode in **Settings > Appearance > Window**,
+and select a separate color theme for each mode in **Settings > Appearance > Themes**.
+
+The built-in collection includes **Fluent, Mac, Classic, High contrast, Solarized, Nord,
+Gruvbox, Dracula, Catppuccin, Tokyo Night, Everforest, Rose Pine, Kanagawa and Ayu**,
+each with Light and Dark variants. Themes provide coordinated colors for the interface,
+file panels and embedded local and SSH terminals.
+
+You can create your own themes or duplicate a built-in theme and edit its colors with
+live preview, hexadecimal values and the native macOS color wheel. Custom themes can
+also be imported and exported as `.rctheme` files.
 
 ## macOS integrations
 
@@ -512,6 +530,22 @@ rename field continue to move its text cursor. The question's **Compare** action
 opens a child comparison; close it to return to the question. The Copying/Moving progress
 window is hidden while the question is open and returns when the foreground operation continues. Progress state is retained, and normal interaction
 resumes once the question is answered.
+
+### Administrator permission for local operations
+
+When a local write, folder creation, move, deletion or metadata update fails because of
+permissions, eCommander asks before retrying through a helper running as root. The
+confirmation can cover all protected items in that operation; a new operation asks again.
+macOS requests administrator authorization when the root helper first starts. Here,
+**administrator** refers to the account authorizing the request; **root** is the system user
+that runs the helper. The helper is reused until eCommander exits, so later approved
+operations in that session do not need another password.
+
+The interface and external editor continue running as your normal user. Newly created files
+and folders belong to you. Protected Trash operations move items into your own Trash without
+replacing existing items; a cross-volume failure remains an error, never a permanent delete.
+macOS system protections and privacy restrictions still apply. Native authorization requires
+an interactive macOS session.
 
 ### Selection and remembered selections
 

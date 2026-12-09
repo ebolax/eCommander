@@ -273,6 +273,11 @@ impl App {
 
     /// Changes the app's state for `message` and says what is left to do.
     pub fn apply(&mut self, message: Message) -> Vec<Effect> {
+        if let Message::AdminPrompt(prompt) = message {
+            return vec![Effect::Task(
+                crate::platform::admin::confirm(prompt).map(|()| Message::AdminFinished),
+            )];
+        }
         if let Some(effects) = self.job_modal_input(&message) {
             return effects;
         }
@@ -294,6 +299,7 @@ impl App {
             return effects;
         }
         match message {
+            Message::AdminPrompt(_) | Message::AdminFinished => {}
             Message::InfoExpired(deadline) => self.expire_info(deadline),
             Message::PanelErrorExpired(panel, deadline) => self.expire_panel_error(panel, deadline),
             Message::Engine(event) if archive_ops::concerns(&event) => {

@@ -27,6 +27,7 @@ rc-recover = { path = "../rc-recover" }
 ruzstd.workspace = true
 secrecy.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 sevenz-rust2.workspace = true
 tar.workspace = true
 # Temporary storage for archive staging and spooled file data.

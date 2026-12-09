@@ -38,7 +38,7 @@ impl Engine {
         // The match's future holds the largest arm's state, and grows with every command; boxed,
         // it lives on the heap instead of inside every caller's future - in a debug build a
         // caller's stack ran out with it (RC-010-27).
-        Box::pin(self.dispatch_unboxed(command)).await
+        rc_vfs::privileged::scope(Box::pin(self.dispatch_unboxed(command))).await
     }
 
     async fn dispatch_unboxed(&self, command: Command) -> Result<Outcome, EngineError> {
