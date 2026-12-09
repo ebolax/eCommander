@@ -135,8 +135,6 @@ pub struct App {
     /// The latest transient status message.
     pub info: Option<String>,
     info_deadline: Option<std::time::Instant>,
-    /// Whether plain Escape clears the active file panel's selection.
-    escape_deselects_all: bool,
     /// The open host-key questions and their dialog (RC-050-07).
     host_keys: hostkeys::HostKeyDialogs,
     /// The file icons of the lists.
@@ -236,7 +234,6 @@ impl App {
             settings_tabs: settings::Tabs::default(),
             info: None,
             info_deadline: None,
-            escape_deselects_all: true,
             host_keys: hostkeys::HostKeyDialogs::default(),
             icons: icons::Icons::default(),
             tabs: tab_rows,
@@ -299,7 +296,6 @@ impl App {
         match message {
             Message::InfoExpired(deadline) => self.expire_info(deadline),
             Message::PanelErrorExpired(panel, deadline) => self.expire_panel_error(panel, deadline),
-            Message::EscapeDeselectsAll(on) => self.escape_deselects_all = on,
             Message::Engine(event) if archive_ops::concerns(&event) => {
                 return self.on_archive_event(event);
             }

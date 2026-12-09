@@ -21,9 +21,6 @@ use crate::{
 impl App {
     /// The engine stored a setting: the window applies what it shows at once.
     pub(in crate::app) fn setting_changed(&mut self, key: &str) -> Vec<Effect> {
-        if key == rc_engine::settings::ESCAPE_DESELECT_KEY {
-            return vec![Effect::Task(self.escape_selection_task())];
-        }
         if key == ALTERNATE_ROWS_KEY {
             return vec![Effect::Task(self.stripes_task())];
         }

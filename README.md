@@ -150,7 +150,7 @@ and additional behavior details.
 | `cm_calculatespace` | `Ctrl+L` | Calculate and show the size of selected directories |
 | `cm_centerdivider` | None | Divider to 50 % |
 | `cm_changepath` | None | Change current folder path |
-| `cm_clearall` | `Ctrl+NumSubtract` | Deselect all files in the active panel |
+| `cm_clearall` | `Escape`, `Ctrl+NumSubtract` | Deselect all files in the active panel |
 | `cm_closealltabs` | None | Close all tabs |
 | `cm_closecurrenttab` | `Cmd+W` | Close the current tab |
 | `cm_combinefiles` | `Ctrl+Shift+F12` | Combine split files into one |
@@ -534,9 +534,9 @@ Escape follows the current UI context. Cancelling an open dialog or prompt, canc
 pending work, and leaving quick search, filtering or command entry take priority over file
 selection changes.
 
-In an idle file panel, plain Escape deselects that panel's entries when **The Escape key
-deselects all files** is enabled, as it is by default, and Escape has no explicit shortcut
-assignment. Keys captured by text fields or terminals do not trigger this panel deselection.
+In an idle file panel, Escape defaults to **Deselect all** (`cm_clearall`), alongside
+Ctrl+NumSubtract. Change or remove this binding in **Settings > Shortcuts**. Keys captured
+by text fields or terminals do not trigger panel deselection.
 
 Escape while entering a command clears the command-line draft and returns keyboard control
 to the file list. To keep the draft while switching focus, use

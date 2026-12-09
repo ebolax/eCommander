@@ -1292,8 +1292,6 @@
   "setting.archive.decoder_memory_mib.help": "The most memory unpacking an .xz, .tar.xz, .7z or .rar file may set aside for its dictionary or PPMd arena. A file whose header asks for more is refused before anything is reserved, so a crafted archive of a few bytes cannot take gigabytes. Counts for archives opened from now on.",
   "setting.checksum.enter_verifies": "Enter verifies checksum files",
   "setting.checksum.enter_verifies.help": "On: Enter or a double click on a .sfv, .md5, .sha, .sha1, .sha256, .sha512, .b3 or .blake3 file checks the files it lists. Off: the system opens it. Ctrl+Shift+F10 always checks it.",
-  "setting.selection.escape_deselects_all": "The Escape key deselects all files",
-  "setting.selection.escape_deselects_all.help": "On: Escape clears the active file panel's selection. Closing dialogs, cancelling operations and leaving quick search or command entry take priority.",
   "setting.selection.include_folders": "Select/Unselect Group select folders too",
   "setting.selection.include_folders.help": "On: Num+ and Num- also select and unselect folders whose names fit the mask (*.* takes every folder), and Shift+F2 also selects the folders only one side has. A mask ending in \\ always means folders only.",
   "setting.selection.space_moves_down": "Space moves the cursor to the next entry",

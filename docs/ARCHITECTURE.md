@@ -32,7 +32,7 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 |---|---|
 | Command catalogue/dispatch | `rc-engine/src/registry.rs::command_groups!`, `registry/<group>.rs`, `dispatch/arms/<group>.rs`, `registry_samples*.rs` |
 | Engine state/events | `rc-engine/src/{lib,state,event,dispatch}.rs`; app `app/events.rs` |
-| Keyboard/Escape | `rc-engine/keymap/default.json`, `rc-engine/src/keymap/{edit,overrides,internal_keys}.rs`; app `keymap.rs`, `app/keys.rs::run_bound`, `app/keys/escape.rs` |
+| Keyboard/Escape | `rc-engine/keymap/default.json`, `rc-engine/src/keymap/{edit,overrides,internal_keys}.rs`; app `keymap.rs`, `app/keys.rs::run_bound` |
 | Internal commands | `rc-engine/src/user_commands/{model,run,tc_names}.rs`; app `app/internal_command.rs`, `app/user_commands/update.rs` |
 | Program authorization | `rc-engine/src/user_commands/{launch,elevation}.rs`; shared app `app/user_commands/view/command.rs`; command-line `commands/elevate.rs` |
 | Selection | `rc-engine/src/commands/selection.rs`, shared `State::remembered_selection` in `lib.rs` |
@@ -94,9 +94,8 @@ Engine schema pages: Appearance, Folders, Terminal, Programs, Transfers, Keyboar
 | Folders setting | Default | Runtime owner |
 |---|---|---|
 | `selection.include_folders` | true | Engine mask selection and Compare Directories; explicit stored false is preserved |
-| `selection.escape_deselects_all` | true | Schema `schema/folders.rs`; app `keys/escape.rs` reads at startup and after `SettingChanged`, then `Message::EscapeDeselectsAll` updates UI state |
 
-Plain Escape deselection is in `app/keys.rs` after prompt, I/O/count cancellation and command-line/search handling. It requires an uncaptured, unmodified key, file-panel view and no open dialog. Existing dialog and terminal input routing retains priority.
+Escape defaults to `panel.deselect_all` in the standard keymap, alongside Ctrl+NumSubtract. Normal shortcut editing, removal and persisted overrides control it; there is no separate Escape preference or fallback. Prompt, I/O/count cancellation, command-line/search, dialog and terminal input routing retain priority.
 
 ## UI state with timers or text selection
 

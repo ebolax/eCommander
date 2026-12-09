@@ -20,6 +20,7 @@
   { "keys": "Meta+A", "command": "panel.select_all" },
   { "keys": "Ctrl+NumAdd", "command": "panel.select_all" },
   { "keys": "Ctrl+NumSubtract", "command": "panel.deselect_all" },
+  { "keys": "Escape", "command": "panel.deselect_all" },
   { "keys": "NumMultiply", "command": "panel.invert_selection" },
   { "keys": "NumAdd", "command": "panel.select_by_mask" },
   { "keys": "NumSubtract", "command": "panel.deselect_by_mask" },

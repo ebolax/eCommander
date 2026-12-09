@@ -186,7 +186,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     thumbnails::REMOTE,
     folders::LEFT_START,
     folders::RIGHT_START,
-    folders::ESCAPE_DESELECT,
     folders::OVERWRITE_TIME_DIFF,
     workspaces::APPLY_MODE,
     workspaces::ON_START,

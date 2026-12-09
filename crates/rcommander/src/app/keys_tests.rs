@@ -1,12 +1,40 @@
 use crate::app::{
-    Message,
     harness::{Harness, tree},
     keys::PromptKind,
 };
-use rc_engine::{
-    PanelId, PanelView,
-    settings::{ESCAPE_DESELECT_KEY, SettingPage, setting, stored_bool},
-};
+use rc_engine::{Command, Keymap, Overrides, PanelId, PanelView};
+
+#[tokio::test]
+async fn escape_default_can_be_removed_reassigned_reloaded_and_reset() {
+    let root = tree(&[("file.txt", "text")]);
+    let mut harness = Harness::headless(root.path()).await;
+    let escape = "Escape".parse().unwrap();
+    assert!(matches!(
+        harness.app.keymap.lookup(&escape, PanelView::Files),
+        Some(Command::DeselectAll { .. })
+    ));
+    harness.press("Meta+A").await;
+    harness.app.keymap.unassign(&escape).unwrap();
+    let saved = harness.app.keymap.overrides().to_string();
+    harness.app.keymap = Keymap::with_overrides(&Overrides::parse(&saved).unwrap()).0;
+    harness.press("Escape").await;
+    assert_eq!(harness.app.pane(PanelId::Left).state.selection.len(), 1);
+
+    harness
+        .app
+        .keymap
+        .assign(escape.clone(), "panel.select_all")
+        .unwrap();
+    let saved = harness.app.keymap.overrides().to_string();
+    harness.app.keymap = Keymap::with_overrides(&Overrides::parse(&saved).unwrap()).0;
+    harness.press("Ctrl+NumSubtract").await;
+    harness.press("Escape").await;
+    assert_eq!(harness.app.pane(PanelId::Left).state.selection.len(), 1);
+
+    harness.app.keymap.reset("panel.deselect_all");
+    harness.press("Escape").await;
+    assert!(harness.app.pane(PanelId::Left).state.selection.is_empty());
+}
 
 #[tokio::test]
 async fn escape_deselects_files_and_folders_only_in_the_active_panel() {
@@ -24,14 +52,10 @@ async fn escape_deselects_files_and_folders_only_in_the_active_panel() {
 }
 
 #[tokio::test]
-async fn escape_preserves_selection_when_disabled_modified_captured_or_in_a_terminal() {
+async fn escape_preserves_selection_when_modified_captured_or_in_a_terminal() {
     let root = tree(&[("file.txt", "text")]);
     let mut harness = Harness::open(root.path(), root.path()).await;
     harness.press("Meta+A").await;
-    harness.send(Message::EscapeDeselectsAll(false)).await;
-    harness.press("Escape").await;
-    assert_eq!(harness.app.pane(PanelId::Left).state.selection.len(), 1);
-    harness.send(Message::EscapeDeselectsAll(true)).await;
     for key in ["Shift+Escape", "Meta+Escape", "Ctrl+Escape", "Alt+Escape"] {
         harness.press(key).await;
         assert_eq!(harness.app.pane(PanelId::Left).state.selection.len(), 1);
@@ -75,33 +99,4 @@ async fn escape_closes_prompts_and_clears_command_entry_before_deselecting() {
     assert_eq!(harness.app.pane(PanelId::Left).state.selection.len(), 1);
     harness.press("Escape").await;
     assert!(harness.app.pane(PanelId::Left).state.selection.is_empty());
-}
-
-#[tokio::test]
-async fn escape_preference_is_visible_on_folders_defaults_on_and_persists() {
-    let spec = setting(ESCAPE_DESELECT_KEY).unwrap();
-    assert_eq!(spec.page, SettingPage::Folders);
-    assert_eq!(spec.default_value(), serde_json::json!(true));
-    assert!(!spec.restart);
-    let db = rc_db::Db::open_in_memory().await.unwrap();
-    assert!(stored_bool(&db, ESCAPE_DESELECT_KEY).await);
-    let root = tree(&[("file.txt", "text")]);
-    let mut harness = Harness::open_on_db(root.path(), root.path(), db.clone()).await;
-    for on in [false, true] {
-        harness
-            .app
-            .engine()
-            .set_protected_setting(ESCAPE_DESELECT_KEY, &serde_json::json!(on))
-            .await
-            .unwrap();
-        let loaded = stored_bool(&db, ESCAPE_DESELECT_KEY).await;
-        assert_eq!(loaded, on);
-        harness.send(Message::EscapeDeselectsAll(loaded)).await;
-        harness.press("Meta+A").await;
-        harness.press("Escape").await;
-        assert_eq!(
-            harness.app.pane(PanelId::Left).state.selection.is_empty(),
-            on
-        );
-    }
 }

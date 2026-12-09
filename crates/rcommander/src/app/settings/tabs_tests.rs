@@ -19,12 +19,8 @@ fn external_terminal_is_visible_on_terminal_and_uses_the_system_app_by_default()
 }
 
 #[test]
-fn escape_deselect_setting_is_visible_on_folders() {
-    let spec = setting(rc_engine::settings::ESCAPE_DESELECT_KEY).unwrap();
-    assert_eq!(spec.page, SettingPage::Folders);
-    assert!(here(spec.key));
-    assert!(shows(None, spec));
-    assert!(!spec.restart);
+fn escape_deselection_is_no_longer_a_folder_setting() {
+    assert!(setting("selection.escape_deselects_all").is_none());
 }
 
 #[test]

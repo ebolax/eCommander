@@ -220,6 +220,18 @@ async fn window_rows_change_through_the_recorder_and_tab_escape_are_recorded() {
         .app
         .shortcuts_message(ShortcutsMsg::Record(Recording::Add));
     harness.press("Escape").await;
+    assert!(
+        harness
+            .app
+            .settings
+            .as_ref()
+            .unwrap()
+            .shortcuts
+            .asking
+            .is_some(),
+        "Escape is already assigned to Deselect all"
+    );
+    harness.app.shortcuts_message(ShortcutsMsg::Replace);
     let map = shortcuts::keymap_of(
         harness
             .app

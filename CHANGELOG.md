@@ -15,6 +15,9 @@ Notable changes to eCommander are documented here.
 - Find files opens or reopens on the General tab with the **Search for** field focused,
   preserving the previous search text and results.
 - Standardized panel and disk-usage refresh labels to **Refresh**.
+- Escape now defaults to **Deselect all** through the editable shortcut map, alongside
+  Ctrl+NumSubtract. Removed the separate Folders preference and its special handling;
+  dialog cancellation, command entry and terminal input retain priority.
 
 ### Fixed
 
