@@ -17,6 +17,28 @@ on an English-language macOS experience.
 [Releases](https://github.com/ebolax/eCommander/releases) ·
 [Issues](https://github.com/ebolax/eCommander/issues)
 
+## Install with Homebrew
+
+eCommander is available through Homebrew for macOS on Apple Silicon.
+
+```bash
+brew install --cask ebolax/tap/ecommander
+```
+
+To upgrade to the latest available version:
+
+```bash
+brew upgrade --cask ebolax/tap/ecommander
+```
+
+To uninstall:
+
+```bash
+brew uninstall --cask ebolax/tap/ecommander
+```
+
+**Requirements:** macOS 11.0 or later, Apple Silicon (M1 or newer).
+
 ## Features
 
 - **Two-panel navigation:** tabs, folder trees, thumbnails, Git status, custom column sets
