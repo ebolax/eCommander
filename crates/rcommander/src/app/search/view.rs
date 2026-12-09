@@ -127,7 +127,13 @@ fn general<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a,
         .placeholder(t!("search.recent"))
         .text_size(theme::TEXT_SIZE)
         .width(150);
-    let recent = focus::pick(recent, t!("search.recent"), &dialog.history, None, recall);
+    let recent = focus::pick(
+        recent,
+        t!("search.recent"),
+        &dialog.history,
+        Some(&form.name),
+        recall,
+    );
     column![
         labelled(
             t!("search.name"),
@@ -456,6 +462,11 @@ fn field<'a>(
         .font(theme::UI_FONT)
         .size(theme::TEXT_SIZE)
         .padding([5, 8]);
+    let input = if field == Field::Name {
+        input.id(super::NAME_FIELD)
+    } else {
+        input
+    };
     layout::keyed(focus::Stop::field(input, label), label)
 }
 

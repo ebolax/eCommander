@@ -43,6 +43,8 @@ pub use self::{
 use super::{App, Effect, Message, mru};
 use crate::i18n::error_text;
 
+pub(super) const NAME_FIELD: &str = "search.name";
+
 /// The dialog's two tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -248,6 +250,7 @@ impl App {
         }));
         if let Some(dialog) = self.search.as_mut() {
             dialog.open = true;
+            dialog.tab = Tab::General;
             if !dialog.running() {
                 dialog.panel = panel;
                 dialog.form.start = start;
@@ -256,16 +259,18 @@ impl App {
             // In a window of its own, Alt+F7 brings it to the front (RC-080-15).
             let mut effects = self.dialog_window_front(super::dialog_windows::DialogWindow::Search);
             effects.push(setup);
+            effects.push(Effect::Task(iced::widget::operation::focus(NAME_FIELD)));
             return effects;
         }
         self.search = Some(SearchDialog::new(panel, start, local));
+        let focus = Effect::Task(iced::widget::operation::focus(NAME_FIELD));
         let Some(db) = db else {
-            return vec![setup];
+            return vec![setup, focus];
         };
         let load = Task::perform(async move { mru::SEARCH.load(&db).await }, |history| {
             Message::Search(SearchMsg::History(history))
         });
-        vec![Effect::Task(load), setup]
+        vec![Effect::Task(load), setup, focus]
     }
 
     pub(super) fn on_search(&mut self, message: SearchMsg) -> Vec<Effect> {

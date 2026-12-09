@@ -2,6 +2,8 @@
 
 A two-panel file manager for **macOS on Apple Silicon**, built with Rust and Iced.
 
+[![eCommander screenshot](screenshot.png)](screenshot.png)
+
 **Developed and maintained by [ebolax](https://github.com/ebolax).**
 
 eCommander is an independently maintained fork of

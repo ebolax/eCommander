@@ -1,13 +1,13 @@
-//! Marking rows with the mouse as Windows Explorer does (RC-010-02, owner 2026-10-18): Ctrl+click
-//! marks or unmarks one row, Shift+click marks the rows from the anchor to the clicked one in
-//! place of the marks before, Ctrl+Shift+click adds them to the marks. The anchor is the row of
-//! the last plain or Ctrl click in the folder, else the cursor's. Either way the cursor goes to
+//! Marking rows with the mouse: Cmd+click and Ctrl+click mark or unmark one row.
+//! Shift+click marks the rows from the anchor to the clicked one in place of the marks before;
+//! adding Cmd or Ctrl keeps the existing marks. The anchor is the row of
+//! the last plain, Cmd or Ctrl click in the folder, else the cursor's. Either way the cursor goes to
 //! the clicked row and the `..` row is never marked; the brief view counts its rows in the same
 //! order as it draws them.
 //!
 //! A plain click moves the cursor only, as in Total Commander; with `mouse.click_clears_marks`
 //! on it clears the marks too, as Explorer does - after a press on a marked row only once the
-//! press ends without a drag, so the marked rows can still be dragged. A click with Ctrl or
+//! press ends without a drag, so the marked rows can still be dragged. A click with Cmd, Ctrl or
 //! Shift starts no drag (`drag.rs`). The marks stay the engine's: the clicks send
 //! `panel.toggle_selection` and `panel.deselect_all`, so MCP sees what the mouse marked.
 
@@ -71,11 +71,11 @@ pub fn concerns(event: &EngineEvent) -> bool {
 }
 
 impl App {
-    /// The gesture a press on `row` starts: a drag may follow a plain press, a press with Ctrl or
+    /// The gesture a press on `row` starts: a drag may follow a plain press; Cmd, Ctrl or
     /// Shift only marks.
     pub(super) fn pressed_on(&self, panel: PanelId, row: usize) -> Gesture {
         let held = self.modifiers_held();
-        if held.ctrl || held.shift {
+        if self.additive_click_held() || held.shift {
             Gesture::Idle
         } else {
             Gesture::press(panel, row)
@@ -83,7 +83,7 @@ impl App {
     }
 
     /// A click on `row` of `panel`: the cursor goes there ([`App::pointing`]), and the marks
-    /// change as Ctrl and Shift say.
+    /// change as Cmd, Ctrl and Shift say.
     pub(in crate::app) fn click(&mut self, panel: PanelId, row: usize) -> Effect {
         let marks = self.click_marks(panel, row);
         let mut effect = self.pointing(panel, row, false);
@@ -96,6 +96,7 @@ impl App {
     /// The commands that change the marks for a click on `row`, and the anchor it leaves.
     fn click_marks(&mut self, panel: PanelId, row: usize) -> Vec<Command> {
         let held = self.modifiers_held();
+        let additive = self.additive_click_held();
         let pane = &self.panes[panel.index()];
         let marks = &mut self.drag.marks;
         marks.clear_on_release = None;
@@ -112,7 +113,7 @@ impl App {
             };
             let mut names = range_names(pane, from, row);
             let mut commands = Vec::with_capacity(2);
-            if held.ctrl {
+            if additive {
                 names.retain(|name| !pane.state.selection.contains(name));
             } else {
                 commands.push(Command::DeselectAll { panel: id });
@@ -124,7 +125,7 @@ impl App {
         }
         *anchor = Some(Anchor::at(pane, row));
         let name = entry_name(pane, row);
-        if held.ctrl {
+        if additive {
             return name
                 .map(|name| {
                     vec![Command::ToggleSelection {
@@ -195,3 +196,6 @@ fn range_names(pane: &Pane, a: usize, b: usize) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
+#[path = "marks_tests.rs"]
+mod tests;

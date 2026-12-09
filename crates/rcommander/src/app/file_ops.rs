@@ -461,6 +461,11 @@ impl App {
         self.answer(job, Answer::RenameTo { name })
     }
 
+    /// Both macOS Command and Control toggle mouse selection in file panels.
+    pub(super) fn additive_click_held(&self) -> bool {
+        self.file_ops.modifiers.control() || self.file_ops.modifiers.logo()
+    }
+
     /// The modifiers held, for the function-key bar and a drop (Shift moves).
     pub(super) fn modifiers_held(&self) -> Chord {
         let modifiers = self.file_ops.modifiers;
