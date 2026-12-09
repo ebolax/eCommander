@@ -2,6 +2,31 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.2 - 2026-12-09
+
+### Added
+
+- Cmd+click toggles file selection in both panels, alongside the existing Ctrl+click
+  support. Cmd+Shift+click adds a range to the selection, matching Ctrl+Shift+click.
+  These selection gestures do not start a drag.
+
+### Changed
+
+- Find files opens or reopens on the General tab with the **Search for** field focused,
+  preserving the previous search text and results.
+- Standardized panel and disk-usage refresh labels to **Refresh**.
+
+### Fixed
+
+- Arrow-key navigation in the Find files **Recent** control now moves through search
+  history relative to the current search text instead of repeatedly choosing the first item.
+
+### Maintenance and documentation
+
+- Added regression coverage for Cmd/Ctrl selection toggling, additive ranges, both panels,
+  parent-row protection and unchanged plain-click/Shift-click behavior.
+- Added a screenshot near the top of README; clicking it opens the full-size image.
+
 ## 1.0.1 - 2026-12-09
 
 ### Added
