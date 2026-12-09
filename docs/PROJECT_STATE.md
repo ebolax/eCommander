@@ -2,6 +2,29 @@
 
 Reviewed against current source, manifests and Git diff on 2026-12-06. Source and diff are authoritative; headless tests do not establish working native UI behavior.
 
+## File-name sorting choices (2026-12-09)
+
+Settings > Folders > Sort names adds **Case Insensitive (with hyphens and apostrophes)**
+(`with_punctuation`, the default for unset/invalid settings) and **Alphabetical**
+(`alphabetical`). Explicit legacy `windows`, `linux` and `by_target` choices remain intact.
+The new case-insensitive order retains accent/sharp-s folding but compares hyphens and
+apostrophes as punctuation, placing all `rc-...` folders before `rcommander`.
+Alphabetical compares letters before case and places Turkish letters alphabetically,
+including the I/dotless-i and dotted-I/i case pairs. Case only breaks otherwise equal
+whole-name comparisons, uppercase first, so dotted uppercase I stays between dotless i and j.
+NFC handles decomposed macOS names; other letters use Unicode lowercase mappings. This is
+not locale-aware collation. The numeric-value switch applies to every mode.
+Existing settings persistence/live-apply routing refreshes both panels and clears tree caches.
+
+Validation: 80 engine tests and all 36 repo lints passed; 24 live SFTP tests remain ignored.
+Workspace/all-targets check passed. Eight new sort tests cover punctuation, legacy modes,
+case/accent folding, Turkish uppercase/lowercase ordering, normalization, numeric options,
+ASCII/Unicode comparator parity, schema defaults and mixed-case filename regression coverage
+for letter-first ordering. Live Settings UI was not verified.
+Builds ran sequentially with `RC_NO_LOCK=1` due the previously recorded restricted lock-owner
+inspection issue. The owner's existing manifest/lockfile edits were preserved; no release
+build or packaging was run.
+
 ## Local operations through a root helper (2026-12-09)
 
 Local file writes/creation, mkdir, rename/move, removal, timestamps, permissions and links

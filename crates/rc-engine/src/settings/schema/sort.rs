@@ -1,16 +1,22 @@
-//! How names sort (owner, 2026-10-19): Windows' word sort as Total Commander shows it, the byte
-//! order of Linux' `ls` in the C locale, or each by the panel's target - Windows' on the drives
-//! of this Windows machine, Linux' on SSH, FTP. Numbers by their value (`file2` before
-//! `file10`) is a switch of its own, on by default as in Total Commander. Neither is protected.
+//! Folder name ordering, including punctuation-aware case folding and Turkish Alphabetical
+//! order alongside the legacy choices. Numeric comparison remains an independent switch.
 
 use super::{Choice, SettingKind, SettingPage, SettingSpec};
 
-/// Which order names follow: `windows`, `linux` or `by_target`.
+/// Which order names follow, including the retained legacy choices.
 pub const SORT_NAMES_KEY: &str = "sort.names";
 /// Whether runs of digits in names compare by their value.
 pub const SORT_NUMBERS_KEY: &str = "sort.numbers_by_value";
 
 const ORDERS: &[Choice] = &[
+    Choice {
+        value: "with_punctuation",
+        label: "setting.sort.names.with_punctuation",
+    },
+    Choice {
+        value: "alphabetical",
+        label: "setting.sort.names.alphabetical",
+    },
     Choice {
         value: "windows",
         label: "setting.sort.names.windows",
@@ -30,7 +36,7 @@ pub(super) const SORT_NAMES: SettingSpec = SettingSpec {
     page: SettingPage::Folders,
     kind: SettingKind::Choice {
         choices: ORDERS,
-        default: "windows",
+        default: "with_punctuation",
     },
     label: "setting.sort.names",
     help: "setting.sort.names.help",

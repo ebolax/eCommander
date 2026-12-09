@@ -97,6 +97,15 @@ Engine schema pages: Appearance, Folders, Terminal, Programs, Transfers, Keyboar
 
 Escape defaults to `panel.deselect_all` in the standard keymap, alongside Ctrl+NumSubtract. Normal shortcut editing, removal and persisted overrides control it; there is no separate Escape preference or fallback. Prompt, I/O/count cancellation, command-line/search, dialog and terminal input routing retain priority.
 
+Name sorting lives in `rc-engine/src/sort.rs` and `sort/{ascii,fold,alphabetical}.rs`.
+`settings/schema/sort.rs` registers the Folders choices; unset/invalid `sort.names` defaults
+to `with_punctuation`. The legacy `windows` order still ignores hyphens/apostrophes until
+tie-breaking; the default compares them as punctuation with the existing case/accent folding.
+`alphabetical` compares NFC-normalized letter identities with Turkish I/dotless-i and
+dotted-I/i pairs and alphabetic positions; case only breaks whole-name ties, uppercase first.
+Both preserve the independent numeric-value switch. Stored legacy choices remain unchanged. `commands/view.rs::name_order_changed` refreshes both
+panels and clears cached trees when either sorting setting changes.
+
 ## UI state with timers or text selection
 
 - Status messages: `App::show_info` replaces `info` and sets a five-second `Instant` deadline. `subscription.rs` includes a one-shot subscription keyed by that deadline; `Message::InfoExpired` clears only the matching message. Identical replacements restart timing. Startup `notice` and right-side indicators are separate; producers must not assign `info` directly.

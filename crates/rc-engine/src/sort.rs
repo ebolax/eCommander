@@ -1,18 +1,16 @@
-//! The order of a panel's entries: directories first, then by a key - name, extension, size,
-//! date, creation or last access (RC-100-90) - with names compared naturally (`file2` before `file10`) and without regard to case,
-//! as in Total Commander. Names follow Windows' word sort, as Total Commander shows them:
-//! punctuation and symbols (`_`, `$`, `[`, ...) before digits, digits before letters, and the
-//! hyphen and the apostrophe count only between names that are otherwise equal - so
-//! `--- incoming ---` sorts as ` incoming ` would, before `$RECYCLE.BIN` (owner, 2026-10-19).
-//! Accents, too, count only there: a letter sorts by its base, an umlaut at its vowel and the
-//! sharp s as `ss`, as in Explorer (RC-110-84, `sort/fold.rs`). Two ASCII names, which have no
-//! accents, are compared in one pass of their bytes (RC-110-93, `sort/ascii.rs`).
+//! Panel ordering: directories first, then the selected key and name tie-breaker.
 //!
-//! `sort.names` chooses another order (owner, 2026-10-19): the byte order of Linux' `ls` in the C
-//! locale (case counts, symbols by their code), or each by the panel's target - Windows' on the
-//! names of this machine, the Linux way on SSH and FTP ([`names_for`]).
-//! `sort.numbers_by_value` switches the natural order of digits off for both. The engine holds
-//! both for the process ([`set_names`]), as it reads them from the settings.
+//! The default case-insensitive order groups symbols before digits before letters and
+//! includes hyphens and apostrophes as ordinary punctuation. Legacy Total Commander order
+//! considers those two characters only when the names otherwise tie. Both fold accents to
+//! base letters and sharp s to ss before accent/raw tie-breaking (`sort/fold.rs`). ASCII
+//! comparisons use precomputed tables (`sort/ascii.rs`).
+//!
+//! Alphabetical compares letters before case, with Turkish case pairs and alphabetic
+//! positions after NFC normalization (`sort/alphabetical.rs`). Byte order
+//! and By target retain their existing behavior; macOS and remote targets use byte order.
+//! `sort.numbers_by_value` independently controls natural digit ordering in every mode.
+//! The engine applies these process-wide preferences through [`set_names`].
 
 use std::{
     cmp::Ordering,
@@ -24,8 +22,13 @@ use rc_rename::split_name;
 use rc_vfs::{BackendId, Entry, EntryKind, VfsPath};
 use serde::{Deserialize, Serialize};
 
+mod alphabetical;
 mod ascii;
 mod fold;
+
+#[cfg(test)]
+#[path = "sort_tests.rs"]
+mod tests;
 
 /// What a panel sorts by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -80,22 +83,29 @@ impl SortOrder {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum NameOrder {
     /// Windows' word sort, as Total Commander shows it.
-    #[default]
     Windows,
+    /// Case-insensitive word sort including hyphens and apostrophes as punctuation.
+    #[default]
+    WithPunctuation,
+    /// Letter-first alphabetical order with Turkish case pairs and case tie-breaking.
+    Alphabetical,
     /// The byte order of `ls` in the C locale.
     Linux,
-    /// macOS' on this machine's volumes, the Linux way on servers.
+    /// Resolve byte order for macOS volumes and remote backends.
     ByTarget,
 }
 
 impl NameOrder {
-    /// The stored value: `windows`, `linux` or `by_target`; anything else is Windows'.
+    /// Preserve explicit legacy choices; absent or invalid values use the new default.
     #[must_use]
     pub fn from_setting(value: &str) -> Self {
         match value {
+            "windows" => Self::Windows,
+            "with_punctuation" => Self::WithPunctuation,
+            "alphabetical" => Self::Alphabetical,
             "linux" => Self::Linux,
             "by_target" => Self::ByTarget,
-            _ => Self::Windows,
+            _ => Self::default(),
         }
     }
 }
@@ -103,21 +113,21 @@ impl NameOrder {
 /// How names compare in one panel: [`NameOrder`] resolved for its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Names {
-    /// Linux' byte order, else Windows' word sort.
-    pub linux: bool,
+    /// The concrete order, with ByTarget resolved before comparison.
+    order: NameOrder,
     /// Runs of digits by their value.
     pub numbers: bool,
 }
 
 impl Names {
-    /// Windows' word sort with numbers by value: the default, Total Commander's.
+    /// Legacy Total Commander order, retained for the public natural comparator.
     pub const WINDOWS: Self = Self {
-        linux: false,
+        order: NameOrder::Windows,
         numbers: true,
     };
 }
 
-static ORDER: AtomicU8 = AtomicU8::new(0);
+static ORDER: AtomicU8 = AtomicU8::new(3);
 static NUMBERS: AtomicBool = AtomicBool::new(true);
 
 /// The order names follow from now on, for the whole process.
@@ -126,6 +136,8 @@ pub fn set_names(order: NameOrder, numbers: bool) {
         NameOrder::Windows => 0,
         NameOrder::Linux => 1,
         NameOrder::ByTarget => 2,
+        NameOrder::WithPunctuation => 3,
+        NameOrder::Alphabetical => 4,
     };
     ORDER.store(order, Atomic::Relaxed);
     NUMBERS.store(numbers, Atomic::Relaxed);
@@ -134,14 +146,28 @@ pub fn set_names(order: NameOrder, numbers: bool) {
 /// How names compare in a panel showing `path`.
 #[must_use]
 pub fn names_for(path: &VfsPath) -> Names {
-    let linux = match ORDER.load(Atomic::Relaxed) {
-        0 => false,
-        1 => true,
-        _ => linux_target(path),
+    let order = match ORDER.load(Atomic::Relaxed) {
+        0 => NameOrder::Windows,
+        1 => NameOrder::Linux,
+        2 => NameOrder::ByTarget,
+        4 => NameOrder::Alphabetical,
+        _ => NameOrder::WithPunctuation,
     };
-    Names {
-        linux,
-        numbers: NUMBERS.load(Atomic::Relaxed),
+    Names::resolve(order, path, NUMBERS.load(Atomic::Relaxed))
+}
+
+impl Names {
+    fn resolve(order: NameOrder, path: &VfsPath, numbers: bool) -> Self {
+        let order = if order == NameOrder::ByTarget {
+            if linux_target(path) {
+                NameOrder::Linux
+            } else {
+                NameOrder::Windows
+            }
+        } else {
+            order
+        };
+        Self { order, numbers }
     }
 }
 
@@ -177,28 +203,33 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     compare_names(a, b, Names::WINDOWS)
 }
 
-/// `a` against `b` in the order `names` says: Windows' word sort ignoring case, or Linux' byte
-/// order; runs of digits by their value with `names.numbers`.
+/// Compare with the panel's selected order and independent numeric-comparison preference.
 #[must_use]
 pub fn compare_names(a: &str, b: &str, names: Names) -> Ordering {
-    match (names.linux, names.numbers) {
-        (true, false) => a.cmp(b),
-        (true, true) => byte_cmp(a, b),
-        // Equal names are equal in every pass; ASCII names take one pass of bytes, the rest -
-        // and what the bytes leave open - the passes below (RC-110-93).
-        (false, _) if a == b => Ordering::Equal,
-        (false, numbers) => {
-            ascii::compare(a, b, numbers).unwrap_or_else(|| word_order(a, b, numbers))
+    match names.order {
+        NameOrder::Alphabetical => alphabetical::compare(a, b, names.numbers),
+        NameOrder::Linux | NameOrder::ByTarget => {
+            if names.numbers {
+                byte_cmp(a, b)
+            } else {
+                a.cmp(b)
+            }
+        }
+        _ if a == b => Ordering::Equal,
+        order => {
+            let punctuation = order == NameOrder::WithPunctuation;
+            ascii::compare(a, b, names.numbers, punctuation)
+                .unwrap_or_else(|| word_order(a, b, names.numbers, punctuation))
         }
     }
 }
 
 /// `a` against `b` in Windows' word sort: its passes, each deciding only where the one before
 /// found a tie ([`Read`]).
-fn word_order(a: &str, b: &str, numbers: bool) -> Ordering {
-    word_cmp(a, b, Read::Base, numbers)
-        .then_with(|| word_cmp(a, b, Read::Accents, numbers))
-        .then_with(|| word_cmp(a, b, Read::Raw, numbers))
+fn word_order(a: &str, b: &str, numbers: bool, punctuation: bool) -> Ordering {
+    word_cmp(a, b, Read::Base, numbers, punctuation)
+        .then_with(|| word_cmp(a, b, Read::Accents, numbers, punctuation))
+        .then_with(|| word_cmp(a, b, Read::Raw, numbers, punctuation))
 }
 
 /// `a` against `b` by their characters' codes - UTF-8's byte order -, runs of digits by value.
@@ -244,18 +275,20 @@ fn ignored(c: char) -> bool {
 
 /// `a` against `b` in one pass of Windows' word sort ([`Read`]), runs of digits by their value
 /// with `numbers`.
-fn word_cmp(a: &str, b: &str, read: Read, numbers: bool) -> Ordering {
+fn word_cmp(a: &str, b: &str, read: Read, numbers: bool, punctuation: bool) -> Ordering {
     let (mut a, mut b) = (Cursor::new(a, read), Cursor::new(b, read));
     loop {
         match read {
             Read::Base => {
-                let skip = |c: char| ignored(c) || fold::mark(c);
+                let skip = |c: char| (!punctuation && ignored(c)) || fold::mark(c);
                 a.skip(skip);
                 b.skip(skip);
             }
             Read::Accents => {
-                a.skip(ignored);
-                b.skip(ignored);
+                if !punctuation {
+                    a.skip(ignored);
+                    b.skip(ignored);
+                }
             }
             Read::Raw => {}
         }
@@ -272,9 +305,9 @@ fn word_cmp(a: &str, b: &str, read: Read, numbers: bool) -> Ordering {
             // The shorter name first; equal when both ended.
             return x.is_none().cmp(&y.is_none()).reverse();
         };
-        let order = class(x)
-            .cmp(&class(y))
-            .then_with(|| symbol_rank(x).cmp(&symbol_rank(y)))
+        let order = class(x, punctuation)
+            .cmp(&class(y, punctuation))
+            .then_with(|| symbol_rank(x, punctuation).cmp(&symbol_rank(y, punctuation)))
             .then_with(|| caseless_cmp(x, y));
         if order != Ordering::Equal {
             return order;
@@ -294,8 +327,8 @@ fn caseless_cmp(x: char, y: char) -> Ordering {
 /// Where a character stands in Windows' order: symbols and punctuation, then digits, then
 /// letters (any script); a hyphen or an apostrophe, deciding a tie, after all of them, and an
 /// accent ([`fold::mark`]) last, so a name without it comes first.
-fn class(c: char) -> u8 {
-    if ignored(c) {
+fn class(c: char, punctuation: bool) -> u8 {
+    if !punctuation && ignored(c) {
         3
     } else if c.is_ascii_digit() {
         1
@@ -311,12 +344,20 @@ fn class(c: char) -> u8 {
 /// The ASCII symbols in the order Windows sorts them; other symbols follow by code point.
 const SYMBOLS: &str = " !\"#$%&()*,./:;?@[\\]^_`{|}~+<=>";
 
+/// Include the two legacy tie-break characters in the ordinary punctuation group.
+const PUNCTUATION_SYMBOLS: &str = " !\"#$%&'()*,-./:;?@[\\]^_`{|}~+<=>";
+
 /// A symbol's place among the symbols; letters and digits all rank alike here.
-fn symbol_rank(c: char) -> u32 {
-    if class(c) != 0 {
+fn symbol_rank(c: char, punctuation: bool) -> u32 {
+    if class(c, punctuation) != 0 {
         return 0;
     }
-    SYMBOLS.find(c).map_or(u32::from(c) + 128, |at| {
+    let symbols = if punctuation {
+        PUNCTUATION_SYMBOLS
+    } else {
+        SYMBOLS
+    };
+    symbols.find(c).map_or(u32::from(c) + 128, |at| {
         u32::try_from(at).unwrap_or(u32::MAX)
     })
 }

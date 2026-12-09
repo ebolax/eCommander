@@ -6,29 +6,31 @@
 //! hyphens are read only when the first pass found a tie and passed over one. A name with any
 //! other character is handed back (`None`) once that character is reached - what the bytes before
 //! it decided stands, as the first pass would decide it the same way.
+//! The punctuation-inclusive variant uses a second table and never skips those characters.
 
 use std::cmp::Ordering;
 
-use super::SYMBOLS;
+use super::{PUNCTUATION_SYMBOLS, SYMBOLS};
 
 /// Every ASCII character's place in the word sort as one number: `class << 8 | rank`, the class
 /// of [`super::class`] (symbols, digits, letters, hyphen and apostrophe), then the symbol's rank
 /// of [`super::symbol_rank`], or the character case-folded for the others.
-const KEYS: [u16; 128] = keys();
+const KEYS: [u16; 128] = keys(false);
+const PUNCTUATION_KEYS: [u16; 128] = keys(true);
 
-const fn keys() -> [u16; 128] {
+const fn keys(punctuation: bool) -> [u16; 128] {
     let mut keys = [0; 128];
     let mut at = 0;
     while at < keys.len() {
         let c = at as u8;
-        keys[at] = if c == b'-' || c == b'\'' {
+        keys[at] = if !punctuation && (c == b'-' || c == b'\'') {
             (3 << 8) | c as u16
         } else if c.is_ascii_digit() {
             (1 << 8) | c as u16
         } else if c.is_ascii_alphabetic() {
             (2 << 8) | c.to_ascii_lowercase() as u16
         } else {
-            symbol_rank(c)
+            symbol_rank(c, punctuation)
         };
         at += 1;
     }
@@ -36,8 +38,13 @@ const fn keys() -> [u16; 128] {
 }
 
 /// [`super::symbol_rank`] of the ASCII symbol `c`, at compile time.
-const fn symbol_rank(c: u8) -> u16 {
-    let symbols = SYMBOLS.as_bytes();
+const fn symbol_rank(c: u8, punctuation: bool) -> u16 {
+    let symbols = if punctuation {
+        PUNCTUATION_SYMBOLS
+    } else {
+        SYMBOLS
+    }
+    .as_bytes();
     let mut at = 0;
     while at < symbols.len() {
         if symbols[at] == c {
@@ -50,18 +57,34 @@ const fn symbol_rank(c: u8) -> u16 {
 
 /// `a` against `b` in Windows' word sort, runs of digits by their value with `numbers`; `None`
 /// when a character that is not ASCII has to be read before the order is decided.
-pub(super) fn compare(a: &str, b: &str, numbers: bool) -> Option<Ordering> {
-    let (order, passed_over) = pass(a.as_bytes(), b.as_bytes(), true, numbers)?;
+pub(super) fn compare(a: &str, b: &str, numbers: bool, punctuation: bool) -> Option<Ordering> {
+    if punctuation {
+        return pass(
+            a.as_bytes(),
+            b.as_bytes(),
+            false,
+            numbers,
+            &PUNCTUATION_KEYS,
+        )
+        .map(|(order, _)| order);
+    }
+    let (order, passed_over) = pass(a.as_bytes(), b.as_bytes(), true, numbers, &KEYS)?;
     if order != Ordering::Equal || !passed_over {
         return Some(order);
     }
     // Equal but for their hyphens and apostrophes: those decide now.
-    pass(a.as_bytes(), b.as_bytes(), false, numbers).map(|(order, _)| order)
+    pass(a.as_bytes(), b.as_bytes(), false, numbers, &KEYS).map(|(order, _)| order)
 }
 
 /// One pass over `a` and `b`, passing over hyphens and apostrophes with `skip`: the order, and
 /// whether any was passed over; `None` at a character that is not ASCII.
-fn pass(mut a: &[u8], mut b: &[u8], skip: bool, numbers: bool) -> Option<(Ordering, bool)> {
+fn pass(
+    mut a: &[u8],
+    mut b: &[u8],
+    skip: bool,
+    numbers: bool,
+    keys: &[u16; 128],
+) -> Option<(Ordering, bool)> {
     let mut passed_over = false;
     loop {
         if skip {
@@ -85,7 +108,7 @@ fn pass(mut a: &[u8], mut b: &[u8], skip: bool, numbers: bool) -> Option<(Orderi
             (a, b) = (&a[x_len..], &b[y_len..]);
             continue;
         }
-        let order = KEYS[usize::from(x)].cmp(&KEYS[usize::from(y)]);
+        let order = keys[usize::from(x)].cmp(&keys[usize::from(y)]);
         if order != Ordering::Equal {
             return Some((order, passed_over));
         }
@@ -125,4 +148,3 @@ fn without_zeros(digits: &[u8]) -> &[u8] {
         .unwrap_or(digits.len());
     &digits[start..]
 }
-

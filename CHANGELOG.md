@@ -2,6 +2,36 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.4 - 2026-12-09
+
+### Added
+
+- **Case Insensitive (with hyphens and apostrophes)** in Settings > Folders >
+  Sort names. Retains the existing case/accent folding while comparing hyphens and
+  apostrophes as punctuation, placing all `rc-...` folders before `rcommander`.
+- **Alphabetical** name sorting with Turkish letter positions and the `I`/`ı` and
+  `İ`/`i` case pairs. Composed and decomposed Unicode filenames sort consistently.
+  The existing **Sort numbers by their value** option applies to both new orders.
+
+### Changed
+
+- The default name order is now **Case Insensitive (with hyphens and apostrophes)**.
+  Existing saved choices are preserved; the new default applies when no valid choice
+  is stored. The legacy Total Commander, Byte order and By target options remain available.
+- New App Icon
+
+### Fixed
+
+- Alphabetical compares the complete name by letter before using case to break ties,
+  uppercase first. Uppercase `İ` stays with lowercase `i`, after the `I`/`ı` group and
+  before `j`, instead of appearing above names beginning with lowercase `a`.
+
+### Maintenance and documentation
+
+- Added regression coverage for punctuation, Turkish letters and case pairs, mixed-case
+  filenames, Unicode normalization, numeric sorting, legacy choices and schema defaults.
+- Updated sorting help, README and project documentation to describe the new orders.
+
 ## 1.0.3 - 2026-12-09
 
 ### Added

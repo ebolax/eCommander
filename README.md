@@ -682,6 +682,23 @@ Invalid, empty or multiline formats cannot be saved. The pattern is stored as
 `columns.datetime_format` in `ecommander.json`. Existing column widths are preserved;
 drag a column divider to widen it if a longer pattern is clipped.
 
+### File-name sorting
+
+**Settings > Folders > Sort names** offers these orders:
+
+| Order | Behavior |
+|---|---|
+| **Case Insensitive (with hyphens and apostrophes)** | Default. Ignores case, keeps accent folding, and compares hyphens/apostrophes as punctuation. All `rc-…` folders precede `rcommander`. |
+| **Alphabetical** | Letter-first order with Turkish letters placed alphabetically: `c, ç, d`, `g, ğ, h`, `h, ı, i, j`, `o, ö, p`, `s, ş, t`, `u, ü, v`, and corresponding uppercase pairs. Compares the complete name before using case to break ties (uppercase first); uppercase letters stay beside their lowercase counterparts. |
+| **Case-insensitive (Total Commander)** | Legacy order; hyphens and apostrophes only break otherwise equal comparisons. |
+| **Byte order** | UTF-8 byte order. |
+| **By the panel's target** | Byte order on macOS volumes and remote servers. |
+
+**Sort numbers by their value** applies independently to every order (`file2` before
+`file10` when enabled). Alphabetical treats composed/decomposed Unicode spellings alike
+before final name tie-breaking. Apply/OK re-sorts both panels without restarting. Existing
+saved order choices are preserved; the new default applies when no choice is saved.
+
 ### Keyboard and contextual shortcuts
 
 **Cmd** is the macOS Command key, **Ctrl** is Control, and **Option** is Alt. They are distinct
