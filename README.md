@@ -469,6 +469,10 @@ tool; `--file-list` is an example, not an eCommander option.
 
 ## Working behavior
 
+Detailed tool guides: [RAR archives](#rar-archives), [rclone Sync](#rclone-sync),
+[Multi-rename](#multi-rename-tool), [Synchronize folders](#synchronize-folders),
+[Find files](#find-files) and [Compare directories](#compare-directories).
+
 ### Source, target and file operations
 
 The active panel is normally the source of a file operation; the opposite panel supplies
@@ -636,6 +640,51 @@ entries where supported; updating existing RAR archives and multipart archive se
 supported. Opening an archive entry in an external application uses a read-only temporary
 copy rather than editing that entry in place.
 
+### RAR archives
+
+#### Browse and extract
+
+RAR reading and extraction are built in; they do not require the external `rar` program.
+Both RAR4 and RAR5 archives are supported. Open an archive with **Ctrl+PageDown** (or
+**Enter** when archive opening is enabled in Settings) to browse its
+contents, then select the entries to extract, or select the archive itself to unpack it.
+Use **Unpack** (**Option+F6** or **Option+F9**, `cm_unpackfiles`) for the opposite panel,
+or **Unpack Here** (`cm_unpackfileshere`) for the active panel. Check the destination in
+the extraction dialog before starting. Encrypted archives request their password when needed.
+
+Multipart reading supports numbered RAR volumes and legacy `.rar`/`.r00` sets. Keep all
+parts together in one folder; opening a part resolves the set. Missing parts prevent the
+affected contents from being read. Browsing an archive does not change its contents.
+
+#### Create a RAR archive
+
+1. Install a macOS `rar` executable separately. In **Settings > Programs**, set the
+   **RAR command path** to its full executable path and save with **Apply** or **OK**.
+   Enter the executable path alone, without command-line arguments. This setting is needed
+   for creation, not extraction; a missing or invalid executable prevents RAR packing.
+2. Select the source files and folders. Open **Pack** (**Option+F5**, `cm_packfiles`)
+   or **Pack Here** (`cm_packfileshere`), check the output path and choose **RAR** as the
+   format. RAR output must be in a local folder, including a locally mounted volume.
+3. Choose a compression level from **0** (store without compression) to **5**, and review
+   the options below. Enter and confirm a password if encryption is wanted; leave it empty
+   for an unencrypted archive.
+4. Start packing and monitor it in the operations queue. Pause, resume and cancellation
+   are available through the normal operation controls.
+
+| Option | Effect |
+|---|---|
+| Include subfolders | Include files inside selected folders. |
+| Keep folder paths | Preserve relative folder paths instead of flattening names. |
+| Each entry into an archive of its own | Create separate archives for the selected sources. |
+| Solid | Compress files together, which can improve compression but makes individual-file access more expensive. |
+| Store links | Store symbolic links rather than following their contents. |
+| Delete sources | Remove sources after successful packing; leave this off to keep the originals. |
+| Part size (MiB, optional) | Split output into numbered RAR volumes; leave empty for one archive. Keep the resulting parts together. |
+
+Password-protected RAR creation encrypts both contents and archive headers, including file
+names. Passwords are not saved as settings. Existing RAR archives and multipart sets cannot
+be updated in place: extract and create a new archive when their contents need to change.
+
 ### Viewing, editing and remote write-back
 
 With the default shortcuts, **F3** uses the configured external viewer or the macOS default
@@ -653,6 +702,37 @@ are retained with session information when eCommander quits and can be recovered
 next start. Archive temporary copies do not use this remote write-back workflow.
 
 ### rclone Sync
+
+#### Set up and run
+
+1. Install `rclone` separately and open **Settings > Programs**. Set **rclone executable
+   path** to the full path of the executable, for example `/opt/homebrew/bin/rclone`.
+   Supply the program path alone, without shell arguments.
+2. Under **rclone exclusions**, enter one native rclone exclusion pattern per row. For
+   example, use `node_modules/**`, `.git/**` and `*.tmp` on separate rows. Leave the field
+   empty to apply no exclusions. These are rclone patterns, not eCommander's `|`-separated
+   file masks. Spaces inside a row belong to that pattern.
+3. Optionally enable **Clean macOS metadata after sync**, then save with **Apply** or
+   **OK**. It is unchecked by default. These settings apply to newly started operations
+   without restarting the application.
+4. Show the source folder in the active panel and the destination folder in the opposite
+   panel. Select the source files/folders, or place the cursor on one entry.
+5. Run **Commands > RClone sync**. Monitor the Copy-style progress window or send it to
+   the background and follow it in the operations queue.
+
+For example, with `/Source` active and `/Backup` opposite:
+
+| Selected source | Target and behavior |
+|---|---|
+| `/Source/Photos/` | Sync into `/Backup/Photos/`, including removal of extra non-excluded destination contents. |
+| `/Source/notes.txt` | Copy to `/Backup/notes.txt`; do not sync the whole `/Backup` folder. |
+| An unselected `/Source/Music/` | No operation on `/Backup/Music/`. |
+
+Folder synchronization can permanently delete destination-only files. Check the opposite
+panel and your exclusions before running it. This workflow starts the external rclone
+operation; it does not first open the built-in synchronization plan for review.
+
+#### Scope, filters and cleanup
 
 Run **Commands > RClone sync** (immediately after **Synchronize directories...**), use
 **Commands > Execute internal command > cm_rclonesync**, assign that command a shortcut,
@@ -680,6 +760,8 @@ the cleanup phase is skipped; empty folders are still created. Cleanup also requ
 system tool to be available. rclone's own metadata behavior applies; eCommander's normal Copy/Move
 creation-time preservation is not applied to the external process.
 
+#### Progress and interruption
+
 A Copy-style progress window keeps the selected entry's name visible separately from the
 active child file. It shows completed/total file copies for that entry, selected-entry position,
 discovered transfer bytes, checks, deletions, errors, speed and elapsed time. Copy totals update
@@ -688,6 +770,175 @@ normal operation controls. The first rclone failure stops the remaining selectio
 stay in the operation queue. Cancellation stops further work without undoing completed
 copies or deletions. Panels refresh when the operation ends. Jobs are not resumed after
 restarting eCommander.
+
+Long entry and file paths are shortened in the middle to fit their lines. Hover over either
+line to see the full value in its tooltip.
+
+### Multi-rename tool
+
+Use **Ctrl+M** or `cm_multirenamefiles` to rename the active panel's selected files and
+folders in one operation. If nothing is selected, the entry under the cursor is used.
+The opposite panel is not the destination for this tool.
+
+1. Select the entries, open **Multi-rename**, and inspect the **Old name** list. Its row
+   order determines counter order; use **Up/Down** to adjust it before applying a rule.
+2. Enter a **Rename mask** for the name and an **Extension** mask separately. The defaults
+   `[N]` and `[E]` preserve both. The extension mask contains no leading dot; an empty
+   extension mask removes the extension.
+3. Adjust the counter, search/replace and case options as needed. The **New name** and
+   **Conflict** columns preview the result before anything is renamed.
+4. Resolve all reported conflicts, then choose **Start**. Invalid names and collisions
+   block the operation. Use **Undo** to reverse the latest multi-rename run; it checks
+   the current files and can refuse if later changes make reversal unsafe.
+
+Masks combine literal text with case-sensitive placeholders:
+
+| Placeholder | Meaning / example |
+|---|---|
+| `[N]`, `[E]`, `[A]` | Original name without extension, extension, or complete filename. |
+| `[N2-5]`, `[N2-]` | Characters 2–5, or character 2 through the end of the original name; positions start at 1. |
+| `[C]` | Counter using **Start at**, **Step by** and **Digits**. |
+| `[C10+5:3]` | Independent counter starting at 10, stepping by 5, padded to three digits. |
+| `[P]`, `[G]` | Parent or grandparent folder name. |
+| `[YMD]`, `[hms]` | Modification date or time; `[Y]`, `[M]`, `[D]`, `[h]`, `[m]`, `[s]` can also be separated by literal punctuation. |
+| `[U]`, `[L]`, `[n]` | Uppercase, lowercase, or original rendering for subsequent mask text. |
+| `[[]`, `[]]` | Literal opening or closing square bracket. |
+
+For example, select `lake.jpg` and `hill.jpg`, set the name mask to `Trip_[C]_[N]`,
+keep extension `[E]`, and set the counter to start **1**, step **1**, digits **3**.
+In that row order, the preview becomes `Trip_001_lake.jpg` and `Trip_002_hill.jpg`.
+The placeholder buttons and **More placeholders** offer additional supported tokens,
+including clipboard text and alternate date/time sources. Unsupported tokens are errors.
+
+**Search for / Replace with** can replace parts of the generated names. Normal search
+supports `*` and `?` wildcards and multiple terms separated by `|`; **RegEx** switches to
+regular expressions. **Case**, **1x**, **[E]** and **Subst.** control case sensitivity,
+first-match-only replacement, including the extension, and replacing the whole name on a
+match. The separate **Upper/lower case** choice changes the resulting capitalization.
+Always check the preview when combining these options.
+
+Save frequently used rules as named **Presets**, recall **Last used**, or return to
+**Default**. For individually supplied names, use the clipboard/name-list tools, with one
+new name per row in the same order and exactly as many names as entries. The name-list
+editor workflow lets you edit that list with the configured external editor and load it
+back for preview. An optional **Write a log** records renames at the full file path entered
+in the dialog.
+
+### Synchronize folders
+
+The built-in **Commands > Synchronize directories...** dialog (**Option+Shift+F2**,
+`cm_syncdirs`) compares the two panel folders, lets you review a plan, then submits its
+chosen actions to the operations queue. It does not require rclone. The roots are the
+left and right panel folders, regardless of which panel is active or which entries are
+selected; position both panels before opening the dialog.
+
+1. Choose a mode, recursion and comparison options, and optionally enter **Files** masks.
+2. Choose **Compare**. This phase only reads the folders; **Stop** interrupts the scan.
+3. Review the differences and proposed row actions. Click a row's action or use **Space**
+   to cycle through the actions valid for that row, including no action, copying either
+   way and deletion on either side.
+4. Choose **Synchronize** and review the confirmation counts, deletion choice and
+   overwrite behavior before starting the queued operations.
+
+| Mode | Proposed behavior |
+|---|---|
+| Both ways | Copy missing or newer files in either direction. This is the default. |
+| Left to right | Copy left-only or newer-left files to the right. |
+| Right to left | Copy right-only or newer-right files to the left. |
+| Make right like left (asymmetric) | Mirror left to right: copy left versions of differing files and delete right-only entries. |
+| Make left like right (asymmetric) | Mirror right to left, deleting left-only entries. |
+
+Equal entries have no action. Differences without a clear newer side are not resolved
+automatically in the non-mirror modes. File-versus-folder name conflicts also require
+manual resolution outside the proposed automatic actions. Mirror modes can overwrite a
+newer destination with the source version as well as delete destination-only entries.
+
+| Comparison option | Meaning |
+|---|---|
+| Subdirectories | Compare recursively; enabled by default. Turn it off for the top level only. |
+| By content | Compare same-sized files byte by byte; identical contents count as equal even if timestamps differ. Reads more data than the default size/time comparison. |
+| Ignore date | Ignore modification times when classifying differences. Combine with content comparison when timestamps are unreliable. |
+| Time tolerance (s) | Treat nearby timestamps as equal; default is two seconds. |
+| Ignore 1 hour (daylight saving) | Also tolerate the one-hour daylight-saving offset. |
+| Files | Limit participating names with eCommander masks, such as `*.jpg;*.png` or `*.* \| *.tmp`. A directory exclusion ends in `/`, for example `*.* \| cache/`. Empty means all names. |
+
+The result filters (**Differences**, **All**, **Equal**, **Left only**, **Right only**)
+only control what is displayed. Hidden rows retain their planned actions and are included
+when synchronizing; set unwanted actions to none rather than hiding those rows.
+
+The confirmation enables planned deletions by default; uncheck that choice to omit them.
+Permanent deletion is off by default, and overwrite prompting is on. Trash deletion is
+subject to the destination backend's support; review the permanent-delete choice before
+changing it. After submission, follow progress and any conflicts in the normal operation
+queue. Cancelling an operation does not undo already completed copies or deletions.
+
+### Find files
+
+Open **Find files** with **Option+F7** or `cm_searchfor`. Searching reads matching entries
+and builds a results list; it does not rename, copy or delete them.
+
+1. On **General**, enter a filename mask in **Search for**, for example `*.rs` or
+   `*.jpg;*.png`. Enable **Regular expression** to interpret the name as a regex instead;
+   **Case sensitive** controls name matching.
+2. Check **Search in**, initially the active folder. Separate multiple start folders with
+   `;`. Leave **Search depth** empty for all levels or enter a numeric depth limit.
+3. Optionally enter **Find text** and configure the content options below. Leave it empty
+   for a name/metadata search.
+4. Set any **Advanced** filters, then choose **Start search**. Results arrive as the scan
+   runs. **Stop** keeps the hits already found; unreadable entries and result limits are
+   reported in the status.
+5. Select a result and choose **Go to file** to close the dialog and show its folder with
+   the cursor on that entry. **Feed to listbox** instead places the results in a flat panel
+   list for further selection and ordinary file operations.
+
+Content searching offers case sensitivity, whole words, regular expressions and **Not
+containing** for inverse matching. **Skip binary files** avoids scanning detected binary
+content. Choose UTF-8, UTF-16 LE/BE or ANSI (Windows-1252) explicitly, or leave all encoding
+choices off for automatic detection. **Follow links to folders** controls traversal of
+folder links; **Skip hidden files and folders** controls hidden-entry traversal.
+
+On **Advanced**, combine minimum/maximum sizes (bytes or `k`, `M`, `G` suffixes), modification
+dates (`YYYY-MM-DD`), **Not older than** a number of days, and files/folders/both. The final
+date includes that whole day. Attribute filters offer **Either**, **Set** and **Not set**
+for hidden, read-only, system and archive attributes; availability depends on backend
+metadata. Empty optional fields impose no constraint.
+
+Enable **Search archives** to include entries inside supported archives on local drives;
+this option is unavailable for server/device panels. **Go to file** can
+navigate to an archive hit. When all fed hits belong to one archive, its matching entries
+are shown in the panel; mixed results show each matching archive once alongside ordinary
+files, rather than flattening entries from several archives into one panel.
+
+Duplicate search can group matches by the selected same-name, same-size and same-content
+criteria. Content comparison reads file data and can take longer than metadata matching.
+Feeding duplicate results to the panel preserves their group information; the search does
+not automatically remove any duplicate.
+
+### Compare directories
+
+Use **Mark > Compare directories** (**Shift+F2**, `cm_comparedirs`) to select differences
+between the two panel folders. This is a quick top-level comparison, not the recursive
+synchronization dialog and not a byte-for-byte file-content comparison.
+
+1. Show the folders to compare in the left and right panels.
+2. Run the command. It compares matching names using file size and modification time,
+   with a two-second timestamp tolerance, and replaces the selections in both panels.
+3. Review the selected entries on each side. Use ordinary Copy/Move commands if you want
+   to act on them; comparing alone does not transfer or delete anything.
+
+| Result | Selection |
+|---|---|
+| File exists on only one side | Select it on that side. |
+| Left file is newer | Select the left file. |
+| Right file is newer | Select the right file. |
+| Files differ without a newer side | Select both. |
+| Equal files, or a file/folder type mismatch | Select neither. |
+
+Folders are not compared recursively. A folder present only on one side is selected when
+**Settings > Folders > Select/Unselect Group select folders too** is enabled; matching
+folder names do not imply that their contents are equal. Use **Synchronize directories**
+for recursive planning or content comparison, and **RClone sync** for the configured
+external transfer workflow over selected entries.
 
 ### Settings and persistence
 
