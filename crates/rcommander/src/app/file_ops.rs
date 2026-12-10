@@ -22,6 +22,7 @@ mod mask_history;
 mod pace;
 mod question;
 mod resync;
+mod rclone_view;
 mod run;
 mod strip;
 mod submit;

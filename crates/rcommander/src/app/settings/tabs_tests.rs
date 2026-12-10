@@ -5,6 +5,39 @@ use rc_engine::settings::{
 };
 
 #[test]
+fn rclone_path_and_exclusions_are_visible_together_on_programs_after_rar() {
+    use rc_engine::settings::{
+        RAR_COMMAND_KEY, RCLONE_CLEAN_METADATA_KEY, RCLONE_COMMAND_KEY, RCLONE_EXCLUDES_KEY,
+    };
+    let programs: Vec<_> = SETTINGS
+        .iter()
+        .filter(|spec| spec.page == SettingPage::Programs)
+        .collect();
+    let rar = programs
+        .iter()
+        .position(|spec| spec.key == RAR_COMMAND_KEY)
+        .unwrap();
+    assert_eq!(programs[rar + 1].key, RCLONE_COMMAND_KEY);
+    assert_eq!(programs[rar + 2].key, RCLONE_EXCLUDES_KEY);
+    assert_eq!(programs[rar + 3].key, RCLONE_CLEAN_METADATA_KEY);
+    assert!(matches!(
+        programs[rar + 3].kind,
+        SettingKind::Bool { default: false }
+    ));
+    for spec in &programs[rar + 1..=rar + 3] {
+        assert!(here(spec.key) && shows(None, spec));
+        assert!(!spec.restart);
+        assert_ne!(crate::i18n::lookup(spec.label), spec.label);
+        assert_ne!(crate::i18n::lookup(spec.help), spec.help);
+    }
+    assert!(matches!(programs[rar + 1].kind, SettingKind::Path { .. }));
+    assert!(matches!(
+        programs[rar + 2].kind,
+        SettingKind::MaskLines { .. }
+    ));
+}
+
+#[test]
 fn size_format_has_three_radio_choices_immediately_after_datetime_on_columns() {
     use rc_engine::settings::{DATE_TIME_FORMAT_KEY, SIZE_FORMAT_KEY};
     let (_, keys) = APPEARANCE

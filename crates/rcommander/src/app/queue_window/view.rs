@@ -380,6 +380,7 @@ impl App {
 /// What a job does.
 fn kind_label(kind: &JobKind) -> &'static str {
     match kind {
+        JobKind::RcloneSync { .. } => t!("rclone.title"),
         JobKind::Copy { .. } | JobKind::CopyAs { .. } => t!("queue.kind.copy"),
         JobKind::Move { .. } | JobKind::MoveAs { .. } => t!("queue.kind.move"),
         JobKind::Delete { .. } => t!("queue.kind.delete"),
@@ -395,6 +396,9 @@ fn kind_label(kind: &JobKind) -> &'static str {
 /// The first source, how many more, and the target: `a.txt and 2 more -> D:\out`.
 fn route(kind: &JobKind) -> String {
     let (first, count, target) = match kind {
+        JobKind::RcloneSync { spec } => {
+            (spec.sources.first(), spec.sources.len(), Some(&spec.target))
+        }
         JobKind::Copy { sources, target }
         | JobKind::Move { sources, target }
         | JobKind::Pack {
@@ -436,4 +440,3 @@ fn state_label(state: JobState) -> &'static str {
         JobState::Failed => t!("queue.state.failed"),
     }
 }
-

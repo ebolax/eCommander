@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 /// as done, so a finished job stands at its totals.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Progress {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rclone: Option<crate::rclone::Status>,
     pub files_total: u64,
     pub files_done: u64,
     pub bytes_total: u64,

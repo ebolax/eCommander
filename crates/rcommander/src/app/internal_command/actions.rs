@@ -36,6 +36,11 @@ impl App {
             return effects;
         }
         match name {
+            "rclone.sync" => {
+                return self.run_bound(rc_engine::Command::RcloneSync {
+                    panel: Some(self.active),
+                });
+            }
             "cmdline_toggle_focus" => return self.toggle_cmdline_focus(),
             "palette" => return self.open_palette(),
             "tab_list" => return self.open_tab_list(self.active),

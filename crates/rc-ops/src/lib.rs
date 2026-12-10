@@ -71,6 +71,7 @@ mod persist;
 mod progress;
 mod queue;
 mod read_guard;
+pub mod rclone;
 mod recover;
 mod rename;
 mod resume;

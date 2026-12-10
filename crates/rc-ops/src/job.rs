@@ -31,6 +31,8 @@ pub enum JobKind {
         sources: Vec<VfsPath>,
         target: VfsPath,
     },
+    /// External rclone sync, restricted to selected local entries and a local destination.
+    RcloneSync { spec: Box<crate::rclone::Spec> },
     /// Removes every source with its contents.
     Delete {
         sources: Vec<VfsPath>,
@@ -153,6 +155,7 @@ impl JobKind {
             Self::Copy { sources, target } | Self::Move { sources, target } => {
                 Some(transfer_lane(sources.first(), target))
             }
+            Self::RcloneSync { spec } => Some(&spec.target),
             Self::Delete { sources, .. } => sources.first(),
             Self::Mkdir { path } => Some(path),
             Self::Rename { dir, .. } => Some(dir),

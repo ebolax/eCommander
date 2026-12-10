@@ -48,6 +48,13 @@ fn one_of_each_own() -> Vec<OpsError> {
             path: path(),
             reason: "r".into(),
         },
+        OpsError::RcloneCommandMissing,
+        OpsError::RcloneCommandInvalid,
+        OpsError::RcloneLocalOnly,
+        OpsError::RcloneFailed {
+            path: path(),
+            reason: "r".into(),
+        },
         OpsError::QueueListNotFound { list: 3 },
         OpsError::QueueListFixed,
         OpsError::QueueNameInvalid { reason: "empty" },
@@ -102,6 +109,10 @@ fn one_of_each_own() -> Vec<OpsError> {
             | OpsError::RarPasswordInvalid
             | OpsError::RarCommandInvalid { .. }
             | OpsError::RarFailed { .. }
+            | OpsError::RcloneCommandMissing
+            | OpsError::RcloneCommandInvalid
+            | OpsError::RcloneLocalOnly
+            | OpsError::RcloneFailed { .. }
             | OpsError::QueueListNotFound { .. }
             | OpsError::QueueListFixed
             | OpsError::QueueNameInvalid { .. }

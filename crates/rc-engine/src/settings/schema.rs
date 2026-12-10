@@ -31,6 +31,7 @@ mod macos;
 mod mouse;
 mod panel_lists;
 mod quick_search;
+pub(super) mod rclone;
 pub(super) mod remote_edit;
 pub(super) mod search;
 pub(super) mod sftp;
@@ -315,6 +316,9 @@ pub const SETTINGS: &[SettingSpec] = &[
         restart: false,
     },
     archive::RAR_COMMAND,
+    rclone::COMMAND,
+    rclone::EXCLUDES,
+    rclone::CLEAN_METADATA,
     associations::FILE_ASSOCIATIONS,
     associations::ENABLED,
     associations::ALL_MATCHES,

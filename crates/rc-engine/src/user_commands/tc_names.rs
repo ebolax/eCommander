@@ -100,6 +100,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_properties", "file.properties"),
     ("cm_quickfilter", "panel.filter"),
     ("cm_quicklook", "shell.quick_look"),
+    ("cm_rclonesync", "rclone.sync"),
     ("cm_remoteeditfiles", "remote_edit.window"),
     ("cm_renameonly", "rename"),
     ("cm_renametab", "tabs.rename_current"),

@@ -12,6 +12,7 @@ mod lists;
 mod order;
 mod placement;
 mod restore;
+mod rclone;
 mod setup;
 mod shared;
 mod submit;
@@ -275,6 +276,7 @@ impl Queue {
                 }
                 Ok(((source_id, source), destination))
             }
+            JobKind::RcloneSync { spec } => self.rclone_backends(spec),
             JobKind::Delete { sources, mode } => {
                 let source_id = one_backend(sources)?;
                 let source = self.backend(&source_id)?;

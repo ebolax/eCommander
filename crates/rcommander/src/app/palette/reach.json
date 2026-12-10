@@ -1,4 +1,5 @@
 [
+  {"command": "rclone.sync", "palette": true},
   {"command": "usercmd.window_action", "via": "usercmd.manager", "how": "known UI-owned internal actions assigned from the shared internal command catalogue"},
   {
     "command": "terminal.external",

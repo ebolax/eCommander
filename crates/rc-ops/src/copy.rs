@@ -419,7 +419,7 @@ impl Runner {
         dest: &Path,
         mode: WriteMode,
     ) -> Result<Moved, Step> {
-        if self.rename_ok {
+        if self.can_rename_file(mode) {
             let renamed = match mode {
                 WriteMode::CreateNew => self.src.rename_no_replace(&item.path, dest).await,
                 // A backend whose rename does not replace: the target goes first, and the

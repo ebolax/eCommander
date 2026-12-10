@@ -1304,7 +1304,7 @@ dependencies = [
 
 [[package]]
 name = "ecommander"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4221,7 +4221,7 @@ dependencies = [
 
 [[package]]
 name = "rc-cert"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "base64 0.23.1",
  "sha1",
@@ -4231,7 +4231,7 @@ dependencies = [
 
 [[package]]
 name = "rc-checksum"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4253,7 +4253,7 @@ dependencies = [
 
 [[package]]
 name = "rc-db"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "directories",
  "jiff",
@@ -4271,7 +4271,7 @@ dependencies = [
 
 [[package]]
 name = "rc-engine"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4312,7 +4312,7 @@ dependencies = [
 
 [[package]]
 name = "rc-ops"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4343,7 +4343,7 @@ dependencies = [
 
 [[package]]
 name = "rc-recover"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "tokio",
  "tracing",
@@ -4352,7 +4352,7 @@ dependencies = [
 
 [[package]]
 name = "rc-remote"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4386,7 +4386,7 @@ dependencies = [
 
 [[package]]
 name = "rc-rename"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "jiff",
  "proptest",
@@ -4400,7 +4400,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "alacritty_terminal",
  "nix 0.32.0",
@@ -4421,7 +4421,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term-widget"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "alacritty_terminal",
  "iced",
@@ -4433,11 +4433,11 @@ dependencies = [
 
 [[package]]
 name = "rc-text"
-version = "1.0.5"
+version = "1.0.6"
 
 [[package]]
 name = "rc-vault"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -4458,7 +4458,7 @@ dependencies = [
 
 [[package]]
 name = "rc-vfs"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "async-trait",
  "bzip2",

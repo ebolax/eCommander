@@ -290,6 +290,7 @@ fn preset_label(preset: Preset) -> &'static str {
 /// What a job does, for its title.
 pub(super) fn kind_title(kind: &JobKind) -> &'static str {
     match kind {
+        JobKind::RcloneSync { .. } => t!("rclone.title"),
         JobKind::Copy { .. } | JobKind::CopyAs { .. } => t!("ops.title.copy"),
         JobKind::Move { .. } | JobKind::MoveAs { .. } => t!("ops.title.move"),
         JobKind::Delete { .. } => t!("ops.title.delete"),
@@ -311,6 +312,9 @@ pub(super) fn progress_card<'a>(
     (totals, timing): (Totals, Timing),
     tokens: &'static Tokens,
 ) -> Card<'a> {
+    if job.snapshot.progress.rclone.is_some() {
+        return super::rclone_view::card(job, tokens);
+    }
     let id = job.id();
     let progress = &job.snapshot.progress;
     let current = progress

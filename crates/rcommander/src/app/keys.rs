@@ -134,6 +134,16 @@ impl App {
             return effects;
         }
         match command {
+            Command::RcloneSync { panel } => {
+                return vec![Effect::Ops(super::file_ops::Submit {
+                    panel: panel.unwrap_or(active),
+                    command: Command::RcloneSync {
+                        panel: Some(panel.unwrap_or(active)),
+                    },
+                    follow: super::file_ops::FollowUp::Refresh,
+                    background: false,
+                })];
+            }
             Command::WindowAction { name } => return self.run_internal_row(&name),
             Command::FeedSearchResults {} => return self.on_search(super::search::SearchMsg::Feed),
             // Num+ over a duplicate result: "Select duplicate files" (RC-100-98).

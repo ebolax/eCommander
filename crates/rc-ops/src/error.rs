@@ -95,6 +95,14 @@ pub enum OpsError {
     /// The external RAR process or its staging failed; the previous archive is retained.
     #[error("{}: RAR creation failed: {reason}", path.display())]
     RarFailed { path: PathBuf, reason: String },
+    #[error("configure Settings > Programs > rclone executable path first")]
+    RcloneCommandMissing,
+    #[error("rclone executable path is invalid or is not rclone")]
+    RcloneCommandInvalid,
+    #[error("rclone requires local source and target folders")]
+    RcloneLocalOnly,
+    #[error("{}: rclone failed: {reason}", path.display())]
+    RcloneFailed { path: PathBuf, reason: String },
     /// No list of the queue has this id (RC-010-15).
     #[error("no queue list {list}")]
     QueueListNotFound { list: crate::QueueListId },
@@ -196,6 +204,10 @@ impl OpsError {
         "rar_password_invalid",
         "rar_command_invalid",
         "rar_failed",
+        "rclone_command_missing",
+        "rclone_command_invalid",
+        "rclone_local_only",
+        "rclone_failed",
         "queue_list_not_found",
         "queue_list_fixed",
         "queue_name_invalid",
@@ -246,6 +258,10 @@ impl OpsError {
             Self::RarPasswordInvalid => "rar_password_invalid",
             Self::RarCommandInvalid { .. } => "rar_command_invalid",
             Self::RarFailed { .. } => "rar_failed",
+            Self::RcloneCommandMissing => "rclone_command_missing",
+            Self::RcloneCommandInvalid => "rclone_command_invalid",
+            Self::RcloneLocalOnly => "rclone_local_only",
+            Self::RcloneFailed { .. } => "rclone_failed",
             Self::QueueListNotFound { .. } => "queue_list_not_found",
             Self::QueueListFixed => "queue_list_fixed",
             Self::QueueNameInvalid { .. } => "queue_name_invalid",

@@ -5,6 +5,83 @@ use crate::app::{
 };
 use rc_engine::{Command, CommandKind, CommandRef, Overrides, PanelId, UserCommandDraft};
 
+#[tokio::test]
+async fn rclone_sync_selector_user_command_and_shortcut_show_configuration_warning() {
+    use rc_engine::settings::RCLONE_COMMAND_KEY;
+    let root = tree(&[("a.txt", "source")]);
+    let target = tree(&[]);
+    for route in 0..3 {
+        for (path, code) in [
+            ("", "rclone_command_missing"),
+            ("/bin/echo", "rclone_command_invalid"),
+        ] {
+            let mut h = Harness::open_with_db(root.path(), target.path()).await;
+            h.app
+                .engine()
+                .set_protected_setting(RCLONE_COMMAND_KEY, &serde_json::json!(path))
+                .await
+                .unwrap();
+            match route {
+                0 => {
+                    h.app.internal_command = Some(InternalCommandDialog::new());
+                    for message in [
+                        InternalCmdMsg::Filter("cm_rclonesync".into()),
+                        InternalCmdMsg::Choose(0),
+                        InternalCmdMsg::Run,
+                    ] {
+                        h.send(Message::InternalCommand(message)).await;
+                    }
+                }
+                1 => {
+                    h.app
+                        .engine()
+                        .dispatch(Command::SaveUserCommand {
+                            id: None,
+                            command: UserCommandDraft {
+                                name: "em_sync".into(),
+                                action: CommandRef {
+                                    kind: CommandKind::Internal,
+                                    command: "cm_rclonesync".into(),
+                                    ..Default::default()
+                                },
+                                ..Default::default()
+                            },
+                        })
+                        .await
+                        .unwrap();
+                    h.app
+                        .engine()
+                        .dispatch(Command::RunUserCommand {
+                            name: "em_sync".into(),
+                            panel: None,
+                            params: None,
+                        })
+                        .await
+                        .unwrap();
+                    h.settle().await;
+                }
+                _ => {
+                    h.app
+                        .keymap
+                        .assign("Meta+Shift+F12".parse().unwrap(), "rclone.sync")
+                        .unwrap();
+                    let stored = Overrides::parse(&h.app.keymap.overrides().to_string()).unwrap();
+                    let (map, stale) = Keymap::with_overrides(&stored);
+                    assert!(stale.is_empty());
+                    h.app.keymap = map;
+                    h.press("Meta+Shift+F12").await;
+                }
+            }
+            assert_eq!(
+                h.app.pane(PanelId::Left).error.as_deref(),
+                Some(crate::i18n::error_text(code).as_str()),
+                "route {route}"
+            );
+            assert!(h.app.engine().ops().jobs().is_empty());
+        }
+    }
+}
+
 #[test]
 fn every_static_user_action_has_an_alias_and_a_localized_description() {
     let aliases = tc_names::TC_NAMES;

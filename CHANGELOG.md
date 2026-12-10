@@ -2,6 +2,53 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.6 - 2026-12-10
+
+### Added
+
+- **RClone sync** in Commands, immediately after Synchronize directories, and the
+  `cm_rclonesync` internal command. Also available through the Command Palette,
+  User Commands, Start menu, button bars and assignable shortcuts.
+- Selected-entry synchronization through a configured rclone executable: selected
+  folders use `sync` and selected files use `copyto`, targeting the opposite panel's
+  folder. Folder sync mirrors its destination, including deleting extra non-excluded
+  files; unselected sibling folders remain untouched. Supports local folders and
+  mounted disks/shares, with a two-second modification-time tolerance and empty-folder
+  creation.
+- **rclone executable path** and global **rclone exclusions** in Settings > Programs.
+  Exclusions accept one rclone pattern per row and default to empty, with no fixed
+  exclusions. Missing, invalid or non-rclone executable paths show a warning before
+  starting a transfer.
+- A Copy-style rclone progress window with Pause/Resume, Background and Cancel.
+  Shows the selected entry's name separately from the active child file, selected-entry
+  position, completed/total copies for that entry, bytes, checks, deletions, errors,
+  speed and elapsed time. Copy totals update as rclone scans; counters reset for each
+  selected entry. Long names are shortened in the middle and expose their full text
+  in a tooltip.
+- **Clean macOS metadata after sync** below rclone exclusions. This checkbox is off
+  by default; enabling it runs `dot_clean` in selected destination folders after
+  successful transfers. When disabled, the cleanup phase and its extra directory
+  scan are skipped. Apply/OK saves the preference for new sync operations.
+
+### Fixed
+
+- Local Move overwrites now preserve the existing destination file's Created time,
+  including files inside merged directories, independently of the timestamp/permission
+  preservation option. They use Copy's staged replacement flow; creation-time failures
+  or cancellation before publication retain both original files. Moves into unused
+  names retain the fast rename path.
+- rclone progress updates are delivered after throttling even when no further output
+  arrives, keeping isolated statistics updates visible promptly.
+
+### Maintenance and documentation
+
+- Added regression coverage for move creation times, rclone settings and persistence,
+  command routing, selected-entry scope, exclusions, progress counters and identity,
+  process pause/resume/cancellation, and optional metadata cleanup. Verified transfers
+  with an installed rclone executable.
+- Updated README and project documentation with rclone configuration, synchronization
+  behavior, progress controls, metadata cleanup and local-folder limitations.
+
 ## 1.0.5 - 2026-12-10
 
 ### Added

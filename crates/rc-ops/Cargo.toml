@@ -29,6 +29,7 @@ ruzstd.workspace = true
 # Pack encryption passwords stay in memory, outside serialized job settings.
 secrecy.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 sevenz-rust2.workspace = true
 tar.workspace = true
 tempfile.workspace = true

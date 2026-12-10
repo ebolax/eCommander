@@ -84,6 +84,7 @@ pub const MENUS: &[Menu] = &[
             Entry("panel.branch_view"),
             Entry("files.disk_usage_dialog"),
             Entry("sync.open_dialog"),
+            Entry("rclone.sync"),
             Entry("compare.by_content"),
             Separator,
             Entry("hotlist.list"),

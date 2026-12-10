@@ -46,6 +46,7 @@ impl App {
                             settings: Default::default(),
                             options: Default::default(),
                         }),
+                        "rclone.sync" => Some(Command::RcloneSync { panel: None }),
                         "file.shell_execute" => Some(Command::ShellExecute {
                             panel: None,
                             path: None,

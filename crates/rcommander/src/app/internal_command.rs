@@ -107,6 +107,7 @@ fn describe_row(row: &str) -> String {
         "clipboard_paste_files" => t!("internal_cmd.desc.clipboard_paste").to_owned(),
         "copy_full_paths" => t!("internal_cmd.desc.copy_paths").to_owned(),
         "copy_here" => t!("internal_cmd.desc.copy_here").to_owned(),
+        "rclone.sync" => t!("rclone.title").to_owned(),
         "file.shell_execute" => t!("internal_cmd.desc.shell_execute").to_owned(),
         "file.properties" => t!("internal_cmd.desc.properties").to_owned(),
         "file.create_link" => t!("internal_cmd.desc.create_link").to_owned(),

@@ -44,6 +44,7 @@ macro_rules! arms {
             }
             Command::OpsPause { job } => Ok(Outcome::job($self.inner.ops.pause(job)?)),
             Command::OpsResume { job } => Ok(Outcome::job($self.inner.ops.resume(job)?)),
+            Command::RcloneSync { panel } => $self.rclone_sync(panel).await,
         } }
     };
 }

@@ -94,6 +94,11 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         class: CommandClass::Write,
         summary: "Resume a paused job",
     },
+    CommandSpec {
+        id: "rclone.sync",
+        class: CommandClass::GuiOnly,
+        summary: "Sync selected local files and folders to the opposite panel with configured rclone; selected folders mirror their targets including deletions",
+    },
 ];
 
 /// This group's [`super::Command`] variants, each after its id: `command.rs` gathers the
@@ -120,6 +125,10 @@ macro_rules! commands {
             "ops.move" => OpsMove(TransferRequest),
             "ops.pause" => OpsPause { job: JobId },
             "ops.resume" => OpsResume { job: JobId },
+            "rclone.sync" => RcloneSync {
+                #[serde(default)]
+                panel: Option<PanelId>,
+            },
         } }
     };
 }

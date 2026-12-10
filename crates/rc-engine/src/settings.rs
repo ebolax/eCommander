@@ -48,6 +48,7 @@ pub use schema::layout::{
     ROW_HEIGHT_PADDING_KEY, SIZE_FORMAT_KEY, SIZE_WIDTH_KEY,
 };
 pub use schema::login_scripts::WARN_SECRET_PROMPT_KEY;
+pub use schema::rclone::{RCLONE_CLEAN_METADATA_KEY, RCLONE_COMMAND_KEY, RCLONE_EXCLUDES_KEY};
 pub use schema::remote_edit::{
     REMOTE_EDIT_CHECK_KEY, REMOTE_EDIT_PROGRAMS_KEY, REMOTE_EDIT_UPLOAD_KEY,
 };

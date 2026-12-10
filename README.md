@@ -172,7 +172,7 @@ are Total Commander formats, not eCommander's active configuration files.
 
 ### Internal command list
 
-The following list contains all 172 aliases currently defined in
+The following list contains all 173 aliases currently defined in
 [`tc_names.rs`](crates/rc-engine/src/user_commands/tc_names.rs). Shortcuts are factory
 defaults from [`default.json`](crates/rc-engine/keymap/default.json); user overrides may
 change them. **None** means no default shortcut. **Cmd**, **Ctrl** and **Option** refer
@@ -277,6 +277,7 @@ and additional behavior details.
 | `cm_properties` | `Option+Enter` | Show file properties |
 | `cm_quickfilter` | `Ctrl+S` | Quick filter |
 | `cm_quicklook` | None | Quick Look |
+| `cm_rclonesync` | None | Sync selected local files and folders to the opposite panel using configured rclone; selected folders mirror their targets, including deletions |
 | `cm_remoteeditfiles` | None | Server files being edited |
 | `cm_renameonly` | `Shift+F6` | Rename file |
 | `cm_renametab` | None | Rename current tab |
@@ -501,6 +502,10 @@ still use a temporary file before replacing the old target. Creation-time preser
 performed before replacement; if it fails, the old target remains intact. Filesystems and
 remote backends that do not expose creation-time support may behave differently.
 
+Local **Move** overwrites preserve the existing target's Created time through the same
+temporary-file workflow. The source is removed after the replacement is published and synced.
+Moves to an unused name keep the fast rename path and retain the source's creation time.
+
 Copies use a hidden temporary file beside the destination (`.filename.ecpart`, or
 `.filename.job.ecpart` for native copies) and rename it
 to the final name only after the copy completes. eCommander hides only temporary paths
@@ -647,7 +652,54 @@ The **Server files being edited** window manages these sessions. Modified workin
 are retained with session information when eCommander quits and can be recovered at the
 next start. Archive temporary copies do not use this remote write-back workflow.
 
+### rclone Sync
+
+Run **Commands > RClone sync** (immediately after **Synchronize directories...**), use
+**Commands > Execute internal command > cm_rclonesync**, assign that command a shortcut,
+use it in a User Command/button bar, or choose **rclone Sync** in the Command Palette.
+Configure the executable and exclusions in **Settings > Programs** first. An empty, missing,
+non-executable or non-rclone program path shows a warning without starting a transfer.
+
+The active panel supplies selected entries (or the cursor entry when nothing is selected);
+the opposite panel supplies the destination folder. Both must be ordinary local folders,
+including mounted external disks and network shares. Flat search/branch entries outside the
+current folder, remote backends and archive backends are not supported by this workflow.
+
+Each admitted selected folder uses `rclone sync` into its same-named destination: extra
+non-excluded files there can be permanently deleted. Selected files use `rclone copyto`.
+Unselected sibling folders are untouched. Only configured exclusions apply, with one rclone
+pattern per row; folders use rclone's pattern rules relative to each selected folder.
+Top-level selections are filtered with rclone too, so excluded individual files are skipped.
+There are no fixed `.git`, `node_modules`, `vendor` or AppleDouble transfer exclusions.
+
+The operation uses a two-second modification-time tolerance and creates admitted empty
+folders. Enable **Clean macOS metadata after sync** below **rclone exclusions** in
+**Settings > Programs** to run `dot_clean` within selected folders after successful transfers,
+without recursively entering excluded directories. This checkbox is off by default. When off,
+the cleanup phase is skipped; empty folders are still created. Cleanup also requires that
+system tool to be available. rclone's own metadata behavior applies; eCommander's normal Copy/Move
+creation-time preservation is not applied to the external process.
+
+A Copy-style progress window keeps the selected entry's name visible separately from the
+active child file. It shows completed/total file copies for that entry, selected-entry position,
+discovered transfer bytes, checks, deletions, errors, speed and elapsed time. Copy totals update
+as rclone scans, and counters reset for each selected entry. Pause/Resume, Background and Cancel use the
+normal operation controls. The first rclone failure stops the remaining selections; details
+stay in the operation queue. Cancellation stops further work without undoing completed
+copies or deletions. Panels refresh when the operation ends. Jobs are not resumed after
+restarting eCommander.
+
 ### Settings and persistence
+
+**Settings > Programs** includes **rclone executable path** (for example
+`/opt/homebrew/bin/rclone`) and **rclone exclusions** directly below it. Add one rclone
+exclude pattern per row, such as `node_modules/**`, `.git/**` or `*.tmp`; spaces within
+a pattern are preserved. Both settings start empty, with no fixed exclusions. They are
+saved with Apply/OK and are independent of normal Copy/Move filters and the panel ignore
+list. Use `cm_rclonesync` to run the configured transfer workflow.
+
+**Clean macOS metadata after sync** appears directly below the exclusions. It defaults to
+unchecked; Apply/OK saves the choice for newly started sync operations without a restart.
 
 By default, settings and saved configuration live in the application's macOS Application
 Support data folder. They are separate from the application executable and source checkout.

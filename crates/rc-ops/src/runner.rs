@@ -242,6 +242,7 @@ impl Runner {
             self.ignore = None;
         }
         match kind {
+            JobKind::RcloneSync { spec } => self.rclone_sync(spec).await,
             JobKind::Copy { sources, target } => self.transfer(sources, target, false).await,
             JobKind::Move { sources, target } => self.transfer(sources, target, true).await,
             JobKind::Delete { sources, mode } => self.delete(sources, *mode).await,
@@ -329,6 +330,13 @@ impl Runner {
         self.job
             .update(|snapshot| snapshot.progress = progress.clone());
         self.job.emit(JobChange::Progress { progress });
+    }
+
+    /// Flush a throttled update once its interval expires, even if no further I/O arrives.
+    pub(crate) fn flush_progress(&mut self) {
+        if self.unpublished {
+            self.tick(false);
+        }
     }
 
     /// The progress not yet published into the snapshot, before the job waits: on a pause or a

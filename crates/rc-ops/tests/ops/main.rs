@@ -25,6 +25,7 @@ mod errors;
 mod external_tools;
 mod extract;
 mod links;
+mod move_timestamps;
 mod no_replace;
 mod overwrite_replace;
 mod pack;

@@ -224,6 +224,23 @@ impl App {
         let panel = done.panel;
         let snapshot = &done.snapshot;
         let completed = snapshot.state == JobState::Completed;
+        if completed
+            && snapshot.failures.is_empty()
+            && matches!(snapshot.kind, JobKind::RcloneSync { .. })
+        {
+            self.show_info(
+                if snapshot
+                    .progress
+                    .rclone
+                    .as_ref()
+                    .is_some_and(|status| status.count == 0)
+                {
+                    t!("rclone.excluded_all").to_owned()
+                } else {
+                    t!("rclone.completed").to_owned()
+                },
+            );
+        }
         if let Some(failure) = snapshot.failures.last() {
             self.pane_mut(panel).show_error(if completed {
                 t!("ops.failed_files", count = snapshot.failures.len())

@@ -2,6 +2,110 @@
 
 Reviewed against current source, manifests and Git diff on 2026-12-06. Source and diff are authoritative; headless tests do not establish working native UI behavior.
 
+## rclone Sync command and operation (2026-12-10)
+
+`cm_rclonesync` maps to `rclone.sync`. The internal selector, User Commands/Start menu,
+toolbar direct/overflow routes, palette and assignable shortcuts reach the tracked operation
+submission path. There is no factory shortcut. Executable and exclusions are read from the
+global Programs settings for each invocation. Missing/invalid paths, non-executable files and
+programs whose bounded version probe does not identify rclone show a panel warning before
+queue submission. The version probe is repeated before a waiting job executes.
+
+Commands > RClone sync appears immediately after Synchronize directories and uses the same
+`rclone.sync` palette/command route, including tracked progress and configuration warnings.
+
+Progress details retain the selected entry's name independently of the active child file,
+and show per-entry Copies done/total from JSON `transfers` / `totalTransfers`. These counts
+are independent of selected-entry position and checks; totals grow as rclone discovers work.
+Starting an entry resets its stats, and metadata cleanup restores that folder's own name,
+index and transfer counters. The compact layout keeps both identity and file progress visible.
+Throttled statistics are flushed on the process timer even when no further output arrives.
+Follow-up validation: all six rclone tests (including installed-rclone execution), three app
+rclone tests, workspace/all-targets check and all 36 repo lints passed. Coverage includes
+per-entry counter resets, selected-entry identity while child files change, live delivery of
+an isolated stats packet, and the folder identity/counters restored for metadata cleanup.
+Native window appearance remains to be verified interactively.
+
+The engine snapshots source selection (cursor fallback), source root and opposite-panel
+destination. Only ordinary local folders/direct children are supported, including mounted
+disks/shares. Canonicalization and per-selection overlap checks reject self/recursive targets;
+top-level destination symlinks are refused. Source/target roots are rechecked after queuing.
+
+`rc-ops::rclone` runs one shell-free subprocess per admitted entry: directories use `sync`,
+files use `copyto`, with a two-second modification-time tolerance. Since copyto rejects filter
+flags, a nonrecursive source-folder lsjson with the configured exclusions admits selections
+first. Folder sync uses the same exclusions and `--create-empty-src-dirs`; no hard-coded
+transfer exclusions remain. Successful directory transfers get optional flat `dot_clean`
+cleanup in directories admitted by rclone, avoiding recursive traversal of excluded folders.
+Programs > Clean macOS metadata after sync (`rclone.clean_metadata`) appears directly below
+the exclusions and defaults to false. Each submitted job captures the boolean. When off, the
+entire finishing/cleanup block and its recursive directory listing are skipped; empty-folder
+creation remains independent. Missing/invalid stored values and older job specs default to
+false. Apply/OK affects new operations without restarting.
+Cleanup-option validation: all seven rclone operation tests (including installed-rclone), four
+engine rclone tests, three app rclone tests, workspace/all-targets check and all 36 repo lints
+passed. Tests cover default-off behavior, persistence/reopen/invalid fallback, checkbox order,
+captured settings, and absence of the cleanup phase/post-scan when disabled. Empty-folder
+creation is independent of cleanup. No interactive Settings verification was performed.
+
+JSON statistics feed a dedicated Copy-style progress body and the existing queue lifecycle.
+Selected-item counts are separate from discovered per-item bytes/checks/deletions/errors.
+Pause/Resume signals the child process group; cancel escalates TERM to KILL and reaps the
+child. Pipes/listings/diagnostics are bounded. Background/foreground controls use the normal
+operation UI, and both panels refresh after termination. Success produces a transient status
+message; the first rclone error stops remaining selections and retains queue diagnostics.
+Completed changes are not rolled back by cancellation. These jobs are not persisted/resumed
+after application restart. Native rclone metadata behavior applies, including creation times.
+The shell script and swiftDialog are not used or changed.
+
+Validation: all 86 engine tests passed (24 live SFTP tests ignored). App suite: 176 passed,
+one live IconServices test ignored; the previously recorded administrator lifecycle catalogue
+wording mismatch test was explicitly skipped without modification. All 36 repo lints and
+workspace/all-targets check passed. Four rclone unit/process tests cover stats, overlap/alias
+checks, failure diagnostics, real process-group pause/resume and cancellation/reaping.
+The installed-rclone test was explicitly run with rclone 1.76.1 and passed: selection scope,
+folder mirroring/deletions, empty folders, global exclusions including selected files, empty
+exclusions, literal filenames, overwrites and two-second date tolerance. Ops unit suite:
+197 passed, two existing Trash tests denied by `trashItemAtURL`, five optional tests ignored
+(including the subsequently run rclone test). No release/package or interactive native-window
+verification was performed. Builds ran sequentially with `RC_NO_LOCK=1` due the recorded
+restricted lock-owner inspection issue.
+
+## rclone configuration (2026-12-10)
+
+Settings > Programs adds rclone executable path (`rclone.command`) after RAR command path,
+immediately followed by rclone exclusions (`rclone.excludes`) and Clean macOS metadata after
+sync (`rclone.clean_metadata`, default false). Path and exclusions default to empty, with
+no fixed exclusions. The path uses the same protected absolute-path setting and UI save
+route as RAR; executable availability is checked for each invocation.
+Exclusions use the existing bounded line editor and whitespace/blank-line normalization,
+preserving rclone patterns and embedded spaces. No panel-mask interpretation is applied.
+Apply/OK uses the existing settings store; Cancel discards draft edits. None of these settings
+require a restart. These are global rclone-only preferences; normal Copy/Move filters and
+the panel ignore list remain independent. Runtime behavior is described above.
+
+Validation: two engine tests cover blank defaults, path/line validation, pattern preservation,
+protected executable updates, file-backed save/reopen/clear and independence from panel ignore
+rules. The app placement/visibility test, workspace/all-targets check and all 36 repo lints passed. No interactive Settings
+verification or release build was performed.
+
+## Move overwrite creation time (2026-12-10)
+
+Local file overwrites during Move now use the existing staged copy/publication path rather
+than renaming the source directly over the target. This preserves the target's Created time
+independently of `keep_attributes`, including files inside merged directories. Large eligible
+files retain APFS clone acceleration; other files stream. The source is removed only after
+publication and destination sync succeed. Creation-time failures or cancellation before
+publication leave both original files intact, without changing the source's birth time.
+Moves into free names retain the existing rename fast path; remote rename behavior is unchanged.
+
+Validation: all three new move timestamp tests passed, covering small/large files, both
+attribute/verification choices, merged directories, refused birth-time writes and cancellation.
+The move-filtered integration run passed 46 tests; two live remote/SFTP tests could not bind
+their test servers (`Operation not permitted`). All four fast-move unit tests, workspace/all-targets
+check and all 36 repo lints passed. Builds ran sequentially with `RC_NO_LOCK=1` after the wrapper
+failed to recognize its own lock owner. No release build, packaging or interactive UI test ran.
+
 ## File-list size format (2026-12-10)
 
 Settings > Appearance > Columns adds Size format immediately after DateTime format, using

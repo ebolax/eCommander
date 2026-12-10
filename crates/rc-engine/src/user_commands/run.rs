@@ -392,6 +392,7 @@ pub(super) fn row_command(name: &str) -> Option<RowCommand> {
             | "archive.pack_here"
             | "archive.extract_here"
             | "pack_and_delete"
+            | "rclone.sync"
     ) {
         return Some(RowCommand::Window(name.to_owned()));
     }
