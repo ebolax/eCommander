@@ -663,6 +663,161 @@ application take effect through **Apply** or **OK**; settings marked as requirin
 follow that requirement. Manual changes to `ecommander.json` are read on the next start;
 there is no live file watcher for external edits.
 
+### Custom column sets
+
+A **column set** is a reusable file-list layout: choose the fields to display, their order,
+header titles, widths and alignment. Sets can be selected independently in each panel or
+chosen automatically when entering folders that match their rules. Creating or highlighting
+a set in Settings edits its definition; it does not by itself select that layout in a panel.
+
+#### Create and manage sets
+
+Open **Settings > Appearance > Columns**. You can also use **View > Column sets...**,
+or right-click a file panel's column header and choose **Configure...**.
+
+1. Click **New** to create a set, or select an existing set and click **Copy** to use its
+   saved definition as a starting point.
+2. Enter a descriptive **Name**, such as `Downloads`, `Development` or `All files`.
+3. Edit the column rows. Use **Add column**, the column up/down buttons and **Remove** to
+   arrange the fields from left to right.
+4. Optionally enter **Folder masks** for automatic selection, as described below.
+5. Click the column editor's **Save** button before selecting another set. Unsaved editor
+   changes are replaced when you choose a different set.
+
+The set list's **Up** and **Down** buttons change the order of whole sets, including their
+priority for automatic selection. **Delete** removes the selected set. New, Copy, set
+reordering and Delete operate directly on saved definitions; they are separate from the
+settings dialog's general Apply/OK flow. Save stores the edited name, columns and masks.
+Use **Apply** or **OK** for the automatic-selection and date/time settings on the same tab.
+
+Each column row has these controls:
+
+| Control | Behavior |
+|---|---|
+| **Field** | Select the information the column displays. Changing the field resets its width and alignment to that field's defaults. |
+| **Title** | Set a custom header label. Leave empty to use the field's standard name. Changing a title does not change the data or sorting behavior. |
+| **Width** | Set the column width, from 24 to 640 pixels at the default list font size. |
+| **Alignment** | Choose Left or Right. Size fields default to right alignment. |
+| **Column up / Column down** | Move the column earlier or later in the layout. |
+| **Remove** | Remove the column; at least one column must remain. |
+
+The file list always keeps **Name** first and lets it fill the remaining panel width, even
+if the set omits a Name row. A Name row can customize its header title; its position, fixed
+width and alignment do not override that file-list behavior. Other columns follow their
+saved order, width and alignment.
+
+The available fields are:
+
+| Field | Displays |
+|---|---|
+| **Name** | Entry name. When the set also includes Extension, the name is displayed without its extension; otherwise it includes the extension. |
+| **Extension** | The entry's extension in a separate column. |
+| **Size** | File size, or a folder's size after it has been calculated. Adding this column does not calculate all folder sizes automatically. |
+| **Packed size** | Compressed size for archive entries, when available. |
+| **Modified** | Last modification date and time. |
+| **Created** | Creation date and time, when available. |
+| **Last access** | Last access date and time, when available. |
+| **Attributes** | File attributes; on macOS these use the permissions representation. |
+| **Rights** | Unix permissions, such as `rwxr-xr-x`, when available. |
+| **Owner** | Owning user, when available. |
+| **Group** | Owning group, when available. |
+| **Git** | Git status text where panel Git-status support is enabled and information is available. |
+
+Availability depends on the filesystem or backend. Adding a field does not make a remote
+server or archive supply metadata it lacks. Date fields use the shared **DateTime format**
+described in [File-list date and time format](#file-list-date-and-time-format). Size and Packed
+size use the shared [Size format](#file-list-size-format) setting: 1024-based units, 1000-based
+units or exact bytes without a unit. There is no per-set format or decimal-precision override.
+
+#### Apply a set to a panel
+
+Activate the target panel and open **View**. Saved custom column sets appear by name directly
+below **Full view**, **Brief view** and **Thumbnails**, in the same order as the Settings list.
+Select a set to apply it to that panel. The active panel's current set has a checkmark;
+switching panels updates the mark. Creating, renaming, reordering or deleting sets updates
+the menu without restarting. With no saved sets, only the built-in views are listed there.
+Use **View > Column sets...** to edit the definitions and automatic-selection rules.
+
+You can also right-click a column header such as **Name** or **Size**, then select your set by name.
+The menu also offers **Full view**, **Brief view** and **Configure...**. The current view is
+marked. Select a set separately in each panel if you want both panels to use it.
+
+Alternatively, activate the target panel, open the Command Palette with the default
+**Cmd+Shift+P** shortcut, and choose **Column set: Your set name**. To return to the standard
+layout, select **Full view** from View or the header menu.
+
+Drag a column divider in the file-list header to adjust its width. For a custom set, the
+width is saved back to that set when the drag ends. The definition is shared, so other
+panels using the same set also use its saved widths; duplicate the set if you need separate
+layouts. Clicking Name, Extension, Size, Modified, Created or Last access headers selects
+their sort order; clicking the same sortable header again reverses it. Packed size,
+Attributes, Rights, Owner, Group and Git do not provide header sorting.
+
+#### Select sets automatically by folder
+
+In **Settings > Appearance > Columns**, enable **Switch to a column set by folder** and
+apply the setting. It is enabled by default. **View > Automatic column sets** toggles the
+same setting; the internal command is `cm_toggleautomaticcolumns`.
+
+For each set, enter one or more **Folder masks**, separated by semicolons, and click **Save**.
+Rules match the complete location shown in the panel's path line, including remote or archive
+locations. They match folder locations, rather than filenames inside a folder.
+
+| Folder mask | Matches |
+|---|---|
+| `/Users/emre/Downloads` | That Downloads folder. Replace `emre` with your macOS account folder. |
+| `/Users/emre/Downloads/*` | That Downloads folder and all locations below it. |
+| `/Users/emre/Projects/*;/Users/emre/Work/*` | Either folder tree, using one set for both. |
+| `sftp://*` | Locations whose displayed path starts with `sftp://`. |
+| `*` | Every folder location, including local, remote and archive locations. |
+
+`*` matches any sequence of characters, including path separators; `?` matches one character.
+Matching ignores case. The matcher checks the displayed location both as written and with
+a trailing separator, so a rule ending in `/*` also matches its base folder. Use the full
+displayed path; shell expressions such as `~` and `$HOME` are not expanded in masks.
+
+When multiple sets match, **the first matching set in the Settings list wins**. Put specific
+rules above a general `*` set if you want folder-specific layouts with a general fallback.
+Put the `*` set first if you want it to take priority over every other rule. Leaving a set's
+Folder masks empty keeps it available for manual selection without making it an automatic
+match.
+
+To use one layout everywhere:
+
+1. Create and save the desired set with **Folder masks** set to `*`.
+2. Move it to the top of the set list and enable automatic column sets.
+3. Select it from the header menu in each currently open panel to apply it there immediately.
+   Its rule then selects it as folders are entered, subject to manual view choices below.
+
+Automatic selection is evaluated when entering a folder. A manually chosen set, Full view
+or Brief view remains in effect while the same folder rule continues to match, and also
+when no rule matches. Entering a folder matched by a different set allows automatic selection
+to take over. In particular, a `*` rule is not a lock: if you manually choose another view
+while that rule applies, select the desired set again to restore it.
+
+**Where no folder mask matches** controls the fallback for automatically managed views:
+
+| Choice | Behavior |
+|---|---|
+| **Unchanged** | Keep the current view; this is the default. A set can therefore remain visible after leaving its matching folder. |
+| **Full view** | Use the standard full layout where no rule matches. |
+| **Brief view** | Use the brief layout where no rule matches. |
+
+A manual view choice takes precedence over this fallback. Turning automatic column sets off
+stops folder rules from selecting layouts; it does not remove the saved sets.
+
+#### Limits and saved definitions
+
+You can save up to **64 sets**, with **1–16 columns** and **32 folder masks** per set.
+Set names must be nonempty, unique without regard to case, and at most 64 characters.
+Column titles may contain up to 64 characters; each mask may contain up to 1,024 characters.
+The complete saved definition is limited to 16 KiB. Invalid values are rejected when saving.
+
+Definitions are stored in `column_sets.json` in the application's data folder. Automatic
+selection preferences are settings in `ecommander.json`. Saved changes are available without
+restarting the app. If a panel references a deleted set, it falls back to Full view when
+the folder rule is next evaluated.
+
 ### File-list date and time format
 
 In **Settings > Appearance > Columns**, set **DateTime format** using `strftime` codes.
@@ -704,6 +859,37 @@ Invalid, empty or multiline formats cannot be saved. The pattern is stored as
 `columns.datetime_format` in `ecommander.json`. Existing column widths are preserved;
 drag a column divider to widen it if a longer pattern is clipped.
 
+### File-list size format
+
+In **Settings > Appearance > Columns**, **Size format** appears immediately below
+**DateTime format**. Choose one of its three radio options, then click **Apply** or **OK**:
+
+| Option | Behavior |
+|---|---|
+| **1024-based units (B, KiB, MiB, GiB, TiB)** | Default. Divide by 1024 for each larger unit, preserving the original display. |
+| **1000-based units (B, KiB, MiB, GiB, TiB)** | Divide by 1000 for each larger unit. This option deliberately retains the same B/KiB/MiB/GiB/TiB labels. |
+| **Bytes only (no unit)** | Display the exact integer byte count with dots separating groups of three digits, without a suffix or rounding: `4.194.304.000`. |
+
+Both scaled options select the largest supported unit whose value is at least 1. Values
+below the first scaling threshold show integer bytes with `B`; scaled values below 10 show
+one decimal, and values of 10 or more round to whole numbers. The largest unit is TiB.
+
+| Actual bytes | 1024-based | 1000-based | Bytes only |
+|---|---|---|---|
+| `999` | `999 B` | `999 B` | `999` |
+| `1000` | `1000 B` | `1.0 KiB` | `1.000` |
+| `10000` | `9.8 KiB` | `10 KiB` | `10.000` |
+| `1000000` | `977 KiB` | `1.0 MiB` | `1.000.000` |
+
+The choice updates **Size** and **Packed size** in both file panels immediately, including
+custom column sets and folder sizes that have already been calculated. It does not calculate
+folder sizes automatically. Sorting continues to use the original byte counts, and the
+choice does not change file metadata or size formatting in progress dialogs and other tools.
+Existing column widths are retained; widen a column if exact byte counts do not fit.
+
+The preference is stored as `columns.size_format` in `ecommander.json`, using `binary`,
+`decimal` or `bytes`. Missing or invalid stored values use the 1024-based default.
+
 ### File-name sorting
 
 **Settings > Folders > Sort names** offers these orders:
@@ -722,6 +908,15 @@ before final name tie-breaking. Apply/OK re-sorts both panels without restarting
 saved order choices are preserved; the new default applies when no choice is saved.
 
 ### Keyboard and contextual shortcuts
+
+Stateful menu items show a native macOS checkmark when enabled or selected. This includes
+Automatic column sets, hidden files, the ignore list, button-bar visibility, file filters,
+file-list views, sorting, folder trees, branch view and terminal view/maximization. Panel
+choices follow the active panel; application-wide switches show their shared state. Marks
+also update after keyboard shortcuts and settings changes. A sorting mark identifies the
+selected column and remains checked when its direction is reversed. Separate tree is checked
+for either its one-tree or two-tree mode, and unchecked when off. Commands that perform an
+action, such as Copy, Refresh or opening Settings, have no state mark.
 
 **Cmd** is the macOS Command key, **Ctrl** is Control, and **Option** is Alt. They are distinct
 modifiers. Option+letter character input remains available in text fields.

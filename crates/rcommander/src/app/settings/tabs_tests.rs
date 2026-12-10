@@ -5,6 +5,41 @@ use rc_engine::settings::{
 };
 
 #[test]
+fn size_format_has_three_radio_choices_immediately_after_datetime_on_columns() {
+    use rc_engine::settings::{DATE_TIME_FORMAT_KEY, SIZE_FORMAT_KEY};
+    let (_, keys) = APPEARANCE
+        .iter()
+        .find(|(tab, _)| *tab == Tab::Columns)
+        .unwrap();
+    let at = keys
+        .iter()
+        .position(|key| *key == DATE_TIME_FORMAT_KEY)
+        .unwrap();
+    assert_eq!(keys[at + 1], SIZE_FORMAT_KEY);
+    let spec = setting(SIZE_FORMAT_KEY).unwrap();
+    assert!(here(spec.key) && shows(Some(Tab::Columns), spec));
+    assert!(!shows(Some(Tab::Lists), spec));
+    assert!(!spec.restart);
+    assert_eq!(spec.default_value(), serde_json::json!("binary"));
+    let SettingKind::Choice { choices, .. } = spec.kind else {
+        panic!("radio choices")
+    };
+    assert_eq!(
+        choices
+            .iter()
+            .map(|choice| choice.value)
+            .collect::<Vec<_>>(),
+        ["binary", "decimal", "bytes"]
+    );
+    for choice in choices {
+        assert!(spec.check(&serde_json::json!(choice.value)).is_ok());
+        assert_ne!(crate::i18n::lookup(choice.label), choice.label);
+    }
+    assert!(spec.check(&serde_json::json!("invalid")).is_err());
+    assert!(spec.check(&serde_json::json!(1024)).is_err());
+}
+
+#[test]
 fn external_terminal_is_visible_on_terminal_and_uses_the_system_app_by_default() {
     use rc_engine::settings::{DEFAULT_EXTERNAL_TERMINAL, EXTERNAL_TERMINAL_KEY};
     let spec = setting(EXTERNAL_TERMINAL_KEY).unwrap();

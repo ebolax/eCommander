@@ -71,13 +71,24 @@ impl Engine {
     }
 
     /// `panel.show_files`: the panel shows its files - in the folder its shell last reported,
-    /// when it follows the terminal; its terminal keeps running.
+    /// when it follows the terminal; its terminal keeps running. Returning to the same folder
+    /// reads it again because file watching is suspended while the terminal is shown.
     pub(crate) async fn show_files(&self, panel: Option<PanelId>) -> Outcome {
         let id = self.resolve(panel);
         let was_terminal = self.state().panel(id).view == PanelView::Terminal;
         self.set_view(id, PanelView::Files, None);
         if was_terminal {
+            let previous = self.state().panel(id).path.clone();
             self.panel_follows_terminal(id).await;
+            // Following another folder already lists it; otherwise catch changes made while
+            // this panel's file list was hidden, independently of watcher/focus settings.
+            let same_folder = self.state().panel(id).path == previous;
+            if same_folder && let Err(error) = self.refresh(Some(id)).await {
+                tracing::debug!(
+                    code = error.code(),
+                    "the returning file list could not be refreshed"
+                );
+            }
         }
         Outcome::Panel(self.snapshot(Some(id)))
     }
@@ -183,6 +194,10 @@ impl Engine {
             .or_else(|| running.last().copied())
     }
 }
+
+#[cfg(test)]
+#[path = "terminal_view_tests.rs"]
+mod tests;
 
 /// Whether the toggle may show `entry` for the panel folder `folder`: a shell of this machine only
 /// in a folder of its own system (or the one it is in), so a PowerShell tab is not reused in a

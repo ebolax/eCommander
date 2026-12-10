@@ -18,13 +18,41 @@ use crate::i18n::t;
 const DECIMAL: char = '.';
 const GROUP: char = ',';
 
+#[cfg(test)]
+#[path = "format_tests.rs"]
+mod tests;
+
+/// File-list size display; other application surfaces retain the original binary format.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum SizeFormat {
+    #[default]
+    Binary,
+    Decimal,
+    Bytes,
+}
+
+impl SizeFormat {
+    pub fn from_setting(value: &str) -> Self {
+        match value {
+            "decimal" => Self::Decimal,
+            "bytes" => Self::Bytes,
+            _ => Self::Binary,
+        }
+    }
+}
+
 /// `1234567` grouped by three: `1,234,567`.
 pub fn count(number: u64) -> String {
+    grouped(number, GROUP)
+}
+
+/// Group exact integer digits without passing through floating-point formatting.
+fn grouped(number: u64, separator: char) -> String {
     let digits = number.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3 * 3);
     for (i, digit) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(GROUP);
+            out.push(separator);
         }
         out.push(digit);
     }
@@ -40,7 +68,17 @@ pub fn percent(share: f32) -> String {
 /// one decimal below 10, with English's decimal mark. The whole part stays ungrouped: below 1024
 /// in every unit but the last.
 pub fn size(bytes: u64) -> String {
-    let (unit, value) = scaled(bytes);
+    size_in(bytes, SizeFormat::Binary)
+}
+
+/// Both scaled formats deliberately use the same unit labels; bare bytes stay exact.
+pub fn size_in(bytes: u64, format: SizeFormat) -> String {
+    let base = match format {
+        SizeFormat::Binary => 1024,
+        SizeFormat::Decimal => 1000,
+        SizeFormat::Bytes => return grouped(bytes, '.'),
+    };
+    let (unit, value) = scaled(bytes, base);
     match unit {
         0 => t!("size.bytes", value = value),
         1 => t!("size.kib", value = value),
@@ -51,14 +89,14 @@ pub fn size(bytes: u64) -> String {
 }
 
 /// The unit of a size (0 bytes, 1 KiB, up to 4 TiB) and its number as the panels write it.
-fn scaled(bytes: u64) -> (usize, String) {
-    if bytes < 1024 {
+fn scaled(bytes: u64, base: u64) -> (usize, String) {
+    if bytes < base {
         return (0, bytes.to_string());
     }
-    let mut value = bytes as f64 / 1024.0;
+    let mut value = bytes as f64 / base as f64;
     let mut unit = 1;
-    while value >= 1024.0 && unit < 4 {
-        value /= 1024.0;
+    while value >= base as f64 && unit < 4 {
+        value /= base as f64;
         unit += 1;
     }
     let text = if value < 10.0 {

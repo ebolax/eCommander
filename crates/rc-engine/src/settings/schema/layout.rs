@@ -16,6 +16,8 @@ pub const SIZE_WIDTH_KEY: &str = "columns.size_width";
 pub const PACKED_WIDTH_KEY: &str = "columns.packed_width";
 /// The shared date/time pattern for Modified, Created and Accessed columns.
 pub const DATE_TIME_FORMAT_KEY: &str = "columns.datetime_format";
+/// The size and packed-size columns' shared display: binary, decimal or bare bytes.
+pub const SIZE_FORMAT_KEY: &str = "columns.size_format";
 /// ISO-style local date and time, including seconds.
 pub const DEFAULT_DATE_TIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 /// The date column's width.
@@ -89,6 +91,33 @@ pub(super) const DATE_TIME_FORMAT: SettingSpec = SettingSpec {
     },
     label: "setting.columns.datetime_format",
     help: "setting.columns.datetime_format.help",
+    protected: false,
+    restart: false,
+};
+const SIZE_FORMATS: &[Choice] = &[
+    Choice {
+        value: "binary",
+        label: "setting.columns.size_format.binary",
+    },
+    Choice {
+        value: "decimal",
+        label: "setting.columns.size_format.decimal",
+    },
+    Choice {
+        value: "bytes",
+        label: "setting.columns.size_format.bytes",
+    },
+];
+
+pub(super) const SIZE_FORMAT: SettingSpec = SettingSpec {
+    key: SIZE_FORMAT_KEY,
+    page: SettingPage::Appearance,
+    kind: SettingKind::Choice {
+        choices: SIZE_FORMATS,
+        default: "binary",
+    },
+    label: "setting.columns.size_format",
+    help: "setting.columns.size_format.help",
     protected: false,
     restart: false,
 };

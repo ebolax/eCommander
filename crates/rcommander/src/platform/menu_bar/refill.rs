@@ -5,7 +5,7 @@
 //! first build and a changed keymap.
 
 use iced::{Task, window};
-use muda::{MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
+use muda::{CheckMenuItem, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
 use rc_engine::START_KEY_PREFIX;
 
 use super::{BAR, BarItem, BarMenu, entry_text};
@@ -24,7 +24,10 @@ pub fn refill(id: window::Id, menus: Vec<BarMenu>) -> Task<()> {
                 let shown: Vec<String> = submenu
                     .items()
                     .iter()
-                    .filter_map(|item| item.as_menuitem().map(|item| item.id().0.clone()))
+                    .filter(|item| {
+                        item.as_menuitem().is_some() || item.as_check_menuitem().is_some()
+                    })
+                    .map(|item| item.id().0.clone())
                     .collect();
                 let wanted: Vec<&str> = menu
                     .items
@@ -36,6 +39,8 @@ pub fn refill(id: window::Id, menus: Vec<BarMenu>) -> Task<()> {
                     .collect();
                 let same = shown.iter().map(String::as_str).eq(wanted.iter().copied());
                 if same && !always(menu) {
+                    // Saved column-set names can change while their stable IDs stay the same.
+                    relabel_items(&submenu.items(), menus.as_slice());
                     continue;
                 }
                 while submenu.remove_at(0).is_some() {}
@@ -44,6 +49,7 @@ pub fn refill(id: window::Id, menus: Vec<BarMenu>) -> Task<()> {
                         break;
                     }
                 }
+                check_items(&submenu.items(), &bar.checks);
             }
         });
     })
@@ -62,9 +68,16 @@ fn always(menu: &BarMenu) -> bool {
 /// submenu is added with its entries.
 pub(super) fn append(submenu: &Submenu, item: &BarItem) -> muda::Result<()> {
     match item {
-        BarItem::Entry { id, text } => {
-            submenu.append(&MenuItem::with_id(*id, entry_text(text), true, None))
-        }
+        BarItem::Entry { id, text, checked } => match checked {
+            Some(checked) => submenu.append(&CheckMenuItem::with_id(
+                *id,
+                entry_text(text),
+                true,
+                *checked,
+                None,
+            )),
+            None => submenu.append(&MenuItem::with_id(*id, entry_text(text), true, None)),
+        },
         BarItem::Separator => submenu.append(&PredefinedMenuItem::separator()),
         BarItem::Submenu { text, items } => {
             let nested = Submenu::new(text, true);
@@ -84,14 +97,15 @@ pub(super) fn relabel_items(items: &[MenuItemKind], menus: &[BarMenu]) {
             relabel_items(&nested.items(), menus);
             continue;
         }
-        let Some(item) = item.as_menuitem() else {
-            continue;
-        };
         let text = menus
             .iter()
             .find_map(|menu| text_of(&menu.items, &item.id().0));
         if let Some(text) = text {
-            item.set_text(entry_text(text));
+            if let Some(item) = item.as_menuitem() {
+                item.set_text(entry_text(text));
+            } else if let Some(item) = item.as_check_menuitem() {
+                item.set_text(entry_text(text));
+            }
         }
     }
 }
@@ -99,9 +113,34 @@ pub(super) fn relabel_items(items: &[MenuItemKind], menus: &[BarMenu]) {
 /// The text of the entry `id` among `items`, in their submenus too.
 fn text_of<'m>(items: &'m [BarItem], id: &str) -> Option<&'m str> {
     items.iter().find_map(|item| match item {
-        BarItem::Entry { id: at, text } if *at == id => Some(text.as_str()),
+        BarItem::Entry { id: at, text, .. } if *at == id => Some(text.as_str()),
         BarItem::Submenu { items, .. } => text_of(items, id),
         _ => None,
     })
 }
 
+/// Updates native marks without rebuilding menus or registering accelerators.
+pub fn set_checks(id: window::Id, checks: Vec<(&'static str, bool)>) -> Task<()> {
+    window::run(id, move |_window| {
+        BAR.with_borrow_mut(|bar| {
+            let Some(bar) = bar else { return };
+            for submenu in &bar.submenus {
+                check_items(&submenu.items(), &checks);
+            }
+            bar.checks = checks;
+        });
+    })
+}
+
+pub(super) fn check_items(items: &[MenuItemKind], checks: &[(&str, bool)]) {
+    for item in items {
+        if let Some(submenu) = item.as_submenu() {
+            check_items(&submenu.items(), checks);
+        } else if let Some(item) = item.as_check_menuitem()
+            && let Some((_, checked)) = checks.iter().find(|(id, _)| *id == item.id().0)
+            && item.is_checked() != *checked
+        {
+            item.set_checked(*checked);
+        }
+    }
+}

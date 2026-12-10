@@ -28,7 +28,7 @@ use rc_engine::{
     Command,
     settings::{
         DATE_TIME_FORMAT_KEY, DEFAULT_DATE_TIME_FORMAT, OWNER_COLUMN_KEY, PANEL_SPLIT_KEY,
-        SettingKind, TREE_WIDTH_KEY, setting, stored_bool, stored_setting,
+        SIZE_FORMAT_KEY, SettingKind, TREE_WIDTH_KEY, setting, stored_bool, stored_setting,
     },
 };
 use serde_json::Value;
@@ -37,9 +37,13 @@ use super::{
     App, Effect, Message,
     file_list::{Column, ColumnWidths},
 };
-use crate::theme::fonts;
+use crate::{format::SizeFormat, theme::fonts};
 
 mod sets;
+
+#[cfg(test)]
+#[path = "resize_tests.rs"]
+mod tests;
 
 /// The divider's width: the gap between the panels.
 pub const DIVIDER_WIDTH: f32 = 8.0;
@@ -73,7 +77,7 @@ pub enum ResizeMsg {
     Area(Size),
     /// The stored widths (with the owner column's switch) and the divider's share, read at the
     /// start and after one changed.
-    Loaded(ColumnWidths, f32, String),
+    Loaded(ColumnWidths, f32, String, SizeFormat),
     /// The separate tree's stored width, read at the start and after it changed.
     TreeWidth(f32),
     /// The column sets, read at the start and after one changed (RC-100-90).
@@ -89,6 +93,7 @@ pub struct Resize {
     pub columns: ColumnWidths,
     /// The date/time pattern shared by both panels and every timestamp column.
     pub date_time_format: String,
+    pub size_format: SizeFormat,
     /// The column sets as last read, with the widths dragged since (RC-100-90).
     sets: Vec<rc_engine::ColumnSet>,
     /// The left panel's share of the panels' area, per mille.
@@ -105,6 +110,7 @@ impl Default for Resize {
         Self {
             columns: ColumnWidths::default(),
             date_time_format: DEFAULT_DATE_TIME_FORMAT.to_owned(),
+            size_format: SizeFormat::default(),
             sets: Vec::new(),
             split: split_bounds().2,
             area: 0.0,
@@ -228,6 +234,7 @@ fn tree_bounds() -> (f32, f32, f32) {
 /// the separate tree's width.
 pub fn concerns(key: &str) -> bool {
     key == DATE_TIME_FORMAT_KEY
+        || key == SIZE_FORMAT_KEY
         || key == PANEL_SPLIT_KEY
         || key == OWNER_COLUMN_KEY
         || key == TREE_WIDTH_KEY
@@ -238,7 +245,7 @@ pub fn concerns(key: &str) -> bool {
 
 /// The stored widths with the owner column's switch, and the divider's share; each its default
 /// when unset or not valid.
-pub async fn load(db: Db) -> (ColumnWidths, f32, String) {
+pub async fn load(db: Db) -> (ColumnWidths, f32, String, SizeFormat) {
     let mut columns = ColumnWidths::default();
     for column in Column::FIXED {
         if let Some(key) = column.setting()
@@ -255,7 +262,11 @@ pub async fn load(db: Db) -> (ColumnWidths, f32, String) {
         .await
         .and_then(|value| value.as_str().map(str::to_owned))
         .unwrap_or_else(|| DEFAULT_DATE_TIME_FORMAT.to_owned());
-    (columns, split, date_time_format)
+    let size_format = stored_setting(&db, SIZE_FORMAT_KEY)
+        .await
+        .and_then(|value| value.as_str().map(SizeFormat::from_setting))
+        .unwrap_or_default();
+    (columns, split, date_time_format, size_format)
 }
 
 /// The separate tree's stored width; its default when unset or not valid.
@@ -352,8 +363,9 @@ impl App {
                 }
             }
             ResizeMsg::Area(size) => resize.area = size.width,
-            ResizeMsg::Loaded(columns, split, date_time_format) => {
+            ResizeMsg::Loaded(columns, split, date_time_format, size_format) => {
                 resize.date_time_format = date_time_format;
+                resize.size_format = size_format;
                 resize.columns = columns;
                 resize.split = split;
             }
@@ -364,6 +376,7 @@ impl App {
                 if self.resize.grab.is_none() {
                     self.resize.sets = sets;
                 }
+                return vec![Effect::Task(self.refill_menu_bar())];
             }
             ResizeMsg::Menu(panel) => return self.column_sets_menu(panel),
         }
@@ -397,9 +410,17 @@ impl App {
         let tree = Task::perform(load_tree_width(db.clone()), |width| {
             wrap(ResizeMsg::TreeWidth(width))
         });
-        let widths = Task::perform(load(db), |(columns, split, date_time_format)| {
-            wrap(ResizeMsg::Loaded(columns, split, date_time_format))
-        });
+        let widths = Task::perform(
+            load(db),
+            |(columns, split, date_time_format, size_format)| {
+                wrap(ResizeMsg::Loaded(
+                    columns,
+                    split,
+                    date_time_format,
+                    size_format,
+                ))
+            },
+        );
         Task::batch([widths, tree, self.column_sets_task()])
     }
 }

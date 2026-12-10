@@ -211,6 +211,7 @@ fn nest(items: &[StartItem], at: &mut usize, depth: usize, keymap: &Keymap) -> V
                 built.push(BarItem::Entry {
                     id: interned(name),
                     text,
+                    checked: None,
                 });
             }
         }
@@ -220,4 +221,3 @@ fn nest(items: &[StartItem], at: &mut usize, depth: usize, keymap: &Keymap) -> V
     }
     built
 }
-

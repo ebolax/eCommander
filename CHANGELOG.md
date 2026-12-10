@@ -2,6 +2,46 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.5 - 2026-12-10
+
+### Added
+
+- Native macOS checkmarks for stateful menu items, including file-list views, sorting,
+  hidden files, file filters, the ignore list, folder trees, branch view, terminal
+  view/maximization, button-bar visibility and automatic column sets. Panel-specific
+  marks follow the active panel and update after shortcuts and settings changes.
+- Saved custom column sets directly below Full view, Brief view and Thumbnails in the
+  View menu, in their configured order. Selecting a set applies it to the active panel;
+  the current set is marked. Creating, renaming, reordering or deleting sets updates
+  the menu without restarting. The existing Column sets... entry opens the editor.
+- **Size format** below DateTime format in Settings > Appearance > Columns, with
+  three radio options: the existing 1024-based scaling, 1000-based scaling using the
+  same B/KiB/MiB/GiB/TiB labels, and exact bytes without a unit. Bytes only groups digits
+  with dots, such as `4.194.304.000`, without rounding or losing integer precision.
+  Apply/OK updates Size and Packed size columns in both panels and custom column sets,
+  including already calculated folder sizes. The 1024-based format remains the default;
+  sorting and existing column widths are preserved.
+
+### Fixed
+
+- Returning from the embedded terminal to the file list now refreshes that panel when
+  its folder has not changed. Files copied into the folder by Finder while the terminal
+  was visible appear without a manual Refresh, independently of watcher and focus-refresh
+  settings. Surviving selections and the cursor entry are retained. Following the shell
+  to another folder already reads that folder and does not add a second read.
+- Native menu state stays consistent when a selection does not change the application's
+  state, including cancelled or failed commands. Checkmarks are retained across menu
+  relabeling and rebuilding.
+
+### Maintenance and documentation
+
+- Added regression coverage for terminal-to-file-list refresh, external file changes,
+  menu state and active-panel routing, custom-set menu order and lifecycle, size-format
+  thresholds and rounding, exact byte grouping, persistence and live application.
+- Expanded README with column-set creation and editing, manual and automatic selection,
+  folder masks and rule priority, applying one set everywhere, field behavior, limits,
+  native menu state indicators and the three size formats.
+
 ## 1.0.4 - 2026-12-09
 
 ### Added

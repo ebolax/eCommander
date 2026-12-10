@@ -169,6 +169,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     layout::PACKED_WIDTH,
     layout::DATE_WIDTH,
     layout::DATE_TIME_FORMAT,
+    layout::SIZE_FORMAT,
     layout::RIGHTS_WIDTH,
     layout::OWNER_WIDTH,
     layout::OWNER_COLUMN,

@@ -120,6 +120,7 @@ pub const MENUS: &[Menu] = &[
             Entry("view_brief"),
             // The thumbnails (RC-100-89).
             Entry("view_thumbnails"),
+            Slot::ColumnSets,
             Separator,
             Entry("sort_name"),
             Entry("sort_ext"),

@@ -83,6 +83,7 @@ impl App {
             columns,
             sizes: &sizes,
             date_time_format: &self.resize.date_time_format,
+            size_format: self.resize.size_format,
         };
         let line = move |row: usize| {
             if let Some(editor) = self.rename_editor(side, row, tokens) {

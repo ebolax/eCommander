@@ -48,6 +48,7 @@ pub(super) struct Layout<'a> {
     pub columns: &'a [Shown],
     pub sizes: &'a [f32],
     pub date_time_format: &'a str,
+    pub size_format: crate::format::SizeFormat,
 }
 
 /// A fixed column's text in a row, its width, whether it stands right, and its column.
@@ -111,12 +112,12 @@ pub(super) fn entry_row<'a>(
         Column::Name => String::new(),
         Column::Ext => panel::ext(entry).to_owned(),
         Column::Size => match counted {
-            _ if !entry.is_dir_like() => crate::format::size(entry.size),
-            Some(DirSize::Bytes(bytes)) => crate::format::size(*bytes),
+            _ if !entry.is_dir_like() => crate::format::size_in(entry.size, layout.size_format),
+            Some(DirSize::Bytes(bytes)) => crate::format::size_in(*bytes, layout.size_format),
             Some(DirSize::Counting) => t!("panel.dir_counting").to_owned(),
             None => t!("panel.dir_marker").to_owned(),
         },
-        Column::Packed => archive_view::packed(info),
+        Column::Packed => archive_view::packed(info, layout.size_format),
         Column::Date => crate::format::date_in(entry.modified, layout.date_time_format),
         Column::Rights => crate::format::rights(&entry.kind, entry.attributes.mode),
         Column::Owner => owner(entry, width, state),

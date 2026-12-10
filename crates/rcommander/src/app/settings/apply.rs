@@ -34,7 +34,12 @@ impl App {
         if crate::app::button_bar::concerns(key) {
             return vec![Effect::Task(self.button_bar_settings_task())];
         }
-        if key == MENU_BAR_KEY {
+        if matches!(
+            key,
+            MENU_BAR_KEY
+                | rc_engine::columns::AUTO_SWITCH_KEY
+                | rc_engine::ignore_list::IGNORE_ENABLED_KEY
+        ) {
             return vec![Effect::Task(self.menu_bar_task())];
         }
         if key == KEYMAP_KEY {

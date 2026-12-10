@@ -38,7 +38,7 @@ fn mark_menu_copies_names_before_names_with_paths() {
     let keymap = Keymap::standard();
     let entries = super::super::entries(&keymap, &reach::standard(), false);
     let mark = MENUS.iter().find(|menu| menu.id == "mark").unwrap();
-    let items = items(mark, &keymap, &entries);
+    let items = items(mark, &keymap, &entries, &[]);
     let names = items
         .iter()
         .position(|item| {
@@ -125,7 +125,7 @@ fn file_menu_places_here_actions_immediately_after_their_original_actions() {
         .iter()
         .find(|menu| menu.id == "file")
         .expect("File menu");
-    let items = items(file, &keymap, &entries);
+    let items = items(file, &keymap, &entries, &[]);
     let start = items
         .iter()
         .position(|item| {

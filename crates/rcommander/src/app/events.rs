@@ -101,6 +101,7 @@ impl App {
             effects.extend(self.tree_follows_panel(panel, PanelChange::Navigated));
         }
         self.read_remote_edits();
+        effects.push(Effect::Task(self.menu_bar_task()));
         effects.extend(self.resync_jobs());
         effects
     }

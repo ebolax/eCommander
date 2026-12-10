@@ -64,7 +64,7 @@ pub(super) fn marks(info: Option<&ArchiveEntryInfo>) -> (String, bool) {
 }
 
 /// The packed size of an entry inside an archive, where the format tells it per entry.
-pub(super) fn packed(info: Option<&ArchiveEntryInfo>) -> String {
+pub(super) fn packed(info: Option<&ArchiveEntryInfo>, format: crate::format::SizeFormat) -> String {
     info.and_then(|info| info.packed_size)
-        .map_or_else(String::new, crate::format::size)
+        .map_or_else(String::new, |bytes| crate::format::size_in(bytes, format))
 }

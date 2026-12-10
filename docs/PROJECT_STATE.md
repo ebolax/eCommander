@@ -2,6 +2,93 @@
 
 Reviewed against current source, manifests and Git diff on 2026-12-06. Source and diff are authoritative; headless tests do not establish working native UI behavior.
 
+## File-list size format (2026-12-10)
+
+Settings > Appearance > Columns adds Size format immediately after DateTime format, using
+the existing focusable radio-choice control. `columns.size_format` accepts `binary` (default,
+1024-based scaling), `decimal` (1000-based scaling, retaining the same B/KiB/MiB/GiB/TiB
+labels as requested), or `bytes` (exact integer grouped by dots with no suffix, such as
+`4.194.304.000`). Both scaled modes
+retain one decimal below 10 and whole-number rounding at 10 or more, capped at TiB.
+
+The existing resize/settings load and live-update path carries a typed `format::SizeFormat`
+to both panels' row layouts. Size, counted folder sizes and Packed size use `format::size_in`
+in ordinary and custom column layouts. Existing `format::size` callers outside these columns
+retain binary formatting. Apply/OK takes effect without navigation/relisting or a restart;
+sorting, stored byte counts, widths and automatic folder-size calculation are unaffected.
+Missing/invalid saved values fall back to binary. Tests cover schema choices/tab placement,
+scaling thresholds, rounding, exact u64 byte counts, persistence/reopen, invalid-value fallback
+and live layout updates with a custom view alongside Full view.
+
+Validation: workspace/all-targets check, 173 app tests, 82 engine tests and all 36 repo lints
+passed. One live IconServices test and 24 live SFTP tests remain ignored; the previously
+recorded administrator lifecycle catalogue-text mismatch test was explicitly skipped without
+modification. No release build, packaging or interactive Settings verification was run.
+
+Follow-up: Bytes only now uses dotted groups of three digits (for example `596`,
+`4.194.304.000`, `3.611.074.560`), without a unit. Grouping operates on exact integer digits,
+including the full u64 range; general count formatting retains its comma separators.
+Both format tests passed after this change; the scaled modes retain their previous output.
+
+## Custom column sets in View (2026-12-10)
+
+The native View menu lists saved column sets immediately after Full/Brief/Thumbnails and
+before the sorting separator, in saved set order. The dynamic `Slot::ColumnSets` uses stable
+`column_set:<id>` identities shared with the palette. Selecting a row dispatches the normal
+`SetListMode` command for the active panel; current custom sets participate in native check
+state alongside the built-in views. Existing header-menu/palette selection and automatic
+folder rules remain in use. View > Column sets... still opens the editor.
+
+Delivered column-set snapshots refill the native menu, including create/delete/reorder.
+Refill relabels unchanged IDs too, so renaming a set updates its menu title while retaining
+its identity and native mark. Literal ampersands in names are escaped for native mnemonics.
+Headless tests cover ordering/placement, names, deletion, empty sets, active-panel selection
+and marks when switching panels or returning to a standard view. Native visual verification
+requires an interactive macOS session.
+
+Validation: both new column-set menu tests passed; workspace/all-targets check and all 36
+repo lints passed. App suite: 168 passed, one IconServices test ignored. The already recorded
+administrator lifecycle catalogue-text mismatch test was explicitly skipped; it was not
+modified. No release build, packaging or live native-menu verification was run.
+
+## Native menu state marks (2026-12-10)
+
+Nineteen stateful main-menu items now use native macOS check items: Full/Brief/Thumbnails,
+Name/Extension/Date/Size sorting, hidden files, All/Mask file filters, ignore list, panel and
+separate trees, terminal maximization, both button bars, automatic column sets, branch view
+and terminal view. Panel choices follow the active panel; shared switches retain their scope.
+Sort marks indicate the key independently of ascending/descending direction; Separate tree
+is marked for both One and Two modes. One-shot commands remain ordinary menu items.
+
+`app/palette/menu_bar/checks.rs` derives marks from current UI state. Automatic-column and
+ignore-list settings load through the existing menu task at startup, setting changes and
+event resynchronization. Unchanged marks schedule no native update. The platform updates
+check items on `window::run`, preserves marks across refill/relabel, and restores authoritative
+marks before forwarding native clicks so a cancelled/failed command cannot leave a false
+native toggle. No accelerators or command dispatch behavior changed. Live AppKit menu
+tracking and visual verification remain separate from headless state/routing coverage.
+
+Validation: workspace/all-targets check, all 10 menu tests (three new) and all 36 repo lints
+passed. Full app suite: 166 passed, one IconServices test ignored, one pre-existing failure
+in `administrator_lifecycle_reports_failure_success_and_cancellation_as_transient_status`:
+the test expects "Administrator command failed (error 42)." but the unchanged catalogue
+returns "Command with root privileges failed (error 42)." The test/catalogue were not changed.
+No release build, packaging or live native-menu verification was run.
+
+## Returning from the embedded terminal (2026-12-10)
+
+`panel.show_files` and the terminal/file-list toggle now re-read the returning panel's
+folder even when its path has not changed. This catches files copied by Finder while the
+terminal was visible, independently of file-watcher, prompt-refresh and focus-refresh
+settings. Existing refresh behavior preserves surviving selection and cursor entries.
+Following the shell to a different folder already lists it and does not add a second read;
+showing an already visible file list does not add a read either. Other panels are untouched.
+Failed refreshes retain the existing list and are logged. Headless regression tests cover
+both panels and both command routes, external additions/deletion, cursor/selection retention
+and the already-visible case. Live Finder/terminal switching requires interactive verification.
+Validation: all 82 engine tests passed, including the two new regression tests; 24 live
+SFTP tests remain ignored. No release build or packaging was run.
+
 ## File-name sorting choices (2026-12-09)
 
 Settings > Folders > Sort names adds **Case Insensitive (with hyphens and apostrophes)**

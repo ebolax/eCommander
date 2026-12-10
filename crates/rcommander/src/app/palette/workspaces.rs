@@ -138,6 +138,7 @@ pub fn menu_items_of(rows: &[WorkspaceRow], keymap: &Keymap) -> Vec<BarItem> {
             BarItem::Entry {
                 id: interned(name),
                 text,
+                checked: None,
             }
         })
         .collect();
@@ -161,4 +162,3 @@ pub(super) fn interned(name: String) -> &'static str {
     ids.push(id);
     id
 }
-

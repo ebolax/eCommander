@@ -14,6 +14,7 @@
 //! RC-100-66) and Linux always did, having no GTK menu of the window; macOS' menus are the
 //! system's menu bar, so both went with the platform support.
 
+mod checks;
 mod spec;
 
 #[cfg(test)]
@@ -61,6 +62,8 @@ pub enum Slot {
     Entry(&'static str),
     /// A dialog the palette has no row for, under its id.
     Dialog(&'static str, Dialog),
+    /// Saved column sets, in the user's order, directly below the built-in views.
+    ColumnSets,
     Separator,
 }
 
@@ -85,7 +88,11 @@ pub enum Dialog {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuBarMsg {
     /// The setting `appearance.menu_bar`, read.
-    Shown(bool),
+    Settings {
+        shown: bool,
+        automatic_columns: bool,
+        ignore_list: bool,
+    },
     /// The entry with this id was chosen.
     Chosen(String),
 }
@@ -103,6 +110,11 @@ pub struct MenuBar {
     popups_dark: Option<bool>,
     /// What the keyboard layout printed on the keys named by place when last looked at.
     layout: Option<String>,
+    /// Settings not otherwise cached by the UI, loaded at startup and on setting changes.
+    automatic_columns: bool,
+    ignore_list: bool,
+    /// Last native marks; unchanged updates do no native work.
+    checks: Option<Vec<(&'static str, bool)>>,
 }
 
 impl MenuBar {
@@ -140,22 +152,31 @@ enum Step {
 /// The menus as the system shows them: each title and entry its label, an entry's key after a
 /// tab (Windows draws it right-aligned). Entries the palette does not offer are left out, then
 /// separators at either end or twice in a row, then menus left empty.
-pub fn build(keymap: &Keymap, entries: &[Entry]) -> Vec<BarMenu> {
+pub fn build(keymap: &Keymap, entries: &[Entry], sets: &[rc_engine::ColumnSet]) -> Vec<BarMenu> {
     MENUS
         .iter()
         .map(|menu| BarMenu {
             title: i18n::code_text("menubar.title", menu.id),
-            items: items(menu, keymap, entries),
+            items: items(menu, keymap, entries, sets),
         })
         .filter(|menu| !menu.items.is_empty())
         .collect()
 }
 
-fn items(menu: &Menu, keymap: &Keymap, entries: &[Entry]) -> Vec<BarItem> {
+fn items(
+    menu: &Menu,
+    keymap: &Keymap,
+    entries: &[Entry],
+    sets: &[rc_engine::ColumnSet],
+) -> Vec<BarItem> {
     // The Workspaces menu starts with the workspaces (RC-100-68).
     let mut items: Vec<BarItem> = super::workspaces::menu_items(menu.id, keymap);
     for slot in menu.slots {
         let id = match slot {
+            Slot::ColumnSets => {
+                items.extend(super::column_sets::menu_items(sets));
+                continue;
+            }
             Slot::Separator => {
                 if items.last().is_some_and(|last| *last != BarItem::Separator) {
                     items.push(BarItem::Separator);
@@ -170,7 +191,11 @@ fn items(menu: &Menu, keymap: &Keymap, entries: &[Entry]) -> Vec<BarItem> {
             Some(key) => format!("{label}\t{key}"),
             None => label,
         };
-        items.push(BarItem::Entry { id, text });
+        items.push(BarItem::Entry {
+            id,
+            text,
+            checked: checks::checkable(id).then_some(false),
+        });
     }
     // The Start menu ends with its entries (RC-100-86).
     let start = super::user_commands::menu_items(menu.id, keymap);
@@ -205,7 +230,7 @@ pub fn slot(id: &str) -> Option<Slot> {
         .copied()
         .find(|slot| match slot {
             Slot::Entry(name) | Slot::Dialog(name, _) => *name == id,
-            Slot::Separator => false,
+            Slot::Separator | Slot::ColumnSets => false,
         })
 }
 
@@ -224,18 +249,35 @@ impl App {
     pub(in crate::app) fn menu_bar_task(&self) -> Task<Message> {
         let message = |message| Message::Palette(PaletteMsg::MenuBar(message));
         let Some(db) = self.db.clone() else {
-            return Task::done(message(MenuBarMsg::Shown(true)));
+            return Task::done(message(MenuBarMsg::Settings {
+                shown: true,
+                automatic_columns: true,
+                ignore_list: false,
+            }));
         };
         Task::perform(
-            async move { stored_bool(&db, MENU_BAR_KEY).await },
-            move |shown| message(MenuBarMsg::Shown(shown)),
+            async move {
+                MenuBarMsg::Settings {
+                    shown: stored_bool(&db, MENU_BAR_KEY).await,
+                    automatic_columns: stored_bool(&db, rc_engine::columns::AUTO_SWITCH_KEY).await,
+                    ignore_list: stored_bool(&db, rc_engine::ignore_list::IGNORE_ENABLED_KEY).await,
+                }
+            },
+            message,
         )
     }
 
     pub(super) fn on_menu_bar(&mut self, message: MenuBarMsg) -> Vec<Effect> {
         match message {
-            MenuBarMsg::Shown(shown) => {
-                self.dialog_windows.menu_bar.shown = Some(shown);
+            MenuBarMsg::Settings {
+                shown,
+                automatic_columns,
+                ignore_list,
+            } => {
+                let bar = &mut self.dialog_windows.menu_bar;
+                bar.shown = Some(shown);
+                bar.automatic_columns = automatic_columns;
+                bar.ignore_list = ignore_list;
                 Vec::new()
             }
             // The menus are greyed out while a dialog is open; a late choice does nothing.
@@ -243,15 +285,26 @@ impl App {
             MenuBarMsg::Chosen(id) => match slot(&id) {
                 Some(Slot::Entry(name)) => self.run_menu_entry(name),
                 Some(Slot::Dialog(_, dialog)) => self.open_menu_dialog(dialog),
-                Some(Slot::Separator) => Vec::new(),
+                Some(Slot::Separator | Slot::ColumnSets) => Vec::new(),
                 // A workspace of the Workspaces menu (RC-100-68), an entry of the Start menu
                 // (RC-100-86).
-                None => match super::workspaces::key_id(&id) {
-                    Some(id) => self.apply_workspace_now(id),
-                    None => super::user_commands::chosen(&id)
-                        .map(|run| vec![Effect::Dispatch(self.active, vec![run])])
-                        .unwrap_or_default(),
-                },
+                None => {
+                    if let Some(set) = super::column_sets::key_id(&id) {
+                        return vec![Effect::Dispatch(
+                            self.active,
+                            vec![rc_engine::Command::SetListMode {
+                                panel: Some(self.active),
+                                mode: rc_engine::ListMode::Custom { set },
+                            }],
+                        )];
+                    }
+                    match super::workspaces::key_id(&id) {
+                        Some(id) => self.apply_workspace_now(id),
+                        None => super::user_commands::chosen(&id)
+                            .map(|run| vec![Effect::Dispatch(self.active, vec![run])])
+                            .unwrap_or_default(),
+                    }
+                }
             },
         }
     }
@@ -307,16 +360,31 @@ impl App {
             enabled: !self.dialog_open(),
             alt_letters: self.alt_letters_free(),
         };
-        let bar = match self.dialog_windows.menu_bar.step(wanted) {
+        let step = self.dialog_windows.menu_bar.step(wanted);
+        let bar = match step {
             Step::Nothing => Task::none(),
             Step::Attach => {
                 let entries =
                     super::entries(&self.keymap, &reach::standard(), self.drive_bar.network);
-                platform::attach(main, build(&self.keymap, &entries), wanted).discard()
+                platform::attach(
+                    main,
+                    build(&self.keymap, &entries, self.resize.sets()),
+                    wanted,
+                )
+                .discard()
             }
             Step::Apply => platform::apply(main, wanted).discard(),
         };
-        Task::batch([popups, bar])
+        let checks = self.menu_checks();
+        let changed = self.dialog_windows.menu_bar.checks.as_ref() != Some(&checks);
+        let marks = if changed || step == Step::Attach {
+            self.dialog_windows.menu_bar.checks = Some(checks.clone());
+            platform::set_checks(main, checks).discard()
+        } else {
+            Task::none()
+        };
+        // Attachment must finish before applying marks to its native items.
+        Task::batch([popups, bar.chain(marks)])
     }
 
     /// The attached bar's entries with the keys of the keymap in force, after it changed
@@ -326,7 +394,7 @@ impl App {
             return Task::none();
         };
         let entries = super::entries(&self.keymap, &reach::standard(), self.drive_bar.network);
-        platform::relabel(main, build(&self.keymap, &entries)).discard()
+        platform::relabel(main, build(&self.keymap, &entries, self.resize.sets())).discard()
     }
 
     /// The bar's entries again after the workspaces (RC-100-68) or the Start menu (RC-100-86)
@@ -336,7 +404,7 @@ impl App {
             return Task::none();
         };
         let entries = super::entries(&self.keymap, &reach::standard(), self.drive_bar.network);
-        platform::refill(main, build(&self.keymap, &entries)).discard()
+        platform::refill(main, build(&self.keymap, &entries, self.resize.sets())).discard()
     }
 
     /// The bar's keys again when the keyboard layout changed, so a key named by place shows the

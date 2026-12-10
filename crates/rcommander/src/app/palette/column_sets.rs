@@ -9,9 +9,33 @@ use rc_engine::{ColumnSet, Command, ListMode};
 use super::{Action, Entry};
 use crate::i18n::t;
 
+#[cfg(test)]
+#[path = "column_sets_tests.rs"]
+mod tests;
+
 /// The name of a set's row: `column_set:<id>`, which no `keys.` key has.
 fn row_name(id: i64) -> String {
     format!("column_set:{id}")
+}
+
+/// The same stable identity in the palette and native View menu; labels may be renamed.
+pub(super) fn key_id(name: &str) -> Option<i64> {
+    name.strip_prefix("column_set:")?.parse().ok()
+}
+
+pub(super) fn menu_id(id: i64) -> &'static str {
+    super::workspaces::interned(row_name(id))
+}
+
+pub(super) fn menu_items(sets: &[ColumnSet]) -> Vec<crate::platform::menu_bar::BarItem> {
+    sets.iter()
+        .map(|set| crate::platform::menu_bar::BarItem::Entry {
+            id: menu_id(set.id),
+            // muda uses ampersands for mnemonics; a saved name must remain literal.
+            text: set.name.replace('&', "&&"),
+            checked: Some(false),
+        })
+        .collect()
 }
 
 /// "Column set: Photos".
@@ -35,4 +59,3 @@ pub fn add_rows(entries: &mut Vec<Entry>, sets: &[ColumnSet], shown: ListMode) {
     }
     entries.sort_by_key(|entry| entry.label.to_lowercase());
 }
-

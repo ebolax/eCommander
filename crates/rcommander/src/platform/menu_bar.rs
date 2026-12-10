@@ -26,7 +26,7 @@ use crate::recover::LockOrRecover as _;
 
 mod refill;
 
-pub use self::refill::refill;
+pub use self::refill::{refill, set_checks};
 
 /// One menu as the system shows it: its title and its entries, each with its mnemonic's `&`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +42,8 @@ pub enum BarItem {
     Entry {
         id: &'static str,
         text: String,
+        /// None for an action; Some for a native check item, initially on or off.
+        checked: Option<bool>,
     },
     Separator,
     /// A submenu: its title with its mnemonic's `&`, and its entries - the Start menu's
@@ -70,6 +72,7 @@ struct Attached {
     menu: Menu,
     submenus: Vec<Submenu>,
     look: Look,
+    checks: Vec<(&'static str, bool)>,
 }
 
 thread_local! {
@@ -104,6 +107,7 @@ pub fn attach(id: window::Id, menus: Vec<BarMenu>, look: Look) -> Task<()> {
             menu,
             submenus,
             look,
+            checks: Vec::new(),
         }));
     })
 }
@@ -159,6 +163,15 @@ pub fn events() -> impl Stream<Item = String> {
 
 /// muda's event handler, on the window's thread: the id to the running stream.
 fn forward(event: MenuEvent) {
+    // Native check items toggle before dispatch. Restore the authoritative state until the
+    // command succeeds; cancellations, disabled actions and selected radio rows must not lie.
+    BAR.with_borrow(|bar| {
+        if let Some(bar) = bar {
+            for submenu in &bar.submenus {
+                refill::check_items(&submenu.items(), &bar.checks);
+            }
+        }
+    });
     if let Some(sender) = CHOSEN.lock_or_recover("menu_bar.chosen").as_ref() {
         // Without a stream the window is gone: nobody waits for the choice.
         let _ = sender.send(event.id.0);
@@ -223,7 +236,7 @@ mod macos {
             .iter()
             .flat_map(|menu| &menu.items)
             .find_map(|item| match item {
-                BarItem::Entry { id, text } if *id == "settings" => {
+                BarItem::Entry { id, text, .. } if *id == "settings" => {
                     Some(entry_text(text).to_owned())
                 }
                 _ => None,
