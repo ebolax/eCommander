@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 pub struct Progress {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rclone: Option<crate::rclone::Status>,
+    /// Another operation owns this destination; no conflict decision or write has begun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting_for_target: Option<VfsPath>,
     pub files_total: u64,
     pub files_done: u64,
     pub bytes_total: u64,
@@ -99,7 +102,8 @@ impl Progress {
     /// File bytes have arrived; flushing, verification or metadata work may still be pending.
     #[must_use]
     pub fn is_finishing(&self) -> bool {
-        self.current.is_some()
+        self.waiting_for_target.is_none()
+            && self.current.is_some()
             && self.file_bytes_total > 0
             && self.file_bytes_done >= self.file_bytes_total
             && self.files_done < self.files_total
@@ -127,6 +131,11 @@ impl Progress {
 
     /// Updates speed and time left from `meter` at `now`.
     pub(crate) fn measure(&mut self, meter: &mut Meter, now: Instant) {
+        if self.waiting_for_target.is_some() {
+            self.bytes_per_second = 0;
+            self.eta_seconds = None;
+            return;
+        }
         self.bytes_per_second = meter.sample(now, self.bytes_done);
         self.eta_seconds = (self.bytes_per_second > 0)
             .then(|| self.bytes_total.saturating_sub(self.bytes_done) / self.bytes_per_second);

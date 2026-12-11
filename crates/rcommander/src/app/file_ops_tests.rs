@@ -200,3 +200,24 @@ async fn completed_local_move_refreshes_while_another_copy_keeps_running() {
         JobState::Running
     );
 }
+
+#[tokio::test]
+async fn destination_wait_does_not_lock_the_main_window_or_open_a_question() {
+    let (_root, mut h, _main) = active_copies().await;
+    let progress = rc_engine::Progress {
+        waiting_for_target: Some(VfsPath::local("/target/file")),
+        ..Default::default()
+    };
+    h.send(Message::Engine(rc_engine::EngineEvent::Job {
+        job: 1002,
+        change: JobChange::Progress { progress },
+    }))
+    .await;
+    let job = &h.app.file_ops.jobs.get(1002).unwrap().snapshot;
+    assert!(job.progress.waiting_for_target.is_some());
+    assert!(job.question.is_none());
+    assert!(!h.app.main_locked());
+    h.press("ArrowDown").await;
+    h.press("F5").await;
+    assert!(h.app.file_ops.dialog.is_some());
+}

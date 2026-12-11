@@ -115,12 +115,9 @@ async fn both_ways_land_the_same_file() {
 }
 
 #[tokio::test]
-async fn native_overwrites_keep_target_birth_time_and_obey_attribute_option() {
+async fn native_overwrites_replace_the_target_and_obey_attribute_option() {
     use rc_ops::ConflictChoice;
-    use std::os::{
-        darwin::fs::FileTimesExt,
-        unix::fs::{MetadataExt, PermissionsExt},
-    };
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let root = tempfile::tempdir().expect("root");
     let file = source(root.path());
     fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).expect("source mode");
@@ -128,7 +125,6 @@ async fn native_overwrites_keep_target_birth_time_and_obey_attribute_option() {
         .expect("source")
         .modified()
         .expect("mtime");
-    let birth = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
     let harness = Harness::start();
     harness.local();
     for keep in [false, true] {
@@ -136,11 +132,8 @@ async fn native_overwrites_keep_target_birth_time_and_obey_attribute_option() {
         fs::create_dir(&target_dir).expect("dir");
         let target = target_dir.join("big.bin");
         fs::write(&target, b"old target").expect("old target");
-        fs::set_times(
-            &target,
-            fs::FileTimes::new().set_created(birth).set_modified(birth),
-        )
-        .expect("old dates");
+        // Replacements must use a new file, without restoring the withdrawn Created policy.
+        let old_inode = fs::metadata(&target).expect("old metadata").ino();
         let started = SystemTime::now() - Duration::from_secs(1);
         let mut spec = copy(&file, &target_dir, false);
         spec.options.keep_attributes = keep;
@@ -148,7 +141,7 @@ async fn native_overwrites_keep_target_birth_time_and_obey_attribute_option() {
         let done = harness.run(spec).await;
         assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
         let metadata = fs::metadata(&target).expect("target");
-        assert_eq!(metadata.created().expect("created"), birth);
+        assert_ne!(metadata.ino(), old_inode, "staged replacement");
         if keep {
             assert_eq!(metadata.modified().expect("modified"), source_mtime);
             assert_eq!(metadata.mode() & 0o777, 0o640);

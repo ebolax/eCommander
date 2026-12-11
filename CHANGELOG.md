@@ -2,29 +2,63 @@
 
 Notable changes to eCommander are documented here.
 
-## 1.0.7 - 2026-12-12
+## 1.0.7 - 2026-12-11
 
 ### Added
-- Adjusted Delete window height: default reduced from 240 px to 180 px and minimum from 200 px to 160 px; old 400 px default removed.
-- Reorganized Pack files options into a two‑column layout (three rows, two columns) with Pack/Cancel buttons placed outside the drag area.
-- Set Unpack files default height to 300 px, independent of Pack window size.
-- Implemented a new Queue system for managing concurrent operations (copy, move, FTP/SFTP, Rclone Sync); each operation gets its own progress window and supports start, queue, pause, cancel, and background transfer.
-- Resolved Rclone sync F5/F6 activation issue by allowing new operations to launch while existing Rclone progress runs in the background; lock check removed from build process.
-- Fixed file identity verification to use actual file metadata instead of placeholder empty file values.
-- Added exFAT large file copy tests verifying concurrent 717 MiB + 16 MiB copy operations, retry‑overwrite logic, and proper handling of write‑permission restrictions; changes apply to exFAT, FAT32 (4 GB limit) and Paragon NTFS without code modifications.
-- Updated copy window height to 240 px, fixing the previously overly long Delete window.
+
+- Independent progress windows for concurrent operations. Return to the main window
+  and start another Copy or Move with F5/F6 while existing operations, including
+  Rclone Sync, keep their progress windows visible. Background (F2) remains optional.
+- Running operations and waiting jobs remain visible together in Queue. Additional
+  jobs can be queued while other operations run; each progress window's Pause,
+  Background and Cancel controls apply to its own operation.
+- Per-file destination waiting for overlapping Copy/Move operations. A new writer
+  shows **Waiting for destination** until the existing writer releases that file,
+  then rechecks normal conflict choices. Multi-file jobs wait only when they reach
+  the busy file; independent copies can continue in the same destination folder.
+  Waiting supports pause/cancel and does not require sending an operation to Background.
+- **Finishing...** in Copy/Move progress and Queue while file bytes are complete but
+  disk synchronization, verification or metadata work is still pending.
+
+### Changed
+
+- Removed custom Created-time preservation for Copy/Move replacements. Existing
+  destination creation times are no longer explicitly transferred to replacement
+  files, and modification-time updates no longer explicitly pin creation time.
+  Creation timestamps follow filesystem behavior. Eligible local Move overwrites
+  use the rename path again; source modification-time and permission options remain.
 
 ### Fixed
-- Shortened Delete confirmation window: default height 240 px → 180 px, minimum height 200 px → 160 px; old 400 px default records adjusted accordingly.
-- Visual refinements: Delete window no longer excessively long; UI layout tidied; packaging and unpackaging windows resized for better usability.
-- Resolved lock check issue in build process; cargo check -p ecommander --offline now passes without waiting for a non‑existent lock.
-- Fixed access‑time test failure cause (still pending investigation) – test preparation race condition addressed by stabilizing test startup.
-- Updated test suite: 185 application tests, 36 repository checks, 13 timeout tests passed; previously failing access‑time test remains a separate environment issue.
+
+- Compact permanent-delete and Move to Trash confirmations, including migration of
+  old oversized saved geometry. Copy/Move progress windows now default to 240 px high;
+  Rclone retains the space needed for its additional progress details.
+- Pack files options use two columns, with action buttons kept outside the scrollable
+  content. Unpack files has an independent, shorter default window size.
+- Local file publication on mounted volumes without exclusive-rename support,
+  including FSKit exFAT. Capability checks select one-pass copying into an exclusively
+  created destination, avoiding a second full write after progress reaches 100%.
+  Overwrites retain staged replacement safety; existing or concurrently created
+  destination files remain protected by the conflict policy.
+- Publication and cancellation cleanup compare paths against live file descriptors
+  instead of identity snapshots taken before writing, and leave replacements untouched.
+- Native writes synchronize in 8 MiB intervals. Actual filesystem synchronization
+  uses a longer, bounded timeout instead of the short transfer-silence deadline,
+  preventing premature timeout errors during slow external-drive flushes.
 
 ### Maintenance and documentation
-- Added regression coverage for Delete window sizing, Pack/Unpack UI layout, Queue system, exFAT large copy handling, file identity verification, Rclone sync lock removal, and test suite stability.
-- Updated documentation to reflect new UI layout, Queue behavior, exFAT test procedures, and file identity changes.
-- Consolidated changelog entries and ensured consistent formatting.
+
+- Added regression coverage for concurrent operation windows, independent controls,
+  dialog geometry, archive layouts, publication races, cancellation and sync deadlines.
+- Added opt-in external-volume tests using application timeout wrappers. Confirmed
+  concurrent 717 MiB copying and 16 MiB moving, directory refresh during the large
+  copy, overwrite retry and full content comparisons on an actual exFAT volume.
+- Stabilized access-time test fixtures before measurement and checked each metadata
+  operation separately. Cross-snapshot listing comparisons allow access-time values
+  to change while retaining other fields and timestamp-presence checks; dedicated
+  local timestamp tests continue to check exact values.
+- Updated administrator lifecycle test expectations to the current status messages,
+  and refreshed README and project documentation for the final behavior.
 
 ## 1.0.6 - 2026-12-10
 

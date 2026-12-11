@@ -53,6 +53,7 @@ mod sftp_case;
 mod sftp_transfer;
 mod sync_before_remove;
 mod system_copy;
+mod target_wait;
 mod transfer;
 mod transfer_as;
 mod transfer_masks;

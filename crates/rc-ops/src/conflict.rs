@@ -171,7 +171,12 @@ pub(crate) enum Decision {
 }
 
 /// The decision of `choice` for `source` meeting `target`.
-pub(crate) fn decide(choice: ConflictChoice, source: &Entry, target: &Entry, time_diff_sec: u64) -> Decision {
+pub(crate) fn decide(
+    choice: ConflictChoice,
+    source: &Entry,
+    target: &Entry,
+    time_diff_sec: u64,
+) -> Decision {
     match choice {
         ConflictChoice::Overwrite => Decision::Overwrite,
         ConflictChoice::Skip => Decision::Skip,
@@ -246,17 +251,26 @@ impl Runner {
     /// Moves the existing target `met` aside to a free numbered name. The rename never replaces:
     /// a name taken between the look and the rename is left alone and the next free one tried,
     /// [`ASIDE_TRIES`] times, then `already_exists`.
-    async fn move_aside(&self, met: &Path) -> Result<(), Step> {
+    async fn move_aside(&mut self, met: &VfsPath) -> Result<(), Step> {
         for _ in 0..ASIDE_TRIES {
-            let aside = auto_rename(self.dst.as_ref(), met, &self.job.control).await?;
-            match self.dst.rename_no_replace(met, &aside).await {
+            let aside = auto_rename(self.dst.as_ref(), &met.path, &self.job.control).await?;
+            let _aside_lease = self
+                .claim_target(
+                    &VfsPath {
+                        backend: met.backend.clone(),
+                        path: aside.clone(),
+                    },
+                    false,
+                )
+                .await?;
+            match self.dst.rename_no_replace(&met.path, &aside).await {
                 Ok(()) => return Ok(()),
                 Err(VfsError::AlreadyExists { .. }) => {}
                 Err(error) => return Err(error.into()),
             }
         }
         Err(OpsError::Vfs(VfsError::AlreadyExists {
-            path: met.to_path_buf(),
+            path: met.path.clone(),
         })
         .into())
     }
@@ -270,9 +284,9 @@ impl Runner {
         &mut self,
         item: &Item,
         source: &VfsPath,
-        target: &VfsPath,
+        target: &mut VfsPath,
+        lease: &mut Option<crate::target_write::Lease>,
     ) -> Result<Resolved, Step> {
-        let mut target = target.clone();
         if let Some(placement) = self.restored_placement(item, &target.path).await? {
             return Ok(Resolved::Write(placement));
         }
@@ -281,7 +295,7 @@ impl Runner {
                 Err(VfsError::NotFound { .. }) => match self.leftover_part(&target.path).await? {
                     Some(part) => (part_path(&target.path), part, true),
                     None => {
-                        let placement = Placement::new(target.path, WriteMode::CreateNew);
+                        let placement = Placement::new(target.path.clone(), WriteMode::CreateNew);
                         return Ok(Resolved::Write(placement));
                     }
                 },
@@ -307,27 +321,35 @@ impl Runner {
             };
             return match decision {
                 Decision::Resume => Ok(Resolved::Write(Placement {
-                    dest: target.path,
+                    dest: target.path.clone(),
                     mode: WriteMode::CreateNew,
                     resume: true,
                 })),
                 Decision::Overwrite if existing.is_dir_like() => {
                     Err(OpsError::KindMismatch { path: met }.into())
                 }
-                Decision::Overwrite => Ok(Resolved::Write(Placement::new(target.path, replace))),
+                Decision::Overwrite => Ok(Resolved::Write(Placement::new(
+                    target.path.clone(),
+                    replace,
+                ))),
                 Decision::Skip => Ok(Resolved::Skip),
                 Decision::Rename => {
                     let free =
                         auto_rename(self.dst.as_ref(), &target.path, &self.job.control).await?;
-                    Ok(Resolved::Write(Placement::new(free, WriteMode::CreateNew)))
+                    lease.take();
+                    target.path = free;
+                    *lease = Some(self.claim_target(target, false).await?);
+                    continue;
                 }
                 Decision::RenameExisting => {
-                    self.move_aside(&met).await?;
-                    let placement = Placement::new(target.path, WriteMode::CreateNew);
+                    self.move_aside(&shown).await?;
+                    let placement = Placement::new(target.path.clone(), WriteMode::CreateNew);
                     Ok(Resolved::Write(placement))
                 }
                 Decision::RenameTo(name) => {
+                    lease.take();
                     target.path.set_file_name(name);
+                    *lease = Some(self.claim_target(target, false).await?);
                     continue;
                 }
                 Decision::Cancel => Err(Step::Stop(Stop::Cancelled)),

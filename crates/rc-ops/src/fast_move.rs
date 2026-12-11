@@ -35,6 +35,17 @@ impl Runner {
             return false;
         }
         let to = target.path.join(name);
+        // Existing directories merge file by file; do not hold their entire subtree back.
+        if !matches!(self.dst.stat(&to).await, Err(VfsError::NotFound { .. })) {
+            return false;
+        }
+        let _lease = match self
+            .claim_target(&target.join(name), entry.kind == EntryKind::Dir)
+            .await
+        {
+            Ok(lease) => lease,
+            Err(_) => return false,
+        };
         if !matches!(self.dst.stat(&to).await, Err(VfsError::NotFound { .. })) {
             return false;
         }

@@ -113,12 +113,6 @@ impl Runner {
                     "selected entry is not a regular file or folder",
                 ));
             }
-            if tokio::fs::symlink_metadata(&dest)
-                .await
-                .is_ok_and(|meta| meta.is_symlink())
-            {
-                return Err(self.rclone_failure(&dest, "destination is a symbolic link"));
-            }
             if let Some(status) = &mut self.progress.rclone {
                 *status = Status {
                     phase: "scanning".into(),
@@ -129,6 +123,15 @@ impl Runner {
                 };
             }
             self.progress.current = Some((*source).clone());
+            let _lease = self
+                .claim_target(&rc_vfs::VfsPath::local(&dest), metadata.is_dir())
+                .await?;
+            if tokio::fs::symlink_metadata(&dest)
+                .await
+                .is_ok_and(|meta| meta.is_symlink())
+            {
+                return Err(self.rclone_failure(&dest, "destination is a symbolic link"));
+            }
             self.tick(true);
             let mut command = args(
                 if metadata.is_dir() { "sync" } else { "copyto" },
@@ -153,6 +156,9 @@ impl Runner {
         }
         if spec.clean_metadata && Path::new("/usr/sbin/dot_clean").is_file() {
             for (folder, status) in folders {
+                let _lease = self
+                    .claim_target(&rc_vfs::VfsPath::local(&folder), true)
+                    .await?;
                 self.progress.rclone = status;
                 if let Some(status) = &mut self.progress.rclone {
                     status.phase = "finishing".into();

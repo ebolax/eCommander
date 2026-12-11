@@ -96,6 +96,7 @@ pub(crate) struct Setup {
     pub(crate) rar_command: Option<std::path::PathBuf>,
     pub(crate) pack_password: Option<secrecy::SecretString>,
     pub(crate) job: Arc<JobShared>,
+    pub(crate) targets: Arc<crate::target_write::TargetWrites>,
     pub(crate) options: JobOptions,
     pub(crate) buffer_size: usize,
     pub(crate) progress_interval: std::time::Duration,
@@ -133,6 +134,7 @@ pub(crate) struct Runner {
     pub(crate) rar_command: Option<std::path::PathBuf>,
     pub(crate) pack_password: Option<secrecy::SecretString>,
     pub(crate) job: Arc<JobShared>,
+    pub(crate) targets: Arc<crate::target_write::TargetWrites>,
     pub(crate) options: JobOptions,
     pub(crate) buffer_size: usize,
     /// The stream pair's buffers, made once for all the job's files (RC-080-45).
@@ -179,7 +181,7 @@ pub(crate) struct Runner {
     pub(crate) ignore: Option<Arc<dyn crate::IgnoreRule>>,
     /// The Mark-of-the-Web the files written carry on (`zone_keep.rs`, RC-110-56).
     pub(crate) zone: crate::zone_keep::ZoneState,
-    meter: Meter,
+    pub(crate) meter: Meter,
     throttle: Throttle,
     /// The progress moved since the snapshot last took it (RC-080-45).
     unpublished: bool,
@@ -193,6 +195,7 @@ impl Runner {
             rar_command: setup.rar_command,
             pack_password: setup.pack_password,
             job: setup.job,
+            targets: setup.targets,
             options: setup.options,
             buffer_size: setup.buffer_size.max(1),
             buffers: Buffers::default(),

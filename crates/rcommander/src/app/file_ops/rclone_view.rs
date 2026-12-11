@@ -16,6 +16,8 @@ pub(super) fn card<'a>(job: &'a Tracked, tokens: &'static Tokens) -> Card<'a> {
     let status = progress.rclone.as_ref().expect("rclone progress");
     let phase = if job.paused() {
         t!("ops.paused")
+    } else if progress.waiting_for_target.is_some() {
+        t!("ops.waiting_target")
     } else {
         match status.phase.as_str() {
             "syncing" => t!("rclone.syncing"),

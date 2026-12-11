@@ -2,6 +2,49 @@
 
 Reviewed against current source, manifests and Git diff on 2026-12-06. Source and diff are authoritative; headless tests do not establish working native UI behavior.
 
+## Per-destination write waiting (2026-12-11)
+
+Implemented the owner's design: immediately started jobs and named-list jobs share queue-local
+TargetWrites leases. Copy/Move claims each destination before resolve can inspect a live final
+file or .ecpart, and holds it through publication, target sync and move-source removal. A job
+whose third file overlaps finishes its first two, waits at its third, then continues after the
+owner releases it. Following files remain in order; unrelated active jobs are unaffected.
+This does not move jobs between queue lists or change existing per-backend scheduling.
+
+Progress::waiting_for_target is optional/defaulted for compatibility. Progress and Queue show
+Waiting for destination; this is a running/paused job with a target wait, not a user question.
+Waiting publishes no transfer speed/ETA, does not time out like stalled disk I/O, and does not
+lock the main window. Cancel drops a waiting reservation without touching the owner's output.
+An active reservation remains held through its cleanup. Eligible overlapping waiters are FIFO;
+paused/cancelled waiters yield. Dropping a ticket releases it on all exits.
+
+Typed/automatic conflict renames release the previous reservation and acquire/recheck the new
+path before asking or writing; existing-target rename-aside also claims its new name. Same-job
+nested claims can finish ahead of a subtree waiter blocked by that job's original reservation,
+avoiding a dependency cycle. Local parent canonicalization (bounded and best effort), lexical
+normalization and backend case sensitivity identify target aliases within the same queue.
+
+Whole-directory fast moves lease a subtree only for free destinations; existing directories
+still merge file by file. Extraction uses the file lease, Pack groups lease their declared
+archive output, and rclone owns the selected file/subtree while syncing and reclaims a subtree
+for optional metadata cleanup. This is not an OS-wide lock: other applications, auxiliary
+checksum/split outputs and individual numbered archive parts are outside these leases.
+
+The native-copy overwrite regression still expected the explicitly withdrawn Created-time
+policy. Updated it to assert replacement inode/content/mtime/permissions without restoring
+Created-time preservation.
+
+Validation: eight destination-wait integration tests passed, covering a queued job's third
+file, cancellation on both sides, pausing a waiter, independent destinations, typed/automatic
+rename and local parent aliases. Four reservation unit tests cover FIFO, backend/subtree
+separation and nested-rename dependency avoidance. Six progress tests, five fast-move tests,
+six rclone tests (one optional live rclone test ignored), and 140 existing Copy/Move/conflict/
+resume/publication/queue/extract/pack/native-copy integration tests passed (one optional RAR
+volume test ignored). The app suite passed 186 tests (one existing IconServices test ignored),
+including starting a new F5 operation while another job waits for its target. All 36 repo
+lints and the workspace/all-targets check passed. No live external-volume write, interactive
+native UI verification, release build or packaging was performed for this change.
+
 ## Access-time test setup race resolved (2026-12-11)
 
 Instrumented the failing local property test after baseline setup, set_mtime, stat and

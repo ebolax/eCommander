@@ -217,6 +217,11 @@ impl App {
             // Put back after a restart, or paused once its connection retries were spent.
             _ if job.resumable => t!("queue.state.interrupted").to_owned(),
             Some(place) => t!("queue.waiting_place", place = place + 1),
+            None if matches!(job.state, JobState::Running | JobState::Counting)
+                && job.progress.waiting_for_target.is_some() =>
+            {
+                t!("ops.waiting_target").to_owned()
+            }
             None if job.state == JobState::Running && job.progress.is_finishing() => {
                 t!("ops.finishing").to_owned()
             }

@@ -11,8 +11,8 @@ mod lanes;
 mod lists;
 mod order;
 mod placement;
-mod restore;
 mod rclone;
+mod restore;
 mod setup;
 mod shared;
 mod submit;
@@ -63,6 +63,7 @@ struct Inner {
     jobs: Mutex<BTreeMap<JobId, Arc<JobShared>>>,
     lists: Mutex<lists::ListBoard>,
     lanes: Arc<Lanes>,
+    targets: Arc<crate::target_write::TargetWrites>,
     next: AtomicU64,
     sink: EventSink,
     hooks: Mutex<Hooks>,
@@ -97,6 +98,7 @@ impl Queue {
                 jobs: Mutex::new(BTreeMap::new()),
                 lists: Mutex::new(lists::ListBoard::default()),
                 lanes,
+                targets: Arc::default(),
                 next: AtomicU64::new(1),
                 sink,
                 hooks: Mutex::new(Hooks::default()),

@@ -45,6 +45,7 @@ impl Queue {
             rar_command: None,
             pack_password: None,
             job: Arc::clone(job),
+            targets: Arc::clone(&self.inner.targets),
             options,
             buffer_size: config.buffer_size,
             progress_interval: config.progress_interval,

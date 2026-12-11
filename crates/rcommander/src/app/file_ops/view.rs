@@ -337,6 +337,8 @@ pub(super) fn progress_card<'a>(
     let share = totals.share();
     let speed = if job.paused() {
         t!("ops.paused").to_owned()
+    } else if progress.waiting_for_target.is_some() {
+        t!("ops.waiting_target").to_owned()
     } else if progress.is_finishing() {
         t!("ops.finishing").to_owned()
     } else {

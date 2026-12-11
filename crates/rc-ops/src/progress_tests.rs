@@ -86,3 +86,22 @@ fn finishing_is_distinct_from_transferring_or_completed() {
     p.files_done = 1;
     assert!(!p.is_finishing());
 }
+
+#[test]
+fn destination_wait_has_no_transfer_speed_eta_or_finishing_state() {
+    let mut progress = Progress {
+        waiting_for_target: Some(VfsPath::local("/out/file")),
+        current: Some(VfsPath::local("/source/file")),
+        files_total: 2,
+        files_done: 1,
+        file_bytes_total: 10,
+        file_bytes_done: 10,
+        bytes_per_second: 100,
+        eta_seconds: Some(1),
+        ..Default::default()
+    };
+    progress.measure(&mut Meter::default(), Instant::now());
+    assert_eq!(progress.bytes_per_second, 0);
+    assert_eq!(progress.eta_seconds, None);
+    assert!(!progress.is_finishing());
+}

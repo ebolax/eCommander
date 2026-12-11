@@ -283,6 +283,7 @@ impl Runner {
                 backend: target.backend.clone(),
                 path: group.dest.clone(),
             };
+            let _lease = self.claim_target(&at, false).await?;
             let files: Vec<&Item> = group.items.iter().filter(|item| item.is_file()).collect();
             let (count, bytes) = (
                 files.len() as u64,

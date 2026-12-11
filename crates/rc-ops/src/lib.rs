@@ -80,6 +80,7 @@ mod runner;
 mod staging;
 mod stream_pair;
 mod system_copy;
+mod target_write;
 pub mod temp_name;
 mod trash;
 mod update;

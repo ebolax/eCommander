@@ -555,6 +555,20 @@ while some jobs are still being counted. Expand the bar to see individual job pr
 The **Queue (F2)** button or F2 in the initial Copy/Move dialog opens the Queue window
 after the operation is accepted into the queue.
 
+When another operation in the same queue is writing the same destination file, Copy/Move
+waits before checking whether that file exists or asking about an overwrite. Queue and the
+progress window show **Waiting for destination**. The wait applies to the individual file:
+if the third file of a multi-file operation is busy, its first two files finish, then that
+operation waits before its third and later files. Other independent operations can continue,
+including writes to different files in the same folder. Waiting does not require a prior
+Background action or an otherwise occupied queue list.
+
+After the writer releases the destination, the waiting operation rechecks it and applies the
+normal overwrite/skip/rename choice. Pause and Cancel remain available; cancelling a waiter
+leaves the current writer alone, and cancelling a writer lets the next waiter recheck its
+destination after cleanup. Paused waiters yield to eligible later writers. The protection
+covers participating jobs in eCommander's queue, not filesystem activity in other apps.
+
 Successfully completed operations disappear from the Queue list automatically. Failed,
 cancelled and partially completed operations (with skipped or failed files) remain listed
 for inspection.
