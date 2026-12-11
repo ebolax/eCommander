@@ -123,10 +123,6 @@ pub(crate) enum Request {
         path: PathBuf,
         time: std::time::SystemTime,
     },
-    Created {
-        original: PathBuf,
-        replacement: PathBuf,
-    },
     Attributes {
         path: PathBuf,
         change: SetAttributes,

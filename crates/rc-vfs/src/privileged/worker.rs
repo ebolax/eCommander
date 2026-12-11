@@ -180,16 +180,6 @@ async fn execute(request: Request, uid: Uid, gid: Gid) -> io::Result<Option<File
             validate(&path)?;
             fs.set_mtime(&path, time).await.map_err(vfs_error)?;
         }
-        Request::Created {
-            original,
-            replacement,
-        } => {
-            validate(&original)?;
-            validate(&replacement)?;
-            fs.preserve_created(&original, &replacement)
-                .await
-                .map_err(vfs_error)?;
-        }
         Request::Attributes { path, change } => {
             validate(&path)?;
             fs.set_attributes(&path, change).await.map_err(vfs_error)?;

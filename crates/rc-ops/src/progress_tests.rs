@@ -70,3 +70,19 @@ fn the_throttle_lets_one_event_through_per_interval() {
     assert!(always.ready(start));
     assert!(always.ready(start));
 }
+
+#[test]
+fn finishing_is_distinct_from_transferring_or_completed() {
+    let mut p = Progress {
+        files_total: 1,
+        ..Default::default()
+    };
+    assert!(!p.is_finishing());
+    p.begin_file(VfsPath::local("/file"), 100);
+    p.count(99);
+    assert!(!p.is_finishing());
+    p.count(1);
+    assert!(p.is_finishing());
+    p.files_done = 1;
+    assert!(!p.is_finishing());
+}

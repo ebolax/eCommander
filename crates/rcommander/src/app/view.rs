@@ -129,7 +129,9 @@ impl App {
         let window = self.compare_layer(window, tokens);
         // So do the standalone dialogs (RC-080-23), and the archive's password as a question.
         let archive = self.archive.as_ref().filter(|_| !self.dialog_windows.own);
-        let window = match archive.filter(|_| !self.windowed(DialogWindow::Archive)) {
+        let window = match archive.filter(|_| {
+            !self.windowed(DialogWindow::Archive) && !self.windowed(DialogWindow::Extract)
+        }) {
             Some(dialog) => stack![window, super::archive_ops::overlay(dialog, tokens)].into(),
             None => window,
         };

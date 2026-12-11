@@ -2,6 +2,219 @@
 
 Reviewed against current source, manifests and Git diff on 2026-12-06. Source and diff are authoritative; headless tests do not establish working native UI behavior.
 
+## Access-time test setup race resolved (2026-12-11)
+
+Instrumented the failing local property test after baseline setup, set_mtime, stat and
+set_properties. set_mtime initially retained atime; the change appeared while stat was awaited.
+Independent Python controls then reproduced the change without any eCommander/VFS call:
+new files were assigned a fixed atime, only stat was used to inspect them, and after a 1 ms
+passive wait their atime had become current. Waiting before assigning the baseline, or assigning
+it again after that first change, left it stable. The responsible external reader/host activity
+was not identified; there is no evidence here that the timestamp setters caused that change.
+
+Only test preparation/assertions changed. A shared local-test helper establishes a 50 ms quiet
+atime baseline, with a two-second setup deadline. It may reapply the expected atime during
+setup only. The property test then checks mtime/atime immediately after set_mtime, stat and
+set_properties separately, without resetting timestamps between those calls. The existing
+stat/plain-list/detail-list/batched-list timestamp test uses the same settled fixture and still
+checks exact atime values. A temporary negative control deliberately read file contents after
+set_mtime; the strict atime assertion caught it. That injected read was removed before the
+successful validation runs.
+
+Repeated local-suite runs exposed the same race in generic conformance: sequential list and
+list_batches snapshots compared whole Entry values, including an atime that another reader
+can change between calls. That comparison now retains all other fields and atime presence;
+exact atime values remain covered by the dedicated settled local timestamp test.
+
+Validation: the entire local VFS suite passed 20 consecutive runs (53 passed, one existing
+explicit-volume test ignored per run); all 13 memory-backend tests, 36 repo lints and the
+workspace/all-targets check passed. No production I/O behavior was changed, no additional test
+was ignored, and the withdrawn Created-time preservation policy remains removed. Earlier
+access-time failure notes below are historical and superseded by this investigation.
+
+## Creation-time preservation withdrawn (2026-12-11)
+
+At the owner's request, removed the custom Created-time preservation policy: staged overwrites
+no longer read the old target's creation time or apply it to a replacement. Local set_mtime
+again updates only modification time through std::fs, without explicitly pinning birth time.
+The preserve_created VFS/TimeoutFs/testing hooks, privileged Created request and local timestamp
+helper were removed. Local overwrite moves again use normal rename eligibility rather than
+being forced to copy solely to retain the old target's Created timestamp. Creation timestamps
+follow filesystem behavior; the source-mtime/permission option remains.
+
+Tests that required the withdrawn policy were removed. A regression test verifies overwrite
+moves retain source inode identity through rename for both metadata/Verify choices. exFAT
+one-pass copying, staged overwrite safety, bounded sync phases, concurrent jobs and compact
+progress windows remain in place. Earlier creation-time policy notes below are historical
+and superseded by this withdrawal.
+
+Validation: five fast-move tests (including restored overwrite rename), 13 timeout tests,
+seven publication, four overwrite, two sync-before-removal, eleven resume and 32 transfer
+integration tests passed. The full app suite passed 185 tests (one existing IconServices test
+ignored); all 36 repo lints and workspace/all-targets check passed. No release/package or
+interactive UI verification was run. The existing VFS access-time assertion still fails in isolation after rollback;
+removing Created preservation does not resolve that separate issue.
+
+## External-volume sync deadlines and concurrent refresh (2026-12-11)
+
+The owner reported drive_timed_out while copying 717 MiB alongside a successful 16 MiB move,
+with the moved file invisible on refresh until the large job ended. The original real-volume
+probe used bare LocalFs; it omitted the engine's TimeoutFs wrapper and did not validate panel
+listing during transfer. TimeoutFs treated a native fsync waiting more than 20 seconds without
+new byte progress as a stalled copy.
+
+CopyWatch now marks actual filesystem sync, without generating artificial progress.
+TimeoutFs retains the short request deadline for ordinary transfer silence, while marked sync
+uses the finite listing deadline (300 seconds by default, at least the request deadline).
+Transitions restart the silence clock; leaving sync restores the short deadline. Native
+publication/copy flushes every 8 MiB and at completion, limiting dirty output accumulated on
+FSKit volumes. Pause/cancel is checked on both sides of sync; the kernel call itself cannot
+be interrupted. Timeouts log the path, phase, bytes and selected deadline.
+
+Known volumes without exclusive rename now use the same native writer for overwrites into a
+unique stage, then the existing settlement/birth-time policy. The old destination remains
+until settlement; APFS/unknown-volume and explicit resume paths retain their existing behavior.
+
+The live regression now uses independent timed LocalFs backends for queue and panel, matching
+the engine, and starts the small operation only after large-copy progress. The new ignored
+`exfat_copy_move_and_refresh` test checks a completed small move appears in a listing while
+the big copy is active, then checks large-copy completion and overwrite retry with byte
+comparisons. The owner ran it on /Volumes/EV: the listing saw small.bin while the large job
+was Running; all operations and comparisons passed in 76.98 seconds (1 passed, 0 failed).
+Command: `RC_TEST_EXFAT_DIR=/Volumes/EV scripts/cargo.sh test -p rc-ops --offline --test ops
+exfat_copy_move_and_refresh -- --ignored --nocapture`.
+
+Validation: 13 timeout tests, five CopyWatch tests, seven native publication/ownership tests
+(one opt-in native-volume test ignored), seven publication integration tests and 16 existing
+move-timestamp/overwrite/sync-before-source-removal/native-copy/concurrent-queue tests passed.
+The full app suite passed 185 tests (one existing IconServices test ignored), including
+completed-local-move refresh and explicit refresh while another local job remains running.
+All 36 repo lints and workspace/all-targets check passed. No interactive UI verification,
+release build or packaging was performed.
+
+## One-pass external-volume copying and compact progress (2026-12-11)
+
+The owner reported another AlreadyExists after concurrently copying 717 MiB and 16 MiB,
+then a long wait at 100% on retry. The earlier fallback rewrote a complete stage into the
+final name, so the progress could remain at 100% throughout a second full write. Its prior
+real-volume test passed only up to 2 MiB; that did not validate this larger queue scenario.
+
+LocalFs now reads per-destination Darwin volume interface capabilities. Fresh local regular
+files on volumes explicitly lacking RENAME_EXCL stream once from the original source into
+CreateNew output, retaining pause/cancel, read-back Verify, live-descriptor ownership checks
+and move-size safety. Permission failures can fall back to the privileged streaming path.
+Unknown capabilities, explicit part-file resumes and overwrites retain their existing paths.
+The direct path exposes an incomplete final name while copying and does not keep a resumable
+stage after cancellation. Flushing still requires the filesystem to finish its sync call.
+
+Copying/Moving progress defaults to 720 x 240 (minimum height 220); persisted 280/400 heights
+migrate to 240. Rclone progress retains at least 280. Both progress and queue show Finishing...
+when all current-file bytes have arrived but finalization is still pending.
+
+A new opt-in queue test reproduces two concurrent 717 MiB/16 MiB copies and a large overwrite
+retry, with full byte comparisons, only inside unique temporary directories. Run:
+`RC_TEST_EXFAT_DIR=/Volumes/EV scripts/cargo.sh test -p rc-ops --offline --test ops
+exfat_large_concurrent_copies -- --ignored --nocapture`.
+The command environment cannot write /Volumes/EV. The owner ran this test on that actual
+external volume: both concurrent copies, the overwrite retry and full byte comparisons passed
+in 69.69 seconds (1 passed, 0 failed).
+
+Validation: six publication integration tests, five progress tests and 28 existing native-copy,
+move-timestamp, concurrent-queue, overwrite and resume integration tests passed. The app suite
+passed 184 tests (the existing IconServices test ignored); all 36 repo lints and the workspace
+all-targets check passed. The broader local VFS run passed 52 tests, with one selected-volume
+test ignored and one previously documented access-time assertion failing; the latter also
+failed in isolation. Publication/ownership and volume-query tests passed. Timestamp behavior
+and assertions were not changed. No release build, packaging or interactive UI check was run.
+
+## Publication identity checks on the external volume (2026-12-11)
+
+Owner testing reported a completed exFAT copy followed by AlreadyExists. The fallback
+compared the destination path's final identity with a snapshot taken while its file was still
+empty. Publication and cleanup now compare path metadata against the live open descriptor;
+the source stage uses the same live comparison before removal. Output guards retain their
+own descriptor, so cancellation cleanup still refuses a replacement or reused path. The
+CreateNew collision barrier and final verification remain unchanged. Identity mismatches
+also emit targeted diagnostics instead of being indistinguishable in the error log.
+
+Six local publication/ownership tests and three operation fallback tests passed. A dedicated
+opt-in test uses only a unique temporary directory on RC_TEST_EXFAT_DIR. The command sandbox
+refused temporary directory creation on /Volumes/EV even after the owner authorized it, so
+the owner ran the test in Terminal and confirmed it passed on the actual external volume:
+empty, 31-byte and 2 MiB files, Verify off/on, and collision checks that retain existing data.
+Run with `RC_TEST_EXFAT_DIR=/Volumes/EV scripts/cargo.sh test -p rc-vfs --offline
+publication_on_explicitly_selected_volume -- --ignored`.
+The final unfiltered app suite passed 183 tests (one existing IconServices test ignored),
+all 36 repo lints passed, and workspace/all-targets check passed.
+
+## File publication on FSKit exFAT (2026-12-11)
+
+The owner's external `/Volumes/EV` is mounted as exFAT via FSKit. A read-only
+`getattrlist(ATTR_VOL_CAPABILITIES)` probe reports a valid but absent
+`VOL_CAP_INT_RENAME_EXCL` capability; the checkout's APFS volume reports it present.
+Copies into unused local names previously failed at staged publication because
+`renamex_np(RENAME_EXCL)` was mandatory. No data on the external drive was changed during
+investigation; DiskManagement queries are unavailable in the command environment.
+
+`Runner::publish_part` retains the existing exclusive rename first. Only Unsupported falls
+back to `Vfs::publish_no_replace`; LocalFs copies the completed regular-file stage into a
+CreateNew destination, flushes it, optionally reads it back for Verify, then removes the
+stage. This fallback cannot publish atomically, but never replaces an existing target.
+Sources/final paths are checked for inode identity before stage removal. Symlink stages and
+nonregular files are refused; failed/cancelled output cleanup checks its created inode.
+CopyWatch carries pause/cancel and progress to TimeoutFs's existing silence deadline, so
+finalization is interruptible without being limited by total copy duration. Permission,
+I/O and space failures do not trigger the compatibility fallback. Existing overwrite
+creation-time preservation and native APFS clone/publication paths remain in place.
+
+Validation: five native publication tests and eleven TimeoutFs tests passed; three operation
+integration tests cover unsupported-rename completion with/without Verify, a racing target,
+and cancellation. Five existing system-copy and three move timestamp tests passed. The full
+app suite passed 183 tests (one existing IconServices test ignored), and all 36 repo lints
+passed. Workspace/all-targets check passed. No external-volume write, native interactive
+verification, release build or packaging was performed.
+
+## Administrator status text regression resolved (2026-12-11)
+
+The administrator lifecycle regression test expected obsolete success and failure wording.
+Its literal expectations now match the existing English catalogue, which distinguishes the
+administrator authorizing the request from the root privileges used by the command. Pending
+and cancellation wording, numeric error reporting, transient status handling and production
+execution code are unchanged. The prior error-42 failure was reproduced before this fix.
+
+Validation: the complete unfiltered app suite passed 183 tests, with only the existing live
+IconServices test ignored; all 36 repo lints passed. The administrator lifecycle test is no
+longer skipped. No native authorization prompt or privileged command was invoked.
+
+## Concurrent operation windows (2026-12-11)
+
+With separate dialog windows enabled, each directly started operation retains its own
+modeless progress window. Main-panel F5/F6, drag and checksum entry points are no longer
+blocked by these progress windows; input dialogs and job questions still block new forms.
+`DialogWindow::Progress(progress_id)` identifies each window and has a unique widget scope.
+Pause/Resume/Cancel, Background, F2/Escape and window close address only that operation.
+Queue/strip Show raises its existing window without hiding other operations. Opening windows
+are staggered. A stable progress ID passes through a multi-file batch so completing one
+member does not replace its native window. Modal job questions retain their existing global
+input barrier and temporarily hide only the asking operation's progress window until answered;
+other operations' windows remain visible and blocked.
+
+The scheduler already supports independent `AT_ONCE` operations beside queued work; no
+production scheduler changes were needed. OK uses that route, while Queue submits into its
+selected list with existing scheduling/connection limits. Queue retains running and waiting
+operations (subject to its existing list/show-at-once filters), and the background strip
+excludes operations already represented by progress windows. Turning separate dialog windows
+off retains the single overlay workflow. No version change or release packaging is included.
+
+Validation: workspace/all-targets check and all 36 repo lints passed. The app run passed 182
+tests with the IconServices test ignored and the previously recorded administrator lifecycle
+wording mismatch explicitly skipped; the initial unfiltered run reproduced that same failure.
+Three new app tests cover concurrent F5/F6, window-specific controls/close, and stable batch
+window identity. Existing modal and rclone tests now also cover independent operations.
+Four operation integration tests passed: the two-immediate-plus-queue scenario, running
+server downloads, per-connection limits and the global lane limit. Native multi-window
+focus/placement and live FTP/SFTP transfers were not verified interactively.
+
 ## rclone Sync command and operation (2026-12-10)
 
 `cm_rclonesync` maps to `rclone.sync`. The internal selector, User Commands/Start menu,
@@ -373,15 +586,12 @@ all return/drop paths. Listing filters hide owned paths regardless of ignore/hid
 ordinary listings expose orphan `.ecpart` and legacy `.rcpart` entries for recovery even when
 hidden files are off. Resumable legacy parts migrate with no-replace rename only when the new
 part is absent; an existing new-format part wins without modifying its legacy counterpart.
-Restored-job cancellation cleans whichever format is present. Copy publication and birth-time
-preservation still use the existing staged settle path.
+Restored-job cancellation cleans whichever format is present. Copy publication uses the
+existing staged settle path.
 
-Local staged overwrites preserve the existing regular target's creation time independently
-of `keep_attributes`. The completed part receives that time before replacement, so failure
-leaves the old target intact. Local `set_mtime` supplies the existing creation time explicitly
-to avoid macOS implicitly lowering it when applying an older source modification time.
-New copies retain their own creation time. The preservation option still controls source
-modification time and permissions; remote backends without birth-time support are unchanged.
+Created timestamps use normal filesystem copy/rename behavior. The custom preservation policy
+was withdrawn on 2026-12-11 (see the current handoff above). The preservation option controls
+source modification time and permissions.
 
 ### Clipboard, notifications and rename
 

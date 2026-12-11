@@ -44,6 +44,31 @@ pub fn follow_commands(panel: PanelId, follow: &FollowUp, done: bool) -> Vec<Com
 }
 
 impl App {
+    /// Queue/strip Show raises this operation's window without hiding any other operation.
+    pub(super) fn foreground_job(&mut self, job: JobId) -> Vec<Effect> {
+        if self.file_ops.jobs.get(job).is_none() {
+            return Vec::new();
+        }
+        if !self.dialog_windows.own {
+            let shown: Vec<_> = self
+                .file_ops
+                .jobs
+                .foreground_jobs()
+                .map(Tracked::id)
+                .collect();
+            for id in shown {
+                self.file_ops.jobs.set_foreground(id, false);
+            }
+        }
+        self.file_ops.jobs.set_foreground(job, true);
+        let Some(tracked) = self.file_ops.jobs.get(job) else {
+            return Vec::new();
+        };
+        self.dialog_window_front(crate::app::dialog_windows::DialogWindow::Progress(
+            tracked.progress_id,
+        ))
+    }
+
     /// Dismiss the progress window while its operation continues in the background.
     pub(super) fn background_job(&mut self, job: JobId) -> Vec<Effect> {
         if !self

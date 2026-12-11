@@ -2,7 +2,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::write;
+use super::{establish_access_time, write};
 use crate::{LinkKind, LocalFs, MemoryFs, PropertyChange, Vfs, VfsError, WriteMode};
 
 #[path = "local_props_unix_tests.rs"]
@@ -150,7 +150,7 @@ async fn local_names_its_link_kinds() {
 }
 
 /// `set_mtime` and `set_properties` change a file's and a folder's modification time and leave
-/// the access time alone (RC-110-45).
+/// the access time alone (RC-110-45). Each operation is checked separately without resetting it.
 #[tokio::test]
 async fn the_modification_time_is_set_on_a_file_and_a_folder_and_keeps_the_access_time() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -163,10 +163,25 @@ async fn the_modification_time_is_set_on_a_file_and_a_folder_and_keeps_the_acces
     let first = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
     let second = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
     for path in [&file, &folder] {
-        std::fs::set_times(path, std::fs::FileTimes::new().set_accessed(accessed))
-            .expect("set the access time");
+        establish_access_time(path, accessed).await;
         fs.set_mtime(path, first).await.expect("set_mtime");
-        assert_eq!(fs.stat(path).await.expect("stat").modified, Some(first));
+        let metadata = std::fs::metadata(path).unwrap();
+        assert_eq!(metadata.modified().unwrap(), first);
+        assert_eq!(
+            metadata.accessed().unwrap(),
+            accessed,
+            "set_mtime changed atime: {}",
+            path.display()
+        );
+        let entry = fs.stat(path).await.expect("stat");
+        assert_eq!(entry.modified, Some(first));
+        assert_eq!(entry.accessed, Some(accessed));
+        assert_eq!(
+            std::fs::metadata(path).unwrap().accessed().unwrap(),
+            accessed,
+            "stat changed atime: {}",
+            path.display()
+        );
         let change = PropertyChange {
             modified: Some(second),
             ..PropertyChange::default()
@@ -174,17 +189,12 @@ async fn the_modification_time_is_set_on_a_file_and_a_folder_and_keeps_the_acces
         fs.set_properties(path, change)
             .await
             .expect("set_properties");
-        let meta = std::fs::metadata(path).expect("metadata");
+        let metadata = std::fs::metadata(path).unwrap();
+        assert_eq!(metadata.modified().unwrap(), second);
         assert_eq!(
-            meta.modified().expect("mtime"),
-            second,
-            "{}",
-            path.display()
-        );
-        assert_eq!(
-            meta.accessed().expect("atime"),
+            metadata.accessed().unwrap(),
             accessed,
-            "{}",
+            "set_properties changed atime: {}",
             path.display()
         );
     }

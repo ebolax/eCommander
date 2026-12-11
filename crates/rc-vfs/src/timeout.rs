@@ -20,7 +20,9 @@
 //!
 //! A copy through the operating system ([`Vfs::copy_file`], RC-110-65) is one call as long as
 //! the file: it gets no time limit, but one on its silence - a copy whose bytes do not move for
-//! the request limit, unless it is paused, is stopped and is `drive_timed_out`. It is not among
+//! the request limit, unless it is paused, is stopped and is `drive_timed_out`. A marked
+//! filesystem sync instead gets the finite listing limit (at least the request limit): durable
+//! output can take longer without transferring another byte. It is not among
 //! the waiting calls of [`IoCancel`], which would take a long copy for a drive that hangs; the
 //! job that runs it stops it.
 //!
@@ -83,6 +85,44 @@ pub struct TimeoutFs {
 }
 
 impl TimeoutFs {
+    /// Data silence uses the request limit; actual filesystem sync gets the bounded long limit.
+    async fn watched<T>(
+        &self,
+        path: &Path,
+        watch: Arc<CopyWatch>,
+        copy: impl std::future::Future<Output = Result<T>>,
+    ) -> Result<T> {
+        tokio::pin!(copy);
+        let mut flushing = watch.is_flushing();
+        let (mut seen, mut since) = (watch.copied(), tokio::time::Instant::now());
+        loop {
+            tokio::select! {
+                done = &mut copy => return done,
+                () = tokio::time::sleep(SILENCE_LOOK) => {
+                    let copied = watch.copied();
+                    let now_flushing = watch.is_flushing();
+                    let limit = if now_flushing {
+                        self.timeouts.listing.max(self.timeouts.request)
+                    } else {
+                        self.timeouts.request
+                    };
+                    if copied != seen || watch.is_paused() || now_flushing != flushing {
+                        (seen, since) = (copied, tokio::time::Instant::now());
+                        flushing = now_flushing;
+                    } else if since.elapsed() >= limit {
+                        tracing::warn!(path = %path.display(), flushing, copied, seconds = limit.as_secs(), "copy stopped after filesystem silence");
+                        // Dropping the call stops the copy; its thread removes what it wrote.
+                        watch.cancel();
+                        return Err(VfsError::TimedOut {
+                            path: path.to_path_buf(),
+                            seconds: limit.as_secs(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     /// `inner` held to `timeouts`, with a switch of its own.
     #[must_use]
     pub fn new(inner: Arc<dyn Vfs>, timeouts: Timeouts) -> Self {
@@ -203,27 +243,38 @@ impl Vfs for TimeoutFs {
 
     async fn copy_file(&self, from: &Path, to: &Path, watch: Arc<CopyWatch>) -> Result<u64> {
         let copy = self.inner.copy_file(from, to, Arc::clone(&watch));
-        tokio::pin!(copy);
-        let limit = self.timeouts.request;
-        let (mut seen, mut since) = (watch.copied(), tokio::time::Instant::now());
-        loop {
-            tokio::select! {
-                done = &mut copy => return done,
-                () = tokio::time::sleep(SILENCE_LOOK) => {
-                    let copied = watch.copied();
-                    if copied != seen || watch.is_paused() {
-                        (seen, since) = (copied, tokio::time::Instant::now());
-                    } else if since.elapsed() >= limit {
-                        // Dropping the call stops the copy; its thread removes what it wrote.
-                        watch.cancel();
-                        return Err(VfsError::TimedOut {
-                            path: from.to_path_buf(),
-                            seconds: limit.as_secs(),
-                        });
-                    }
-                }
-            }
-        }
+        self.watched(from, watch, copy).await
+    }
+
+    async fn publish_no_replace(
+        &self,
+        from: &Path,
+        to: &Path,
+        watch: Arc<CopyWatch>,
+        verify: bool,
+    ) -> Result<()> {
+        let publication = self
+            .inner
+            .publish_no_replace(from, to, Arc::clone(&watch), verify);
+        self.watched(to, watch, publication).await
+    }
+
+    async fn atomic_publish_supported(&self, path: &Path) -> Result<bool> {
+        self.request(path, self.inner.atomic_publish_supported(path))
+            .await
+    }
+
+    async fn copy_file_direct(
+        &self,
+        from: &Path,
+        to: &Path,
+        watch: Arc<CopyWatch>,
+        verify: bool,
+    ) -> Result<u64> {
+        let copy = self
+            .inner
+            .copy_file_direct(from, to, Arc::clone(&watch), verify);
+        self.watched(to, watch, copy).await
     }
 
     async fn mkdir(&self, path: &Path, recursive: bool) -> Result<()> {
@@ -257,11 +308,6 @@ impl Vfs for TimeoutFs {
 
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         self.request(path, self.inner.set_mtime(path, modified))
-            .await
-    }
-
-    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
-        self.request(original, self.inner.preserve_created(original, replacement))
             .await
     }
 

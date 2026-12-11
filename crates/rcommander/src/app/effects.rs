@@ -60,10 +60,10 @@ impl App {
             Effect::Task(task) => task,
             Effect::WalkFields { back, then } => {
                 let kind = self.dialog_windows.focused_kind();
-                let scope = Some(iced::widget::Id::new(kind.map_or(
-                    "window.main.focus",
-                    super::dialog_windows::DialogWindow::key,
-                )));
+                let scope = Some(kind.map_or_else(
+                    || iced::widget::Id::new("window.main.focus"),
+                    super::dialog_windows::DialogWindow::focus_id,
+                ));
                 let walk = field_walk::walk(back, scope.clone());
                 match then {
                     Some(then) => walk.chain(field_walk::focused_in(scope).map(then)),

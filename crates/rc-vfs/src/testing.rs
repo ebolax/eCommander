@@ -100,9 +100,6 @@ pub trait Forward: Send + Sync {
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         self.inner().set_mtime(path, modified).await
     }
-    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
-        self.inner().preserve_created(original, replacement).await
-    }
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {
         self.inner().set_attributes(path, change).await
     }
@@ -165,9 +162,6 @@ impl<T: Forward> Vfs for T {
     }
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         Forward::set_mtime(self, path, modified).await
-    }
-    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
-        Forward::preserve_created(self, original, replacement).await
     }
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {
         Forward::set_attributes(self, path, change).await

@@ -18,9 +18,18 @@ impl App {
         let modal = front
             .and_then(|id| books.kind_of(id))
             .is_some_and(|kind| kind.modal());
+        let background_question = books.asked_job().map_or_else(
+            || self.file_ops.jobs.foreground().is_none(),
+            |job| {
+                self.file_ops
+                    .jobs
+                    .get(job)
+                    .is_none_or(|job| !job.foreground)
+            },
+        );
         if !modal
             && books.kind_of(id).is_some_and(DialogWindow::asks)
-            && self.file_ops.jobs.foreground().is_none()
+            && background_question
             && self.queue_window.is_some()
             && self.windowed(DialogWindow::Queue)
             && let Some(queue) = books.visible(DialogWindow::Queue)

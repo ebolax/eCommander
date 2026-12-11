@@ -50,8 +50,8 @@ impl App {
     ) -> Option<Element<'_, Message>> {
         let ops = &self.file_ops;
         match kind {
-            DialogWindow::Progress => {
-                let job = ops.jobs.foreground()?;
+            DialogWindow::Progress(id) => {
+                let job = ops.jobs.progress_job(id)?;
                 let now = Instant::now();
                 let figures = (ops.jobs.totals(job.id()), ops.jobs.timing(job.id(), now));
                 Some(view::progress_card(job, figures, tokens).1)
@@ -77,9 +77,9 @@ impl App {
     pub(in crate::app) fn file_ops_title(&self, kind: DialogWindow) -> &'static str {
         let ops = &self.file_ops;
         match kind {
-            DialogWindow::Progress => ops
+            DialogWindow::Progress(id) => ops
                 .jobs
-                .foreground()
+                .progress_job(id)
                 .map_or("", |job| view::kind_title(&job.snapshot.kind)),
             DialogWindow::Conflict | DialogWindow::JobError => {
                 match ops

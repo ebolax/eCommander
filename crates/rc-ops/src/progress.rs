@@ -96,6 +96,15 @@ impl Meter {
 }
 
 impl Progress {
+    /// File bytes have arrived; flushing, verification or metadata work may still be pending.
+    #[must_use]
+    pub fn is_finishing(&self) -> bool {
+        self.current.is_some()
+            && self.file_bytes_total > 0
+            && self.file_bytes_done >= self.file_bytes_total
+            && self.files_done < self.files_total
+    }
+
     /// The file at `path` of `size` bytes is at work: its own bytes start at 0.
     pub(crate) fn begin_file(&mut self, path: VfsPath, size: u64) {
         self.current = Some(path);

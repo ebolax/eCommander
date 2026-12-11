@@ -118,7 +118,7 @@ impl App {
             layers.extend(self.question_layers(tokens));
         }
         container(stacked(layers))
-            .id(kind.map_or("window.main.focus", DialogWindow::key))
+            .id(kind.map_or_else(|| Id::new("window.main.focus"), DialogWindow::focus_id))
             .into()
     }
 
@@ -287,7 +287,14 @@ impl App {
     /// Makes the window of `kind`, invisible, or takes back the one hidden since its dialog
     /// last closed; it shows when it is ready ([`App::on_dialog_window`]).
     fn open_dialog_window(&mut self, kind: DialogWindow) -> Task<Message> {
-        let geometry = self.dialog_windows.geometry(kind, self.window.geometry());
+        let mut geometry = self.dialog_windows.geometry(kind, self.window.geometry());
+        if let DialogWindow::Progress(id) = kind
+            && self.file_ops.jobs.progress_job(id).is_some_and(|job| {
+                matches!(job.snapshot.kind, rc_engine::JobKind::RcloneSync { .. })
+            })
+        {
+            geometry.height = geometry.height.max(280.0);
+        }
         let since = Instant::now();
         if let Some(id) = self.dialog_windows.reopen(kind, geometry) {
             let ready = DialogWindowMsg::Ready {
@@ -331,7 +338,9 @@ impl App {
                 // is there: the focus asked for with the dialog reached no window yet.
                 let focus = self.opening_focus(kind);
                 let shown = DialogWindowMsg::Shown { id, since, reused };
-                let show = if kind == DialogWindow::Progress && self.question_window().is_some() {
+                let show = if matches!(kind, DialogWindow::Progress(_))
+                    && self.question_window().is_some()
+                {
                     platform::dialog_window::show_unfocused(id)
                 } else {
                     platform::dialog_window::show(id, main, kind.modal())

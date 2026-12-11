@@ -393,7 +393,7 @@ impl App {
         moving: bool,
         origin: dropped::Origin,
     ) -> Vec<Effect> {
-        if self.file_ops.modal() || self.drag.question.is_some() {
+        if self.file_ops_blocks_panel() || self.drag.question.is_some() {
             self.pane_mut(panel).show_error(t!("drop.busy").to_owned());
             return Vec::new();
         }

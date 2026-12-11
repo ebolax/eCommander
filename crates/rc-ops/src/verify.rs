@@ -30,6 +30,16 @@ impl Runner {
         if self.options.verify {
             self.verify(dest, expected).await?;
         }
+        self.check_copy_size(item, dest, bytes).await
+    }
+
+    /// Native direct copying verifies its contents in the VFS, then shares the move-size guard.
+    pub(crate) async fn check_copy_size(
+        &self,
+        item: &Item,
+        dest: &Path,
+        bytes: u64,
+    ) -> Result<(), Step> {
         if !self.moving {
             return Ok(());
         }

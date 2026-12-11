@@ -421,3 +421,65 @@ async fn a_paused_system_copy_is_not_timed_out() {
     assert!(waited.is_err(), "still waiting after the request limit");
     assert!(!watch.is_cancelled());
 }
+
+/// Real disk sync may exceed the short request deadline without producing more bytes.
+#[tokio::test(start_paused = true)]
+async fn copy_flush_uses_a_longer_but_finite_deadline() {
+    for hangs in [false, true] {
+        let fs = share(Duration::ZERO);
+        let watch = Arc::new(CopyWatch::new());
+        let worker = Arc::clone(&watch);
+        let copy = async move {
+            worker.report(1024);
+            worker.set_flushing(true);
+            if hangs {
+                std::future::pending::<()>().await;
+            } else {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+            }
+            worker.set_flushing(false);
+            Ok(1024_u64)
+        };
+        let started = tokio::time::Instant::now();
+        let result = fs
+            .watched(Path::new("/flush"), Arc::clone(&watch), copy)
+            .await;
+        if hangs {
+            assert!(matches!(
+                result,
+                Err(VfsError::TimedOut { seconds: 300, .. })
+            ));
+            assert!(watch.is_cancelled());
+            assert!(started.elapsed() < Duration::from_secs(302));
+        } else {
+            assert_eq!(result.unwrap(), 1024);
+            assert!(!watch.is_cancelled());
+            assert!(!watch.is_flushing());
+        }
+        assert!(started.elapsed() >= Duration::from_secs(60));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn transfer_after_a_flush_returns_to_the_short_silence_limit() {
+    let fs = share(Duration::ZERO);
+    let watch = Arc::new(CopyWatch::new());
+    watch.set_flushing(true);
+    let worker = Arc::clone(&watch);
+    let copy = async move {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        worker.set_flushing(false);
+        std::future::pending::<Result<u64>>().await
+    };
+    let started = tokio::time::Instant::now();
+    let result = fs
+        .watched(Path::new("/copy"), Arc::clone(&watch), copy)
+        .await;
+    assert!(matches!(
+        result,
+        Err(VfsError::TimedOut { seconds: 20, .. })
+    ));
+    assert!(started.elapsed() >= Duration::from_secs(80));
+    assert!(started.elapsed() < Duration::from_secs(82));
+    assert!(watch.is_cancelled());
+}

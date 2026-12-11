@@ -3,8 +3,8 @@
 //! (RC-080-23, `dialog_windows.rs`, the password as a question, `dialog_windows/questions.rs`).
 
 use iced::{
-    Alignment, Element,
-    widget::{column, pick_list, row, scrollable, text_input},
+    Alignment, Element, Length,
+    widget::{column, container, pick_list, row, scrollable, text_input},
 };
 use rc_vault::ExposeSecret as _;
 
@@ -120,53 +120,61 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
     let gzip = settings.format == rc_engine::PackFormat::Gzip;
     let mut options = column![].spacing(6);
     if !gzip {
-        options = options.push(
-            column![
-                toggle(
-                    t!("archive_ops.recurse"),
-                    settings.recurse,
-                    PackOption::Recurse,
-                    editing
-                ),
-                toggle(
-                    t!("archive_ops.keep_paths"),
-                    settings.keep_paths,
-                    PackOption::KeepPaths,
-                    editing
-                ),
-            ]
-            .spacing(6),
-        );
+        options = options.push(option_pair(
+            toggle(
+                t!("archive_ops.recurse"),
+                settings.recurse,
+                PackOption::Recurse,
+                editing,
+            ),
+            toggle(
+                t!("archive_ops.keep_paths"),
+                settings.keep_paths,
+                PackOption::KeepPaths,
+                editing,
+            ),
+        ));
     }
-    if !pack.adding {
-        options = options.push(toggle(
+    let each = (!pack.adding).then(|| {
+        toggle(
             t!("archive_ops.each_own"),
             settings.each_own_archive,
             PackOption::EachOwn,
             editing,
-        ));
-    }
+        )
+    });
     if !gzip {
-        options = options
-            .push(toggle(
+        options = options.push(option_pair(
+            each.unwrap_or_else(|| iced::widget::Space::new().into()),
+            toggle(
                 t!("archive_ops.solid"),
                 settings.solid,
                 PackOption::Solid,
                 editing,
-            ))
-            .push(toggle(
-                t!("archive_ops.store_links"),
-                settings.store_links,
-                PackOption::StoreLinks,
-                editing,
-            ));
+            ),
+        ));
+    } else if let Some(each) = each {
+        options = options.push(each);
     }
-    let options = options.push(toggle(
+    let delete = toggle(
         t!("archive_ops.delete_sources"),
         settings.delete_sources,
         PackOption::DeleteSources,
         editing,
-    ));
+    );
+    let options = if !gzip {
+        options.push(option_pair(
+            toggle(
+                t!("archive_ops.store_links"),
+                settings.store_links,
+                PackOption::StoreLinks,
+                editing,
+            ),
+            delete,
+        ))
+    } else {
+        options.push(delete)
+    };
     let heading = if pack.adding {
         t!("archive_ops.add_to", count = count)
     } else {
@@ -263,12 +271,29 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             t!("archive_ops.confirm_yes")
         }
     };
-    scrollable(body.push(buttons(
-        Icon::Pack,
-        confirm,
-        pack.step != PackStep::Checking && super::pack_edit::ready(pack),
-    )))
-    .height(iced::Length::Shrink)
+    column![
+        scrollable(container(body).padding(iced::Padding::default().right(12)))
+            .height(Length::Fill),
+        buttons(
+            Icon::Pack,
+            confirm,
+            pack.step != PackStep::Checking && super::pack_edit::ready(pack),
+        ),
+    ]
+    .spacing(10)
+    .into()
+}
+
+/// Equal-width option columns preserve reading order and allow long labels to wrap.
+fn option_pair<'a>(
+    left: Element<'a, Message>,
+    right: Element<'a, Message>,
+) -> Element<'a, Message> {
+    row![
+        container(left).width(Length::Fill),
+        container(right).width(Length::Fill)
+    ]
+    .spacing(16)
     .into()
 }
 

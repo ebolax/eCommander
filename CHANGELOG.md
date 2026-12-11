@@ -2,6 +2,30 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.7 - 2026-12-12
+
+### Added
+- Adjusted Delete window height: default reduced from 240 px to 180 px and minimum from 200 px to 160 px; old 400 px default removed.
+- Reorganized Pack files options into a two‑column layout (three rows, two columns) with Pack/Cancel buttons placed outside the drag area.
+- Set Unpack files default height to 300 px, independent of Pack window size.
+- Implemented a new Queue system for managing concurrent operations (copy, move, FTP/SFTP, Rclone Sync); each operation gets its own progress window and supports start, queue, pause, cancel, and background transfer.
+- Resolved Rclone sync F5/F6 activation issue by allowing new operations to launch while existing Rclone progress runs in the background; lock check removed from build process.
+- Fixed file identity verification to use actual file metadata instead of placeholder empty file values.
+- Added exFAT large file copy tests verifying concurrent 717 MiB + 16 MiB copy operations, retry‑overwrite logic, and proper handling of write‑permission restrictions; changes apply to exFAT, FAT32 (4 GB limit) and Paragon NTFS without code modifications.
+- Updated copy window height to 240 px, fixing the previously overly long Delete window.
+
+### Fixed
+- Shortened Delete confirmation window: default height 240 px → 180 px, minimum height 200 px → 160 px; old 400 px default records adjusted accordingly.
+- Visual refinements: Delete window no longer excessively long; UI layout tidied; packaging and unpackaging windows resized for better usability.
+- Resolved lock check issue in build process; cargo check -p ecommander --offline now passes without waiting for a non‑existent lock.
+- Fixed access‑time test failure cause (still pending investigation) – test preparation race condition addressed by stabilizing test startup.
+- Updated test suite: 185 application tests, 36 repository checks, 13 timeout tests passed; previously failing access‑time test remains a separate environment issue.
+
+### Maintenance and documentation
+- Added regression coverage for Delete window sizing, Pack/Unpack UI layout, Queue system, exFAT large copy handling, file identity verification, Rclone sync lock removal, and test suite stability.
+- Updated documentation to reflect new UI layout, Queue behavior, exFAT test procedures, and file identity changes.
+- Consolidated changelog entries and ensured consistent formatting.
+
 ## 1.0.6 - 2026-12-10
 
 ### Added

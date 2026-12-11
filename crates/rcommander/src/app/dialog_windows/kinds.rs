@@ -9,11 +9,10 @@ use crate::{
     app::{
         App, Message, archive_ops, associations, button_bar,
         checksum::{self, ChecksumWindow},
-        connections, drive_bar, file_ops, multi_rename, properties, quick_connect, search,
-        settings, ssh_exec, tabs,
+        connections, drive_bar, file_ops, internal_command, multi_rename, properties,
+        quick_connect, search, settings, ssh_exec, tabs,
         tools::{disk_usage_view, select_duplicates_view},
         tree, user_commands, workspaces,
-        internal_command,
     },
     i18n::t,
     theme::{Tokens, layout},
@@ -34,10 +33,12 @@ impl App {
     pub(in crate::app) fn wanted_windows(&self) -> Vec<DialogWindow> {
         let books = &self.dialog_windows;
         let own = books.own;
-        let manager = self.connections.as_ref().is_some_and(|manager| {
-            !manager.prompt_only
-        });
+        let manager = self
+            .connections
+            .as_ref()
+            .is_some_and(|manager| !manager.prompt_only);
         let archive = self.archive.as_ref().is_some_and(archive_ops::windowed);
+        let extracting = matches!(self.archive, Some(archive_ops::ArchiveDialog::Extract(_)));
         let checksum_form = self
             .checksum
             .as_ref()
@@ -54,7 +55,8 @@ impl App {
                 DialogWindow::Network,
                 own && self.drive_bar.dialog.is_some(),
             ),
-            (DialogWindow::Archive, own && archive),
+            (DialogWindow::Archive, own && archive && !extracting),
+            (DialogWindow::Extract, own && extracting),
             (DialogWindow::ChecksumForm, own && checksum_form),
             (DialogWindow::Hotlist, own && self.tabs.editor.is_some()),
             (DialogWindow::SshExec, own && self.ssh_exec.is_some()),
@@ -172,7 +174,7 @@ impl App {
                 .dialog
                 .as_ref()
                 .map(|dialog| drive_bar::network_body(dialog, tokens)),
-            DialogWindow::Archive => self
+            DialogWindow::Archive | DialogWindow::Extract => self
                 .archive
                 .as_ref()
                 .filter(|dialog| archive_ops::windowed(dialog))
@@ -196,7 +198,7 @@ impl App {
             | DialogWindow::Delete
             | DialogWindow::Conflict
             | DialogWindow::JobError
-            | DialogWindow::Progress => self.file_ops_body(kind, tokens),
+            | DialogWindow::Progress(_) => self.file_ops_body(kind, tokens),
             DialogWindow::Question(question) => return self.question_layers_of(question, tokens),
             DialogWindow::Workspaces => self
                 .workspaces
@@ -263,7 +265,9 @@ impl App {
                 .dialog
                 .as_ref()
                 .map_or("", drive_bar::network_title),
-            DialogWindow::Archive => self.archive.as_ref().map_or("", archive_ops::title),
+            DialogWindow::Archive | DialogWindow::Extract => {
+                self.archive.as_ref().map_or("", archive_ops::title)
+            }
             DialogWindow::ChecksumForm => self.checksum.as_ref().map_or("", checksum::title),
             DialogWindow::Hotlist => t!("hotlist.dialog_title"),
             DialogWindow::SshExec => {
@@ -277,7 +281,7 @@ impl App {
             | DialogWindow::Delete
             | DialogWindow::Conflict
             | DialogWindow::JobError
-            | DialogWindow::Progress => self.file_ops_title(kind),
+            | DialogWindow::Progress(_) => self.file_ops_title(kind),
             DialogWindow::Question(question) => return self.question_title(question),
             DialogWindow::Workspaces => t!("workspaces.title"),
             DialogWindow::Tree => tree::dialog_title(),
@@ -304,7 +308,7 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
         DialogWindow::MultiRename => Some(multi_rename::Field::NameMask.id()),
         DialogWindow::QuickConnect => Some(quick_connect::HOST_FIELD),
         DialogWindow::Network => Some(drive_bar::network::REMOTE_FIELD),
-        DialogWindow::Archive => Some(archive_ops::TARGET_FIELD),
+        DialogWindow::Archive | DialogWindow::Extract => Some(archive_ops::TARGET_FIELD),
         DialogWindow::ChecksumForm => Some(checksum::FIRST_FIELD),
         DialogWindow::SshExec => Some(ssh_exec::COMMAND_FIELD),
         DialogWindow::Transfer | DialogWindow::NewItem => Some(file_ops::FIELD_ID),
@@ -325,7 +329,7 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
         | DialogWindow::Delete
         | DialogWindow::Conflict
         | DialogWindow::JobError
-        | DialogWindow::Progress
+        | DialogWindow::Progress(_)
         | DialogWindow::Tree
         | DialogWindow::SelectDuplicates
         | DialogWindow::DiskUsage => None,

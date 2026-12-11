@@ -142,9 +142,21 @@ pub async fn listing_describes_files_and_directories(vfs: &dyn Vfs, dir: &Path) 
     assert_eq!(entries[1].kind, EntryKind::Dir);
     assert_eq!(entries[1].size, 0, "a directory has size 0");
     assert!(entries[1].is_dir_like());
+    // Separate snapshots can have different access times if another reader touches a file.
+    // Keep presence and every other field equal; settled local timestamp tests check values.
+    let stable = |entries: Vec<Entry>| {
+        entries
+            .into_iter()
+            .map(|mut entry| {
+                let has_accessed = entry.accessed.is_some();
+                entry.accessed = None;
+                (has_accessed, entry)
+            })
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        batched(vfs, dir).await,
-        entries,
+        stable(batched(vfs, dir).await),
+        stable(entries),
         "list_batches lists what list does"
     );
 }

@@ -554,6 +554,7 @@
   "ops.speed_about": "{speed}/s, about {eta} left",
   "ops.speed": "{speed}/s, {eta} left",
   "ops.paused": "Paused",
+  "ops.finishing": "Finishing...",
   "ops.pause": "Pause",
   "ops.resume": "Resume",
   "ops.to_background": "Background (F2)",

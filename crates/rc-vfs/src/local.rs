@@ -6,10 +6,15 @@
 mod batches;
 mod describe;
 mod links;
+mod publication;
 pub(crate) mod space;
 mod system_copy;
-mod timestamps;
 mod unix;
+#[allow(
+    unsafe_code,
+    reason = "read-only Darwin volume-capability query isolated behind borrowed paths"
+)]
+mod volume;
 
 use crate::privileged::{self, Request};
 use unix as platform;
@@ -270,6 +275,55 @@ impl Vfs for LocalFs {
         })
     }
 
+    async fn publish_no_replace(
+        &self,
+        from: &Path,
+        to: &Path,
+        watch: Arc<CopyWatch>,
+        verify: bool,
+    ) -> Result<()> {
+        match self.rename_no_replace(from, to).await {
+            Err(VfsError::Unsupported { .. }) => {
+                let (source, target) = (from.to_path_buf(), to.to_path_buf());
+                let stop = StopOnDrop::new(&watch);
+                let result = blocking(WORK, to, move || {
+                    publication::copy_stage(&source, &target, &watch, verify)
+                        .map_err(|error| VfsError::from_io(error, &target))
+                })
+                .await;
+                stop.done();
+                result
+            }
+            result => result,
+        }
+    }
+
+    async fn atomic_publish_supported(&self, path: &Path) -> Result<bool> {
+        let shown = path.to_path_buf();
+        blocking(WORK, path, move || {
+            Ok(volume::atomic_publish_supported(&shown))
+        })
+        .await
+    }
+
+    async fn copy_file_direct(
+        &self,
+        from: &Path,
+        to: &Path,
+        watch: Arc<CopyWatch>,
+        verify: bool,
+    ) -> Result<u64> {
+        let (source, target) = (from.to_path_buf(), to.to_path_buf());
+        let stop = StopOnDrop::new(&watch);
+        let result = blocking(WORK, to, move || {
+            publication::copy_file(&source, &target, &watch, verify)
+                .map_err(|error| VfsError::from_io(error, &target))
+        })
+        .await;
+        stop.done();
+        result
+    }
+
     async fn remove_file(&self, path: &Path) -> Result<()> {
         let shown = path.to_path_buf();
         let result = blocking(WORK, path, move || {
@@ -310,7 +364,8 @@ impl Vfs for LocalFs {
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()> {
         let shown = path.to_path_buf();
         let result = blocking(WORK, path, move || {
-            timestamps::set_modified(&shown, modified)
+            std::fs::set_times(&shown, std::fs::FileTimes::new().set_modified(modified))
+                .map_err(io_err(&shown))
         })
         .await;
         privileged::unit(
@@ -322,20 +377,6 @@ impl Vfs for LocalFs {
             },
         )
         .await
-    }
-
-    async fn preserve_created(&self, original: &Path, replacement: &Path) -> Result<()> {
-        let request = Request::Created {
-            original: original.into(),
-            replacement: replacement.into(),
-        };
-        let shown = original.to_path_buf();
-        let (original, replacement) = (original.to_path_buf(), replacement.to_path_buf());
-        let result = blocking(WORK, &shown, move || {
-            timestamps::preserve_created(&original, &replacement)
-        })
-        .await;
-        privileged::unit(result, &shown, request).await
     }
 
     async fn set_attributes(&self, path: &Path, change: SetAttributes) -> Result<()> {

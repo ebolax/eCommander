@@ -109,6 +109,11 @@ impl DialogWindows {
         new
     }
 
+    /// The question last brought forward, retained until its closing window is handled.
+    pub(super) fn asked_job(&self) -> Option<JobId> {
+        self.asked
+    }
+
     /// Window `id` took the keyboard (`true`) or let go of it.
     pub fn focus(&mut self, id: window::Id, focused: bool) {
         if focused {
@@ -178,7 +183,21 @@ impl DialogWindows {
     pub fn geometry(&self, kind: DialogWindow, main: Geometry) -> Geometry {
         let place = kind.key();
         if let Some(open) = self.open.iter().rev().find(|open| open.kind.key() == place) {
-            return open.state.geometry();
+            let mut geometry = open.state.geometry();
+            if matches!(kind, DialogWindow::Progress(_)) && kind != open.kind {
+                // Stagger independent operations so their controls are not hidden together.
+                let origin = geometry.position.or_else(|| {
+                    main.position.map(|(x, y)| {
+                        (
+                            x + ((main.width - geometry.width) / 2.0).max(0.0),
+                            y + ((main.height - geometry.height) / 2.0).max(0.0),
+                        )
+                    })
+                });
+                geometry.position = origin.map(|(x, y)| (x + 28.0, y + 28.0));
+                geometry.maximized = false;
+            }
+            return geometry;
         }
         if let Some((_, stored)) = self.stored.iter().find(|(stored, _)| stored.key() == place) {
             return *stored;
@@ -214,7 +233,7 @@ impl DialogWindows {
         self.open.push(Open {
             kind,
             id,
-            state: WindowState::new(Some(geometry)),
+            state: WindowState::for_dialog(geometry, kind.min_size()),
             stage,
             opener: self.focused.filter(|focused| *focused != id),
         });
@@ -344,4 +363,3 @@ impl DialogWindows {
             .collect()
     }
 }
-

@@ -2,17 +2,11 @@
 
 use std::path::Path;
 
-use rc_vfs::{BackendId, EntryKind, VfsError, VfsPath, WriteMode};
+use rc_vfs::{BackendId, EntryKind, VfsError, VfsPath};
 
 use crate::{JobState, check_target, runner::Runner};
 
 impl Runner {
-    /// Local overwrites must stage a replacement to retain the target's birth time without
-    /// changing the source's metadata before publication succeeds. Free names still rename.
-    pub(crate) fn can_rename_file(&self, mode: WriteMode) -> bool {
-        self.rename_ok && !(self.src_id == BackendId::Local && mode == WriteMode::Truncate)
-    }
-
     /// A free destination on the same volume needs no transfer plan. All other cases
     /// retain the normal walk, including merges, cross-volume copies and guarded jobs.
     pub(crate) async fn fast_move_entry(

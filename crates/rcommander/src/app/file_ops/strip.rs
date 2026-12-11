@@ -28,7 +28,7 @@ use rc_engine::{
 
 use super::{
     FileOpsMsg,
-    jobs::{self, Totals, Tracked, share_of},
+    jobs::{self, Totals, share_of},
     view::{action, kind_title},
     wrap,
 };
@@ -126,11 +126,16 @@ impl App {
     /// The jobs of the bar, in the queue window's order: every unfinished one but the job in the
     /// progress window.
     pub(super) fn background(&self) -> Vec<&QueueEntry> {
-        let shown = self.file_ops.jobs.foreground().map(Tracked::id);
         self.file_ops
             .bar
             .iter()
-            .filter(|entry| Some(entry.job.id) != shown)
+            .filter(|entry| {
+                !self
+                    .file_ops
+                    .jobs
+                    .foreground_jobs()
+                    .any(|job| job.id() == entry.job.id)
+            })
             .collect()
     }
 

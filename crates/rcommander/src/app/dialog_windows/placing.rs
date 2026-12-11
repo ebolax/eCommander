@@ -16,12 +16,25 @@ pub async fn load(db: &Db) -> Vec<(DialogWindow, Geometry)> {
     let mut stored = Vec::new();
     for kind in DialogWindow::ALL {
         let geometry = db.get::<Geometry>(kind.key()).await.ok().flatten();
-        if let Some(geometry) = geometry.and_then(Geometry::sanitized) {
+        if let Some(mut geometry) = geometry.and_then(|value| value.sanitized_for(kind.min_size()))
+        {
+            // Recover delete prompts enlarged by the former main-window minimum as well.
+            if kind == DialogWindow::Delete && matches!(geometry.height, 240.0 | 400.0) {
+                geometry.height = kind.default_size().height;
+            }
+            if matches!(kind, DialogWindow::Progress(_)) && matches!(geometry.height, 280.0 | 400.0)
+            {
+                geometry.height = kind.default_size().height;
+            }
             stored.push((kind, geometry));
         }
     }
     stored
 }
+
+#[cfg(test)]
+#[path = "placing_tests.rs"]
+mod tests;
 
 /// The window of `kind` at `geometry`: the app's icon, invisible until it is placed
 /// (`platform::dialog_window::show`) and closed by the app, not by iced.

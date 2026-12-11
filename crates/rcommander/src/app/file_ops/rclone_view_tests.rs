@@ -64,6 +64,19 @@ async fn rclone_sync_adopts_foreground_progress_and_can_background_and_cancel() 
         Some("child.txt")
     );
 
+    // The ongoing rclone window must not block a new Copy/Move form in the main panel.
+    let main = iced::window::Id::unique();
+    h.app.dialog_windows = crate::app::dialog_windows::DialogWindows::new(main, Vec::new());
+    h.app.dialog_windows.own = true;
+    h.app.dialog_windows.focus(main, true);
+    h.press("ArrowDown").await;
+    for key in ["F5", "F6"] {
+        h.press(key).await;
+        assert!(h.app.file_ops.dialog.is_some(), "{key} while rclone runs");
+        assert!(h.app.file_ops.jobs.get(id).unwrap().foreground);
+        h.send(Message::FileOps(FileOpsMsg::Close)).await;
+    }
+
     h.send(Message::FileOps(FileOpsMsg::Background(id))).await;
     assert!(h.app.file_ops.jobs.foreground().is_none());
     assert!(!h.app.engine().ops().job(id).unwrap().state.is_finished());

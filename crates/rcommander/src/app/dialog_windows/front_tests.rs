@@ -18,7 +18,7 @@ fn job_questions_block_every_background_window_regardless_of_opening_order() {
     let main = window::Id::unique();
     for kind in [DialogWindow::Conflict, DialogWindow::JobError] {
         let question = up(kind);
-        let progress = up(DialogWindow::Progress);
+        let progress = up(DialogWindow::Progress(1));
         let search = up(DialogWindow::Search);
         assert!(kind.modal());
         for windows in [[question, progress, search], [search, progress, question]] {
@@ -49,6 +49,21 @@ async fn background_question_returns_to_queue_instead_of_its_main_window_opener(
     harness.app.dialog_windows.queue_own = true;
     harness.app.queue_window = Some(QueueWindow::default());
     harness.app.file_ops.jobs.set_foreground(1, false);
+    // A queued question must return to Queue even while an independent operation has a window.
+    let mut other = harness.app.file_ops.jobs.get(1).unwrap().snapshot.clone();
+    other.id = 2;
+    other.question = None;
+    other.state = rc_engine::JobState::Running;
+    harness.app.file_ops.jobs.adopt(
+        other,
+        rc_engine::PanelId::Left,
+        crate::app::file_ops::FollowUp::Refresh,
+        true,
+    );
+    harness.app.dialog_windows.new_question(Some(1));
+    let wanted = harness.app.wanted_windows();
+    assert!(wanted.contains(&DialogWindow::Progress(2)));
+    assert!(!wanted.contains(&DialogWindow::Progress(1)));
     harness
         .app
         .dialog_windows
@@ -90,7 +105,7 @@ async fn asking() -> (tempfile::TempDir, Harness, Up, Up) {
     use rc_engine::{EntryInfo, JobKind, JobSnapshot, JobState, PanelId, VfsPath};
     let (root, mut harness) = Harness::temp().await;
     let question = up(DialogWindow::Conflict);
-    let progress = up(DialogWindow::Progress);
+    let progress = up(DialogWindow::Progress(1));
     harness.app.dialog_windows.own = true;
     harness
         .app
@@ -342,7 +357,7 @@ async fn copying_window_is_hidden_during_question_and_restored_for_foreground_jo
     let (_root, mut harness, question, progress) = asking().await;
     let wanted = harness.app.wanted_windows();
     assert!(wanted.contains(&DialogWindow::Conflict));
-    assert!(!wanted.contains(&DialogWindow::Progress));
+    assert!(!wanted.contains(&DialogWindow::Progress(1)));
     let (_, closing) = harness.app.dialog_windows.difference(&wanted);
     assert!(closing.contains(&progress.id));
     assert!(!closing.contains(&question.id));
@@ -357,7 +372,7 @@ async fn copying_window_is_hidden_during_question_and_restored_for_foreground_jo
         .snapshot
         .question = None;
     let wanted = harness.app.wanted_windows();
-    assert!(wanted.contains(&DialogWindow::Progress));
+    assert!(wanted.contains(&DialogWindow::Progress(1)));
     assert!(!wanted.contains(&DialogWindow::Conflict));
     assert_eq!(harness.app.file_ops.jobs.foreground().unwrap().id(), 1);
     // An operation sent to the background must not acquire a new progress window.
@@ -366,6 +381,6 @@ async fn copying_window_is_hidden_during_question_and_restored_for_foreground_jo
         !harness
             .app
             .wanted_windows()
-            .contains(&DialogWindow::Progress)
+            .contains(&DialogWindow::Progress(1))
     );
 }

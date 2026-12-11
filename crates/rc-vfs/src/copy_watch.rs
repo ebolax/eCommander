@@ -20,6 +20,7 @@ const PAUSED_LOOK: Duration = Duration::from_millis(50);
 #[derive(Debug, Default)]
 pub struct CopyWatch {
     copied: AtomicU64,
+    flushing: AtomicBool,
     paused: AtomicBool,
     cancelled: AtomicBool,
 }
@@ -34,6 +35,17 @@ impl CopyWatch {
     #[must_use]
     pub fn copied(&self) -> u64 {
         self.copied.load(Ordering::Relaxed)
+    }
+
+    /// The copying thread is waiting for an actual filesystem sync, rather than new bytes.
+    #[must_use]
+    pub fn is_flushing(&self) -> bool {
+        self.flushing.load(Ordering::Acquire)
+    }
+
+    /// Marks only the duration of a filesystem sync; this does not invent byte progress.
+    pub fn set_flushing(&self, flushing: bool) {
+        self.flushing.store(flushing, Ordering::Release);
     }
 
     /// Holds the copy at its next piece (`true`) or lets it go on.

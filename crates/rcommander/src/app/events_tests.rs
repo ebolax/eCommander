@@ -15,11 +15,11 @@ async fn administrator_lifecycle_reports_failure_success_and_cancellation_as_tra
         ),
         (
             EngineEvent::RunAsAdminFinished { code: 42 },
-            "Administrator command failed (error 42).",
+            "Command with root privileges failed (error 42).",
         ),
         (
             EngineEvent::RunAsAdminFinished { code: 0 },
-            "Administrator command completed successfully.",
+            "Command completed successfully with root privileges.",
         ),
         (
             EngineEvent::RunAsAdminCancelled,

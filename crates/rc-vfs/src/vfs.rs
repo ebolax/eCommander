@@ -158,6 +158,41 @@ pub trait Vfs: Send + Sync {
         rename_after_look(self, from, to).await
     }
 
+    /// Whether this destination volume supports atomic, non-replacing publication.
+    /// Unknown backends retain staging; only a known missing capability selects direct writing.
+    async fn atomic_publish_supported(&self, _path: &Path) -> Result<bool> {
+        Ok(true)
+    }
+
+    /// One-pass local copy into a CreateNew destination on volumes without exclusive rename.
+    /// Unlike publication of a stage, the original source is never removed.
+    async fn copy_file_direct(
+        &self,
+        from: &Path,
+        _to: &Path,
+        _watch: Arc<CopyWatch>,
+        _verify: bool,
+    ) -> Result<u64> {
+        Err(VfsError::Unsupported {
+            path: from.into(),
+            operation: "direct local copying",
+        })
+    }
+
+    /// Publish a completed regular-file stage without replacing an existing target.
+    /// Local volumes without exclusive rename may copy into an exclusively created file;
+    /// that fallback is cancellable but not an atomic rename. The stage stays on failure.
+    /// `verify` requests read-back verification if publication requires another copy.
+    async fn publish_no_replace(
+        &self,
+        from: &Path,
+        to: &Path,
+        _watch: Arc<CopyWatch>,
+        _verify: bool,
+    ) -> Result<()> {
+        self.rename_no_replace(from, to).await
+    }
+
     /// Renames `from` onto `to` and replaces a file there in the same step, where the backend
     /// has a rename that does (RC-110-25): SFTP's `posix-rename@openssh.com`. By default it is
     /// [`Vfs::rename`], so a backend whose rename does not replace still answers
@@ -174,13 +209,6 @@ pub trait Vfs: Send + Sync {
 
     /// Sets the modification time.
     async fn set_mtime(&self, path: &Path, modified: SystemTime) -> Result<()>;
-
-    /// Preserve an existing regular file's creation time on its completed replacement.
-    /// Called before publishing a staged overwrite. Backends without creation-time support
-    /// leave the replacement unchanged; failure must leave the original untouched.
-    async fn preserve_created(&self, _original: &Path, _replacement: &Path) -> Result<()> {
-        Ok(())
-    }
 
     /// Changes permissions or attributes; a field the platform has no notion of fails with
     /// `Unsupported` before anything changes.

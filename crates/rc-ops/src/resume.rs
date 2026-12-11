@@ -140,7 +140,10 @@ impl Runner {
         item: &Item,
         placement: &Placement,
     ) -> Result<Moved, Step> {
-        if self.can_rename_file(placement.mode) {
+        if let Some(done) = self.copy_direct_if_needed(item, placement).await? {
+            return Ok(done);
+        }
+        if self.rename_ok {
             return self.copy_one(item, &placement.dest, placement.mode).await;
         }
         let part = part_path(&placement.dest);

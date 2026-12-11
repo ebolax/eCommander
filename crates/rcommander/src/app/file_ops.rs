@@ -21,8 +21,8 @@ mod jobs;
 mod mask_history;
 mod pace;
 mod question;
-mod resync;
 mod rclone_view;
+mod resync;
 mod run;
 mod strip;
 mod submit;
@@ -30,6 +30,10 @@ mod totals;
 mod transfer;
 mod view;
 mod window;
+
+#[cfg(test)]
+#[path = "file_ops_tests.rs"]
+mod tests;
 
 use iced::keyboard::Modifiers;
 use rc_engine::{
@@ -183,7 +187,7 @@ impl App {
         let (chord, captured) = match message {
             Message::Key(chord) => (chord, false),
             Message::KeyCaptured(chord) => (chord, true),
-            Message::Press if ops.modal() => return Some(Vec::new()),
+            Message::Press if ops.modal() && self.file_ops_have_keys() => return Some(Vec::new()),
             _ => return None,
         };
         let window_keys = self.file_ops_have_keys();
@@ -229,12 +233,7 @@ impl App {
                 Vec::new()
             });
         }
-        if let Some(job) = ops
-            .jobs
-            .foreground()
-            .filter(|_| window_keys)
-            .map(jobs::Tracked::id)
-        {
+        if let Some(job) = self.progress_job_with_keys() {
             // F2 as in the copy dialog: the job goes on behind the window (RC-010-26).
             if key("Escape") || key("F2") {
                 return Some(self.background_job(job));
@@ -266,7 +265,7 @@ impl App {
     /// list (into or inside an archive the archive's, RC-110-05). Nothing opens over another
     /// dialog or where there is nothing to work on.
     pub(super) fn open_file_dialog(&mut self, panel: PanelId, kind: FileDialog) -> Vec<Effect> {
-        if self.file_ops.modal() {
+        if self.file_ops_blocks_panel() {
             return Vec::new();
         }
         if let Some(rename) = &mut self.file_ops.rename {
@@ -359,7 +358,7 @@ impl App {
             }
             FileOpsMsg::Abort(job) => return self.steer_all(job, |job| Command::OpsCancel { job }),
             FileOpsMsg::Background(job) => return self.background_job(job),
-            FileOpsMsg::Foreground(job) => self.file_ops.jobs.set_foreground(job, true),
+            FileOpsMsg::Foreground(job) => return self.foreground_job(job),
             FileOpsMsg::Expand(open) => self.file_ops.expanded = open,
             FileOpsMsg::All(all) => return self.steer_background(all),
             FileOpsMsg::Conflict {

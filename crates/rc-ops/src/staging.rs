@@ -262,17 +262,16 @@ impl Runner {
         mode: WriteMode,
     ) -> Result<(), Unsettled> {
         let local = self.dst_id == Some(BackendId::Local);
-        if mode == WriteMode::Truncate {
-            self.dst
-                .preserve_created(dest, part)
-                .await
-                .map_err(|error| Unsettled {
-                    step: self.target_refused(error, dest),
-                    keep_part: false,
-                })?;
-        }
         let renamed = match mode {
-            WriteMode::CreateNew if local => self.dst.rename_no_replace(part, dest).await,
+            WriteMode::CreateNew if local => {
+                return self
+                    .publish_part(part, dest)
+                    .await
+                    .map_err(|step| Unsettled {
+                        step,
+                        keep_part: false,
+                    });
+            }
             WriteMode::Truncate => match replace_by_rename(self.dst.as_ref(), part, dest).await {
                 Ok(()) => Ok(()),
                 Err(unreplaced) if unreplaced.target_gone => {

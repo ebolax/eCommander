@@ -120,3 +120,45 @@ async fn existing_directory_still_merges_and_keeps_existing_files() {
 async fn cross_volume_directory_still_copies_before_removing_source() {
     move_tree(false, true, false).await;
 }
+
+#[tokio::test]
+async fn local_overwrite_moves_rename_the_source_file_instead_of_copying_it() {
+    use std::os::unix::fs::MetadataExt;
+    for keep in [false, true] {
+        for verify in [false, true] {
+            let root = tempfile::tempdir().unwrap();
+            let source = root.path().join("file");
+            let out = root.path().join("out");
+            std::fs::create_dir(&out).unwrap();
+            std::fs::write(&source, b"replacement").unwrap();
+            std::fs::write(out.join("file"), b"old target").unwrap();
+            let source_inode = std::fs::metadata(&source).unwrap().ino();
+            let queue = Queue::new(QueueConfig::default(), Arc::new(|_| {}));
+            queue.register(BackendId::Local, Backend::new(Arc::new(LocalFs)));
+            let job = queue
+                .submit(JobSpec {
+                    kind: JobKind::Move {
+                        sources: vec![VfsPath::local(&source)],
+                        target: VfsPath::local(&out),
+                    },
+                    options: JobOptions {
+                        keep_attributes: keep,
+                        verify,
+                        on_conflict: Some(crate::ConflictChoice::Overwrite),
+                        on_error: crate::ErrorPolicy::Cancel,
+                        ..Default::default()
+                    },
+                })
+                .unwrap();
+            let done = queue.wait(job.id).await.unwrap();
+            assert_eq!(done.state, JobState::Completed, "{done:?}");
+            assert!(done.failures.is_empty());
+            assert!(!source.exists());
+            assert_eq!(
+                std::fs::metadata(out.join("file")).unwrap().ino(),
+                source_inode
+            );
+            assert_eq!(std::fs::read(out.join("file")).unwrap(), b"replacement");
+        }
+    }
+}

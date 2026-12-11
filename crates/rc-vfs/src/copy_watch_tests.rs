@@ -41,3 +41,15 @@ fn dropping_the_guard_cancels_and_done_does_not() {
     drop(StopOnDrop::new(&watch));
     assert!(watch.is_cancelled());
 }
+
+#[test]
+fn flushing_reports_a_phase_without_manufacturing_progress() {
+    let watch = CopyWatch::new();
+    assert!(!watch.is_flushing());
+    watch.report(123);
+    watch.set_flushing(true);
+    assert!(watch.is_flushing());
+    assert_eq!(watch.copied(), 123);
+    watch.set_flushing(false);
+    assert!(!watch.is_flushing());
+}

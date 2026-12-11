@@ -57,12 +57,17 @@ impl Geometry {
     /// number.
     #[must_use]
     pub fn sanitized(self) -> Option<Self> {
+        self.sanitized_for(MIN_SIZE)
+    }
+
+    /// Dialogs use their own content limits instead of the main window's two-panel minimum.
+    pub(super) fn sanitized_for(self, minimum: Size) -> Option<Self> {
         if !self.width.is_finite() || !self.height.is_finite() {
             return None;
         }
         Some(Self {
-            width: self.width.clamp(MIN_SIZE.width, FAR),
-            height: self.height.clamp(MIN_SIZE.height, FAR),
+            width: self.width.clamp(minimum.width, FAR),
+            height: self.height.clamp(minimum.height, FAR),
             position: self.position.filter(|&(x, y)| on_screen(x, y)),
             maximized: self.maximized,
         })
@@ -105,6 +110,14 @@ impl WindowState {
     pub fn new(stored: Option<Geometry>) -> Self {
         Self {
             geometry: stored.and_then(Geometry::sanitized).unwrap_or_default(),
+            save_deadline: None,
+        }
+    }
+
+    /// Track a dialog without enlarging it to the main window's minimum size.
+    pub(super) fn for_dialog(geometry: Geometry, minimum: Size) -> Self {
+        Self {
+            geometry: geometry.sanitized_for(minimum).unwrap_or_default(),
             save_deadline: None,
         }
     }

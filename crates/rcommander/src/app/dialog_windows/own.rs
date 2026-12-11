@@ -94,6 +94,7 @@ impl App {
             | DialogWindow::QuickConnect
             | DialogWindow::Network
             | DialogWindow::Archive
+            | DialogWindow::Extract
             | DialogWindow::ChecksumForm
             | DialogWindow::Hotlist
             | DialogWindow::SshExec
@@ -102,7 +103,7 @@ impl App {
             | DialogWindow::Delete
             | DialogWindow::Conflict
             | DialogWindow::JobError
-            | DialogWindow::Progress
+            | DialogWindow::Progress(_)
             | DialogWindow::Tree
             | DialogWindow::SelectDuplicates
             // A question's window takes its input before (`questions.rs`).

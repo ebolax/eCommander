@@ -25,6 +25,11 @@ Lower crates do not depend on the engine. Keep filesystem operations below the a
 2. Input, native callbacks and async results become `Message`s. `App::apply` / `app/intercepts.rs` route them and return `Vec<Effect>`.
 3. `app/effects.rs`, `message.rs` and `subscription.rs` execute effects and serialize engine jobs; cursor moves can coalesce. `Engine::dispatch` returns outcomes and publishes `EngineEvent`s, consumed as `Message::Engine`.
 4. App `Pane`s hold snapshots plus scrolling/presentation state, including synthetic `..`. UI-owned dialogs gather input before dispatching/submitting operations; queue events drive progress, conflicts and refresh.
+5. Native progress windows use `DialogWindow::Progress(progress_id)` and per-window widget
+   scopes; `file_ops/jobs.rs` carries a stable identity across batch members. Modeless progress
+   does not block panel commands. Existing AT_ONCE operations run independently of scheduled
+   queue lanes; conflict/error questions retain the application-modal barrier.
+
 
 Paths below are relative to `crates/` unless noted; app paths are under `rcommander/src/`.
 
@@ -38,7 +43,8 @@ Paths below are relative to `crates/` unless noted; app paths are under `rcomman
 | Selection | `rc-engine/src/commands/selection.rs`, shared `State::remembered_selection` in `lib.rs` |
 | File filters/ignore list | `rc-engine/src/file_filter.rs`, `commands/{file_filters,panel_list_settings}.rs`, `settings/schema/panel_lists.rs`; app `app/cmdline/view.rs` |
 | Copy/Move masks | App `app/file_ops/{dialog,view,mask_history}.rs`, `app/mru.rs::TRANSFER_MASKS` (15 saved entries); `rc-ops/src/job.rs::JobOptions::file_mask`, `mask.rs::Mask::matches_transfer`, `walk.rs`; rename safeguards in `fast_move.rs`, `copy_dirs.rs` and `runner.rs` |
-| Local copy acceleration | `rc-ops/src/system_copy.rs` selects fresh, unverified local files >=1 MiB; `rc-vfs/src/local/system_copy.rs` normalizes clone metadata and cleans only owned output. Private `system_copy/native.rs` isolates the reason-scoped unsafe `fclonefileat`/xattr boundary. Unsupported/custom-metadata sources retain the resumable stream. Publication and old-target birth-time preservation remain in `rc-ops/src/staging.rs` |
+| Local copy acceleration | `rc-ops/src/system_copy.rs` selects fresh, unverified local files >=1 MiB; `rc-vfs/src/local/system_copy.rs` normalizes clone metadata and cleans only owned output. Private `system_copy/native.rs` isolates the reason-scoped unsafe `fclonefileat`/xattr boundary. Unsupported/custom-metadata sources retain the resumable stream. Staged publication remains in `rc-ops/src/staging.rs`; no old-target creation-time transfer is applied |
+| Local file publication | `rc-vfs/src/local/volume.rs` reads Darwin volume capabilities. For fresh local files on a volume known to lack exclusive rename, `rc-ops/src/publication.rs` selects one-pass CreateNew copying through `Vfs::copy_file_direct`. The native helper supports pause/cancel, optional read-back verification, 8 MiB flush intervals and descriptor-owned cleanup. CopyWatch identifies real sync waits so TimeoutFs uses its finite long deadline rather than treating them as stalled transfer bytes. Overwrites use the same native writer into a unique stage before normal settlement. Unknown volumes keep staged exclusive rename and `Vfs::publish_no_replace` compatibility fallback. APFS publication remains unchanged; creation timestamps follow filesystem copy/rename behavior. |
 | rclone Sync | Engine `commands/rclone.rs` snapshots panels and Programs settings; `registry/ops.rs` registers `rclone.sync` / `cm_rclonesync`. `rc-ops/src/rclone{.rs,/}` validates local placement, runs shell-free children with JSON stats and handles process groups/cleanup. App `file_ops/rclone_view.rs` supplies the progress body inside the standard tracked-job window/queue lifecycle. Exclusions use rclone syntax independently of panel/Copy masks. |
 | Inline rename | App `app/file_ops.rs`, `file_ops/dialog.rs::InlineRename`, `file_ops/window.rs::focus_task`, `file_ops/view.rs::rename_editor` |
 | Transient status | App `app/status_bar.rs::{show_info,expire_info,info_subscription}`, `app/subscription.rs`, `Message::InfoExpired` |

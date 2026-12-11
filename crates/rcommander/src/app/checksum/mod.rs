@@ -204,7 +204,7 @@ impl App {
             self.checksum,
             Some(ChecksumWindow::Create(_) | ChecksumWindow::Split(_) | ChecksumWindow::Combine(_))
         );
-        if busy || self.file_ops.modal() {
+        if busy || self.file_ops_blocks_panel() {
             return Vec::new();
         }
         let pane = self.pane(panel);
@@ -424,4 +424,3 @@ fn edit(window: &mut ChecksumWindow, message: ChecksumMsg) {
         _ => {}
     }
 }
-

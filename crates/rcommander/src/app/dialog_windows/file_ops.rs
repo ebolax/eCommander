@@ -34,10 +34,18 @@ impl App {
                 .as_ref()
                 .and_then(|dialog| dialog_window(dialog.kind)),
         );
-        // The job and its progress state stay intact while its modal question is answered.
-        if ops.jobs.foreground().is_some() && self.question_window().is_none() {
-            open.push(DialogWindow::Progress);
-        }
+        // Only the question's own progress window makes way; other operations stay visible.
+        let asking_progress = self
+            .question_window()
+            .and_then(|_| ops.jobs.asking())
+            .filter(|job| job.foreground)
+            .map(|job| job.progress_id);
+        open.extend(
+            ops.jobs
+                .foreground_jobs()
+                .filter(|job| Some(job.progress_id) != asking_progress)
+                .map(|job| DialogWindow::Progress(job.progress_id)),
+        );
         open
     }
 
@@ -61,6 +69,24 @@ impl App {
                 .dialog_windows
                 .focused_kind()
                 .is_some_and(DialogWindow::file_ops)
+    }
+
+    /// A modeless progress window does not block new commands in the main panels.
+    pub(in crate::app) fn file_ops_blocks_panel(&self) -> bool {
+        self.file_ops.dialog.is_some()
+            || self.file_ops.jobs.asking().is_some()
+            || (!self.dialog_windows.own && self.file_ops.jobs.foreground().is_some())
+    }
+
+    /// Keyboard actions always address the operation belonging to the focused window.
+    pub(in crate::app) fn progress_job_with_keys(&self) -> Option<rc_engine::JobId> {
+        if !self.dialog_windows.own {
+            return self.file_ops.jobs.foreground().map(|job| job.id());
+        }
+        let DialogWindow::Progress(id) = self.dialog_windows.focused_kind()? else {
+            return None;
+        };
+        self.file_ops.jobs.progress_job(id).map(|job| job.id())
     }
 
     /// A file-operation window takes input first only while the user has focused it.

@@ -67,7 +67,7 @@ impl Runner {
         remove_leftover(self.dst.as_ref(), &temp).await;
         remove_leftover(self.dst.as_ref(), &part_path(&placement.dest)).await;
         let start = self.progress.bytes_done;
-        let copied = match self.run_system_copy(item, &temp).await {
+        let copied = match self.run_native_copy(item, &temp, false).await {
             Ok(copied) => copied,
             Err(step) => {
                 remove_leftover(self.dst.as_ref(), &temp).await;
@@ -113,10 +113,19 @@ impl Runner {
     /// Runs the system's copy of `item` to `temp` to its end, counting its bytes as progress; a
     /// pause holds it, a cancel stops it - and waits until its thread removed what it wrote. A
     /// failure is the system copy's own: the stream tries the file then.
-    async fn run_system_copy(&mut self, item: &Item, temp: &Path) -> Result<u64, Step> {
+    pub(crate) async fn run_native_copy(
+        &mut self,
+        item: &Item,
+        temp: &Path,
+        direct: bool,
+    ) -> Result<u64, Step> {
         let watch = Arc::new(CopyWatch::new());
         let dst = Arc::clone(&self.dst);
-        let copy = dst.copy_file(&item.path, temp, Arc::clone(&watch));
+        let copy = if direct {
+            dst.copy_file_direct(&item.path, temp, Arc::clone(&watch), self.options.verify)
+        } else {
+            dst.copy_file(&item.path, temp, Arc::clone(&watch))
+        };
         tokio::pin!(copy);
         let mut look = tokio::time::interval(LOOK);
         look.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -130,7 +139,7 @@ impl Runner {
                     return Ok(copied);
                 }
                 _ = look.tick() => {
-                    self.count_copied(&mut counted, watch.copied());
+                    self.count_copied(&mut counted, if direct { watch.copied().min(item.entry.size) } else { watch.copied() });
                     let control = &self.job.control;
                     if control.is_paused() || control.is_cancelled() {
                         watch.set_paused(true);

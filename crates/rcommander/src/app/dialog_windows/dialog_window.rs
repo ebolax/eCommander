@@ -33,6 +33,7 @@ pub enum DialogWindow {
     QuickConnect,
     Network,
     Archive,
+    Extract,
     ChecksumForm,
     Hotlist,
     SshExec,
@@ -41,7 +42,7 @@ pub enum DialogWindow {
     Delete,
     Conflict,
     JobError,
-    Progress,
+    Progress(rc_engine::JobId),
     Question(Question),
     /// The workspaces window (RC-100-68).
     Workspaces,
@@ -62,8 +63,8 @@ pub enum DialogWindow {
 }
 
 impl DialogWindow {
-    /// Every kept place once.
-    pub const ALL: [Self; 39] = [
+    /// Every kept place once; progress uses a representative ID for its shared geometry key.
+    pub const ALL: [Self; 40] = [
         Self::Settings,
         Self::Queue,
         Self::Connections,
@@ -76,6 +77,7 @@ impl DialogWindow {
         Self::QuickConnect,
         Self::Network,
         Self::Archive,
+        Self::Extract,
         Self::ChecksumForm,
         Self::Hotlist,
         Self::SshExec,
@@ -84,7 +86,7 @@ impl DialogWindow {
         Self::Delete,
         Self::Conflict,
         Self::JobError,
-        Self::Progress,
+        Self::Progress(0),
         Self::Question(Question::HostKey),
         Self::Question(Question::Certificate),
         Self::Question(Question::VaultOffer),
@@ -119,6 +121,7 @@ impl DialogWindow {
             | Self::QuickConnect
             | Self::Network
             | Self::Archive
+            | Self::Extract
             | Self::ChecksumForm
             | Self::Hotlist
             | Self::SshExec
@@ -129,7 +132,7 @@ impl DialogWindow {
             | Self::JobError
             | Self::Tree
             | Self::SelectDuplicates => true,
-            Self::Progress
+            Self::Progress(_)
             | Self::Queue
             | Self::Connections
             | Self::Search
@@ -176,7 +179,7 @@ impl DialogWindow {
                 | Self::Delete
                 | Self::Conflict
                 | Self::JobError
-                | Self::Progress
+                | Self::Progress(_)
         )
     }
 
@@ -190,7 +193,15 @@ impl DialogWindow {
     /// to make (RC-080-23). Not the progress window: the time its window takes to be made keeps
     /// a job of a moment from flashing one.
     pub fn reused(self) -> bool {
-        self.file_ops() && self != Self::Progress
+        self.file_ops() && !matches!(self, Self::Progress(_))
+    }
+
+    /// Unique widget scope per window, independent of the shared persisted geometry key.
+    pub fn focus_id(self) -> iced::widget::Id {
+        match self {
+            Self::Progress(job) => iced::widget::Id::from(format!("window.progress.{job}")),
+            _ => iced::widget::Id::new(self.key()),
+        }
     }
 
     /// The setting its position and size are kept under, as JSON like `window.geometry`.
@@ -208,6 +219,7 @@ impl DialogWindow {
             Self::QuickConnect => "window.dialog.quick_connect",
             Self::Network => "window.dialog.network_drive",
             Self::Archive => "window.dialog.archive",
+            Self::Extract => "window.dialog.extract",
             Self::ChecksumForm => "window.dialog.checksum_form",
             Self::Hotlist => "window.dialog.hotlist",
             Self::SshExec => "window.dialog.ssh_exec",
@@ -216,7 +228,7 @@ impl DialogWindow {
             Self::Delete => "window.dialog.delete",
             Self::Conflict => "window.dialog.conflict",
             Self::JobError => "window.dialog.job_error",
-            Self::Progress => "window.dialog.progress",
+            Self::Progress(_) => "window.dialog.progress",
             Self::Question(question) => question.key(),
             Self::Workspaces => "window.dialog.workspaces",
             Self::Tree => "window.dialog.tree",
@@ -244,15 +256,16 @@ impl DialogWindow {
             Self::QuickConnect => Size::new(720.0, 540.0),
             Self::Network => Size::new(520.0, 320.0),
             Self::Archive => Size::new(720.0, 560.0),
+            Self::Extract => Size::new(720.0, 300.0),
             Self::ChecksumForm => Size::new(720.0, 460.0),
             Self::Hotlist => Size::new(760.0, 520.0),
             Self::SshExec => Size::new(760.0, 640.0),
             Self::Transfer => Size::new(720.0, 480.0),
             Self::NewItem => Size::new(520.0, 230.0),
-            Self::Delete => Size::new(720.0, 240.0),
+            Self::Delete => Size::new(720.0, 180.0),
             Self::Conflict => Size::new(720.0, 460.0),
             Self::JobError => Size::new(720.0, 260.0),
-            Self::Progress => Size::new(720.0, 280.0),
+            Self::Progress(_) => Size::new(720.0, 240.0),
             Self::Question(question) => question.default_size(),
             Self::Workspaces => Size::new(1000.0, 680.0),
             Self::Tree => Size::new(560.0, 560.0),
@@ -280,15 +293,16 @@ impl DialogWindow {
             Self::QuickConnect => Size::new(520.0, 440.0),
             Self::Network => Size::new(420.0, 260.0),
             Self::Archive => Size::new(520.0, 400.0),
+            Self::Extract => Size::new(520.0, 300.0),
             Self::ChecksumForm => Size::new(520.0, 320.0),
             Self::Hotlist => Size::new(600.0, 380.0),
             Self::SshExec => Size::new(560.0, 440.0),
             Self::Transfer => Size::new(520.0, 440.0),
             Self::NewItem => Size::new(420.0, 200.0),
-            Self::Delete => Size::new(480.0, 200.0),
+            Self::Delete => Size::new(480.0, 160.0),
             Self::Conflict => Size::new(600.0, 420.0),
             Self::JobError => Size::new(520.0, 220.0),
-            Self::Progress => Size::new(520.0, 250.0),
+            Self::Progress(_) => Size::new(520.0, 220.0),
             Self::Question(question) => question.min_size(),
             Self::Workspaces => Size::new(760.0, 480.0),
             Self::Tree => Size::new(400.0, 360.0),

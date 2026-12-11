@@ -136,3 +136,77 @@ async fn three_downloads_from_one_server_two_run_and_the_third_waits_for_a_cance
     }
     assert_eq!(names(&here, "/down").await, ["b.bin", "c.bin"]);
 }
+
+#[tokio::test]
+async fn two_immediate_copies_run_beside_a_queue_that_accepts_more_work() {
+    use rc_ops::{AT_ONCE, DEFAULT_LIST};
+    let harness = Harness::start();
+    let source_id = BackendId::Memory(9);
+    let source = Slow {
+        fs: MemoryFs::new(),
+        rate: RATE,
+    };
+    harness
+        .queue
+        .register(source_id.clone(), Backend::new(Arc::new(source.clone())));
+    let target = harness.memory_as(BackendId::Local);
+    write(&source.fs, "/data.bin", &payload(SIZE, 7)).await;
+    let spec = |name: &str| JobSpec {
+        kind: JobKind::Copy {
+            sources: vec![VfsPath {
+                backend: source_id.clone(),
+                path: "/data.bin".into(),
+            }],
+            target: VfsPath::local(format!("/target/{name}")),
+        },
+        options: JobOptions::default(),
+    };
+    let queue = &harness.queue;
+    let first = queue.submit_into(spec("first"), None, AT_ONCE).unwrap().id;
+    let second = queue.submit_into(spec("second"), None, AT_ONCE).unwrap().id;
+    let third = queue
+        .submit_into(spec("third"), None, DEFAULT_LIST)
+        .unwrap()
+        .id;
+    for id in [first, second, third] {
+        wait_for(queue, id, moving).await;
+    }
+    let fourth = queue
+        .submit_into(spec("fourth"), None, DEFAULT_LIST)
+        .unwrap()
+        .id;
+    let entries = queue.entries();
+    assert_eq!(entries.len(), 4);
+    for id in [first, second, third] {
+        assert!(moving(&queue.job(id).unwrap()));
+    }
+    assert_eq!(queue.job(fourth).unwrap().state, JobState::Queued);
+    assert_eq!(queue.job(fourth).unwrap().progress.bytes_done, 0);
+    assert_eq!(
+        entries
+            .iter()
+            .find(|entry| entry.job.id == fourth)
+            .unwrap()
+            .place,
+        Some(0)
+    );
+    for id in [first, second] {
+        queue.pause(id).unwrap();
+    }
+    queue.cancel(third).unwrap();
+    assert_eq!(harness.finish(third).await.state, JobState::Cancelled);
+    wait_for(queue, fourth, moving).await;
+    for id in [first, second, fourth] {
+        queue.cancel(id).unwrap();
+    }
+    for id in [first, second, fourth] {
+        assert_eq!(harness.finish(id).await.state, JobState::Cancelled);
+    }
+    assert!(
+        target
+            .list(Path::new("/target/third"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}

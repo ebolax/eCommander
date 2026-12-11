@@ -11,6 +11,33 @@ async fn write(fs: &LocalFs, path: &Path, mode: WriteMode, bytes: &[u8]) {
     stream.shutdown().await.expect("shutdown");
 }
 
+/// Newly created files can receive an asynchronous first access in the host environment.
+/// Establish a quiet baseline before measuring the VFS calls; never repair timestamps after
+/// a call under test. The same race was observed with only Python utime/stat and a short wait.
+async fn establish_access_time(path: &std::path::Path, accessed: std::time::SystemTime) {
+    use tokio::time::{Instant, sleep};
+    let deadline = Instant::now() + std::time::Duration::from_secs(2);
+    let mut quiet_since = Instant::now();
+    std::fs::set_times(path, std::fs::FileTimes::new().set_accessed(accessed))
+        .expect("set the access-time baseline");
+    loop {
+        sleep(std::time::Duration::from_millis(5)).await;
+        let actual = std::fs::metadata(path).unwrap().accessed().unwrap();
+        if actual != accessed {
+            std::fs::set_times(path, std::fs::FileTimes::new().set_accessed(accessed))
+                .expect("reset baseline after external setup access");
+            quiet_since = Instant::now();
+        } else if quiet_since.elapsed() >= std::time::Duration::from_millis(50) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "access time never settled before testing {}",
+            path.display()
+        );
+    }
+}
+
 fn by_name(mut entries: Vec<Entry>) -> Vec<Entry> {
     entries.sort_by(|a, b| a.name.cmp(&b.name));
     entries
@@ -218,6 +245,7 @@ async fn local_created_modified_and_accessed_times_remain_distinct() {
             .set_accessed(accessed),
     )
     .expect("set independent timestamps");
+    establish_access_time(&path, accessed).await;
     let metadata = fs::metadata(&path).expect("metadata");
     assert_eq!(metadata.created().expect("creation time"), created);
     let check = |entry: &Entry| {

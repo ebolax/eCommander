@@ -13,6 +13,53 @@ use crate::app::{
 };
 
 #[tokio::test]
+async fn pack_and_unpack_use_independent_window_geometry() {
+    use crate::app::{dialog_windows::DialogWindow, window_state::Geometry};
+
+    let source = tree(&[("sample.txt", "payload"), ("sample.zip", "archive fixture")]);
+    let other = tree(&[]);
+    let mut harness = Harness::open(source.path(), other.path()).await;
+    harness.app.dialog_windows.own = true;
+    let engine = harness.app.engine().clone();
+    for (mask, command, expected, absent) in [
+        (
+            "*.txt",
+            Command::ArchivePackHere {},
+            DialogWindow::Archive,
+            DialogWindow::Extract,
+        ),
+        (
+            "*.zip",
+            Command::ArchiveExtractHere {},
+            DialogWindow::Extract,
+            DialogWindow::Archive,
+        ),
+    ] {
+        engine
+            .dispatch(Command::SelectByMask(MaskRequest {
+                panel: None,
+                mask: Some(mask.into()),
+            }))
+            .await
+            .unwrap();
+        engine.dispatch(command).await.unwrap();
+        harness.settle().await;
+        let wanted = harness.app.wanted_windows();
+        assert!(wanted.contains(&expected));
+        assert!(!wanted.contains(&absent));
+        let geometry = harness
+            .app
+            .dialog_windows
+            .geometry(expected, Geometry::default());
+        assert_eq!(geometry.height, expected.default_size().height);
+        assert!(expected.modal());
+        harness.send(Message::Archive(ArchiveMsg::Close)).await;
+    }
+    assert_ne!(DialogWindow::Archive.key(), DialogWindow::Extract.key());
+    assert_eq!(DialogWindow::Extract.default_size().height, 300.0);
+}
+
+#[tokio::test]
 async fn pack_here_and_unpack_here_round_trip_in_the_source_folder() {
     let source = tree(&[("sample.txt", "round-trip payload")]);
     let other = tree(&[]);

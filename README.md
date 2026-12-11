@@ -485,8 +485,14 @@ a status message and stop. This is checked before opening the dialog and again b
 submission. Identical path text on different servers or backends represents different
 locations.
 
-In a transfer dialog, **OK** submits the operation to run immediately, subject to the
-queue's scheduling and concurrency limits. **Queue**, or the dialog's default **F2**
+With separate dialog windows enabled, each directly started operation has its own modeless
+progress window. Return to the main file panels and use **F5** or **F6** to start another
+operation without hiding the existing windows. Each window controls its own operation,
+including all files selected for that operation. FTP/FTPS/SFTP transfers and rclone Sync
+use the same progress-window management. Overwrite and error questions remain modal.
+
+In a transfer dialog, **OK** starts an independent operation without waiting behind queued
+transfers. **Queue**, or the dialog's default **F2**
 behavior, places it in the selected queue list. Closing or cancelling the input dialog
 submits no operation.
 
@@ -500,15 +506,9 @@ source's modification time and permissions. With it enabled, the destination rec
 source's Modified time and permissions; with it disabled, Modified reflects the copy and
 permissions follow normal file-creation rules. The source file is not modified.
 
-When overwriting an existing regular file, its destination **Created** time is preserved
-regardless of that option. A newly created destination keeps its own creation time. Copies
-still use a temporary file before replacing the old target. Creation-time preservation is
-performed before replacement; if it fails, the old target remains intact. Filesystems and
-remote backends that do not expose creation-time support may behave differently.
-
-Local **Move** overwrites preserve the existing target's Created time through the same
-temporary-file workflow. The source is removed after the replacement is published and synced.
-Moves to an unused name keep the fast rename path and retain the source's creation time.
+Created timestamps follow normal filesystem copy/rename behavior. Existing destination
+creation times are not explicitly transferred to replacements. Copies retain staged replacement
+safety; local moves can rename over an existing file without a separate copy when supported.
 
 Copies use a hidden temporary file beside the destination (`.filename.ecpart`, or
 `.filename.job.ecpart` for native copies) and rename it
@@ -518,6 +518,18 @@ and legacy `.rcpart` files remain visible in ordinary file lists for recovery or
 including when hidden files are disabled. Legacy copy parts can still be resumed; they are
 migrated to the new name without replacing an existing new-format part. Safety checks,
 overwrite protection, timestamp preservation and transfer resumption remain in place.
+
+Some mounted filesystems, including FSKit exFAT volumes, do not support exclusive rename.
+For fresh local copies to these volumes, eCommander checks the volume capability first and
+writes once into an exclusively created destination. It never replaces a file that appears
+meanwhile. Verify reads the finished output back; Pause and Cancel remain available, and
+cancellation removes only this operation's output. The destination is visible while being
+written and this path does not retain a resumable part file. Existing-target overwrites still
+use staging. Unknown volumes retain staged publication, with a compatibility copy only if
+exclusive rename actually returns Unsupported. At 100%, “Finishing...” indicates that flush,
+verification or metadata work remains. Native copies flush each 8 MiB to bound pending disk
+writes. Actual filesystem sync uses the longer, finite timeout; ordinary transfer silence still
+uses the short request timeout.
 
 Fresh local copies of at least 1 MiB can use APFS copy-on-write cloning when both locations
 are on a supporting filesystem. The files remain independent when edited. Cloning can be
@@ -757,8 +769,7 @@ folders. Enable **Clean macOS metadata after sync** below **rclone exclusions** 
 **Settings > Programs** to run `dot_clean` within selected folders after successful transfers,
 without recursively entering excluded directories. This checkbox is off by default. When off,
 the cleanup phase is skipped; empty folders are still created. Cleanup also requires that
-system tool to be available. rclone's own metadata behavior applies; eCommander's normal Copy/Move
-creation-time preservation is not applied to the external process.
+system tool to be available. rclone's own metadata behavior applies, including timestamps.
 
 #### Progress and interruption
 

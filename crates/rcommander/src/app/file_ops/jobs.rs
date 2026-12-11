@@ -27,6 +27,8 @@ pub struct Tracked {
     pub follow: FollowUp,
     /// In the progress window; otherwise in the background bar.
     pub foreground: bool,
+    /// Stable window identity as a multi-file operation advances through its batch.
+    pub progress_id: JobId,
     pub snapshot: JobSnapshot,
     /// "Skip all" was answered to a failing file: later ones are skipped without asking.
     pub skip_errors: bool,
@@ -115,6 +117,7 @@ impl Jobs {
             panel,
             follow,
             foreground,
+            progress_id: snapshot.id,
             snapshot,
             skip_errors: false,
             rename_to,
@@ -283,6 +286,16 @@ impl Jobs {
         self.list.iter().find(|job| job.foreground)
     }
 
+    /// Each independent operation can keep its own progress window open.
+    pub fn foreground_jobs(&self) -> impl Iterator<Item = &Tracked> {
+        self.list.iter().filter(|job| job.foreground)
+    }
+
+    pub fn progress_job(&self, progress_id: JobId) -> Option<&Tracked> {
+        self.foreground_jobs()
+            .find(|job| job.progress_id == progress_id)
+    }
+
     /// The jobs the window follows outside the progress window; the background bar shows the
     /// queue's own (`strip.rs`).
     #[cfg(test)]
@@ -372,6 +385,7 @@ impl Jobs {
             .find(|job| job.snapshot.batch == Some(batch))
         {
             next.foreground = true;
+            next.progress_id = done.progress_id;
         }
     }
 
@@ -415,13 +429,20 @@ impl Jobs {
         None
     }
 
-    /// Moves job `id` into the progress window (`true`) or the background bar; only one job is
-    /// in the window.
+    /// Shows or hides this operation without changing other operations' windows.
     pub fn set_foreground(&mut self, id: JobId, foreground: bool) {
+        let batch = self.get(id).and_then(|job| job.snapshot.batch);
+        let progress_id = self
+            .foreground_jobs()
+            .find(|job| batch.is_some() && job.snapshot.batch == batch)
+            .map_or(id, |job| job.progress_id);
         for job in &mut self.list {
             if job.id() == id {
                 job.foreground = foreground;
-            } else if foreground {
+                if foreground {
+                    job.progress_id = progress_id;
+                }
+            } else if foreground && batch.is_some() && job.snapshot.batch == batch {
                 job.foreground = false;
             }
         }
@@ -463,4 +484,3 @@ pub fn sources_of(kind: &JobKind) -> Vec<&rc_engine::VfsPath> {
         _ => Vec::new(),
     }
 }
-
