@@ -41,6 +41,7 @@
 //! `dialog_windows/book.rs`.
 
 mod book;
+mod compact;
 mod dialog_window;
 mod file_ops;
 mod front;
@@ -69,6 +70,8 @@ pub use self::placing::load;
 /// it was taken back hidden rather than made - for the time it took, in the debug log.
 #[derive(Debug, Clone)]
 pub enum DialogWindowMsg {
+    /// Natural form height before window padding.
+    ContentHeight(window::Id, f32),
     /// The window is there, invisible: it is placed and shown if its dialog is still open.
     Ready {
         id: window::Id,
@@ -290,7 +293,7 @@ impl App {
         let mut geometry = self.dialog_windows.geometry(kind, self.window.geometry());
         if let DialogWindow::Progress(id) = kind
             && self.file_ops.jobs.progress_job(id).is_some_and(|job| {
-                matches!(job.snapshot.kind, rc_engine::JobKind::RcloneSync { .. })
+                job.is_copy() || matches!(job.snapshot.kind, rc_engine::JobKind::RcloneSync { .. })
             })
         {
             geometry.height = geometry.height.max(280.0);
@@ -321,6 +324,12 @@ impl App {
     /// that opened it to its showing (RC-080-23).
     pub(super) fn on_dialog_window(&mut self, message: DialogWindowMsg) -> Vec<Effect> {
         match message {
+            DialogWindowMsg::ContentHeight(id, height) => self
+                .dialog_windows
+                .fit_content(id, height)
+                .map(|size| Effect::Task(window::resize(id, size)))
+                .into_iter()
+                .collect(),
             DialogWindowMsg::Ready { id, since, reused } => {
                 let Some(kind) = self.dialog_windows.kind_of(id) else {
                     return Vec::new();

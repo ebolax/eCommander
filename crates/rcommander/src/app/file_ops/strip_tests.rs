@@ -83,3 +83,61 @@ fn delete_without_byte_totals_uses_file_counts_and_unknown_work_is_estimated() {
     assert!(label.starts_with('~'));
     assert_eq!(background_progress(&[&unknown]).0, 0.0);
 }
+
+#[tokio::test]
+async fn folder_copy_final_progress_filters_success_and_keeps_skips_before_finished_event() {
+    use crate::app::harness::{Harness, tree};
+    use rc_engine::{ConflictChoice, JobChange, JobOptions};
+    use rc_ops::JobSpec;
+
+    for conflict in [false, true] {
+        let src = tree(&[("folder/nested/a.txt", "new"), ("folder/b.txt", "b")]);
+        let dst = if conflict {
+            tree(&[("folder/nested/a.txt", "old")])
+        } else {
+            tree(&[])
+        };
+        let mut h = Harness::open(src.path(), dst.path()).await;
+        let engine = h.app.engine().clone();
+        let queue = engine.ops();
+        let job = queue
+            .submit_into(
+                JobSpec {
+                    kind: JobKind::Copy {
+                        sources: vec![VfsPath::local(src.path().join("folder"))],
+                        target: VfsPath::local(dst.path()),
+                    },
+                    options: JobOptions {
+                        on_conflict: Some(ConflictChoice::Skip),
+                        ..JobOptions::default()
+                    },
+                },
+                None,
+                DEFAULT_LIST,
+            )
+            .unwrap();
+        h.app.open_background_queue();
+        let done = queue.wait(job.id).await.unwrap();
+        assert_eq!(done.state, JobState::Completed);
+        assert!(done.failures.is_empty(), "{:?}", done.failures);
+        assert_eq!(done.skipped, u64::from(conflict));
+        assert!(dst.path().join("folder/b.txt").is_file());
+        // The runner publishes its last progress after changing state, before Finished.
+        h.app.job_changed(
+            job.id,
+            JobChange::Progress {
+                progress: done.progress,
+            },
+        );
+        assert!(h.app.file_ops.bar.is_empty());
+        if conflict {
+            let entry = h.app.queue_window.as_ref().unwrap().entry(job.id).unwrap();
+            assert_eq!(entry.job.skipped, 1);
+        } else {
+            assert!(h.app.queue_window.is_none());
+        }
+        h.app
+            .job_changed(job.id, JobChange::Finished { state: done.state });
+        assert_eq!(h.app.queue_window.is_some(), conflict);
+    }
+}

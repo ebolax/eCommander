@@ -113,3 +113,103 @@ async fn cancelled_authorization_stops_without_an_error_question_or_deletion() {
     assert_eq!(done.state, JobState::Cancelled);
     assert!(fs.stat(Path::new("/protected")).await.is_ok());
 }
+
+// Simulate the filesystem unlinking a sidecar after the recursive plan was listed.
+struct PairedRemoval {
+    fs: rc_vfs::LocalFs,
+    deny: bool,
+}
+
+#[async_trait]
+impl rc_vfs::testing::Forward for PairedRemoval {
+    fn inner(&self) -> &dyn Vfs {
+        &self.fs
+    }
+
+    async fn remove_file(&self, path: &Path) -> rc_vfs::Result<()> {
+        if self.deny && path.ends_with("._tokenizer_config.bok") {
+            return Err(rc_vfs::VfsError::PermissionDenied { path: path.into() });
+        }
+        self.fs.remove_file(path).await?;
+        if !self.deny && path.ends_with("tokenizer_config.bok") {
+            self.fs
+                .remove_file(&path.with_file_name("._tokenizer_config.bok"))
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn remove_dir(&self, path: &Path, recursive: bool) -> rc_vfs::Result<()> {
+        self.fs.remove_dir(path, recursive).await?;
+        if path.ends_with("nested") {
+            self.fs
+                .remove_file(&path.with_file_name("._nested"))
+                .await?;
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn apple_double_removal_in_a_folder_delete_is_local_and_only_accepts_missing_sidecars() {
+    for (backend, deny) in [
+        (BackendId::Local, false),
+        (BackendId::Local, true),
+        (BackendId::Memory(1), false),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("tree");
+        std::fs::create_dir_all(folder.join("nested")).unwrap();
+        for file in [
+            "nested/tokenizer_config.bok",
+            "nested/._tokenizer_config.bok",
+            "._nested",
+            "._standalone",
+        ] {
+            std::fs::write(folder.join(file), b"test").unwrap();
+        }
+        let queue = Queue::new(QueueConfig::default(), Arc::new(|_| {}));
+        queue.register(
+            backend.clone(),
+            Backend::new(Arc::new(PairedRemoval {
+                fs: rc_vfs::LocalFs::new(),
+                deny,
+            })),
+        );
+        let job = queue
+            .submit(JobSpec {
+                kind: JobKind::Delete {
+                    sources: vec![VfsPath {
+                        backend: backend.clone(),
+                        path: folder.clone(),
+                    }],
+                    mode: DeleteMode::Permanent,
+                },
+                options: JobOptions {
+                    on_error: crate::ErrorPolicy::Skip,
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+        let done = queue.wait(job.id).await.unwrap();
+        assert_eq!(done.state, JobState::Completed);
+        assert_eq!(done.progress.files_done, 4);
+        assert!(!folder.join("._standalone").exists());
+        if backend == BackendId::Local && !deny {
+            assert!(done.failures.is_empty(), "{:?}", done.failures);
+            assert_eq!(done.skipped, 0);
+            assert!(!folder.exists());
+        } else {
+            assert_eq!(done.failures.len(), 1);
+            assert_eq!(
+                done.failures[0].code,
+                if deny {
+                    "permission_denied"
+                } else {
+                    "not_found"
+                }
+            );
+            assert!(folder.join("nested").is_dir());
+        }
+    }
+}

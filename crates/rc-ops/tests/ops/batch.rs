@@ -359,3 +359,76 @@ async fn a_waiting_job_run_at_once_ends_when_cancelled_and_a_paused_one_waits_fo
     harness.queue.cancel(ids[1]).expect("cancel");
     harness.finish(ids[1]).await;
 }
+
+#[tokio::test]
+async fn speed_limit_is_shared_by_parallel_queued_uploads() {
+    let harness = Harness::start();
+    let source = harness.memory(1);
+    let ftp = BackendId::Ftp { connection_id: 77 };
+    harness.memory_as(ftp.clone());
+    harness.queue.set_transfer_limits(256 * 1024, 2, 2);
+    for name in ["/a", "/b"] {
+        write(&source, name, &[1; 32 * 1024]).await;
+    }
+    let specs = per_item(JobSpec {
+        kind: JobKind::Copy {
+            sources: vec![mem(1, "/a"), mem(1, "/b")],
+            target: VfsPath {
+                backend: ftp,
+                path: "/out".into(),
+            },
+        },
+        options: JobOptions {
+            speed_limit_kbps: std::num::NonZeroU32::new(128),
+            ..JobOptions::default()
+        },
+    });
+    let start = std::time::Instant::now();
+    let jobs = harness.queue.submit_batch(specs, DEFAULT_LIST).unwrap();
+    for job in jobs {
+        assert_eq!(harness.finish(job.id).await.state, JobState::Completed);
+    }
+    assert!(start.elapsed() >= std::time::Duration::from_millis(495));
+}
+
+#[tokio::test]
+async fn live_speed_limit_updates_an_active_file_and_queued_siblings() {
+    use std::{num::NonZeroU32, time::Duration};
+    let harness = Harness::start();
+    let source = harness.memory(1);
+    let dest = harness.memory(2);
+    for name in ["a", "b"] {
+        write(&source, &format!("/src/{name}"), &[5; 65536]).await;
+    }
+    let mut specs = copies(&["a", "b"]);
+    for spec in &mut specs {
+        spec.options.speed_limit_kbps = NonZeroU32::new(16);
+        spec.options.verify = true;
+    }
+    let queue = &harness.queue;
+    let jobs = queue.submit_batch(specs, AT_ONCE).unwrap();
+    let id = jobs[0].id;
+    wait_until("first file is streaming", || {
+        queue.job(id).unwrap().progress.bytes_done > 0
+    })
+    .await;
+    assert!(queue.set_copy_speed_limit(id, NonZeroU32::new(1)).unwrap());
+    assert_eq!(
+        queue.job(jobs[1].id).unwrap().options.speed_limit_kbps,
+        NonZeroU32::new(1)
+    );
+    let before = queue.job(id).unwrap().progress.bytes_done;
+    tokio::time::sleep(Duration::from_millis(350)).await;
+    assert!(queue.job(id).unwrap().progress.bytes_done - before < 4096);
+    assert!(queue.set_copy_speed_limit(id, None).unwrap());
+    for job in jobs {
+        let done = tokio::time::timeout(Duration::from_secs(2), harness.finish(job.id))
+            .await
+            .unwrap();
+        assert_eq!(done.state, JobState::Completed);
+        assert!(done.options.speed_limit_kbps.is_none());
+    }
+    for name in ["a", "b"] {
+        assert_eq!(read(&dest, &format!("/out/{name}")).await, vec![5; 65536]);
+    }
+}

@@ -18,12 +18,9 @@ pub async fn load(db: &Db) -> Vec<(DialogWindow, Geometry)> {
         let geometry = db.get::<Geometry>(kind.key()).await.ok().flatten();
         if let Some(mut geometry) = geometry.and_then(|value| value.sanitized_for(kind.min_size()))
         {
-            // Recover delete prompts enlarged by the former main-window minimum as well.
-            if kind == DialogWindow::Delete && matches!(geometry.height, 240.0 | 400.0) {
-                geometry.height = kind.default_size().height;
-            }
-            if matches!(kind, DialogWindow::Progress(_)) && matches!(geometry.height, 280.0 | 400.0)
-            {
+            // Some older dialogs were also expanded to the main window's 400px minimum.
+            let old = kind.former_heights();
+            if old.contains(&geometry.height) || (!old.is_empty() && geometry.height == 400.0) {
                 geometry.height = kind.default_size().height;
             }
             stored.push((kind, geometry));

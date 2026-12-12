@@ -71,17 +71,28 @@ fn transfer(
         keep: false,
     };
     let mut buffer = vec![0_u8; 256 * 1024];
+    let pacer = watch.pacer();
     let mut copied = 0;
     let mut flushed = 0;
     loop {
         checkpoint(watch)?;
-        let read = source.read(&mut buffer)?;
+        let chunk_size = pacer.map_or(buffer.len(), |p| p.chunk_size(buffer.len()));
+        let read = source.read(&mut buffer[..chunk_size])?;
         if read == 0 {
             break;
         }
-        target.write_all(&buffer[..read])?;
-        copied += read as u64;
-        watch.report(copied);
+        let mut pending = &buffer[..read];
+        while !pending.is_empty() {
+            let (n, deadline) = pacer.map_or((pending.len(), None), |p| p.schedule(pending.len()));
+            if let Some(deadline) = deadline {
+                std::thread::sleep(deadline.saturating_duration_since(tokio::time::Instant::now()));
+                checkpoint(watch)?;
+            }
+            target.write_all(&pending[..n])?;
+            pending = &pending[n..];
+            copied += n as u64;
+            watch.report(copied);
+        }
         if copied - flushed >= FLUSH_BYTES {
             flush(&target, watch)?;
             flushed = copied;

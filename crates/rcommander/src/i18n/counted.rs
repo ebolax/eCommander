@@ -79,6 +79,14 @@ impl Counted {
         )
     }
 
+    pub fn queue_partial(skipped: u64, errors: u64) -> String {
+        t!(
+            "queue.partial_detail",
+            skipped = t!("queue.partial_detail.skipped", count = Self::n(skipped)),
+            errors = t!("queue.partial_detail.errors", count = Self::n(errors)),
+        )
+    }
+
     /// A job's files and bytes done of all.
     pub fn progress_counts(
         (files_done, files): (u64, u64),

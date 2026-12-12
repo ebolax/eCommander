@@ -145,7 +145,13 @@ impl App {
         if let Some(job) = on.filter(|job| !window.chosen().contains(job)) {
             window.click(job, false, false);
         }
-        window.menu = Some(QueueMenu::new(window));
+        // Open targets the clicked row even when it belongs to a multi-selection.
+        let open = on.or(window.selected).filter(|&id| {
+            window.entry(id).is_some_and(|entry| {
+                super::open::can_open(entry, self.file_ops.jobs.get(id).is_some())
+            })
+        });
+        window.menu = Some(QueueMenu::new(window, open));
         Vec::new()
     }
 
@@ -184,6 +190,7 @@ impl App {
             window.menu = None;
         }
         match action {
+            Some(MenuAction::Open(id)) => self.on_queue(QueueMsg::Open(id)),
             Some(MenuAction::Move(step)) => self.on_queue(QueueMsg::Move(step)),
             Some(MenuAction::Assign(list)) => self.on_list(ListMsg::Assign(list)),
             Some(MenuAction::Gather) => self.on_list(ListMsg::Name(NameAction::Gather)),
@@ -194,4 +201,3 @@ impl App {
         }
     }
 }
-

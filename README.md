@@ -485,6 +485,14 @@ a status message and stop. This is checked before opening the dialog and again b
 submission. Identical path text on different servers or backends represents different
 locations.
 
+In **Copy** (F5) and **Copy here** (Shift+F5), **Speed limit (KB/s)** accepts
+1 to 9,999,999 whole kilobytes per second (1 KB = 1,024 bytes). Enter digits only.
+Leave it blank for unlimited speed. The limit applies to this copy only, including
+queued copies and FTP uploads and downloads. Each new dialog starts blank.
+During a copy, edit the limit in the progress window and press **Enter** or
+**Apply**. Clear it and apply to remove the limit. The change covers the current
+file and remaining files in this operation, including parallel queued transfers.
+
 With separate dialog windows enabled, each directly started operation has its own modeless
 progress window. Return to the main file panels and use **F5** or **F6** to start another
 operation without hiding the existing windows. Each window controls its own operation,
@@ -494,7 +502,9 @@ use the same progress-window management. Overwrite and error questions remain mo
 In a transfer dialog, **OK** starts an independent operation without waiting behind queued
 transfers. **Queue**, or the dialog's default **F2**
 behavior, places it in the selected queue list. Closing or cancelling the input dialog
-submits no operation.
+submits no operation. In **Queue** (Ctrl+Shift+Q), double-click a running copy
+or right-click its row and choose **Open** to bring up that operation's progress
+window. You can change its speed limit there without restarting the copy.
 
 The **Only files of this type** field filters files separately from the destination rename
 mask. For example, `*.json;*.txt` includes those file types, while
@@ -570,8 +580,8 @@ destination after cleanup. Paused waiters yield to eligible later writers. The p
 covers participating jobs in eCommander's queue, not filesystem activity in other apps.
 
 Successfully completed operations disappear from the Queue list automatically. Failed,
-cancelled and partially completed operations (with skipped or failed files) remain listed
-for inspection.
+cancelled and partially completed operations remain listed for inspection. Select a
+**Partial** row to see the number of skipped items and errors.
 Once all queued work finishes successfully and the list is empty, the Queue window closes
 automatically. Pending work in another list keeps it open. A manually opened empty Queue
 window stays open. After answering an overwrite/error question for a background operation,

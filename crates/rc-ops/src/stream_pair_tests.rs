@@ -220,3 +220,25 @@ async fn each_ftp_server_has_a_turn_of_its_own() {
     assert!(!turns.contains_key(&-701), "dropped once nobody holds it");
     assert!(!turns.contains_key(&-702), "dropped once nobody holds it");
 }
+
+#[tokio::test(start_paused = true)]
+async fn speed_limit_accounts_for_short_reads_without_banking_idle_time() {
+    use tokio::time::Instant;
+    let control = Control::default();
+    let pacer = CopyPacer::new(std::num::NonZeroU32::new(1));
+    assert_eq!(pacer.chunk_size(256 * 1024), 25);
+    let start = Instant::now();
+    for _ in 0..128 {
+        pace(&pacer, 8, &control).await.unwrap();
+    }
+    assert!((Duration::from_secs(1)..Duration::from_millis(1005)).contains(&start.elapsed()));
+    tokio::time::advance(Duration::from_secs(60)).await;
+    let resumed = Instant::now();
+    pace(&pacer, 16, &control).await.unwrap();
+    assert!(resumed.elapsed() >= Duration::from_millis(15));
+    control.cancel();
+    assert!(matches!(
+        pace(&pacer, 16, &control).await,
+        Err(Step::Stop(Stop::Cancelled))
+    ));
+}

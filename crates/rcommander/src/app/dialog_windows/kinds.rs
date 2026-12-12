@@ -178,7 +178,7 @@ impl App {
                 .archive
                 .as_ref()
                 .filter(|dialog| archive_ops::windowed(dialog))
-                .map(|dialog| archive_ops::body(dialog, tokens)),
+                .map(|dialog| archive_ops::body(dialog, tokens, self.dialog_windows.id_of(kind))),
             DialogWindow::ChecksumForm => self
                 .checksum
                 .as_ref()
@@ -239,7 +239,7 @@ impl App {
                 .as_ref()
                 .map(|dialog| internal_command::body(dialog, tokens)),
         };
-        body.map(|body| layout::window_body(body, tokens))
+        body.map(|body| layout::window_body(self.compact_body(kind, body), tokens))
             .into_iter()
             .collect()
     }

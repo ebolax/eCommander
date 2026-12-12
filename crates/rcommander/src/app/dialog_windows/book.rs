@@ -5,7 +5,8 @@
 
 use std::time::Instant;
 
-use iced::window;
+use crate::theme::layout::DIALOG_PADDING;
+use iced::{Size, window};
 use rc_engine::JobId;
 
 pub use super::dialog_window::DialogWindow;
@@ -33,10 +34,25 @@ struct Open {
     kind: DialogWindow,
     id: window::Id,
     state: WindowState,
+    fitted: Option<f32>,
     stage: Stage,
     /// The window that had the keyboard when it opened: it takes it back when this one goes
     /// (RC-080-73).
     opener: Option<window::Id>,
+}
+
+impl Open {
+    // A measured size belongs to this prompt, not the next one sharing its key.
+    fn saved_geometry(&self) -> Geometry {
+        let mut geometry = self.state.geometry();
+        if self
+            .fitted
+            .is_some_and(|height| (geometry.height - height).abs() <= 1.0)
+        {
+            geometry.height = self.kind.default_size().height;
+        }
+        geometry
+    }
 }
 
 #[derive(Debug, Default)]
@@ -233,6 +249,7 @@ impl DialogWindows {
         self.open.push(Open {
             kind,
             id,
+            fitted: None,
             state: WindowState::for_dialog(geometry, kind.min_size()),
             stage,
             opener: self.focused.filter(|focused| *focused != id),
@@ -270,11 +287,34 @@ impl DialogWindows {
     pub fn closed(&mut self, id: window::Id) -> Option<(DialogWindow, Geometry)> {
         let at = self.open.iter().position(|open| open.id == id)?;
         let open = self.open.remove(at);
-        let geometry = open.state.geometry();
+        let geometry = open.saved_geometry();
         self.stored
             .retain(|(kind, _)| kind.key() != open.kind.key());
         self.stored.push((open.kind, geometry));
         Some((open.kind, geometry))
+    }
+
+    /// Follow changes to the form until the user chooses a height of their own.
+    pub(super) fn fit_content(&mut self, id: window::Id, content: f32) -> Option<Size> {
+        let open = self.open.iter_mut().find(|open| open.id == id)?;
+        let geometry = open.state.geometry();
+        if geometry.maximized || !content.is_finite() || content <= 0.0 {
+            return None;
+        }
+        let default = open.kind.default_size().height;
+        let expected = open.fitted.unwrap_or(default);
+        if (geometry.height - expected).abs() > 1.0 && geometry.height != default {
+            return None;
+        }
+        let height = (content + 2.0 * DIALOG_PADDING)
+            .ceil()
+            .clamp(open.kind.min_size().height, 600.0);
+        if open.fitted == Some(height) {
+            return None;
+        }
+        // A parked native window may still have the previous form's actual height.
+        open.fitted = Some(height);
+        Some(Size::new(geometry.width, height))
     }
 
     /// The window `id` moved or changed its size; `false` when it is no dialog's.
@@ -359,7 +399,7 @@ impl DialogWindows {
     pub fn open_geometries(&self) -> Vec<(DialogWindow, Geometry)> {
         self.open
             .iter()
-            .map(|open| (open.kind, open.state.geometry()))
+            .map(|open| (open.kind, open.saved_geometry()))
             .collect()
     }
 }

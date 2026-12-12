@@ -32,6 +32,7 @@ mod lists;
 mod lists_view;
 mod menu;
 mod menu_view;
+mod open;
 mod own;
 mod rows;
 mod selection;
@@ -157,6 +158,7 @@ impl QueueWindow {
 pub enum QueueMsg {
     /// A click on a row: its job alone, with Ctrl marked or unmarked, with Shift the range.
     Select(JobId),
+    Open(JobId),
     /// A right click on a row: the menu, for the selection - the row's job alone unless marked.
     RowMenu(JobId),
     /// The selected waiting jobs up, down, to the front or to the back of their lanes.
@@ -405,6 +407,7 @@ impl App {
             QueueMsg::PauseAll => Command::QueuePauseAll {},
             QueueMsg::ResumeAll => Command::QueueResumeAll {},
             QueueMsg::ClearFinished => Command::QueueClearFinished {},
+            QueueMsg::Open(job) => return self.open_queue_progress(job),
             QueueMsg::Answer(job) => {
                 self.file_ops.jobs.ask_first(job);
                 // The question is the main window's: in a window of its own, it takes the keys.

@@ -18,6 +18,7 @@ use crate::{
 pub(crate) struct JobShared {
     pub(crate) id: JobId,
     pub(crate) control: Control,
+    pub(crate) pacer: Arc<rc_vfs::CopyPacer>,
     /// The list it belongs to ([`crate::QueueListId`], RC-010-15).
     list: AtomicU64,
     /// The other jobs of its operation, when it is one of several (`batch.rs`, RC-010-14).
@@ -42,8 +43,19 @@ impl JobShared {
         sink: EventSink,
         batch: Option<&Arc<Batch>>,
     ) -> Self {
+        let new = || Arc::new(rc_vfs::CopyPacer::new(spec.options.speed_limit_kbps));
+        let pacer = match batch.filter(|_| {
+            matches!(
+                spec.kind,
+                crate::JobKind::Copy { .. } | crate::JobKind::CopyAs { .. }
+            )
+        }) {
+            Some(batch) => Arc::clone(batch.pacer.get_or_init(new)),
+            None => new(),
+        };
         Self {
             id,
+            pacer,
             control: Control::default(),
             list: AtomicU64::new(crate::DEFAULT_LIST),
             batch: batch.cloned(),
@@ -86,6 +98,9 @@ impl JobShared {
     pub(crate) fn snapshot(&self) -> JobSnapshot {
         let mut snapshot = self.held().snapshot.clone();
         snapshot.state = self.shown(snapshot.state);
+        if !snapshot.state.is_finished() {
+            snapshot.options.speed_limit_kbps = self.pacer.limit();
+        }
         snapshot
     }
 
@@ -210,6 +225,7 @@ impl JobShared {
             let mut held = self.held();
             let snapshot = &mut held.snapshot;
             snapshot.state = state;
+            snapshot.options.speed_limit_kbps = self.pacer.limit();
             snapshot.question = None;
             if let Some(progress) = progress {
                 snapshot.progress = progress;

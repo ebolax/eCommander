@@ -44,6 +44,7 @@ impl Runner {
     fn by_system(&self, item: &Item, placement: &Placement) -> bool {
         self.src_id == BackendId::Local
             && self.dst_id == Some(BackendId::Local)
+            && self.job.pacer.limit().is_none()
             && !self.options.verify
             && !placement.resume
             && item.entry.size >= SYSTEM_COPY_MIN
@@ -119,7 +120,7 @@ impl Runner {
         temp: &Path,
         direct: bool,
     ) -> Result<u64, Step> {
-        let watch = Arc::new(CopyWatch::new());
+        let watch = Arc::new(CopyWatch::with_pacer(Arc::clone(&self.job.pacer)));
         let dst = Arc::clone(&self.dst);
         let copy = if direct {
             dst.copy_file_direct(&item.path, temp, Arc::clone(&watch), self.options.verify)

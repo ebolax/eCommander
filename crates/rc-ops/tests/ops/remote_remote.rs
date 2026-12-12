@@ -313,3 +313,41 @@ async fn a_paused_ftp_copy_does_not_hold_one_on_another_server() {
         payload(BIG, 1)
     );
 }
+
+#[tokio::test]
+async fn speed_limit_paces_ftp_upload_and_download() {
+    let ftp = Ftp::start().await;
+    let harness = Harness::start();
+    harness.local();
+    harness
+        .queue
+        .register(FTP, Backend::new(Arc::new(ftp.vfs.clone())));
+    limited_round_trip(&harness).await;
+}
+
+#[tokio::test]
+async fn speed_limit_paces_both_ftp_directions_with_memory_backend() {
+    let harness = Harness::start();
+    harness.local();
+    harness.memory_as(FTP);
+    limited_round_trip(&harness).await;
+}
+
+async fn limited_round_trip(harness: &Harness) {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("data.bin");
+    let out = root.path().join("out");
+    let data = payload(64 * 1024, 11);
+    fs::write(&file, &data).unwrap();
+    for mut spec in [
+        copy(VfsPath::local(&file), at(&FTP, "/upload")),
+        copy(at(&FTP, "/upload/data.bin"), VfsPath::local(&out)),
+    ] {
+        spec.options.speed_limit_kbps = std::num::NonZeroU32::new(128);
+        let start = std::time::Instant::now();
+        let done = harness.run(spec).await;
+        assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
+        assert!(start.elapsed() >= Duration::from_millis(495));
+    }
+    assert_eq!(fs::read(out.join("data.bin")).unwrap(), data);
+}

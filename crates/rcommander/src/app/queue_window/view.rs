@@ -225,6 +225,7 @@ impl App {
             None if job.state == JobState::Running && job.progress.is_finishing() => {
                 t!("ops.finishing").to_owned()
             }
+            None if super::shown::partial(job) => t!("queue.state.partial").to_owned(),
             None => state_label(job.state).to_owned(),
         };
         let running = job.state == JobState::Running;
@@ -288,6 +289,7 @@ impl App {
                 .style(move |_| theme::striped_row(tokens, cursor, true, marked, alternate)),
         )
         .on_press(msg(QueueMsg::Select(job.id)))
+        .on_double_click(msg(QueueMsg::Open(job.id)))
         .on_right_press(msg(QueueMsg::RowMenu(job.id)))
         .into()
     }

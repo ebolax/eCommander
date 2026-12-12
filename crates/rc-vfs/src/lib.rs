@@ -48,7 +48,7 @@ pub use archive::{
     check_sevenz_block, check_sevenz_header, detect_format, detect_format_within,
     first_archive_volume,
 };
-pub use copy_watch::CopyWatch;
+pub use copy_watch::{CopyPacer, CopyWatch};
 pub use device::{DeviceFs, DeviceHub, PortableDevice, system_hub};
 pub use entry::{
     Attributes, Capabilities, Entry, EntryKind, Owner, SetAttributes, TargetKind, WindowsFlags,

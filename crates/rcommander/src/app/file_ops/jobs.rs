@@ -30,6 +30,7 @@ pub struct Tracked {
     /// Stable window identity as a multi-file operation advances through its batch.
     pub progress_id: JobId,
     pub snapshot: JobSnapshot,
+    pub speed_draft: String,
     /// "Skip all" was answered to a failing file: later ones are skipped without asking.
     pub skip_errors: bool,
     /// The name "rename to" offers in the conflict dialog, as edited.
@@ -118,6 +119,7 @@ impl Jobs {
             follow,
             foreground,
             progress_id: snapshot.id,
+            speed_draft: super::speed::draft(snapshot.options.speed_limit_kbps),
             snapshot,
             skip_errors: false,
             rename_to,
@@ -386,6 +388,7 @@ impl Jobs {
         {
             next.foreground = true;
             next.progress_id = done.progress_id;
+            next.speed_draft.clone_from(&done.speed_draft);
         }
     }
 
@@ -427,6 +430,16 @@ impl Jobs {
             return Some(self.list.remove(at));
         }
         None
+    }
+
+    pub(super) fn speed_applied(&mut self, id: JobId, limit: Option<std::num::NonZeroU32>) {
+        let Some(op) = self.get(id).map(Tracked::operation) else {
+            return;
+        };
+        for job in self.list.iter_mut().filter(|j| j.operation() == op) {
+            job.snapshot.options.speed_limit_kbps = limit;
+            job.speed_draft = super::speed::draft(limit);
+        }
     }
 
     /// Shows or hides this operation without changing other operations' windows.

@@ -98,32 +98,32 @@ impl Question {
     /// Its size at its first opening: its card's width - small or medium - and its usual height.
     pub fn default_size(self) -> Size {
         match self {
-            Self::HostKey => Size::new(layout::MEDIUM_DIALOG_WIDTH, 460.0),
-            Self::Certificate => Size::new(layout::MEDIUM_DIALOG_WIDTH, 520.0),
-            Self::VaultOffer => Size::new(layout::SMALL_DIALOG_WIDTH, 200.0),
-            Self::Quit => Size::new(layout::SMALL_DIALOG_WIDTH, 180.0),
-            Self::RemoteEdit => Size::new(layout::SMALL_DIALOG_WIDTH, 220.0),
-            Self::Unlock => Size::new(layout::SMALL_DIALOG_WIDTH, 300.0),
-            Self::ArchivePassword => Size::new(layout::SMALL_DIALOG_WIDTH, 280.0),
-            Self::LargeFetch => Size::new(layout::SMALL_DIALOG_WIDTH, 220.0),
-            Self::SyncConfirm => Size::new(layout::SMALL_DIALOG_WIDTH, 320.0),
-            Self::AskParams => Size::new(layout::SMALL_DIALOG_WIDTH, 220.0),
+            Self::HostKey => Size::new(layout::MEDIUM_DIALOG_WIDTH, 340.0),
+            Self::Certificate => Size::new(layout::MEDIUM_DIALOG_WIDTH, 370.0),
+            Self::VaultOffer => Size::new(layout::SMALL_DIALOG_WIDTH, 140.0),
+            Self::Quit => Size::new(layout::SMALL_DIALOG_WIDTH, 120.0),
+            Self::RemoteEdit => Size::new(layout::SMALL_DIALOG_WIDTH, 160.0),
+            Self::Unlock => Size::new(layout::SMALL_DIALOG_WIDTH, 210.0),
+            Self::ArchivePassword => Size::new(layout::SMALL_DIALOG_WIDTH, 190.0),
+            Self::LargeFetch => Size::new(layout::SMALL_DIALOG_WIDTH, 145.0),
+            Self::SyncConfirm => Size::new(layout::SMALL_DIALOG_WIDTH, 220.0),
+            Self::AskParams => Size::new(layout::SMALL_DIALOG_WIDTH, 155.0),
         }
     }
 
     /// The smallest it can be made: its text and its buttons still fit.
     pub fn min_size(self) -> Size {
         match self {
-            Self::HostKey => Size::new(520.0, 340.0),
-            Self::Certificate => Size::new(520.0, 380.0),
-            Self::VaultOffer => Size::new(400.0, 170.0),
-            Self::Quit => Size::new(400.0, 150.0),
-            Self::RemoteEdit => Size::new(420.0, 180.0),
-            Self::Unlock => Size::new(420.0, 240.0),
-            Self::ArchivePassword => Size::new(420.0, 220.0),
-            Self::LargeFetch => Size::new(400.0, 180.0),
-            Self::SyncConfirm => Size::new(420.0, 240.0),
-            Self::AskParams => Size::new(400.0, 180.0),
+            Self::HostKey => Size::new(520.0, 160.0),
+            Self::Certificate => Size::new(520.0, 160.0),
+            Self::VaultOffer => Size::new(400.0, 110.0),
+            Self::Quit => Size::new(400.0, 100.0),
+            Self::RemoteEdit => Size::new(420.0, 110.0),
+            Self::Unlock => Size::new(420.0, 130.0),
+            Self::ArchivePassword => Size::new(420.0, 130.0),
+            Self::LargeFetch => Size::new(400.0, 110.0),
+            Self::SyncConfirm => Size::new(420.0, 130.0),
+            Self::AskParams => Size::new(400.0, 115.0),
         }
     }
 
@@ -154,7 +154,9 @@ impl App {
         if !self.dialog_windows.own {
             return None;
         }
-        Question::ALL.into_iter().find(|question| self.asks(*question))
+        Question::ALL
+            .into_iter()
+            .find(|question| self.asks(*question))
     }
 
     /// Whether `question` is asked now.
@@ -253,16 +255,22 @@ impl App {
                 self.archive
                     .as_ref()
                     .filter(|dialog| !archive_ops::windowed(dialog))
-                    .map(|dialog| archive_ops::body(dialog, tokens)),
+                    .map(|dialog| archive_ops::body(dialog, tokens, None)),
                 false,
             ),
             Question::LargeFetch => (self.drag_question_body(tokens), false),
             Question::SyncConfirm => (self.sync_confirm_body(), false),
             Question::AskParams => (self.ask_body(), false),
         };
-        body.map(|body| layout::warning_window_body(body, warning, tokens))
-            .into_iter()
-            .collect()
+        body.map(|body| {
+            layout::warning_window_body(
+                self.compact_body(DialogWindow::Question(question), body),
+                warning,
+                tokens,
+            )
+        })
+        .into_iter()
+        .collect()
     }
 
     /// The title of the window of `question`, as its card's head had it.

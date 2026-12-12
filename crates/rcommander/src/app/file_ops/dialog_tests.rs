@@ -211,3 +211,140 @@ async fn copy_and_move_dialog_masks_reach_real_engine_jobs() {
         assert_eq!(left.path().join("project/keep.json").exists(), !moving);
     }
 }
+
+#[tokio::test]
+async fn copy_speed_limit_is_validated_for_ok_and_queue_and_resets_on_open() {
+    use rc_engine::Command;
+    let left = tree(&[("item.txt", "data")]);
+    let right = tree(&[]);
+    let mut h = Harness::open(left.path(), right.path()).await;
+    h.press("ArrowDown").await;
+    for key in ["F5", "Shift+F5"] {
+        h.press(key).await;
+        let dialog = h.app.file_ops.dialog.as_ref().unwrap();
+        assert!(dialog.supports_speed_limit());
+        assert!(dialog.speed_limit.is_empty());
+        for value in [
+            "0",
+            "000",
+            "-1",
+            "+2",
+            "1.2",
+            "1,2",
+            "1 2",
+            "abc",
+            "10000000",
+            "999999999999999999999",
+        ] {
+            h.send(Message::FileOps(FileOpsMsg::SpeedLimit(value.into())))
+                .await;
+            for background in [false, true] {
+                h.send(Message::FileOps(FileOpsMsg::Start { background }))
+                    .await;
+                assert_eq!(
+                    h.app.file_ops.dialog.as_ref().unwrap().error,
+                    Some("invalid_speed_limit")
+                );
+            }
+        }
+        for (value, expected) in [
+            ("", None),
+            (" 1 ", Some(1)),
+            ("1024", Some(1024)),
+            ("9999999", Some(9999999)),
+        ] {
+            h.send(Message::FileOps(FileOpsMsg::SpeedLimit(value.into())))
+                .await;
+            let dialog = h.app.file_ops.dialog.as_ref().unwrap();
+            assert!(dialog.error.is_none());
+            for command in [
+                dialog.submit().unwrap().0,
+                dialog.submit_queued().unwrap().0,
+            ] {
+                let Command::OpsCopyTo { options, .. } = command else {
+                    panic!("copy")
+                };
+                assert_eq!(options.speed_limit_kbps.map(|n| n.get()), expected);
+            }
+        }
+        h.press("Escape").await;
+    }
+    h.press("F6").await;
+    assert!(
+        !h.app
+            .file_ops
+            .dialog
+            .as_ref()
+            .unwrap()
+            .supports_speed_limit()
+    );
+}
+
+#[tokio::test]
+async fn live_speed_limit_changes_only_the_selected_copy_and_rejects_bad_drafts() {
+    use rc_engine::{JobKind, JobOptions, JobState, VfsPath};
+    use std::num::NonZeroU32;
+    let left = tree(&[("a", "data"), ("b", "data")]);
+    let right = tree(&[]);
+    let mut h = Harness::open(left.path(), right.path()).await;
+    let engine = h.app.engine().clone();
+    let queue = engine.ops();
+    let mut ids = Vec::new();
+    for name in ["a", "b"] {
+        std::fs::write(left.path().join(name), vec![7; 65536]).unwrap();
+        let snapshot = queue
+            .submit_into(
+                rc_ops::JobSpec {
+                    kind: JobKind::Copy {
+                        sources: vec![VfsPath::local(left.path().join(name))],
+                        target: VfsPath::local(right.path()),
+                    },
+                    options: JobOptions {
+                        speed_limit_kbps: NonZeroU32::new(1),
+                        ..Default::default()
+                    },
+                },
+                None,
+                rc_ops::AT_ONCE,
+            )
+            .unwrap();
+        ids.push(snapshot.id);
+        h.app.file_ops.jobs.adopt(
+            snapshot,
+            PanelId::Left,
+            super::FollowUp::Transfer { deselect: true },
+            true,
+        );
+    }
+    let id = ids[0];
+    assert_eq!(
+        h.app.file_ops.jobs.progress_job(id).unwrap().speed_draft,
+        "1"
+    );
+    for (value, before, after) in [
+        ("8", 1, 8),
+        ("0", 8, 8),
+        ("-7", 8, 8),
+        ("abc", 8, 8),
+        ("", 8, 0),
+    ] {
+        h.send(Message::FileOps(FileOpsMsg::EditSpeed(id, value.into())))
+            .await;
+        assert_eq!(
+            queue.job(id).unwrap().options.speed_limit_kbps,
+            NonZeroU32::new(before)
+        );
+        h.send(Message::FileOps(FileOpsMsg::ApplySpeed(id))).await;
+        assert_eq!(
+            queue.job(id).unwrap().options.speed_limit_kbps,
+            NonZeroU32::new(after)
+        );
+        assert_eq!(
+            queue.job(ids[1]).unwrap().options.speed_limit_kbps,
+            NonZeroU32::new(1)
+        );
+    }
+    queue.cancel(ids[1]).unwrap();
+    assert_eq!(queue.wait(id).await.unwrap().state, JobState::Completed);
+    queue.wait(ids[1]).await.unwrap();
+}

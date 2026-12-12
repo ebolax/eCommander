@@ -6,7 +6,7 @@
 //! popups: the arrows, Home and End move past the dimmed entries, Enter or Space takes one, Escape
 //! closes. Pure data, so the keys are tested without a window.
 
-use rc_engine::{Chord, QueueListId, Reorder};
+use rc_engine::{Chord, JobId, QueueListId, Reorder};
 
 use super::{QueueWindow, lists::list_choices};
 use crate::i18n::t;
@@ -14,6 +14,7 @@ use crate::i18n::t;
 /// What an entry does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
+    Open(JobId),
     Move(Reorder),
     /// Into another list.
     Assign(QueueListId),
@@ -62,7 +63,7 @@ pub enum MenuKey {
 
 impl QueueMenu {
     /// The menu for the selection of `window`, the cursor on the first entry that applies.
-    pub fn new(window: &QueueWindow) -> Self {
+    pub fn new(window: &QueueWindow, open: Option<JobId>) -> Self {
         let chosen = window.chosen_entries();
         let any = !chosen.is_empty();
         let waiting = chosen.iter().any(|entry| entry.place.is_some());
@@ -87,6 +88,17 @@ impl QueueMenu {
                 item(label.to_owned(), Some(key), MenuAction::Move(step), waiting)
             })
             .collect();
+        if let Some(id) = open {
+            items.insert(
+                0,
+                item(
+                    t!("queue.menu.open").to_owned(),
+                    None,
+                    MenuAction::Open(id),
+                    true,
+                ),
+            );
+        }
         for choice in list_choices(&window.lists) {
             if choice.id != window.list {
                 let label = t!("queue.menu.assign", list = choice);
@@ -183,4 +195,3 @@ impl QueueMenu {
         None
     }
 }
-

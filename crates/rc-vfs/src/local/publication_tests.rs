@@ -227,3 +227,20 @@ fn direct_copy_preserves_source_and_existing_targets_with_or_without_verificatio
         assert!(source.exists());
     }
 }
+
+#[test]
+fn speed_limit_paces_one_pass_volume_copy() {
+    let root = tempfile::tempdir().unwrap();
+    let from = root.path().join("source");
+    let to = root.path().join("target");
+    let data = vec![8; 32 * 1024];
+    fs::write(&from, &data).unwrap();
+    let watch = CopyWatch::with_pacer(Arc::new(crate::CopyPacer::new(std::num::NonZeroU32::new(
+        128,
+    ))));
+    let started = std::time::Instant::now();
+    copy_file(&from, &to, &watch, true).unwrap();
+    assert!(started.elapsed() >= Duration::from_millis(245));
+    assert_eq!(fs::read(to).unwrap(), data);
+    assert!(from.exists());
+}

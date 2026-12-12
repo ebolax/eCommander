@@ -78,6 +78,12 @@ pub(super) fn running_together(entries: &[QueueEntry]) -> Option<(usize, u64)> {
 
 /// Files and bytes, rate and time left of a job that has counted its work.
 pub(super) fn detail(job: &JobSnapshot) -> Option<String> {
+    if super::shown::partial(job) {
+        return Some(Counted::queue_partial(
+            job.skipped,
+            job.failures.len() as u64,
+        ));
+    }
     let progress = &job.progress;
     if progress.files_total == 0 {
         return None;

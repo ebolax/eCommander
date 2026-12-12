@@ -4,10 +4,12 @@
 //! the bytes go and still pauses and cancels the copy - the system's copy looks at it between two
 //! of its pieces (`CopyFileExW`'s progress routine, one `copy_file_range` call).
 
+use crate::recover::LockOrRecover as _;
 use std::{
+    num::NonZeroU32,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -20,6 +22,7 @@ const PAUSED_LOOK: Duration = Duration::from_millis(50);
 #[derive(Debug, Default)]
 pub struct CopyWatch {
     copied: AtomicU64,
+    pacer: Option<Arc<CopyPacer>>,
     flushing: AtomicBool,
     paused: AtomicBool,
     cancelled: AtomicBool,
@@ -29,6 +32,19 @@ impl CopyWatch {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The one-pass local writer must obey the same rate as streamed copies.
+    #[must_use]
+    pub fn with_pacer(pacer: Arc<CopyPacer>) -> Self {
+        Self {
+            pacer: Some(pacer),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn pacer(&self) -> Option<&CopyPacer> {
+        self.pacer.as_deref()
     }
 
     /// The bytes of the file's contents copied so far.
@@ -109,6 +125,65 @@ impl Drop for StopOnDrop {
         if let Some(watch) = self.0.take() {
             watch.cancel();
         }
+    }
+}
+
+/// Payload clock shared by async streams and the blocking one-pass volume writer.
+/// Carry short-read deadlines forward to absorb timer jitter without banking idle time.
+#[derive(Debug)]
+pub struct CopyPacer {
+    limit: AtomicU32,
+    deadline: std::sync::Mutex<tokio::time::Instant>,
+}
+
+impl CopyPacer {
+    const SLICES_PER_SECOND: u64 = 40;
+
+    #[must_use]
+    pub fn new(limit: Option<NonZeroU32>) -> Self {
+        Self {
+            limit: AtomicU32::new(limit.map_or(0, NonZeroU32::get)),
+            deadline: std::sync::Mutex::new(tokio::time::Instant::now()),
+        }
+    }
+
+    pub fn limit(&self) -> Option<NonZeroU32> {
+        NonZeroU32::new(self.limit.load(Ordering::Acquire))
+    }
+
+    pub fn set_limit(&self, limit: Option<NonZeroU32>) {
+        let mut deadline = self.deadline.lock_or_recover("copy_pacer");
+        if self.limit() != limit {
+            *deadline = tokio::time::Instant::now();
+            self.limit
+                .store(limit.map_or(0, NonZeroU32::get), Ordering::Release);
+        }
+    }
+
+    /// Bound read-ahead even for a 1 KB/s download.
+    pub fn chunk_size(&self, size: usize) -> usize {
+        self.limit().map_or(size, |n| {
+            size.min((u64::from(n.get()) * 1024 / Self::SLICES_PER_SECOND) as usize)
+        })
+    }
+
+    /// Re-slice buffered data when the limit drops. Reserve time under the shared
+    /// clock, then let the caller wait without blocking changes or sibling jobs.
+    pub fn schedule(&self, count: usize) -> (usize, Option<tokio::time::Instant>) {
+        if self.limit().is_none() {
+            return (count, None);
+        }
+        let mut deadline = self.deadline.lock_or_recover("copy_pacer");
+        let Some(limit) = self.limit() else {
+            return (count, None);
+        };
+        let count = self.chunk_size(count);
+        let now = tokio::time::Instant::now();
+        if now.duration_since(*deadline) > Duration::from_millis(1000 / Self::SLICES_PER_SECOND) {
+            *deadline = now;
+        }
+        *deadline += Duration::from_secs_f64(count as f64 / (f64::from(limit.get()) * 1024.0));
+        (count, Some(*deadline))
     }
 }
 

@@ -24,6 +24,7 @@ mod question;
 mod rclone_view;
 mod resync;
 mod run;
+mod speed;
 mod strip;
 mod submit;
 mod totals;
@@ -112,6 +113,9 @@ pub enum FileOpsMsg {
     /// The text of the open dialog changed.
     Input(String),
     FileMask(String),
+    SpeedLimit(String),
+    EditSpeed(JobId, String),
+    ApplySpeed(JobId),
     Preset(Preset),
     Verify(bool),
     KeepAttributes(bool),
@@ -321,6 +325,16 @@ impl App {
             FileOpsMsg::FileMask(mask) => {
                 if let Some(dialog) = &mut self.file_ops.dialog {
                     dialog.file_mask = mask;
+                }
+            }
+            FileOpsMsg::EditSpeed(id, text) => self.edit_speed(id, Some(text)),
+            FileOpsMsg::ApplySpeed(id) => self.edit_speed(id, None),
+            FileOpsMsg::SpeedLimit(value) => {
+                if let Some(dialog) = &mut self.file_ops.dialog {
+                    dialog.speed_limit = value;
+                    if dialog.error == Some("invalid_speed_limit") {
+                        dialog.error = None;
+                    }
                 }
             }
             FileOpsMsg::Preset(preset) => {

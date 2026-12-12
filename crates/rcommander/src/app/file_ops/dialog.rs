@@ -74,6 +74,7 @@ pub struct Dialog {
     pub preset: Preset,
     pub verify: bool,
     pub file_mask: String,
+    pub speed_limit: String,
     /// Keep time stamps and rights (RC-060-05); on when the dialog opens.
     pub keep_attributes: bool,
     /// Why OK did nothing, for the dialog to show.
@@ -181,6 +182,7 @@ impl Dialog {
             preset: Preset::default(),
             verify: false,
             file_mask: KEEP_NAMES.to_owned(),
+            speed_limit: String::new(),
             keep_attributes: true,
             error: None,
             queue: DEFAULT_LIST,
@@ -244,6 +246,10 @@ impl Dialog {
         )
     }
 
+    pub fn supports_speed_limit(&self) -> bool {
+        matches!(self.kind, FileDialog::Copy | FileDialog::CopyHere)
+    }
+
     pub fn supports_file_mask(&self) -> bool {
         matches!(
             self.kind,
@@ -287,6 +293,11 @@ impl Dialog {
         let options = JobOptions {
             on_conflict: self.preset.choice(),
             verify: self.verify,
+            speed_limit_kbps: if self.supports_speed_limit() {
+                super::speed::parse(&self.speed_limit)?
+            } else {
+                None
+            },
             file_mask: (self.supports_file_mask()
                 && !matches!(self.file_mask.trim(), "" | "*" | "*.*"))
             .then(|| self.file_mask.trim().to_owned()),

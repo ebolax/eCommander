@@ -40,7 +40,7 @@ pub fn overlay<'a>(dialog: &'a ArchiveDialog, tokens: &'static Tokens) -> Elemen
         ArchiveDialog::Password(_) | ArchiveDialog::Delete(_) => layout::SMALL_DIALOG_WIDTH,
         _ => layout::MEDIUM_DIALOG_WIDTH,
     };
-    Message::overlay(title(dialog), body(dialog, tokens), width, tokens)
+    Message::overlay(title(dialog), body(dialog, tokens, None), width, tokens)
 }
 
 /// The dialog's title: in its card's head, or in its window's title bar.
@@ -55,16 +55,24 @@ pub fn title(dialog: &ArchiveDialog) -> &'static str {
 }
 
 /// The dialog's fields and buttons: on its card, or filling a window of its own.
-pub fn body<'a>(dialog: &'a ArchiveDialog, tokens: &'static Tokens) -> Element<'a, Message> {
+pub fn body<'a>(
+    dialog: &'a ArchiveDialog,
+    tokens: &'static Tokens,
+    window: Option<iced::window::Id>,
+) -> Element<'a, Message> {
     match dialog {
-        ArchiveDialog::Pack(pack) => pack_view(pack, tokens),
+        ArchiveDialog::Pack(pack) => pack_view(pack, tokens, window),
         ArchiveDialog::Extract(extract) => extract_view(extract, tokens),
         ArchiveDialog::Password(prompt) => password_view(prompt, tokens),
         ArchiveDialog::Delete(prompt) => delete_view(prompt, tokens),
     }
 }
 
-fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, Message> {
+fn pack_view<'a>(
+    pack: &'a PackDialog,
+    tokens: &'static Tokens,
+    window: Option<iced::window::Id>,
+) -> Element<'a, Message> {
     let editing = pack.step == PackStep::Editing;
     let count = pack.sources.len().to_string();
     let mut name = text_input("", &pack.name)
@@ -271,9 +279,24 @@ fn pack_view<'a>(pack: &'a PackDialog, tokens: &'static Tokens) -> Element<'a, M
             t!("archive_ops.confirm_yes")
         }
     };
+    let fields = container(body).padding(iced::Padding::default().right(12));
+    let fields: Element<'a, Message> = match window {
+        Some(id) => iced::widget::sensor(fields)
+            .on_resize(move |size| {
+                // Reserve the gap and a single line of padded buttons outside the scroll area.
+                let line = iced::widget::text::LineHeight::default()
+                    .to_absolute(iced::Pixels(theme::TEXT_SIZE));
+                let footer = 10.0 + line.0 + 2.0 * f32::from(layout::BUTTON_PADDING[0]);
+                Message::DialogWindow(crate::app::dialog_windows::DialogWindowMsg::ContentHeight(
+                    id,
+                    size.height + footer,
+                ))
+            })
+            .into(),
+        None => fields.into(),
+    };
     column![
-        scrollable(container(body).padding(iced::Padding::default().right(12)))
-            .height(Length::Fill),
+        scrollable(fields).height(Length::Fill),
         buttons(
             Icon::Pack,
             confirm,

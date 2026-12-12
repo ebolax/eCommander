@@ -2,6 +2,42 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.8 - 2026-12-12
+
+### Added
+
+- Per-operation Copy speed limits in KB/s for local filesystem and FTP transfers.
+  Set the limit in the Copy dialog or change it while copying from the progress
+  window. An empty value means unlimited; invalid, zero and oversized values are
+  rejected. Queued files from the same operation share its limit.
+- Open an active operation's progress window from Queue by double-clicking its row
+  or choosing **Open** from the context menu. Background copies can be brought
+  forward to adjust their speed limit without restarting the transfer.
+
+### Fixed
+
+- Successful completed folder operations are automatically removed from Queue when
+  automatic cleanup is enabled. Operations completed with skipped items or errors
+  remain visible, with details explaining the partial result.
+- Permanent deletion of local folder trees handles AppleDouble sidecars removed
+  automatically with their owner files on macOS volumes such as exFAT. A missing
+  sidecar is accepted only after its corresponding sibling was successfully removed.
+- Compact **This file failed** windows, with scrollable error details and action
+  buttons kept visible. Former oversized saved heights are migrated.
+- Native forms and confirmation windows fit their measured contents, including
+  Copy/Move, new files and folders, properties, archive operations, quick connections,
+  network drives, checksum forms, SSH commands, passwords and security prompts.
+  Long contents remain scrollable, manually chosen heights are respected, and
+  obsolete oversized saved defaults are replaced.
+- Archive creation measures its options separately from the fixed action buttons,
+  allowing the window to follow changes in its contents.
+
+### Maintenance and documentation
+
+- Added regression coverage for speed-limit validation and pacing, shared queued
+  limits, Queue operation access and completion details, AppleDouble deletion,
+  compact dialog geometry and preservation of manual window sizes.
+
 ## 1.0.7 - 2026-12-11
 
 ### Added

@@ -58,7 +58,7 @@ impl App {
             }
             kind if kind.asks() => {
                 let job = ops.jobs.asking()?;
-                (self.question_window() == Some(kind)).then(|| question::card(job, tokens).1)
+                (self.question_window() == Some(kind)).then(|| question::card(job, tokens, true).1)
             }
             kind => {
                 let dialog = ops.dialog.as_ref()?;

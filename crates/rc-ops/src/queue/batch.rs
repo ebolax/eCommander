@@ -46,6 +46,8 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 pub(crate) struct Batch {
     pub(crate) id: BatchId,
     pub(crate) admin_consent: Arc<std::sync::atomic::AtomicBool>,
+    // Queued remote siblings can run concurrently but share one dialog's bandwidth.
+    pub(crate) pacer: std::sync::OnceLock<Arc<rc_vfs::CopyPacer>>,
     state: Mutex<Siblings>,
     /// The lane of a batch run at once: one job at a time, in their order.
     turns: Option<Arc<Lanes>>,
@@ -70,6 +72,7 @@ impl Batch {
         Arc::new(Self {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             admin_consent: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            pacer: Default::default(),
             state: Mutex::new(Siblings {
                 remembered: None,
                 members: Vec::new(),
@@ -181,6 +184,24 @@ pub fn per_item(spec: JobSpec) -> Vec<JobSpec> {
 }
 
 impl Queue {
+    /// Change one active copy and all its batch members, including queued files.
+    pub fn set_copy_speed_limit(
+        &self,
+        id: JobId,
+        limit: Option<std::num::NonZeroU32>,
+    ) -> Result<bool, OpsError> {
+        let job = self.shared(id)?;
+        Ok(job.update(|s| {
+            if s.state.is_finished()
+                || !matches!(s.kind, JobKind::Copy { .. } | JobKind::CopyAs { .. })
+            {
+                return false;
+            }
+            job.pacer.set_limit(limit);
+            true
+        }))
+    }
+
     /// Submits the jobs of one operation into the list `list`, in their order: side by side in
     /// their lane, they start one after the other. Every job is checked before any is accepted,
     /// so all are queued or none. Two or more are a batch; one is submitted as

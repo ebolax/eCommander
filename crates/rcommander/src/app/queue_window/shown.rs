@@ -13,7 +13,11 @@
 use rc_engine::{DEFAULT_LIST, JobSnapshot, JobState, QueueEntry, QueueListId};
 
 pub(super) fn succeeded(job: &JobSnapshot) -> bool {
-    job.state == JobState::Completed && job.failures.is_empty() && job.skipped == 0
+    job.state == JobState::Completed && !partial(job)
+}
+
+pub(super) fn partial(job: &JobSnapshot) -> bool {
+    job.state == JobState::Completed && (job.skipped != 0 || !job.failures.is_empty())
 }
 
 /// For whom the jobs are chosen.
@@ -133,6 +137,17 @@ mod tests {
                     message: "Denied".into(),
                     target: None,
                 });
+                for (index, expected) in [
+                    (4, "1 item skipped, 0 errors"),
+                    (5, "0 items skipped, 1 error"),
+                ] {
+                    let job = &entries[index].job;
+                    assert!(partial(job));
+                    assert_eq!(
+                        super::super::figures::detail(job).as_deref(),
+                        Some(expected)
+                    );
+                }
                 let scope = Shown::List {
                     list: if at_once { DEFAULT_LIST } else { list },
                     at_once: true,

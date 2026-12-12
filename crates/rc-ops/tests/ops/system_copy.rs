@@ -308,3 +308,22 @@ async fn a_pause_holds_the_system_copy_and_resume_finishes_it() {
         payload(SIZE, 4)
     );
 }
+
+#[tokio::test]
+async fn speed_limit_paces_large_local_files_even_without_verification() {
+    let root = tempfile::tempdir().unwrap();
+    let file = source(root.path());
+    let harness = Harness::start();
+    harness.local();
+    let target = root.path().join("limited");
+    let mut spec = copy(&file, &target, false);
+    spec.options.speed_limit_kbps = std::num::NonZeroU32::new(6144);
+    let start = std::time::Instant::now();
+    let done = harness.run(spec).await;
+    assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
+    assert!(start.elapsed() >= Duration::from_millis(495));
+    assert_eq!(
+        fs::read(target.join("big.bin")).unwrap(),
+        fs::read(file).unwrap()
+    );
+}

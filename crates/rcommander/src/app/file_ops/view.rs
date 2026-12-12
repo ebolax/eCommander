@@ -38,7 +38,7 @@ impl App {
         let ops = &self.file_ops;
         let ((title, card), width) = if let Some(job) = ops.jobs.asking() {
             (
-                super::question::card(job, tokens),
+                super::question::card(job, tokens, false),
                 layout::MEDIUM_DIALOG_WIDTH,
             )
         } else if let Some(dialog) = &ops.dialog {
@@ -164,12 +164,34 @@ pub(super) fn dialog_card<'a>(
         );
     }
     if dialog.supports_file_mask() {
+        let mask = column![
+            layout::caption(t!("ops.file_mask"), Some(tokens.text_secondary)),
+            super::mask_history::field(dialog, history)
+        ]
+        .spacing(6)
+        .width(Length::Fill);
+        let mut fields = row![mask].spacing(12);
+        if dialog.supports_speed_limit() {
+            // field-label: ops.speed_limit is the visible caption above this input.
+            let speed = text_input(t!("ops.unlimited"), &dialog.speed_limit)
+                .id("rcommander.file_ops.speed_limit")
+                .style(theme::text_field)
+                .on_input(|value| wrap(FileOpsMsg::SpeedLimit(value)))
+                .on_submit(wrap(FileOpsMsg::Start { background: false }))
+                .font(theme::UI_FONT)
+                .size(theme::TEXT_SIZE)
+                .padding([6, 8]);
+            fields = fields.push(
+                column![
+                    layout::caption(t!("ops.speed_limit"), Some(tokens.text_secondary)),
+                    speed
+                ]
+                .spacing(6)
+                .width(150),
+            );
+        }
         body = body
-            .push(layout::caption(
-                t!("ops.file_mask"),
-                Some(tokens.text_secondary),
-            ))
-            .push(super::mask_history::field(dialog, history))
+            .push(fields)
             .push(fit::prose(t!("ops.file_mask_hint")).color(tokens.text_secondary));
     }
     match dialog.kind {
@@ -376,7 +398,7 @@ pub(super) fn progress_card<'a>(
         [],
     );
     let title = fit::line(kind_title(&job.snapshot.kind)).font(theme::UI_FONT_STRONG);
-    let body = column![
+    let mut body = column![
         // The card's full width, shortened in the middle (owner, 2026-10-18).
         fit::path_line(current, tokens.text_secondary, tokens),
         labelled_bar(
@@ -396,10 +418,12 @@ pub(super) fn progress_card<'a>(
             fit::line(speed).color(tokens.text_secondary)
         ]
         .spacing(12),
-        buttons,
     ]
     .spacing(10);
-    (title.into(), body.into())
+    if job.is_copy() {
+        body = body.push(super::speed::field(job, tokens));
+    }
+    (title.into(), body.push(buttons).into())
 }
 
 /// One bar of the progress window under its label, its figures at the right.

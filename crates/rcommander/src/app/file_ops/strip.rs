@@ -154,6 +154,13 @@ impl App {
         let Ok((state, progress)) = self.engine.ops().job_progress(job) else {
             return;
         };
+        // The final progress event can already see a terminal state. The lightweight
+        // snapshot lacks skips and failures, so reapply the queue's visibility rules
+        // before drawing this row, even if Finished has not reached the UI yet.
+        if state.is_finished() {
+            self.refresh_queue_window();
+            return;
+        }
         for entry in in_bar.into_iter().chain(in_window) {
             entry.job.state = state;
             entry.job.progress = progress.clone();

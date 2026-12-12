@@ -6,7 +6,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use iced::{
     Alignment, Element, Length,
-    widget::{Space, column, row, text_input},
+    widget::{Space, column, row, scrollable, text_input},
 };
 use rc_engine::{ConflictChoice, EntryInfo, ErrorChoice, Question};
 
@@ -69,7 +69,7 @@ pub(super) fn cancel(job: &Tracked) -> Option<FileOpsMsg> {
 /// A card's title, for its head, and its body.
 pub(super) type Card<'a> = (Element<'a, Message>, Element<'a, Message>);
 
-pub(super) fn card<'a>(job: &'a Tracked, tokens: &'static Tokens) -> Card<'a> {
+pub(super) fn card<'a>(job: &'a Tracked, tokens: &'static Tokens, own_window: bool) -> Card<'a> {
     let id = job.id();
     match &job.snapshot.question {
         Some(Question::Conflict {
@@ -115,9 +115,14 @@ pub(super) fn card<'a>(job: &'a Tracked, tokens: &'static Tokens) -> Card<'a> {
                         tokens,
                     ));
             }
-            let body = body
-                .push(fit::prose(error_text(&failure.code)).color(tokens.status.danger))
-                .push(buttons);
+            let details =
+                body.push(fit::prose(error_text(&failure.code)).color(tokens.status.danger));
+            // Reserve the button row even when the error wraps or names both endpoints.
+            let body = if own_window {
+                column![scrollable(details).height(Length::Fill), buttons].spacing(10)
+            } else {
+                details.push(buttons)
+            };
             let title = line(t!("ops.error.title")).font(theme::UI_FONT_STRONG);
             (title.into(), body.into())
         }

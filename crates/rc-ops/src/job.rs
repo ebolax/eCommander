@@ -214,6 +214,9 @@ pub struct JobOptions {
     pub on_error: ErrorPolicy,
     /// Compare BLAKE3 checksums of source and target after each copied file.
     pub verify: bool,
+    /// Per-copy payload rate in 1024-byte units per second. Absent for unrestricted jobs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speed_limit_kbps: Option<std::num::NonZeroU32>,
     /// Optional recursive Copy/Move include/exclude mask; absent preserves whole-tree fast paths.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_mask: Option<String>,
@@ -245,6 +248,7 @@ impl Default for JobOptions {
             on_conflict: None,
             on_error: ErrorPolicy::default(),
             verify: false,
+            speed_limit_kbps: None,
             file_mask: None,
             keep_attributes: true,
             read_guarded: false,

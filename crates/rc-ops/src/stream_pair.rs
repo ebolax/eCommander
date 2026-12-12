@@ -28,7 +28,7 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-use rc_vfs::{BackendId, VfsError, VfsPath};
+use rc_vfs::{BackendId, CopyPacer, VfsError, VfsPath};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     sync::{Mutex, OwnedMutexGuard, mpsc},
@@ -97,6 +97,7 @@ impl Chunk {
 
 /// The read side: fills free buffers from the source and hands them on in order.
 pub(crate) struct Feed {
+    pacer: Option<Arc<CopyPacer>>,
     full: mpsc::Sender<Chunk>,
     free: mpsc::Receiver<Vec<u8>>,
     size: usize,
@@ -117,6 +118,7 @@ pub(crate) fn pair(size: usize, buffers: &Buffers) -> (Feed, Drain) {
     let (full_tx, full_rx) = mpsc::channel(DEPTH);
     let (free_tx, free_rx) = mpsc::channel(DEPTH);
     let feed = Feed {
+        pacer: None,
         full: full_tx,
         free: free_rx,
         size: size.max(1),
@@ -163,7 +165,11 @@ impl Feed {
             let Some(mut bytes) = self.buffer().await else {
                 return Ok(());
             };
-            let read = control.or_cancel(reader.read(&mut bytes)).await?;
+            let size = self
+                .pacer
+                .as_ref()
+                .map_or(bytes.len(), |p| p.chunk_size(bytes.len()));
+            let read = control.or_cancel(reader.read(&mut bytes[..size])).await?;
             let len = read.map_err(|error| OpsError::from_io(error, from))?;
             if len == 0 {
                 return Ok(());
@@ -230,6 +236,18 @@ pub(crate) async fn both<T>(
     }
 }
 
+async fn pace(pacer: &CopyPacer, count: usize, control: &Control) -> Result<usize, Step> {
+    let (n, deadline) = pacer.schedule(count);
+    if let Some(deadline) = deadline
+        && deadline > tokio::time::Instant::now()
+    {
+        control
+            .or_cancel(tokio::time::sleep_until(deadline))
+            .await?;
+    }
+    Ok(n)
+}
+
 impl Runner {
     /// Streams `reader` into `writer` through the stream pair; the source's checksum when the
     /// job verifies (`hasher` holds what came before, for a continued file), and the bytes
@@ -242,7 +260,8 @@ impl Runner {
         to: &Path,
         hasher: blake3::Hasher,
     ) -> Result<(blake3::Hash, u64), Step> {
-        let (feed, mut drain) = pair(self.buffer_size, &self.buffers);
+        let (mut feed, mut drain) = pair(self.buffer_size, &self.buffers);
+        feed.pacer = Some(Arc::clone(&self.job.pacer));
         let control = self.job.control.clone();
         let read = feed.fill(reader, &control, from);
         let write = self.drain_into(&mut drain, writer, to, hasher);
@@ -305,18 +324,26 @@ impl Runner {
             let Some(chunk) = next else {
                 return Ok((hasher.finalize(), written));
             };
-            self.checkpoint().await?;
-            let bytes = chunk.bytes();
-            if self.options.verify {
-                hasher.update(bytes);
+            let mut pending = chunk.bytes();
+            while !pending.is_empty() {
+                self.checkpoint().await?;
+                let n = pace(&self.job.pacer, pending.len(), &self.job.control).await?;
+                if self.job.control.is_paused() {
+                    self.checkpoint().await?;
+                }
+                let bytes = &pending[..n];
+                if self.options.verify {
+                    hasher.update(bytes);
+                }
+                let wrote = self.job.control.or_cancel(writer.write_all(bytes)).await?;
+                if let Err(error) = wrote {
+                    return Err(self.target_failed(error, to));
+                }
+                written += n as u64;
+                self.progress.count(n as u64);
+                self.tick(false);
+                pending = &pending[n..];
             }
-            let wrote = self.job.control.or_cancel(writer.write_all(bytes)).await?;
-            if let Err(error) = wrote {
-                return Err(self.target_failed(error, to));
-            }
-            written += bytes.len() as u64;
-            self.progress.count(bytes.len() as u64);
-            self.tick(false);
             drain.give_back(chunk);
         }
     }
