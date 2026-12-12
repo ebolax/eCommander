@@ -2,7 +2,11 @@
 
 A two-panel file manager for **macOS on Apple Silicon**, built with Rust and Iced.
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_A_Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/ebolax)
+<a href="https://buymeacoffee.com/ebolax" target="_blank">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
+       alt="Buy Me A Coffee"
+       height="45">
+</a>
 
 [![eCommander screenshot](screenshot1.png)](screenshot1.png)
 
