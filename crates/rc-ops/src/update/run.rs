@@ -46,6 +46,7 @@ async fn check_volumes(backend: &Arc<dyn rc_vfs::Vfs>, archive: &VfsPath) -> Res
 /// `archive_changed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Stamp {
+    revision: Option<rc_vfs::LocalStamp>,
     size: u64,
     modified: Option<SystemTime>,
 }
@@ -57,6 +58,7 @@ impl Runner {
     /// Adds `change.add` under `change.under` to the archive and drops the entries
     /// `change.remove`; with `delete_sources` the added files go once the archive is replaced.
     pub(crate) async fn archive_update(&mut self, change: &Change<'_>) -> Result<(), Stop> {
+        let _lease = self.claim_target(change.archive, false).await?;
         let archive_backend = Arc::clone(&self.dst);
         if attempt!(
             self,
@@ -79,6 +81,9 @@ impl Runner {
         };
         // An MCP job adds no file its read guard refuses now (RC-080-42).
         let items = self.admitted(items).await?;
+        let revisions = self
+            .packed_revisions(&items, change.settings.delete_sources)
+            .await?;
         let files: Vec<&Item> = items.iter().filter(|item| item.is_file()).collect();
         let (count, bytes) = (
             files.len() as u64,
@@ -95,7 +100,7 @@ impl Runner {
         if let Some(added) = added
             && change.settings.delete_sources
         {
-            self.delete_packed(&added).await?;
+            self.delete_packed(&added, &revisions).await?;
         }
         Ok(())
     }
@@ -109,11 +114,19 @@ impl Runner {
         let archive = change.archive;
         let path = &archive.path;
         let stamp = self.stamp(archive).await?;
+        if let Some(expected) = change.settings.deletion_revision
+            && stamp.revision != Some(expected)
+        {
+            return Err(OpsError::ArchiveChanged { path: path.clone() }.into());
+        }
         let format = detect_format_within(&self.dst, path, self.archive.limits)
             .await?
             .ok_or_else(|| OpsError::NotAnArchive { path: path.clone() })?;
         let kind = Kind::of(format)
             .ok_or_else(|| OpsError::ArchiveNotModifiable { path: path.clone() })?;
+        if kind == Kind::Rar && self.rar_command.is_none() {
+            return Err(OpsError::RarCommandMissing.into());
+        }
         let named = self.named(change, kind, items)?;
         let added: u64 = named
             .iter()
@@ -154,6 +167,7 @@ impl Runner {
         remove_temp(&temp).await;
         let job = Rewrite {
             kind,
+            rar: self.rar_command.clone().map(|command| (command, olds)),
             old: old.clone(),
             temp: temp.clone(),
             remove,
@@ -166,6 +180,10 @@ impl Runner {
         let (written, grown) = self.run_rewrite(job).await;
         let failed = match written {
             Err(error) => Some(ops_error(error, path)),
+            Ok(_) if self.job.control.is_cancelled() => {
+                remove_temp(&temp).await;
+                return Err(Step::Stop(Stop::Cancelled));
+            }
             Ok(_) => match self.stamp(archive).await {
                 Ok(now) if now == stamp => self.replace(archive, &temp, &old).await.err(),
                 // Another job or program changed it: the new archive is thrown away.
@@ -195,6 +213,7 @@ impl Runner {
             return Err(OpsError::ArchiveFileReadOnly { path: path.clone() }.into());
         }
         Ok(Stamp {
+            revision: self.dst.local_stamp(path).await?,
             size: entry.size,
             modified: entry.modified,
         })

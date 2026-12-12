@@ -26,8 +26,9 @@
 //! packed as the file they lead to, as chosen.
 
 mod members;
-mod rar;
+pub(crate) mod rar;
 mod rar_output;
+mod removal;
 // The writers and the feed are shared with the archive update (`update/`, RC-110-05).
 pub(crate) mod follow;
 pub(crate) mod gzip;
@@ -52,7 +53,7 @@ use self::{
     write::{Feed, Member, Spec},
 };
 use crate::{
-    Failure, JobState, OpsError,
+    JobState, OpsError,
     runner::{Runner, Step, Stop, attempt},
     walk::Item,
 };
@@ -233,6 +234,9 @@ impl Runner {
         };
         // An MCP job packs no file its read guard refuses now (RC-080-42).
         let items = self.admitted(items).await?;
+        let revisions = self
+            .packed_revisions(&items, settings.delete_sources)
+            .await?;
         let groups = if settings.each_own_archive {
             let ending = settings.format.extension();
             let mut groups: Vec<Group> = Vec::new();
@@ -301,7 +305,7 @@ impl Runner {
             }
         }
         if settings.delete_sources {
-            self.delete_packed(&packed).await?;
+            self.delete_packed(&packed, &revisions).await?;
         }
         Ok(())
     }
@@ -418,32 +422,6 @@ impl Runner {
             return Err(error.into());
         }
         Ok(self.without_grown(items, &grown.take()))
-    }
-
-    /// "Move to archive": the packed files go, then each folder of theirs that is left empty.
-    pub(crate) async fn delete_packed(&mut self, packed: &[Item]) -> Result<(), Stop> {
-        let src = Arc::clone(&self.src);
-        for item in packed.iter().filter(|item| item.is_file()) {
-            self.checkpoint().await?;
-            let at = self.src_path(&item.path);
-            let _removed = attempt!(
-                self,
-                &at,
-                src.remove_file(&item.path).await.map_err(Step::from)
-            );
-        }
-        let mut dirs: Vec<&Item> = packed.iter().filter(|item| !item.is_file()).collect();
-        dirs.sort_by_key(|item| std::cmp::Reverse(item.path.components().count()));
-        for dir in dirs {
-            match src.remove_dir(&dir.path, false).await {
-                Ok(()) | Err(VfsError::DirectoryNotEmpty { .. } | VfsError::NotFound { .. }) => {}
-                Err(error) => {
-                    let failure = Failure::new(&self.src_path(&dir.path), &error.into());
-                    self.job.update(|snapshot| snapshot.failures.push(failure));
-                }
-            }
-        }
-        Ok(())
     }
 }
 

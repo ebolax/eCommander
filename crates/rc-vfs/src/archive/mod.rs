@@ -364,6 +364,12 @@ fn read_only(path: &Path) -> VfsError {
 
 #[async_trait]
 impl Vfs for ArchiveFs {
+    async fn archive_copy_allowed(&self) -> Result<bool> {
+        let (tree, _, source) = self.current().await?;
+        // current() pins the discovered volume set to the same scan as the tree.
+        Ok(!tree.encrypted && self.password.is_none() && source.volumes()?.is_none())
+    }
+
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             rename_across_dirs: false,

@@ -29,6 +29,7 @@
 
 #[path = "copy_file.rs"]
 mod file;
+pub(crate) use file::remove_unchanged;
 
 use std::{
     io,

@@ -5,7 +5,7 @@ use std::fmt;
 
 use iced::{
     Alignment, Element, Length,
-    widget::{Space, column, container, mouse_area, pick_list, radio, row, text_input},
+    widget::{Space, button, column, container, mouse_area, pick_list, radio, row, text_input},
 };
 use rc_engine::{FlatSource, FlatView, MAX_FLAT_ENTRIES, search::KindFilter};
 
@@ -87,7 +87,7 @@ pub fn body<'a>(
         container(page).width(Length::Fill),
         status(dialog, tokens),
         hit_list(dialog, tokens),
-        buttons(dialog),
+        buttons(dialog, keymap),
     ]
     .spacing(10);
     super::shortcut_guard::Guard::new(content, keymap).into()
@@ -323,9 +323,17 @@ fn advanced(form: &Form) -> Element<'_, Message> {
     .into()
 }
 
+fn feed_label(keymap: &rc_engine::Keymap) -> String {
+    let label = t!("search.feed");
+    match crate::app::palette::menu_bar::key_of(keymap, "files.feed_to_list") {
+        Some(key) => format!("{label} ({key})"),
+        None => label.to_owned(),
+    }
+}
+
 /// One row under the hits: Go to and Feed to a panel at the left, Start (or Stop) and Close at
 /// the right.
-fn buttons(dialog: &SearchDialog) -> Element<'_, Message> {
+fn buttons<'a>(dialog: &'a SearchDialog, keymap: &rc_engine::Keymap) -> Element<'a, Message> {
     let found = !dialog.results.is_empty();
     let start = if dialog.running() {
         layout::primary_icon_button(Icon::Stop, t!("search.stop"), Some(wrap(SearchMsg::Stop)))
@@ -337,6 +345,12 @@ fn buttons(dialog: &SearchDialog) -> Element<'_, Message> {
         )
     };
     let on_hits = |message: SearchMsg| found.then(|| wrap(message));
+    let feed = feed_label(keymap);
+    let action = on_hits(SearchMsg::Feed);
+    let control = button(layout::icon_button(Icon::Queue, feed.clone()))
+        .padding(layout::BUTTON_PADDING)
+        .style(button::secondary)
+        .on_press_maybe(action.clone());
     layout::button_row(
         Some(start),
         [layout::secondary_icon_button(
@@ -346,7 +360,7 @@ fn buttons(dialog: &SearchDialog) -> Element<'_, Message> {
         )],
         [
             layout::secondary_icon_button(Icon::GoTo, t!("search.go_to"), on_hits(SearchMsg::GoTo)),
-            layout::secondary_icon_button(Icon::Queue, t!("search.feed"), on_hits(SearchMsg::Feed)),
+            focus::Stop::button(control, &feed, action).into(),
         ],
     )
 }
@@ -473,3 +487,7 @@ fn field<'a>(
 fn flag<'a>(label: &'static str, on: bool, flag: Flag) -> Element<'a, Message> {
     layout::check(label, on, true, move |on| wrap(SearchMsg::Flag(flag, on)))
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

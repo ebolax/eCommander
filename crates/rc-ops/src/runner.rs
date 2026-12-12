@@ -241,6 +241,11 @@ impl Runner {
                 | JobKind::CopyAs { .. }
                 | JobKind::MoveAs { .. }
         );
+        if matches!(self.src_id, BackendId::Archive { .. })
+            && (transfer || matches!(kind, JobKind::ArchiveUpdate { .. }))
+        {
+            self.check_archive_copy(kind).await?;
+        }
         if !transfer {
             self.ignore = None;
         }

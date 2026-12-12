@@ -188,3 +188,29 @@ fn file_comments_have_no_menu_palette_internal_command_or_shortcut_entry_points(
     let entries = super::super::entries(&keymap, &reach::standard(), false);
     assert!(!entries.iter().any(|entry| entry.name == name));
 }
+
+#[test]
+fn menu_uses_the_current_shortcut_after_assignment_and_removal() {
+    let mut map = Keymap::standard();
+    let file = MENUS.iter().find(|menu| menu.id == "file").unwrap();
+    let label = |map: &Keymap| {
+        let entries = super::super::entries(map, &reach::standard(), false);
+        items(file, map, &entries, &[])
+            .into_iter()
+            .find_map(|item| match item {
+                BarItem::Entry {
+                    id: "archive.pack_here",
+                    text,
+                    ..
+                } => Some(text),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let original = label(&map);
+    let key = "Meta+Shift+F12".parse::<rc_engine::Chord>().unwrap();
+    map.assign(key.clone(), "archive.pack_here").unwrap();
+    assert_eq!(label(&map), format!("{original}\t⇧⌘F12"));
+    map.unassign(&key).unwrap();
+    assert_eq!(label(&map), original);
+}

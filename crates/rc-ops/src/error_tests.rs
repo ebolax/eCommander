@@ -69,6 +69,7 @@ fn one_of_each_own() -> Vec<OpsError> {
         OpsError::LinkLoop { path: path() },
         OpsError::ArchiveNotModifiable { path: path() },
         OpsError::ArchiveEncrypted { path: path() },
+        OpsError::ArchiveCopyRestricted,
         OpsError::ArchiveChanged { path: path() },
         OpsError::ArchiveInUse { path: path() },
         OpsError::ArchiveNotLocal { path: path() },
@@ -125,6 +126,7 @@ fn one_of_each_own() -> Vec<OpsError> {
             | OpsError::LinkLoop { .. }
             | OpsError::ArchiveNotModifiable { .. }
             | OpsError::ArchiveEncrypted { .. }
+            | OpsError::ArchiveCopyRestricted
             | OpsError::ArchiveChanged { .. }
             | OpsError::ArchiveInUse { .. }
             | OpsError::ArchiveNotLocal { .. }

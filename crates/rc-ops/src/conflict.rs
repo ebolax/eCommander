@@ -342,6 +342,7 @@ impl Runner {
                     continue;
                 }
                 Decision::RenameExisting => {
+                    self.protect_archive(&shown).await?;
                     self.move_aside(&shown).await?;
                     let placement = Placement::new(target.path.clone(), WriteMode::CreateNew);
                     Ok(Resolved::Write(placement))

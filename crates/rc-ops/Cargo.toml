@@ -35,6 +35,10 @@ tar.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+# Read RAR indices with the same decoder as the archive panel.
+unrar-rs = { version = "0.16.11", default-features = false, features = ["crypto-rust"] }
+crc32fast = "1.5"
+unicode-normalization.workspace = true
 # A part file left that cannot be removed is logged (RC-080-37).
 tracing.workspace = true
 zip.workspace = true

@@ -10,7 +10,8 @@
 use std::path::Path;
 
 use rc_ops::{
-    ExtractSettings, JobId, JobKind, JobOptions, JobSpec, OpsError, PackSettings, UpdateSettings,
+    ExtractSettings, JobId, JobKind, JobOptions, JobSpec, OpsError, PackFormat, PackSettings,
+    UpdateSettings,
 };
 use rc_vfs::{ArchiveFormat, ArchivePassword, BackendId, VfsPath};
 
@@ -20,17 +21,12 @@ use crate::{
     settings::VERIFY_UPDATE_KEY,
 };
 
-/// Refuses an archive that is not changed: a compressed tar or a single compressed file, as
-/// Total Commander refuses them.
-fn check_modifiable(format: ArchiveFormat, archive: &VfsPath) -> Result<(), EngineError> {
-    match format {
-        ArchiveFormat::Zip | ArchiveFormat::SevenZ | ArchiveFormat::Tar { compression: None } => {
-            Ok(())
-        }
-        _ => Err(EngineError::Ops(OpsError::ArchiveNotModifiable {
+fn update_format(format: ArchiveFormat, archive: &VfsPath) -> Result<PackFormat, EngineError> {
+    PackFormat::for_update(format).ok_or_else(|| {
+        EngineError::Ops(OpsError::ArchiveNotModifiable {
             path: archive.path.clone(),
-        })),
-    }
+        })
+    })
 }
 
 /// The archive name Total Commander suggests: one file's name without its ending, one folder's
@@ -191,7 +187,11 @@ impl Engine {
             let location = target.map_or_else(|| other.clone(), |path| resolve_path(other, path));
             (sources_of(from, sources)?, location)
         };
-        let (archive, under) = self.update_target(&location).await?;
+        if let Some(first) = sources.first() {
+            self.check_archive_copy(first, settings.delete_sources)
+                .await?;
+        }
+        let (archive, under, format) = self.update_target(&location).await?;
         settings.verify = self.setting_on(VERIFY_UPDATE_KEY).await;
         let kind = JobKind::ArchiveUpdate {
             archive,
@@ -200,10 +200,13 @@ impl Engine {
             remove: Vec::new(),
             settings,
         };
-        Ok(Outcome::job(self.inner.ops.submit_into(
+        let tool = self.rar_command(format).await?;
+        Ok(Outcome::job(self.inner.ops.submit_with_pack_tools(
             JobSpec { kind, options },
             None,
             list,
+            None,
+            tool,
         )?))
     }
 
@@ -228,8 +231,32 @@ impl Engine {
         let BackendId::Archive { outer, format } = &here.backend else {
             return Err(not_an_archive(&here));
         };
-        check_modifiable(*format, outer)?;
-        let fs = self.archive_fs(&here.backend)?;
+        let inside = *format;
+        let format = update_format(inside, outer)?;
+        if outer.backend != BackendId::Local {
+            return Err(OpsError::ArchiveNotLocal {
+                path: outer.path.clone(),
+            }
+            .into());
+        }
+        let backend = self.vfs(outer)?;
+        let changed = || OpsError::ArchiveChanged {
+            path: outer.path.clone(),
+        };
+        let revision = backend
+            .local_stamp(&outer.path)
+            .await?
+            .ok_or_else(changed)?;
+        // Resolve names against a fresh listing, even after a same-size replacement.
+        let fs = rc_vfs::ArchiveFs::new(
+            backend.clone(),
+            &outer.path,
+            inside,
+            rc_vfs::ArchiveSettings {
+                limits: self.inner.archives.limits(),
+                ..Default::default()
+            },
+        );
         let mut remove = Vec::new();
         for target in &targets {
             if target.backend != here.backend {
@@ -242,7 +269,11 @@ impl Engine {
         if remove.is_empty() {
             return Err(EngineError::Ops(OpsError::NoSources));
         }
+        if backend.local_stamp(&outer.path).await? != Some(revision) {
+            return Err(changed().into());
+        }
         let settings = UpdateSettings {
+            deletion_revision: Some(revision),
             verify: self.setting_on(VERIFY_UPDATE_KEY).await,
             ..UpdateSettings::default()
         };
@@ -253,16 +284,22 @@ impl Engine {
             remove,
             settings,
         };
-        Ok(Outcome::job(self.inner.ops.submit_into(
+        let tool = self.rar_command(format).await?;
+        Ok(Outcome::job(self.inner.ops.submit_with_pack_tools(
             JobSpec { kind, options },
             None,
             list,
+            None,
+            tool,
         )?))
     }
 
     /// The archive file and the folder inside it that `location` names: a place inside an
     /// archive, an archive file (its root), or a typed path through one (`C:\a.zip\docs`).
-    async fn update_target(&self, location: &VfsPath) -> Result<(VfsPath, String), EngineError> {
+    async fn update_target(
+        &self,
+        location: &VfsPath,
+    ) -> Result<(VfsPath, String, PackFormat), EngineError> {
         let inside = if matches!(location.backend, BackendId::Archive { .. }) {
             location.clone()
         } else if let Ok(Some(root)) = self.archive_root(location).await {
@@ -275,9 +312,9 @@ impl Engine {
         let BackendId::Archive { outer, format } = &inside.backend else {
             return Err(not_an_archive(location));
         };
-        check_modifiable(*format, outer)?;
+        let format = update_format(*format, outer)?;
         let under = inside.path.to_string_lossy().replace('\\', "/");
-        Ok(((**outer).clone(), under))
+        Ok(((**outer).clone(), under, format))
     }
 
     /// `archive.password`: hands the typed password (or none, skip) to the job that asks.

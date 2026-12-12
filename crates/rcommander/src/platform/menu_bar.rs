@@ -191,7 +191,7 @@ fn build(menus: &[BarMenu]) -> muda::Result<(Menu, Vec<Submenu>)> {
     for menu in menus {
         let submenu = Submenu::new(&menu.title, true);
         for item in &menu.items {
-            // No accelerator: the key stays the keymap's, the text after the tab shows it.
+            // Keep shortcut handling in the window, including text field commands.
             refill::append(&submenu, item)?;
         }
         bar.append(&submenu)?;
@@ -202,14 +202,13 @@ fn build(menus: &[BarMenu]) -> muda::Result<(Menu, Vec<Submenu>)> {
     Ok((bar, submenus))
 }
 
-/// An entry's text as the system menu shows it: on macOS without the key after the tab - an
-/// `NSMenuItem` prints the tab, and a key equivalent would take the key from the window (the
-/// keymap's keys, and the text fields' Cmd+C, must reach eCommander).
-fn entry_text(text: &str) -> &str {
-    if cfg!(target_os = "macos") {
-        text.split('\t').next().unwrap_or(text)
-    } else {
-        text
+/// NSMenuItem displays a literal tab. Render the shortcut as a hint so the
+/// native menu never intercepts a key intended for the focused control.
+fn entry_text(text: &str) -> String {
+    match text.split_once('\t') {
+        Some((label, key)) if !key.is_empty() => format!("{label} ({key})"),
+        Some((label, _)) => label.to_owned(),
+        None => text.to_owned(),
     }
 }
 
@@ -219,7 +218,7 @@ mod macos {
 
     use crate::i18n::t;
 
-    use super::{BarItem, BarMenu, entry_text};
+    use super::{BarItem, BarMenu};
 
     /// The application menu: About, the settings (the bar's own `settings` entry, Cmd+,),
     /// Services, Hide, Hide Others, Show All and Quit. macOS titles it with the app's name.
@@ -239,7 +238,11 @@ mod macos {
             .flat_map(|menu| &menu.items)
             .find_map(|item| match item {
                 BarItem::Entry { id, text, .. } if *id == "settings" => {
-                    Some(entry_text(text).to_owned())
+                    // AppKit already draws this item's native Command-comma.
+                    Some(
+                        text.split_once('\t')
+                            .map_or(text.as_str(), |(label, _)| label),
+                    )
                 }
                 _ => None,
             });
@@ -302,3 +305,7 @@ fn attach_to(_window: &dyn window::Window, menu: &Menu, _look: Look, _letters: V
 
 /// The bar is the system's, so a change of look needs nothing done to it.
 fn apply_to(_window: &dyn window::Window, _menu: &Menu, _from: Look, _to: Look) {}
+
+#[cfg(test)]
+#[path = "menu_bar_tests.rs"]
+mod tests;

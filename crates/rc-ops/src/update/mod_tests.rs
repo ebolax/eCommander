@@ -8,12 +8,12 @@ use super::{
 use crate::pack::write::panicked;
 
 /// Compressed tars and single compressed files are not changed, as Total Commander refuses
-/// them; zip, 7z and a plain tar are.
+/// them; zip, 7z, RAR and a plain tar are.
 #[test]
-fn only_zip_7z_and_a_plain_tar_are_changed() {
+fn only_zip_7z_rar_and_a_plain_tar_are_changed() {
     assert_eq!(Kind::of(ArchiveFormat::Zip), Some(Kind::Zip));
     assert_eq!(Kind::of(ArchiveFormat::SevenZ), Some(Kind::SevenZ));
-    assert_eq!(Kind::of(ArchiveFormat::Rar), None);
+    assert_eq!(Kind::of(ArchiveFormat::Rar), Some(Kind::Rar));
     assert_eq!(
         Kind::of(ArchiveFormat::Tar { compression: None }),
         Some(Kind::Tar)

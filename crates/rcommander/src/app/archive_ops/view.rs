@@ -196,7 +196,12 @@ fn pack_view<'a>(
     ]
     .spacing(10);
     if pack.settings.format == rc_engine::PackFormat::Rar {
-        body = body.push(prose(t!("archive_ops.rar_note")).color(tokens.text_secondary));
+        let note = if pack.adding {
+            t!("archive_ops.rar_update")
+        } else {
+            t!("archive_ops.rar_note")
+        };
+        body = body.push(prose(note).color(tokens.text_secondary));
     }
     if pack.settings.format == rc_engine::PackFormat::Gzip {
         body = body.push(prose(t!("archive_ops.gzip_note")).color(tokens.text_secondary));

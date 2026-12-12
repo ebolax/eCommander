@@ -170,7 +170,11 @@ pub async fn prepare(
     Ok(spec)
 }
 
-fn checked_excludes(text: &str) -> Result<String, OpsError> {
+/// Validate and normalize exclusion patterns for a saved or edited sync plan.
+///
+/// # Errors
+/// Returns an error for control characters or input beyond the size or line limits.
+pub fn checked_excludes(text: &str) -> Result<String, OpsError> {
     if text.len() > 64 * 1024
         || text.lines().count() > 1000
         || text.lines().any(|line| line.chars().any(char::is_control))

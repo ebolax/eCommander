@@ -100,6 +100,7 @@ impl FileOps {
 
 #[derive(Debug, Clone)]
 pub enum FileOpsMsg {
+    RcloneFilters(rclone::Filters),
     RcloneReady(PanelId, Result<Box<rc_engine::RclonePlan>, &'static str>),
     /// The text of the open dialog changed.
     Input(String),
@@ -310,6 +311,11 @@ impl App {
     /// A message of the file operations.
     pub(super) fn on_file_ops(&mut self, message: FileOpsMsg) -> Vec<Effect> {
         match message {
+            FileOpsMsg::RcloneFilters(edit) => {
+                if let Some(dialog) = &mut self.file_ops.dialog {
+                    rclone::edit_filters(dialog, edit);
+                }
+            }
             FileOpsMsg::RcloneReady(panel, plan) => return self.rclone_ready(panel, plan),
             FileOpsMsg::Input(text) => {
                 if let Some(dialog) = &mut self.file_ops.dialog {

@@ -181,6 +181,8 @@ impl Node {
 #[derive(Debug, Clone)]
 pub(crate) struct Tree {
     nodes: Vec<Node>,
+    /// Include hidden, nested and shadowed entries, before building display paths.
+    pub(super) encrypted: bool,
 }
 
 impl Tree {
@@ -188,6 +190,7 @@ impl Tree {
     pub(crate) fn build(raws: Vec<RawEntry>) -> Self {
         let mut tree = Self {
             nodes: vec![Node::implied_dir(String::new())],
+            encrypted: raws.iter().any(|entry| entry.encrypted),
         };
         for raw in raws {
             let clean = clean_name_here(&raw.name);

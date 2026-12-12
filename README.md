@@ -56,8 +56,8 @@ brew uninstall --cask ebolax/tap/ecommander
 - **File operations:** queued copying, moving and deletion, transfer masks, conflict handling
   and copy verification.
 - **Archives:** browse, pack and extract supported archives, including ZIP, 7z, TAR and
-  compressed TAR formats; direct gzip output; RAR reading and extraction. Creating RAR
-  archives requires a separately installed RAR executable configured in Settings.
+  compressed TAR formats; direct gzip output; RAR reading and extraction. Creating or updating
+  RAR archives requires a separate RAR executable configured in Settings.
 - **File tools:** search by name and content, duplicate detection, directory synchronization,
   built-in content comparison, checksums and multi-rename.
 - **Terminal workflow:** embedded local and SSH terminals, a command line, and configurable
@@ -112,7 +112,8 @@ internal-command workflow or assigned shortcuts, subject to the same local-file 
 
 ### Other native features
 
-- **macOS menu bar:** application commands are exposed through the system menu bar.
+- **macOS menu bar:** commands show their first assigned shortcut in parentheses,
+  for example **Copy... (F5)**. Changing a shortcut updates the menu label.
 - **System file icons:** local entries can use macOS icons for the actual files, folders and
   application bundles. Remote and archive entries use file-type icons; Generic and Off icon
   modes are also available.
@@ -601,6 +602,13 @@ automatically. Pending work in another list keeps it open. A manually opened emp
 window stays open. After answering an overwrite/error question for a background operation,
 focus returns to Queue while it remains open.
 
+Under **Settings > Folders**, the queue completion sound is on by default. It plays
+once at 50% volume when the last job finishes, even if the Queue window is closed,
+provided the queue was active for **more than 5 seconds**. Two consecutive 3-second
+jobs trigger the sound. Two 3-second jobs that run entirely in parallel stay silent.
+Time when all jobs are queued, paused or waiting for input does not count. Renames
+and canceling the last job stay silent.
+
 When dialogs use separate windows, overwrite and error questions are **modal**: answer or
 cancel the question before interacting with the progress window, the main window or another
 tool window. Background mouse and keyboard input is blocked. Tab/Shift+Tab navigates the
@@ -684,11 +692,27 @@ copies its nested files and empty directories.
 These UI actions open dialogs before submitting their jobs. The destination includes its
 backend identity, not just the path displayed in the field.
 
-ZIP and 7z packing support optional passwords and numbered volumes. RAR creation uses the
-configured external executable. Existing ZIP, 7z and TAR archives support adding or removing
-entries where supported; updating existing RAR archives and multipart archive sets is not
-supported. Opening an archive entry in an external application uses a read-only temporary
-copy rather than editing that entry in place.
+ZIP and 7z packing support optional passwords and numbered volumes. You can add or remove
+entries in supported local ZIP, 7z, RAR and uncompressed TAR archives. Encrypted archives
+and multipart sets remain read-only. Opening an archive entry in an external application
+uses a read-only temporary copy.
+
+Updates to the same archive run one at a time. If the archive changes while an
+**F8** deletion is queued, reopen the archive and select the entries again.
+When moving files into an archive, eCommander keeps any local source that changed
+during packing. Updates preserve permissions, ownership, ACLs, Finder tags and
+quarantine information.
+
+#### Copy entries out of an archive
+
+Open an unencrypted, single-volume archive in one panel. Select files or folders
+inside it and press **F5** to copy them to the opposite panel. Choose **OK** to
+start immediately or **Queue** (F2) to queue the copy. The archive stays unchanged.
+Moving entries out with **F6** is unavailable. If the destination would overwrite
+the archive itself, choose a different name or folder.
+
+For multipart archives or archives containing any encrypted entries, use **Unpack**
+instead. This restriction applies even when the selected file is unencrypted.
 
 ### RAR archives
 
@@ -711,7 +735,7 @@ affected contents from being read. Browsing an archive does not change its conte
 1. Install a macOS `rar` executable separately. In **Settings > Programs**, set the
    **RAR command path** to its full executable path and save with **Apply** or **OK**.
    Enter the executable path alone, without command-line arguments. This setting is needed
-   for creation, not extraction; a missing or invalid executable prevents RAR packing.
+   for both creation and updates. Reading and extraction work without it.
 2. Select the source files and folders. Open **Pack** (**Option+F5**, `cm_packfiles`)
    or **Pack Here** (`cm_packfileshere`), check the output path and choose **RAR** as the
    format. RAR output must be in a local folder, including a locally mounted volume.
@@ -732,8 +756,19 @@ affected contents from being read. Browsing an archive does not change its conte
 | Part size (MiB, optional) | Split output into numbered RAR volumes; leave empty for one archive. Keep the resulting parts together. |
 
 Password-protected RAR creation encrypts both contents and archive headers, including file
-names. Passwords are not saved as settings. Existing RAR archives and multipart sets cannot
-be updated in place: extract and create a new archive when their contents need to change.
+names. Passwords are not saved as settings.
+
+#### Add or remove RAR entries
+
+Open a local RAR archive in one panel and navigate to the desired folder. Select files
+or folders in the other panel and press **F5** to add them. **F6** moves them after a
+successful update. Inside the archive, select entries and press **F8** or **Delete**
+to remove them permanently. Removing the last entry leaves an empty RAR5 archive.
+
+eCommander edits a private copy using the configured RAR executable. It checks the
+result against the requested changes before replacing the original. Allow space for
+temporary copies and the files being added. Encrypted, locked and multipart archives
+stay read-only. Updates are also refused if names cannot be addressed unambiguously.
 
 ### Viewing, editing and remote write-back
 
@@ -768,10 +803,21 @@ next start. Archive temporary copies do not use this remote write-back workflow.
 4. Show the source folder in the active panel and the destination folder in the opposite
    panel. Select the source files/folders, or place the cursor on one entry.
 5. Choose **Commands > RClone sync**. Review the source and destination paths, selected
-   entries and saved exclusion patterns. Both lists scroll independently.
-6. Choose **OK** (Enter) to start immediately, **Queue** (F2) to submit to the selected
-   queue list, or **Cancel** (Escape) to close without submitting a job. A running queue
-   can start the job as soon as its lane is free.
+   entries and exclusions. Both lists scroll independently.
+6. Edit **rclone exclusions** for this sync if needed. Add or remove patterns, one
+   per line. **Enter** starts a new line in the editor. **Clear** removes all
+   exclusions. **Reset to defaults** restores the global list loaded when the
+   dialog opened.
+7. Choose **OK** to start immediately, **Queue** (F2) to submit to the selected
+   queue list, or **Cancel** (Escape) to discard the edits. A running queue can
+   start the job as soon as its lane is free.
+
+**OK** and **Queue** use the exclusions shown at confirmation. A queued job keeps
+that list even if you later change **Settings > Programs**. Edits in this dialog
+leave global settings unchanged. Each new sync starts with the current global list.
+
+Removing an exclusion can allow rclone to delete previously protected files that
+exist only in a mirrored destination folder. Review the patterns before confirming.
 
 For example, with `/Source` active and `/Backup` opposite:
 
@@ -800,8 +846,8 @@ current folder, remote backends and archive backends are not supported by this w
 
 Each admitted selected folder uses `rclone sync` into its same-named destination: extra
 non-excluded files there can be permanently deleted. Selected files use `rclone copyto`.
-Unselected sibling folders are untouched. Only configured exclusions apply, with one rclone
-pattern per row; folders use rclone's pattern rules relative to each selected folder.
+Unselected sibling folders are untouched. Each job uses its confirmed exclusions. Folder patterns are
+relative to each selected folder.
 Top-level selections are filtered with rclone too, so excluded individual files are skipped.
 There are no fixed `.git`, `node_modules`, `vendor` or AppleDouble transfer exclusions.
 
@@ -941,7 +987,8 @@ and builds a results list; it does not rename, copy or delete them.
    reported in the status.
 5. Select a result and choose **Go to file** to close the dialog and show its folder with
    the cursor on that entry. **Feed to listbox** instead places the results in a flat panel
-   list for further selection and ordinary file operations.
+   list for further selection and ordinary file operations. Assign a shortcut to
+   `cm_feedtolist` in **Settings > Shortcuts** to show it on the button.
 
 Content searching offers case sensitivity, whole words, regular expressions and **Not
 containing** for inverse matching. **Skip binary files** avoids scanning detected binary
@@ -1287,13 +1334,13 @@ from its applicable menu or internal-command entry point.
 - **Platform and language:** macOS on Apple Silicon and an English interface are the current
   supported scope. Portable mode is unavailable on macOS.
 - **External applications:** file viewing and editing use external applications; there is
-  no built-in file viewer. RAR creation requires a separately installed executable.
+  no built-in file viewer. RAR creation and updates require a separately installed executable.
 - **General file/folder pickers:** general-purpose Browse dialogs are not implemented in
   this build, so affected path fields use typed or recalled paths. Dedicated native
   application pickers for configured viewer, editor and terminal applications are separate.
 - **Clipboard images:** pasting an image from the clipboard into a terminal is not
   implemented. The corresponding command remains listed in the command catalogue.
-- **Archive updates:** existing RAR archives and multipart sets cannot be updated in place.
+- **Archive updates:** encrypted archives, multipart sets and locked RAR archives are read-only.
 - **Native integration coverage:** Quick Look, native icon fidelity and native focus/menu
   behavior require interactive verification on macOS; headless tests cover only portions of
   those flows. See [project state](docs/PROJECT_STATE.md) for recorded verification gaps.

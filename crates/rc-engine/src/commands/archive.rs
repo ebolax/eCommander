@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use rc_vfs::{ArchiveItem, BackendId, Entry, VfsError, VfsPath};
+use rc_vfs::{ArchiveItem, BackendId, Entry, Vfs, VfsError, VfsPath};
 use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 
@@ -38,6 +38,26 @@ pub(super) fn not_an_archive(path: &VfsPath) -> EngineError {
 }
 
 impl Engine {
+    pub(super) async fn check_archive_copy(
+        &self,
+        path: &VfsPath,
+        moving: bool,
+    ) -> Result<(), EngineError> {
+        if matches!(path.backend, BackendId::Archive { .. }) {
+            if moving {
+                return Err(EngineError::ArchiveReadOnly);
+            }
+            if !self
+                .archive_fs(&path.backend)?
+                .archive_copy_allowed()
+                .await?
+            {
+                return Err(rc_ops::OpsError::ArchiveCopyRestricted.into());
+            }
+        }
+        Ok(())
+    }
+
     /// Opens the archive backend `path` lies in, so the operations queue knows it; any other
     /// backend is left as it is.
     pub(crate) fn open_backend(&self, path: &VfsPath) -> Result<(), EngineError> {

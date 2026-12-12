@@ -314,3 +314,77 @@ async fn here_commands_use_the_active_folder_from_every_internal_command_entry_p
         }
     }
 }
+
+#[tokio::test]
+#[ignore = "requires an installed RAR executable; set RC_TEST_RAR for a custom path"]
+async fn rar_panel_update_adds_with_f5_and_deletes_with_f8() {
+    let tool = std::env::var_os("RC_TEST_RAR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| "/opt/homebrew/bin/rar".into());
+    let source = tree(&[("added.txt", "payload")]);
+    let target = tree(&[]);
+    let archive = target.path().join("example.rar");
+    std::fs::copy(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../rc-vfs/tests/fixtures/archives/stored-rar4.rar"),
+        &archive,
+    )
+    .unwrap();
+    let mut h = Harness::open_with_db(source.path(), target.path()).await;
+    let engine = h.app.engine().clone();
+    engine
+        .set_protected_setting(
+            rc_engine::settings::RAR_COMMAND_KEY,
+            &serde_json::json!(tool),
+        )
+        .await
+        .unwrap();
+    for key in [
+        "Tab",
+        "ArrowDown",
+        "Ctrl+PageDown",
+        "Tab",
+        "ArrowDown",
+        "F5",
+    ] {
+        h.press(key).await;
+    }
+    let Some(ArchiveDialog::Pack(pack)) = &h.app.archive else {
+        panic!("RAR add dialog")
+    };
+    assert!(pack.adding);
+    assert_eq!(pack.settings.format, rc_engine::PackFormat::Rar);
+    assert!(pack.settings.level <= 5);
+    for adding in [true, false] {
+        if !adding {
+            h.press("Tab").await;
+            engine
+                .dispatch(Command::SelectByMask(MaskRequest {
+                    panel: Some(PanelId::Right),
+                    mask: Some("added.txt".into()),
+                }))
+                .await
+                .unwrap();
+            h.settle().await;
+            h.press("F8").await;
+            assert!(matches!(h.app.archive, Some(ArchiveDialog::Delete(_))));
+        }
+        h.send(Message::Archive(ArchiveMsg::Confirm)).await;
+        let id = engine
+            .ops()
+            .jobs()
+            .iter()
+            .map(|job| job.id)
+            .max()
+            .expect("update");
+        let done = tokio::time::timeout(std::time::Duration::from_secs(10), engine.ops().wait(id))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(done.failures.is_empty(), "{:?}", done.failures);
+        h.settle().await;
+        let pane = h.app.pane(PanelId::Right);
+        assert_eq!(pane.entries().iter().any(|e| e.name == "added.txt"), adding);
+        assert!(pane.entries().iter().any(|e| e.name == "empty.txt"));
+    }
+}

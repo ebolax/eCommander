@@ -2,6 +2,40 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.10 - 2026-12-12
+
+### Added
+
+- **RAR editing** supports adding files and folders with **F5**, moving them into
+  an archive with **F6** and removing entries with **F8** or **Delete**. Set the
+  **RAR command path** in **Settings > Programs**. Encrypted, locked and multipart
+  RAR archives remain read-only.
+- **F5** copies selected files and folders from an open archive to the opposite
+  panel, immediately or through **Queue**. Use **Unpack** for encrypted or
+  multipart archives. **F6** cannot move entries out of an archive.
+- **rclone Sync** lets you edit exclusions for one job. **Clear** removes all
+  patterns and **Reset to defaults** restores the list loaded when the dialog
+  opened. Queued jobs keep their own patterns. Global settings stay unchanged.
+- The macOS menu bar and the **Feed to listbox** button in **Find Files** show
+  the assigned shortcut beside the command name.
+
+### Changed
+
+- The queue completion sound plays once only when the queue has been active for
+  more than five seconds. Concurrent jobs count once. Pauses and time spent
+  waiting for input do not count when no other job is active.
+
+### Fixed
+
+- Archive updates to the same destination run one at a time. If an archive
+  changes after an **F8** deletion is queued, eCommander stops the deletion
+  before it can remove a different entry.
+- Moving files into an archive keeps local sources that changed or were replaced
+  during packing. Copying entries out with **F5** cannot overwrite the source
+  archive or rename it out of the way.
+- Archive updates preserve macOS file permissions, ownership, ACLs and extended
+  attributes, including Finder tags and the original quarantine record.
+
 ## 1.0.9 - 2026-12-12
 
 ### Added

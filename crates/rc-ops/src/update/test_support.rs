@@ -39,6 +39,7 @@ pub(super) fn member(path: &Path, name: &str) -> Member {
 pub(super) fn job(kind: Kind, old: &Path, remove: &[u64], members: Vec<Member>) -> Rewrite {
     Rewrite {
         kind,
+        rar: None,
         old: old.to_path_buf(),
         temp: temp_of(old),
         remove: remove.iter().copied().collect(),

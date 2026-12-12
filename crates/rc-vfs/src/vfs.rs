@@ -65,6 +65,12 @@ pub trait Vfs: Send + Sync {
     /// What this backend can do.
     fn capabilities(&self) -> Capabilities;
 
+    /// Only archive backends opt into direct panel copies. Unpack has its own
+    /// password and volume handling and does not use this check.
+    async fn archive_copy_allowed(&self) -> Result<bool> {
+        Ok(false)
+    }
+
     /// The entries of `dir`, without `.` and `..`, in no particular order.
     async fn list(&self, dir: &Path) -> Result<Vec<Entry>>;
 

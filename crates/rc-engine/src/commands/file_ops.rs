@@ -92,11 +92,20 @@ impl Engine {
     /// `ops.dialog`: the window opens the dialog for `panel` - F8's as the permanent delete's
     /// where the panel has no recycle bin and `delete.permanent_without_trash` is on
     /// (`recycle_bin.rs`).
-    pub(crate) async fn file_dialog(&self, panel: Option<PanelId>, dialog: FileDialog) -> Outcome {
+    pub(crate) async fn file_dialog(
+        &self,
+        panel: Option<PanelId>,
+        dialog: FileDialog,
+    ) -> Result<Outcome, EngineError> {
         let id = self.resolve(panel);
+        if matches!(dialog, FileDialog::Copy | FileDialog::Move) {
+            let source = self.state().panel(id).path.clone();
+            self.check_archive_copy(&source, dialog == FileDialog::Move)
+                .await?;
+        }
         let dialog = self.delete_dialog(id, dialog).await;
         self.publish(EngineEvent::FileDialog { panel: id, dialog });
-        Outcome::Panel(self.snapshot(Some(id)))
+        Ok(Outcome::Panel(self.snapshot(Some(id))))
     }
 
     /// `ops.copy_to` and `ops.move_to`: into the queue list `queue` (F2, RC-010-15), at once
@@ -126,9 +135,16 @@ impl Engine {
             let from = state.panel(id);
             (sources_of(from, sources)?, from.path.clone())
         };
-        // `sftp://<connection>/<path>` reaches a server (RC-060-05); anything else is read
-        // against the panel's own directory - and a mask alone (`*.bak`) is that directory.
+        self.check_archive_copy(&current, moving).await?;
+        // Keep connection URLs and relative paths on the normal resolver.
         let target = match (typed, mask) {
+            // A macOS absolute destination in the Copy form belongs to the local
+            // filesystem. Archive navigation still resolves / inside the archive.
+            _ if matches!(current.backend, BackendId::Archive { .. })
+                && Path::new(typed).is_absolute() =>
+            {
+                resolve_path(&VfsPath::local("/"), typed)
+            }
             ("", Some(_)) => current,
             _ => self.locate(&current, typed).await?,
         };

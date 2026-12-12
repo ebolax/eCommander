@@ -4,7 +4,7 @@
 macro_rules! arms {
     ($next:ident, $state:tt, $self:ident, { $($done:tt)* }) => {
         $next! { $state, $self, { $($done)*
-            Command::FileDialog { panel, dialog } => Ok($self.file_dialog(panel, dialog).await),
+            Command::FileDialog { panel, dialog } => $self.file_dialog(panel, dialog).await,
             Command::OpsCopyTo {
                 panel,
                 sources,

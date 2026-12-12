@@ -191,6 +191,10 @@ impl Vfs for TimeoutFs {
         self.inner.capabilities()
     }
 
+    async fn archive_copy_allowed(&self) -> Result<bool> {
+        self.inner.archive_copy_allowed().await
+    }
+
     async fn list(&self, dir: &Path) -> Result<Vec<Entry>> {
         self.long(dir, self.inner.list(dir)).await
     }

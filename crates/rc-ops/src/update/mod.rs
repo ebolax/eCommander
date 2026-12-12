@@ -1,4 +1,4 @@
-//! Changing an archive (RC-110-05): entries added to and removed from a local zip, 7z or plain
+//! Changing an archive (RC-110-05): entries added to and removed from a local zip, 7z, RAR or plain
 //! tar, Total Commander's F5 into an archive and F8 inside one.
 //!
 //! Never in place. The new archive is written under a temporary name beside the old one
@@ -21,6 +21,8 @@
 //! (`archive_file_read_only`), too little room for the new archive beside the old one
 //! (`not_enough_space`). Entries are removed by the format's index, never by a shown name.
 
+mod metadata;
+mod rar;
 mod run;
 mod sevenz;
 mod sevenz_pipe;
@@ -49,6 +51,9 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UpdateSettings {
+    /// Bound to the listing that supplied F8 indices. Never accepted from command input.
+    #[serde(skip)]
+    pub deletion_revision: Option<rc_vfs::LocalStamp>,
     /// 0 stores, 9 packs hardest: the new entries, and a 7z block encoded again.
     pub level: u8,
     /// 7z: the new files in one compressed block instead of one per file.
@@ -70,6 +75,7 @@ pub struct UpdateSettings {
 impl Default for UpdateSettings {
     fn default() -> Self {
         Self {
+            deletion_revision: None,
             level: 6,
             solid: true,
             recurse: true,
@@ -128,6 +134,7 @@ pub(crate) fn check(
 pub(crate) enum Kind {
     Zip,
     SevenZ,
+    Rar,
     Tar,
 }
 
@@ -139,7 +146,8 @@ impl Kind {
             ArchiveFormat::Zip => Some(Self::Zip),
             ArchiveFormat::SevenZ => Some(Self::SevenZ),
             ArchiveFormat::Tar { compression: None } => Some(Self::Tar),
-            ArchiveFormat::Rar | ArchiveFormat::Tar { .. } | ArchiveFormat::Single { .. } => None,
+            ArchiveFormat::Rar => Some(Self::Rar),
+            ArchiveFormat::Tar { .. } | ArchiveFormat::Single { .. } => None,
         }
     }
 
@@ -149,7 +157,17 @@ impl Kind {
             Self::Zip => PackFormat::Zip,
             Self::SevenZ => PackFormat::SevenZ,
             Self::Tar => PackFormat::Tar,
+            Self::Rar => PackFormat::Rar,
         }
+    }
+}
+
+impl PackFormat {
+    /// The format offered by the add dialog and accepted by the update runner.
+    /// Encryption, volume and lock checks still apply to the individual archive.
+    #[must_use]
+    pub fn for_update(format: ArchiveFormat) -> Option<Self> {
+        Kind::of(format).map(Kind::pack_format)
     }
 }
 
@@ -168,6 +186,8 @@ pub(crate) struct Old {
 /// One rewrite of an archive, run as a blocking task.
 pub(crate) struct Rewrite {
     pub(crate) kind: Kind,
+    /// RAR addresses names. Check the private copy against the original index before editing.
+    pub(crate) rar: Option<(PathBuf, Vec<Old>)>,
     /// The archive file as it is.
     pub(crate) old: PathBuf,
     /// The temporary file, created new.
@@ -254,12 +274,15 @@ pub(crate) fn scan(kind: Kind, path: &Path, limits: &ArchiveLimits) -> io::Resul
         Kind::Zip => zip::scan(path),
         Kind::SevenZ => sevenz::scan(path, limits),
         Kind::Tar => tar::scan(path),
+        Kind::Rar => rar::scan(path, limits),
     }
 }
 
 /// Writes the new archive into `job.temp`, flushed to disk, and reads it back when `verify`.
 pub(crate) fn rewrite(job: &Rewrite, feed: &Feed) -> io::Result<Stats> {
+    use std::os::unix::fs::OpenOptionsExt;
     let file = OpenOptions::new()
+        .mode(0o600)
         .write(true)
         .create_new(true)
         .open(&job.temp)?;
@@ -268,7 +291,9 @@ pub(crate) fn rewrite(job: &Rewrite, feed: &Feed) -> io::Result<Stats> {
         Kind::Zip => zip::rewrite(job, feed, out)?,
         Kind::SevenZ => sevenz::rewrite(job, feed, out)?,
         Kind::Tar => tar::rewrite(job, feed, out)?,
+        Kind::Rar => rar::rewrite(job, feed, out)?,
     };
+    metadata::preserve(&job.old, &file)?;
     file.sync_all()?;
     drop(file);
     if job.verify {
@@ -276,6 +301,7 @@ pub(crate) fn rewrite(job: &Rewrite, feed: &Feed) -> io::Result<Stats> {
             Kind::Zip => zip::verify(job, &stats)?,
             Kind::SevenZ => sevenz::verify(job, &stats)?,
             Kind::Tar => tar::verify(job, &stats)?,
+            Kind::Rar => {} // Verified in the private workspace before copying.
         }
     }
     Ok(stats)

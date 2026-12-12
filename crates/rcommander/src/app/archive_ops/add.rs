@@ -12,7 +12,6 @@ use rc_engine::{
     BackendId, Command, FileDialog, JobOptions, PackFormat, PackSettings, PanelId, UpdateSettings,
     VfsPath, archive_file, shown_path,
 };
-use rc_vfs::ArchiveFormat;
 
 use super::{ArchiveDialog, PackDialog, PackStep, job};
 use crate::app::{App, Effect};
@@ -32,12 +31,7 @@ pub(super) fn format_of(place: &VfsPath) -> Option<PackFormat> {
     let BackendId::Archive { format, .. } = &place.backend else {
         return None;
     };
-    match format {
-        ArchiveFormat::Zip => Some(PackFormat::Zip),
-        ArchiveFormat::SevenZ => Some(PackFormat::SevenZ),
-        ArchiveFormat::Tar { compression: None } => Some(PackFormat::Tar),
-        _ => None,
-    }
+    PackFormat::for_update(*format)
 }
 
 impl App {
@@ -77,11 +71,12 @@ impl App {
         if sources.is_empty() {
             return Vec::new();
         }
-        let settings = PackSettings {
+        let mut settings = PackSettings {
             format: format_of(target).unwrap_or_default(),
             delete_sources,
             ..PackSettings::default()
         };
+        super::pack_edit::normalize_settings(&mut settings, sources.len());
         self.archive = Some(ArchiveDialog::Pack(PackDialog {
             volume_size_mib: String::new(),
             password: super::Typed::from(String::new()),

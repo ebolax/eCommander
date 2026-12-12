@@ -62,10 +62,13 @@ impl Runner {
             let moved = attempt!(self, &source, {
                 self.progress.restart_file(start);
                 // Judged again right before it is opened, a restored job's file too (RC-080-42).
-                match self.admit(&item.path).await {
-                    Err(refused) => Err(refused.into()),
-                    Ok(()) if self.resumable => self.copy_resuming(item, &placement).await,
-                    Ok(()) => self.copy_one(item, &placement.dest, placement.mode).await,
+                match self.protect_archive(&target).await {
+                    Err(error) => Err(error),
+                    Ok(()) => match self.admit(&item.path).await {
+                        Err(refused) => Err(refused.into()),
+                        Ok(()) if self.resumable => self.copy_resuming(item, &placement).await,
+                        Ok(()) => self.copy_one(item, &placement.dest, placement.mode).await,
+                    },
                 }
             });
             self.progress.bytes_done = start;
@@ -100,7 +103,7 @@ impl Runner {
 }
 
 // Recheck on every retry, after the destination has been synced.
-pub(super) async fn remove_unchanged(
+pub(crate) async fn remove_unchanged(
     src: &dyn Vfs,
     item: &Item,
     stamp: Option<rc_vfs::LocalStamp>,

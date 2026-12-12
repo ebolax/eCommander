@@ -99,7 +99,11 @@ pub(super) fn write(spec: &Spec, feed: &Feed) -> io::Result<super::volume_writer
     super::rar_output::prepare(spec, staging.path(), &archive, feed)
 }
 
-fn stage(root: &Path, members: &[Member], feed: &Feed) -> io::Result<RestoreDirectories> {
+pub(crate) fn stage(
+    root: &Path,
+    members: &[Member],
+    feed: &Feed,
+) -> io::Result<RestoreDirectories> {
     let mut restore = RestoreDirectories(Vec::new());
     for member in members {
         feed.checkpoint()?;
@@ -154,7 +158,7 @@ fn stage(root: &Path, members: &[Member], feed: &Feed) -> io::Result<RestoreDire
 }
 
 /// Restore write access before TempDir removes source directories staged with read-only modes.
-struct RestoreDirectories(Vec<std::path::PathBuf>);
+pub(crate) struct RestoreDirectories(Vec<std::path::PathBuf>);
 impl Drop for RestoreDirectories {
     fn drop(&mut self) {
         for path in &self.0 {
@@ -175,6 +179,26 @@ fn metadata(path: &Path, member: &Member) -> io::Result<()> {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
     }
     Ok(())
+}
+
+/// Updates share the packer's cancellation and pause handling.
+pub(crate) fn run_update(command: &mut Command, feed: &Feed) -> io::Result<()> {
+    feed.checkpoint()?;
+    let mut child = Running {
+        child: command
+            .env_remove("RAR")
+            .process_group(0)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?,
+        reaped: false,
+    };
+    let status = wait(&mut child, feed)?;
+    if !status.success() {
+        return Err(io::Error::other(format!("RAR update exited with {status}")));
+    }
+    feed.checkpoint()
 }
 
 struct Running {

@@ -8,12 +8,12 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "archive.add",
         class: CommandClass::Write,
-        summary: "Add files and folders to an existing zip, 7z or tar archive (into a folder inside it) as a queued job; the archive is rewritten beside itself and replaced when complete",
+        summary: "Add files and folders to an existing ZIP, 7z, RAR or plain TAR archive (into a folder inside it) as a queued job; the archive is rewritten beside itself and replaced when complete",
     },
     CommandSpec {
         id: "archive.delete",
         class: CommandClass::Destructive,
-        summary: "Remove entries from a zip, 7z or tar archive for good (no recycle bin) as a queued job; the archive is rewritten beside itself and replaced when complete",
+        summary: "Remove entries from a ZIP, 7z, RAR or plain TAR archive for good (no recycle bin) as a queued job; the archive is rewritten beside itself and replaced when complete",
     },
     CommandSpec {
         id: "archive.extract",

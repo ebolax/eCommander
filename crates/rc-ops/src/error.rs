@@ -143,6 +143,8 @@ pub enum OpsError {
     /// from another archive: never changed, no password is asked for to write (RC-110-05).
     #[error("{}: the archive holds encrypted entries; it is not changed", path.display())]
     ArchiveEncrypted { path: PathBuf },
+    #[error("use Unpack for encrypted or multipart archives")]
+    ArchiveCopyRestricted,
     /// The archive file changed while the update ran (another job, another program): the new
     /// archive is thrown away, the changed one stays (RC-110-05).
     #[error("{}: the archive changed meanwhile; nothing was changed", path.display())]
@@ -222,6 +224,7 @@ impl OpsError {
         "link_loop",
         "archive_not_modifiable",
         "archive_encrypted",
+        "archive_copy_restricted",
         "archive_changed",
         "archive_in_use",
         "archive_not_local",
@@ -277,6 +280,7 @@ impl OpsError {
             Self::LinkLoop { .. } => "link_loop",
             Self::ArchiveNotModifiable { .. } => "archive_not_modifiable",
             Self::ArchiveEncrypted { .. } => "archive_encrypted",
+            Self::ArchiveCopyRestricted => "archive_copy_restricted",
             Self::ArchiveChanged { .. } => "archive_changed",
             Self::ArchiveInUse { .. } => "archive_in_use",
             Self::ArchiveNotLocal { .. } => "archive_not_local",

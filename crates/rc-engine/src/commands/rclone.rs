@@ -19,6 +19,15 @@ use crate::{
 pub struct RclonePlan(rclone::Spec);
 
 impl RclonePlan {
+    /// Replace only this job's filters, leaving the stored settings untouched.
+    ///
+    /// # Errors
+    /// Invalid exclusion input leaves the reviewed plan unchanged.
+    pub fn set_excludes(&mut self, text: &str) -> Result<(), OpsError> {
+        self.0.excludes = rclone::checked_excludes(text)?;
+        Ok(())
+    }
+
     #[must_use]
     pub fn spec(&self) -> &rclone::Spec {
         &self.0
