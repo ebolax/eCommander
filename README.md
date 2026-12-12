@@ -2,6 +2,8 @@
 
 A two-panel file manager for **macOS on Apple Silicon**, built with Rust and Iced.
 
+[![Buy Me A Coffee](https://shields.io)](https://buymeacoffee.com)
+
 [![eCommander screenshot](screenshot1.png)](screenshot1.png)
 [![eCommander screenshot](screenshot.png)](screenshot.png)
 
