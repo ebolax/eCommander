@@ -7,6 +7,7 @@ A two-panel file manager for **macOS on Apple Silicon**, built with Rust and Ice
        alt="Buy Me A Coffee"
        height="45">
 </a>
+<p></p>
 
 [![eCommander screenshot](screenshot1.png)](screenshot1.png)
 
