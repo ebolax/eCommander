@@ -199,6 +199,14 @@ impl Vfs for TimeoutFs {
         self.long(dir, self.inner.list_batches(dir, batches)).await
     }
 
+    async fn list_named(&self, dir: &Path) -> Result<Vec<(std::ffi::OsString, Entry)>> {
+        self.long(dir, self.inner.list_named(dir)).await
+    }
+
+    async fn local_stamp(&self, path: &Path) -> Result<Option<crate::LocalStamp>> {
+        self.request(path, self.inner.local_stamp(path)).await
+    }
+
     async fn stat(&self, path: &Path) -> Result<Entry> {
         self.request(path, self.inner.stat(path)).await
     }

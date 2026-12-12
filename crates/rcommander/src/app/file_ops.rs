@@ -1,18 +1,6 @@
-//! The file operations of the function keys (RC-010-07), after Total Commander: F5 copies and F6
-//! moves from the active panel into the other one - `*.*` after the folder, a mask such as
-//! `*.bak` renames (RC-110-04) -, Shift+F5 copies beside the file, Shift+F6 renames in the list
-//! (several selected entries in a dialog with a mask), F7 makes a folder, F8 and Delete delete
-//! (into the recycle bin; with Shift for good), Shift+F4 makes a text file; F3 and F4 open the
-//! external viewer and editor.
-//!
-//! Every key runs a registry command. The dialog keys run `ops.dialog`, which the engine
-//! announces ([`rc_engine::EngineEvent::FileDialog`]); the dialog opens here (`dialog.rs`), and
-//! OK runs the operation's own command - `ops.copy_to`, `ops.move_to`, `ops.mkdir`,
-//! `ops.delete`, `file.open_external`. A job the window started is followed (`jobs.rs`): its
-//! progress in a compact window or the background bar, its questions - a conflict, a failing
-//! file - in a dialog that answers through `ops.answer`, and when it is over the affected panels are read
-//! again (`run.rs`). Drawing is `view.rs` - in windows of their own `window.rs` (RC-080-23) -,
-//! the function-key bar `fkey_bar.rs`, the background bar `strip.rs`.
+//! File operation dialogs, inline rename and progress. The engine owns the queue.
+//! Rclone previews a validated snapshot before handing it to the queue.
+//! See dialog.rs for forms, jobs.rs for progress and run.rs for panel refreshes.
 
 mod device_hint;
 mod dialog;
@@ -21,6 +9,7 @@ mod jobs;
 mod mask_history;
 mod pace;
 mod question;
+pub(super) mod rclone;
 mod rclone_view;
 mod resync;
 mod run;
@@ -79,6 +68,7 @@ pub struct FileOps {
     pub bar: Vec<rc_engine::QueueEntry>,
     /// `queue.show_at_once` is off: the queue window lists the queue's lists alone.
     pub hide_at_once: bool,
+    pub(super) queue_alert: super::queue_window::QueueAlert,
     /// `queue.total_speed` off: the queue window shows the selected job's speed alone.
     pub hide_total_speed: bool,
     /// `queue.hide_single_lane`: the queue window leaves out a lane column all its jobs share.
@@ -110,6 +100,7 @@ impl FileOps {
 
 #[derive(Debug, Clone)]
 pub enum FileOpsMsg {
+    RcloneReady(PanelId, Result<Box<rc_engine::RclonePlan>, &'static str>),
     /// The text of the open dialog changed.
     Input(String),
     FileMask(String),
@@ -280,6 +271,9 @@ impl App {
                 Vec::new()
             };
         }
+        if kind == FileDialog::RcloneSync {
+            return self.review_rclone(panel);
+        }
         if self.refuse_same_panel_transfer(panel, kind) {
             return Vec::new();
         }
@@ -316,6 +310,7 @@ impl App {
     /// A message of the file operations.
     pub(super) fn on_file_ops(&mut self, message: FileOpsMsg) -> Vec<Effect> {
         match message {
+            FileOpsMsg::RcloneReady(panel, plan) => return self.rclone_ready(panel, plan),
             FileOpsMsg::Input(text) => {
                 if let Some(dialog) = &mut self.file_ops.dialog {
                     dialog.text = text;
@@ -412,6 +407,7 @@ impl App {
                 self.file_ops.rename_inline = !settings.selection_dialog;
                 self.file_ops.strip_rows = Some(settings.rows);
                 self.file_ops.hide_at_once = !settings.at_once;
+                self.file_ops.queue_alert.muted = !settings.queue_sound;
                 self.file_ops.hide_total_speed = !settings.total_speed;
                 self.file_ops.hide_single_lane = settings.hide_single_lane;
                 self.file_ops.hide_device_hint = !settings.device_hint;

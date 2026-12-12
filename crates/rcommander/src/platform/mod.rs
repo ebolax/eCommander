@@ -18,3 +18,4 @@ pub mod locale_format;
 pub mod menu_bar;
 pub mod popup_menus;
 pub mod shell_menu;
+pub mod sound;

@@ -84,3 +84,22 @@ fn sources_of_one_name_are_searched_by_path() {
     let skipped: Vec<bool> = (0..items.len()).map(|at| subtrees.skipped(at)).collect();
     assert_eq!(skipped, [true, true, false, true, true]);
 }
+
+#[test]
+fn two_names_with_the_same_display_keep_distinct_source_and_target_paths() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let parent = item("folder", EntryKind::Dir, 0);
+    let raw = OsStr::from_bytes(b"file-\xff");
+    let shown = raw.to_string_lossy();
+    let display = OsStr::new(shown.as_ref());
+    let entry = item(&shown, EntryKind::File, 4).entry;
+    super::validate_component(raw, &entry).unwrap();
+    super::validate_component(display, &entry).unwrap();
+    assert!(super::validate_component(OsStr::new("../other"), &entry).is_err());
+    let original = parent.child(raw, entry.clone());
+    let other = parent.child(display, entry);
+    assert_eq!(original.path.file_name(), Some(raw));
+    assert_eq!(original.rel.file_name(), Some(raw));
+    assert_ne!(original.path, other.path);
+    assert_ne!(original.rel, other.rel);
+}

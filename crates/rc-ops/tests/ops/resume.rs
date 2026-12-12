@@ -313,7 +313,7 @@ async fn a_new_format_part_takes_precedence_without_touching_an_existing_legacy_
 }
 
 /// RC-080-70: a part file that is a link - to a file holding the source's first bytes, so its
-/// tail would match - is not continued: the link goes, the copy starts over, and the file it
+/// tail would match - is not continued: the link stays, the copy starts over, and the file it
 /// led to stays as it was.
 #[cfg(unix)]
 #[tokio::test]
@@ -326,7 +326,7 @@ async fn a_part_that_is_a_link_is_not_continued() {
     std::fs::write(src.join("big.bin"), &data).expect("write");
     let victim = root.path().join("victim.bin");
     std::fs::write(&victim, &data[..HALF as usize]).expect("write");
-    std::os::unix::fs::symlink(&victim, dst.join(".big.bin.ecpart")).expect("symlink");
+    std::os::unix::fs::symlink(&victim, dst.join(".big.bin.local.ecpart")).expect("symlink");
     let harness = Harness::start();
     harness.local();
     let job = harness
@@ -350,8 +350,10 @@ async fn a_part_that_is_a_link_is_not_continued() {
         "the file behind the link is untouched"
     );
     assert!(
-        std::fs::symlink_metadata(dst.join(".big.bin.ecpart")).is_err(),
-        "no part is left"
+        std::fs::symlink_metadata(dst.join(".big.bin.local.ecpart"))
+            .unwrap()
+            .is_symlink(),
+        "the unrelated link stays"
     );
     let landed = std::fs::symlink_metadata(dst.join("big.bin")).expect("stat");
     assert!(landed.file_type().is_file(), "a file, not the link");

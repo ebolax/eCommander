@@ -39,7 +39,7 @@ pub use schema::drives::{
     DEVICE_TRANSFER_HINT_KEY, FOLLOW_OTHER_PANEL_KEY, PORTABLE_DEVICES_KEY, REFRESH_ON_FOCUS_KEY,
     REFRESH_ON_FOCUS_NETWORK_KEY, SHOW_CONNECTIONS_KEY,
 };
-pub use schema::folders::OVERWRITE_TIME_DIFF_KEY;
+pub use schema::folders::{OVERWRITE_TIME_DIFF_KEY, QUEUE_SOUND_KEY};
 pub use schema::ftp::{FTP_ASK_PLAINTEXT_KEY, FTP_RESOLVE_LINKS_KEY};
 pub use schema::git::GIT_STATUS_KEY;
 pub use schema::layout::{

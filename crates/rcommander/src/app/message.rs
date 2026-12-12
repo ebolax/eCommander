@@ -229,6 +229,7 @@ pub enum Effect {
     HostKey(Box<hostkeys::HostKeyJob>),
     /// A job of the file operations; the job the engine accepted comes back to them.
     Ops(file_ops::Submit),
+    Rclone(file_ops::rclone::Call),
     /// A command of the properties dialogs; its outcome comes back to them.
     Properties(PropsJob),
     /// Work of the connection manager; its answer comes back to the manager.

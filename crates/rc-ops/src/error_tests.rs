@@ -24,6 +24,7 @@ fn one_of_each_own() -> Vec<OpsError> {
             reason: "r".to_owned(),
         },
         OpsError::DiskFull { path: path() },
+        OpsError::SourceChanged { path: path() },
         OpsError::VerifyFailed { path: path() },
         OpsError::KindMismatch { path: path() },
         OpsError::InvalidName {
@@ -96,6 +97,7 @@ fn one_of_each_own() -> Vec<OpsError> {
             | OpsError::TrashUnavailable { .. }
             | OpsError::TrashFailed { .. }
             | OpsError::DiskFull { .. }
+            | OpsError::SourceChanged { .. }
             | OpsError::VerifyFailed { .. }
             | OpsError::KindMismatch { .. }
             | OpsError::InvalidName { .. }

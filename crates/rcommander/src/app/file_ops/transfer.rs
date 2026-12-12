@@ -31,6 +31,9 @@ impl App {
         let Some(dialog) = &mut self.file_ops.dialog else {
             return Vec::new();
         };
+        if dialog.kind == FileDialog::RcloneSync {
+            return self.start_rclone(background);
+        }
         let submitted = if background && dialog.queues() {
             self.file_ops.queue_target = dialog.queue;
             dialog.submit_queued()

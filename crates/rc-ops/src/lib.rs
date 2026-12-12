@@ -64,6 +64,7 @@ mod ignore;
 mod job;
 mod journal;
 mod links;
+mod local_stage;
 pub mod mask;
 mod name;
 mod pack;

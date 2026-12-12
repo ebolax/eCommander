@@ -79,6 +79,21 @@ pub trait Vfs: Send + Sync {
         Ok(())
     }
 
+    /// Operations use the original path component even when the display name is lossy.
+    async fn list_named(&self, dir: &Path) -> Result<Vec<(std::ffi::OsString, Entry)>> {
+        Ok(self
+            .list(dir)
+            .await?
+            .into_iter()
+            .map(|e| (e.name.clone().into(), e))
+            .collect())
+    }
+
+    /// Local filesystem identity and revision, where available.
+    async fn local_stamp(&self, _path: &Path) -> Result<Option<crate::LocalStamp>> {
+        Ok(None)
+    }
+
     /// The entry at `path`. A symbolic link is described as the link, not followed.
     async fn stat(&self, path: &Path) -> Result<Entry>;
 

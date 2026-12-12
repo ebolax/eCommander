@@ -69,7 +69,8 @@ async fn queue_open_targets_the_clicked_copy_and_reuses_its_progress_window() {
     assert!(app.file_ops.jobs.foreground().is_none());
     app.on_queue(QueueMsg::Open(first));
     assert!(app.file_ops.jobs.progress_job(first).is_some());
-    app.on_queue(QueueMsg::SelectAll);
+    app.queue_key(&"Meta+a".parse().unwrap());
+    assert_eq!(app.queue_window.as_ref().unwrap().chosen().len(), 3);
     app.queue_window.as_mut().unwrap().selected = Some(first);
     app.on_queue(QueueMsg::RowMenu(second));
     let menu = app.queue_window.as_ref().unwrap().menu.as_ref().unwrap();

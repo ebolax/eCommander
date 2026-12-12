@@ -41,6 +41,7 @@ struct Held {
 #[derive(Default)]
 pub(crate) struct TargetWrites {
     held: Mutex<Held>,
+    pub(crate) interrupted: Mutex<BTreeMap<(PathBuf, PathBuf), rc_vfs::FileId>>,
     changed: Notify,
 }
 

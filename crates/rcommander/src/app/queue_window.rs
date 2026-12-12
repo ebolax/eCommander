@@ -26,6 +26,8 @@
 //! selection, a context menu (`menu.rs`, right click, Shift+F10, the context-menu key) offers
 //! every action on it (`bulk.rs`).
 
+mod alert;
+pub(super) use alert::QueueAlert;
 mod bulk;
 mod figures;
 mod lists;
@@ -225,8 +227,18 @@ impl App {
     /// Reads the queue again into the background bar and the open window; the selection stays on
     /// its job while it is listed, else goes to the first row.
     pub(super) fn refresh_queue_window(&mut self) {
+        self.refresh_queue_for_change(None);
+    }
+
+    pub(super) fn refresh_queue_for_change(
+        &mut self,
+        event: Option<(JobId, &rc_engine::JobChange)>,
+    ) {
         let ops = self.engine.ops();
         let entries = ops.entries();
+        if self.file_ops.queue_alert.update(&entries, event) {
+            crate::platform::sound::play_queue_alert();
+        }
         self.file_ops.bar = shown(&entries, Shown::Bar).cloned().collect();
         let at_once = !self.file_ops.hide_at_once;
         let Some(window) = self.queue_window.as_mut() else {
@@ -270,7 +282,7 @@ impl App {
     }
 
     /// The window's keys: arrows move the cursor, Shift+arrows mark, Space and Insert mark and
-    /// move on, Ctrl+A marks all; Ctrl+arrows, Ctrl+Home and Ctrl+End move the selected waiting
+    /// move on, Cmd+A or Ctrl+A marks all; Ctrl+arrows, Ctrl+Home and Ctrl+End move the selected waiting
     /// jobs, P pauses or resumes, Delete takes the selection off, Enter brings up a question,
     /// Shift+F10 and the context-menu key open the menu, Escape closes.
     fn queue_key(&mut self, chord: &Chord) -> Vec<Effect> {
@@ -324,7 +336,7 @@ impl App {
                 "Home" => Reorder::Front,
                 _ => Reorder::Back,
             }),
-            "a" if ctrl => QueueMsg::SelectAll,
+            "a" if (chord.ctrl ^ chord.meta) && !chord.shift && !chord.alt => QueueMsg::SelectAll,
             "Space" | "Insert" if plain => {
                 window.toggle_and_step();
                 return Vec::new();

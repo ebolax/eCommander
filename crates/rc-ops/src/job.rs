@@ -124,6 +124,21 @@ pub enum JobKind {
 }
 
 impl JobKind {
+    /// Disk-to-disk transfers are recorded only to report interruptions at startup.
+    #[must_use]
+    pub fn is_local_transfer(&self) -> bool {
+        let local = |path: &VfsPath| path.backend == rc_vfs::BackendId::Local;
+        match self {
+            Self::Copy { sources, target } | Self::Move { sources, target } => {
+                local(target) && !sources.is_empty() && sources.iter().all(local)
+            }
+            Self::CopyAs { source, target } | Self::MoveAs { source, target } => {
+                local(source) && local(target)
+            }
+            _ => false,
+        }
+    }
+
     /// A rename job carrying out `steps` in `dir`.
     #[must_use]
     pub fn rename(dir: VfsPath, steps: Vec<RenameStep>) -> Self {

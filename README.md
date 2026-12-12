@@ -528,14 +528,19 @@ Created timestamps follow normal filesystem copy/rename behavior. Existing desti
 creation times are not explicitly transferred to replacements. Copies retain staged replacement
 safety; local moves can rename over an existing file without a separate copy when supported.
 
-Copies use a hidden temporary file beside the destination (`.filename.ecpart`, or
-`.filename.job.ecpart` for native copies) and rename it
-to the final name only after the copy completes. eCommander hides only temporary paths
-currently owned by its writers, even with **Show hidden files** enabled. Leftover `.ecpart`
-and legacy `.rcpart` files remain visible in ordinary file lists for recovery or cleanup,
-including when hidden files are disabled. Legacy copy parts can still be resumed; they are
-migrated to the new name without replacing an existing new-format part. Safety checks,
-overwrite protection, timestamp preservation and transfer resumption remain in place.
+Local copies and moves between disks always start from the beginning. **Pause** and
+**Resume** still work during the same session. If you quit with local transfers running
+or waiting, choose **Cancel** to keep working or **Quit** to exit. Interrupted local jobs
+appear as **Canceled** in Queue at the next launch. A staged copy leaves the partial
+file beside its destination as `.filename.local.ecpart`. Copying again starts at byte zero. When
+the recorded identity matches, eCommander can replace its own interrupted stage.
+If ownership cannot be confirmed, the existing file stays and a separate stage is used. If a final destination already exists, the usual overwrite
+rules apply.
+
+FTP and SFTP transfers retain their resume support, including legacy transfer parts.
+They use `.filename.ecpart` so a local copy to the same name leaves the download part
+alone. Active temporary files are hidden. Leftover parts remain available for recovery
+or cleanup.
 
 Some mounted filesystems, including FSKit exFAT volumes, do not support exclusive rename.
 For fresh local copies to these volumes, eCommander checks the volume capability first and
@@ -587,9 +592,10 @@ leaves the current writer alone, and cancelling a writer lets the next waiter re
 destination after cleanup. Paused waiters yield to eligible later writers. The protection
 covers participating jobs in eCommander's queue, not filesystem activity in other apps.
 
-Successfully completed operations disappear from the Queue list automatically. Failed,
-cancelled and partially completed operations remain listed for inspection. Select a
-**Partial** row to see the number of skipped items and errors.
+Use **Cmd+A** or **Ctrl+A** to select every row in the current Queue list.
+Completed operations disappear automatically when there are no errors, including
+copies where you chose **Skip** or **Skip All** at an overwrite prompt. Failed and
+canceled operations remain listed. Select a **Partial** row to inspect errors and skipped items.
 Once all queued work finishes successfully and the list is empty, the Queue window closes
 automatically. Pending work in another list keeps it open. A manually opened empty Queue
 window stays open. After answering an overwrite/error question for a background operation,
@@ -761,8 +767,11 @@ next start. Archive temporary copies do not use this remote write-back workflow.
    without restarting the application.
 4. Show the source folder in the active panel and the destination folder in the opposite
    panel. Select the source files/folders, or place the cursor on one entry.
-5. Run **Commands > RClone sync**. Monitor the Copy-style progress window or send it to
-   the background and follow it in the operations queue.
+5. Choose **Commands > RClone sync**. Review the source and destination paths, selected
+   entries and saved exclusion patterns. Both lists scroll independently.
+6. Choose **OK** (Enter) to start immediately, **Queue** (F2) to submit to the selected
+   queue list, or **Cancel** (Escape) to close without submitting a job. A running queue
+   can start the job as soon as its lane is free.
 
 For example, with `/Source` active and `/Backup` opposite:
 
@@ -772,9 +781,9 @@ For example, with `/Source` active and `/Backup` opposite:
 | `/Source/notes.txt` | Copy to `/Backup/notes.txt`; do not sync the whole `/Backup` folder. |
 | An unselected `/Source/Music/` | No operation on `/Backup/Music/`. |
 
-Folder synchronization can permanently delete destination-only files. Check the opposite
-panel and your exclusions before running it. This workflow starts the external rclone
-operation; it does not first open the built-in synchronization plan for review.
+Folder synchronization can permanently delete destination-only files. The confirmation
+shows the selected top-level entries before filtering. rclone compares folder contents
+and determines individual copies and deletions when the job runs.
 
 #### Scope, filters and cleanup
 

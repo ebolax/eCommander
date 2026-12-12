@@ -10,7 +10,10 @@ impl Engine {
     pub(crate) async fn quit(&self) -> Outcome {
         let jobs = self.inner.ops.jobs();
         let running = jobs.iter().filter(|job| !job.state.is_finished()).count();
-        let unfinished = if running > 0 && self.setting_on(CONFIRM_QUIT_KEY).await {
+        let local = jobs
+            .iter()
+            .any(|job| !job.state.is_finished() && job.kind.is_local_transfer());
+        let unfinished = if local || (running > 0 && self.setting_on(CONFIRM_QUIT_KEY).await) {
             running
         } else {
             0
@@ -19,4 +22,3 @@ impl Engine {
         self.queue_list()
     }
 }
-

@@ -21,8 +21,8 @@ use rc_engine::{
     Command, JobId, JobState, QueueEntry,
     settings::{
         DEVICE_TRANSFER_HINT_KEY, FKEY_BAR_KEY, HIDE_SINGLE_LANE_KEY, MKDIR_PREFILL_KEY,
-        RENAME_SELECTION_DIALOG_KEY, SHOW_AT_ONCE_KEY, STRIP_ROWS_KEY, TOTAL_SPEED_KEY,
-        stored_bool, stored_setting,
+        QUEUE_SOUND_KEY, RENAME_SELECTION_DIALOG_KEY, SHOW_AT_ONCE_KEY, STRIP_ROWS_KEY,
+        TOTAL_SPEED_KEY, stored_bool, stored_setting,
     },
 };
 
@@ -72,6 +72,7 @@ pub struct Stored {
     pub rows: usize,
     /// `queue.show_at_once`: the queue window lists the jobs run at once.
     pub at_once: bool,
+    pub queue_sound: bool,
     /// `queue.total_speed`: the queue window shows its running jobs' speed together.
     pub total_speed: bool,
     /// `queue.hide_single_lane`: the queue window leaves out a lane column all its jobs share.
@@ -91,6 +92,7 @@ impl Default for Stored {
             prefill: true,
             rows: DEFAULT_ROWS,
             at_once: true,
+            queue_sound: true,
             total_speed: true,
             hide_single_lane: true,
             selection_dialog: true,
@@ -106,6 +108,7 @@ pub fn concerns(key: &str) -> bool {
         MKDIR_PREFILL_KEY,
         STRIP_ROWS_KEY,
         SHOW_AT_ONCE_KEY,
+        QUEUE_SOUND_KEY,
         TOTAL_SPEED_KEY,
         HIDE_SINGLE_LANE_KEY,
         RENAME_SELECTION_DIALOG_KEY,
@@ -212,6 +215,7 @@ impl App {
                     (&mut stored.bar, FKEY_BAR_KEY),
                     (&mut stored.prefill, MKDIR_PREFILL_KEY),
                     (&mut stored.at_once, SHOW_AT_ONCE_KEY),
+                    (&mut stored.queue_sound, QUEUE_SOUND_KEY),
                     (&mut stored.total_speed, TOTAL_SPEED_KEY),
                     (&mut stored.hide_single_lane, HIDE_SINGLE_LANE_KEY),
                     (&mut stored.selection_dialog, RENAME_SELECTION_DIALOG_KEY),

@@ -52,7 +52,7 @@ mod queue;
 mod queue_lists;
 mod quit;
 mod rar_command;
-mod rclone;
+pub(crate) mod rclone;
 mod recycle_bin;
 mod remote;
 pub(crate) mod search;

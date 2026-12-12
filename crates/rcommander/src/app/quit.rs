@@ -28,6 +28,10 @@
 
 pub mod remote_edit;
 
+#[cfg(test)]
+#[path = "quit_tests.rs"]
+mod tests;
+
 use std::{
     future::Future,
     time::{Duration, Instant},
@@ -86,6 +90,7 @@ pub struct Quit {
     pub f10: F10Mode,
     /// The question while it is open: how many jobs run or wait.
     pub asking: Option<usize>,
+    local_transfer: bool,
     /// The tabs and places are being stored on the way out; a second quit starts nothing.
     pub leaving: bool,
     /// When the way out began: its steps have [`QUIT_LIMIT`] from then.
@@ -189,6 +194,12 @@ impl App {
             .collect();
         self.quit.kept = (!changed.is_empty()).then(|| remote_edit::named(&changed));
         if unfinished > 0 || self.quit.kept.is_some() {
+            self.quit.local_transfer = self
+                .engine
+                .ops()
+                .jobs()
+                .iter()
+                .any(|job| !job.state.is_finished() && job.kind.is_local_transfer());
             self.quit.asking = Some(unfinished);
             return Vec::new();
         }
@@ -241,6 +252,12 @@ impl App {
     /// start. With "install when quitting" a downloaded update is handed to the updater
     /// (RC-100-07); the engine decides. All of it within [`QUIT_LIMIT`].
     fn leave(&mut self) -> Vec<Effect> {
+        // Stop at the next checkpoint without invoking Cancel, which removes partial data.
+        for job in self.engine.ops().jobs() {
+            if !job.state.is_finished() && job.kind.is_local_transfer() {
+                let _ = self.engine.ops().pause(job.id);
+            }
+        }
         self.quit.leaving = true;
         self.quit.left_at = Some(Instant::now());
         let engine = self.engine.clone();
@@ -309,6 +326,9 @@ impl App {
         let mut body = column![].spacing(10);
         if unfinished > 0 || self.quit.kept.is_none() {
             body = body.push(label(t!("quit.text", count = unfinished)));
+            if self.quit.local_transfer {
+                body = body.push(theme::fit::prose(t!("quit.local_transfer")));
+            }
         }
         if let Some(names) = &self.quit.kept {
             body = body.push(label(t!("quit.remote_edits", names = names.as_str())));

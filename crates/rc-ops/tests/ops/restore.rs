@@ -97,6 +97,7 @@ fn mark(size: u64) -> FileMark {
         size,
         modified_ns: Some(1_700_000_000 * 1_000_000_000),
         replace: false,
+        local_part_id: None,
     }
 }
 

@@ -128,7 +128,10 @@ impl App {
             && snapshots.iter().any(|job| {
                 matches!(
                     job.kind,
-                    JobKind::Copy { .. } | JobKind::Move { .. } | JobKind::Delete { .. }
+                    JobKind::Copy { .. }
+                        | JobKind::Move { .. }
+                        | JobKind::Delete { .. }
+                        | JobKind::RcloneSync { .. }
                 )
             });
         let mut effects = Vec::new();
@@ -206,7 +209,7 @@ impl App {
             // Progress moves no job in the queue's order: the bar's and the window's row of the
             // job take its progress, the queue is not read again (RC-080-45).
             JobChange::Progress { .. } => self.progress_rows(job),
-            _ => self.refresh_queue_window(),
+            _ => self.refresh_queue_for_change(Some((job, &change))),
         }
         let ended = self.file_ops.jobs.apply(job, change);
         // A panel on a device says what it takes, as far as it is; over, no longer (RC-110-16).

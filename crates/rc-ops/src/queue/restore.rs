@@ -50,7 +50,7 @@ impl Queue {
         lock(&self.inner.config).archive.limits = limits;
     }
 
-    /// Puts a job the store kept back into the queue, paused and resumable: `ops.resume` (or
+    /// Records interrupted local jobs as canceled. Server jobs are paused and resumable: `ops.resume` (or
     /// [`Queue::resume`]) continues it, a cancel discards it.
     ///
     /// # Errors
@@ -81,6 +81,16 @@ impl Queue {
         let job = self.accept(&spec, super::DEFAULT_LIST, batch)?;
         if let Some(batch) = batch {
             batch.join(&job);
+        }
+        if spec.kind.is_local_transfer() {
+            if let Some(mark) = mark
+                && let Some(id) = mark.local_part_id
+            {
+                lock(&self.inner.targets.interrupted).insert((mark.source, mark.target), id);
+            }
+            // No worker, cleanup or source removal, even for a legacy move with a mark.
+            job.finish(Err(Stop::Cancelled), None);
+            return Ok(job.snapshot());
         }
         job.control.pause();
         job.update(|snapshot| snapshot.resumable = true);

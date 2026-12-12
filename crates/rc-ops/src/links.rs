@@ -121,7 +121,7 @@ impl Trail {
     }
 
     /// The trail of the entry `name` inside the folder this trail leads to.
-    pub(crate) fn child(&self, name: &str) -> Self {
+    pub(crate) fn child(&self, name: impl AsRef<Path>) -> Self {
         Self {
             real: self.real.as_ref().map(|real| real.join(name)),
             jumps: Arc::clone(&self.jumps),

@@ -280,6 +280,11 @@ impl App {
                 bar.ignore_list = ignore_list;
                 Vec::new()
             }
+            // The macOS application menu stays enabled even when a progress window has focus.
+            MenuBarMsg::Chosen(id) if id == platform::APP_QUIT => self
+                .dialog_windows
+                .main()
+                .map_or_else(Vec::new, |main| self.close_requested(main)),
             // The menus are greyed out while a dialog is open; a late choice does nothing.
             MenuBarMsg::Chosen(_) if self.dialog_open() => Vec::new(),
             MenuBarMsg::Chosen(id) => match slot(&id) {

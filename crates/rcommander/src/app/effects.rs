@@ -71,6 +71,7 @@ impl App {
                 }
             }
             Effect::HostKey(job) => Task::perform(job.run(self.engine.clone()), Message::HostKey),
+            Effect::Rclone(call) => Task::perform(call.run(self.engine.clone()), Message::FileOps),
             Effect::Ops(submit) => Task::perform(submit.run(self.engine.clone()), |done| {
                 Message::FileOps(file_ops::FileOpsMsg::Submitted(Box::new(done)))
             }),

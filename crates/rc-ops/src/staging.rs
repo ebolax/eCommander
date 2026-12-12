@@ -45,11 +45,9 @@ pub(crate) fn is_staged(dst: &BackendId) -> bool {
     *dst == BackendId::Local || is_remote(dst)
 }
 
-/// Whether a copy from `src` to `dst` continues its part file and is kept across a restart: to
-/// or from a server, and from disk to disk on this machine (RC-080-04). Out of an archive it
-/// starts over.
+/// Only server transfers may continue a part file.
 pub(crate) fn is_resumable(src: &BackendId, dst: &BackendId) -> bool {
-    is_remote(src) || is_remote(dst) || (*src == BackendId::Local && *dst == BackendId::Local)
+    is_remote(src) || is_remote(dst)
 }
 
 /// Removes what a file that did not complete left at `path`: its part, or the file written in

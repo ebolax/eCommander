@@ -148,10 +148,6 @@ impl Runner {
         }
         let part = part_path(&placement.dest);
         self.keep_mark(item, placement).await;
-        // Disk to disk, the system's own copy where it can (`system_copy.rs`, RC-110-65).
-        if let Some(moved) = self.copy_by_system(item, placement).await? {
-            return Ok(moved);
-        }
         let _writing = self
             .dst_id
             .clone()

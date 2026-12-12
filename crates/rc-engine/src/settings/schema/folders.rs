@@ -2,6 +2,18 @@
 
 use super::{LEFT_START_KEY, RIGHT_START_KEY, SettingKind, SettingPage, SettingSpec};
 
+pub const QUEUE_SOUND_KEY: &str = "queue.completion_sound";
+
+pub(super) const QUEUE_SOUND: SettingSpec = SettingSpec {
+    key: QUEUE_SOUND_KEY,
+    page: SettingPage::Folders,
+    kind: SettingKind::Bool { default: true },
+    label: "setting.queue.completion_sound",
+    help: "setting.queue.completion_sound.help",
+    protected: false,
+    restart: false,
+};
+
 pub const OVERWRITE_TIME_DIFF_KEY: &str = "transfer.overwrite_time_diff_sec";
 
 pub(super) const OVERWRITE_TIME_DIFF: SettingSpec = SettingSpec {

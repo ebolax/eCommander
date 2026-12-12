@@ -3,6 +3,7 @@
 //! `reexports.rs` is for the types of the crates under the engine; split off in RC-110-30).
 
 pub use crate::commands::file_ops::{ExternalProgram, FileDialog};
+pub use crate::commands::rclone::RclonePlan;
 pub use crate::commands::{
     DEFAULT_PAGE, ImportConflict, ImportReport, LoginRunState, LoginScriptRun, MAX_EXEC_COMMAND,
     MAX_EXEC_STDIN, MAX_PAGE, MAX_PRESET_NAME, MAX_PRESETS, MultiRenameRequest, PanelTerminal,

@@ -85,7 +85,7 @@ fn delete_without_byte_totals_uses_file_counts_and_unknown_work_is_estimated() {
 }
 
 #[tokio::test]
-async fn folder_copy_final_progress_filters_success_and_keeps_skips_before_finished_event() {
+async fn folder_copy_final_progress_clears_success_including_skipped_overwrites() {
     use crate::app::harness::{Harness, tree};
     use rc_engine::{ConflictChoice, JobChange, JobOptions};
     use rc_ops::JobSpec;
@@ -130,14 +130,13 @@ async fn folder_copy_final_progress_filters_success_and_keeps_skips_before_finis
             },
         );
         assert!(h.app.file_ops.bar.is_empty());
-        if conflict {
-            let entry = h.app.queue_window.as_ref().unwrap().entry(job.id).unwrap();
-            assert_eq!(entry.job.skipped, 1);
-        } else {
-            assert!(h.app.queue_window.is_none());
-        }
+        assert!(h.app.queue_window.is_none());
+        assert_eq!(
+            std::fs::read_to_string(dst.path().join("folder/nested/a.txt")).unwrap(),
+            if conflict { "old" } else { "new" }
+        );
         h.app
             .job_changed(job.id, JobChange::Finished { state: done.state });
-        assert_eq!(h.app.queue_window.is_some(), conflict);
+        assert!(h.app.queue_window.is_none());
     }
 }

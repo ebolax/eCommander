@@ -189,6 +189,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     folders::LEFT_START,
     folders::RIGHT_START,
     folders::OVERWRITE_TIME_DIFF,
+    folders::QUEUE_SOUND,
     workspaces::APPLY_MODE,
     workspaces::ON_START,
     panel_lists::FILTER_PER_TAB,

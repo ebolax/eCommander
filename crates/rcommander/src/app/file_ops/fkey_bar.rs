@@ -62,6 +62,7 @@ pub fn label_of(command: &Command) -> &'static str {
             ..
         } => t!("fkey.edit"),
         Command::FileDialog { dialog, .. } => match dialog {
+            FileDialog::RcloneSync => t!("rclone.title"),
             FileDialog::Copy => t!("fkey.copy"),
             FileDialog::CopyHere => t!("fkey.copy_here"),
             FileDialog::Move => t!("fkey.move"),

@@ -6,7 +6,7 @@
 //!
 //! It keeps what the stream keeps: the progress counts the cloned bytes, pause/cancel is
 //! checked before and after the short clone call; the file is written under a hidden
-//! temporary name ([`system_copy_path`]) and takes its target's name as a part does
+//! temporary name ([`Runner::free_stage`]) and takes its target's name as a part does
 //! ([`Runner::settle`], the overwrite rules with it), then gets its zone ([`Runner::keep_zone`],
 //! RC-110-56) and its time and attributes ([`Runner::preserve`]). A cancel, a failure or a name
 //! refused leaves nothing.
@@ -26,7 +26,6 @@ use crate::{
     resume::Placement,
     runner::{Runner, Step},
     staging::remove_leftover,
-    temp_name::{part_path, system_copy_path},
     walk::Item,
 };
 
@@ -61,17 +60,12 @@ impl Runner {
         if !self.by_system(item, placement) {
             return Ok(None);
         }
-        let temp = system_copy_path(&placement.dest, self.job.id);
+        let temp = self.free_stage(item, &placement.dest).await?;
         let _writing = crate::temp_name::writing(BackendId::Local, &temp);
-        // What a run killed in the middle left there, and a part an earlier copy left that is
-        // not continued: the stream would write over it.
-        remove_leftover(self.dst.as_ref(), &temp).await;
-        remove_leftover(self.dst.as_ref(), &part_path(&placement.dest)).await;
         let start = self.progress.bytes_done;
         let copied = match self.run_native_copy(item, &temp, false).await {
             Ok(copied) => copied,
             Err(step) => {
-                remove_leftover(self.dst.as_ref(), &temp).await;
                 return match step {
                     Step::Stop(stop) => Err(stop.into()),
                     Step::Fail(error) => {
@@ -85,6 +79,7 @@ impl Runner {
                 };
             }
         };
+        let stage_id = self.stage_id(&temp).await?;
         // Never compared: a job that verifies streams its files.
         let not_verified = blake3::Hasher::new().finalize();
         // A clone may finish before the monitor's next tick. Honor a pause/cancel received
@@ -93,6 +88,7 @@ impl Runner {
             Ok(()) => self.check_copy(item, &temp, &not_verified, copied).await,
             Err(stop) => Err(stop.into()),
         };
+        self.ensure_stage(&temp, stage_id).await?;
         let landed = match checked {
             Ok(()) => self
                 .settle(&temp, &placement.dest, placement.mode)
@@ -101,7 +97,7 @@ impl Runner {
             Err(step) => Err((step, false)),
         };
         if let Err((step, keep)) = landed {
-            if !keep {
+            if !keep && self.owns_stage(&temp, stage_id).await {
                 remove_leftover(self.dst.as_ref(), &temp).await;
             }
             return Err(step);

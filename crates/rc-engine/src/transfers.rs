@@ -5,7 +5,7 @@
 //! a saved connection, or from disk to disk (RC-080-04), is kept from its submission until it is
 //! over (a quick connection's id means nothing after a restart, so its jobs are not kept). The [`Reconnect`] hook opens a server's backend again
 //! ([`Engine::open_vfs`]) without announcing a locked vault: a job has no window to ask in.
-//! [`Engine::restore_transfers`] puts the jobs the last run left back into the queue, paused. A
+//! [`Engine::restore_transfers`] puts the jobs the last run left back into the queue, canceled locally or paused for servers. A
 //! job of a batch - one of the jobs per source of one operation, RC-010-14 - is stored with its
 //! batch (`"batch"` beside the spec's fields), and the jobs of one batch come back as siblings.
 //!
@@ -52,8 +52,8 @@ impl Engine {
         self.install_archive_release();
     }
 
-    /// Puts the transfer jobs the last run left in the middle back into the queue, paused and
-    /// resumable: `ops.resume` continues one, `ops.cancel` discards it. The window calls it once
+    /// Puts the transfer jobs the last run left in the middle back into the queue.
+    /// Local jobs are canceled and server jobs can resume. The window calls it once
     /// at the start, after the database is attached; a headless `rcommander mcp` does not, so two
     /// processes never run one job.
     ///
@@ -87,7 +87,12 @@ impl Engine {
             let records: Vec<i64> = jobs.iter().map(|saved| saved.record).collect();
             for (record, job) in records.into_iter().zip(self.inner.ops.restore_batch(jobs)) {
                 match job {
-                    Ok(job) => restored.push(job),
+                    Ok(job) => {
+                        if job.state == rc_ops::JobState::Cancelled {
+                            self.db()?.forget_transfer(record).await?;
+                        }
+                        restored.push(job);
+                    }
                     Err(_) => dropped.push(record),
                 }
             }
@@ -248,5 +253,3 @@ impl Reconnect for Hooks {
         self.engine()?.server_url(backend).await
     }
 }
-
-

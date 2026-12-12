@@ -14,6 +14,19 @@ impl Runner {
         self.progress.begin_file(source.clone(), size);
         let mut target = target.clone();
         let mut lease = Some(self.claim_target(&target, false).await?);
+        let stamp = if moving && self.src_id == BackendId::Local {
+            let Some(stamp) = attempt!(
+                self,
+                &source,
+                self.src.local_stamp(&item.path).await.map_err(Step::from)
+            ) else {
+                self.count_done(1, size);
+                return Ok(());
+            };
+            stamp
+        } else {
+            None
+        };
         let mut asked_again = false;
         let (moved, landed) = loop {
             let resolved = attempt!(
@@ -31,7 +44,7 @@ impl Runner {
                 Some(Resolved::Complete) if moving => {
                     let dest = target.path.clone();
                     if self.sync_target(&dest).await? {
-                        self.remove_source(item, &source).await?;
+                        self.remove_source(item, &source, stamp).await?;
                     }
                     self.count_done(1, size);
                     return Ok(());
@@ -79,9 +92,30 @@ impl Runner {
             && let Some(dest) = landed
             && self.sync_target(&dest).await?
         {
-            self.remove_source(item, &source).await?;
+            self.remove_source(item, &source, stamp).await?;
         }
         self.count_done(1, size);
         Ok(())
     }
+}
+
+// Recheck on every retry, after the destination has been synced.
+pub(super) async fn remove_unchanged(
+    src: &dyn Vfs,
+    item: &Item,
+    stamp: Option<rc_vfs::LocalStamp>,
+) -> Result<(), Step> {
+    if let Some(before) = stamp {
+        let now = src.local_stamp(&item.path).await?;
+        if now != Some(before)
+            || (item.entry.kind == EntryKind::File
+                && (before.size != item.entry.size || before.modified != item.entry.modified))
+        {
+            return Err(OpsError::SourceChanged {
+                path: item.path.clone(),
+            }
+            .into());
+        }
+    }
+    src.remove_file(&item.path).await.map_err(Step::from)
 }

@@ -10,20 +10,38 @@ use std::{
 use super::platform::{self, Owners};
 use crate::{Details, Entry, EntryKind, Result, TargetKind, VfsError};
 
+pub(super) fn list_named(dir: &Path) -> Result<Vec<(std::ffi::OsString, Entry)>> {
+    let mut owners = Owners::new();
+    let mut entries = Vec::new();
+    walk_each(
+        dir,
+        true,
+        |name, real, meta| describe(name, real, meta, &mut owners),
+        |pair| {
+            entries.push(pair);
+            ControlFlow::Continue(())
+        },
+    )?;
+    Ok(entries)
+}
+
 /// The entries of `dir`.
 pub(super) fn list(dir: &Path) -> Result<Vec<Entry>> {
     let mut owners = Owners::new();
-    walk(dir, |name, real, meta| describe(name, real, meta, &mut owners))
+    walk(dir, |name, real, meta| {
+        describe(name, real, meta, &mut owners)
+    })
 }
 
 /// The entries of `dir` as [`list`] has them, each handed to `take` as it is read; the reading
 /// stops at the entry `take` breaks at (RC-110-66).
-pub(super) fn list_each(dir: &Path, take: impl FnMut(Entry) -> ControlFlow<()>) -> Result<()> {
+pub(super) fn list_each(dir: &Path, mut take: impl FnMut(Entry) -> ControlFlow<()>) -> Result<()> {
     let mut owners = Owners::new();
     walk_each(
         dir,
+        false,
         |name, real, meta| describe(name, real, meta, &mut owners),
-        take,
+        |(_, entry)| take(entry),
     )
 }
 
@@ -47,7 +65,7 @@ pub(super) fn details(path: &Path) -> Result<Details> {
 /// One item per entry of `dir`, made by `make` from its name, path and not-followed metadata.
 fn walk<T>(dir: &Path, make: impl FnMut(String, &Path, &Metadata) -> T) -> Result<Vec<T>> {
     let mut entries = Vec::new();
-    walk_each(dir, make, |item| {
+    walk_each(dir, false, make, |(_, item)| {
         entries.push(item);
         ControlFlow::Continue(())
     })?;
@@ -57,13 +75,21 @@ fn walk<T>(dir: &Path, make: impl FnMut(String, &Path, &Metadata) -> T) -> Resul
 /// [`walk`] with each item handed to `take` as it is made, until `take` breaks.
 fn walk_each<T>(
     dir: &Path,
+    native: bool,
     mut make: impl FnMut(String, &Path, &Metadata) -> T,
-    mut take: impl FnMut(T) -> ControlFlow<()>,
+    mut take: impl FnMut((std::ffi::OsString, T)) -> ControlFlow<()>,
 ) -> Result<()> {
     let read = fs::read_dir(dir).map_err(|error| VfsError::from_io(error, dir))?;
     for item in read {
         let item = item.map_err(|error| VfsError::from_io(error, dir))?;
-        let name = item.file_name().to_string_lossy().into_owned();
+        let raw = item.file_name();
+        if !native && raw.to_str().is_none() {
+            return Err(VfsError::InvalidPath {
+                path: dir.into(),
+                reason: "non-UTF-8 entry requires a native path",
+            });
+        }
+        let name = raw.to_string_lossy().into_owned();
         // Not followed: a link is described as a link.
         let meta = match item.metadata() {
             Ok(meta) => meta,
@@ -71,7 +97,7 @@ fn walk_each<T>(
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => return Err(VfsError::from_io(error, dir.join(&name))),
         };
-        if take(make(name, &item.path(), &meta)).is_break() {
+        if take((raw, make(name, &item.path(), &meta))).is_break() {
             break;
         }
     }

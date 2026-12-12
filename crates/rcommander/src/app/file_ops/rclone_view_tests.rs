@@ -21,11 +21,25 @@ async fn rclone_sync_adopts_foreground_progress_and_can_background_and_cancel() 
         )
         .await
         .unwrap();
+    h.press("ArrowDown").await;
     let effects = h.app.run_internal_row("cm_rclonesync");
-    let [Effect::Ops(submit)] = effects.as_slice() else {
+    let [Effect::Rclone(prepare)] = effects.as_slice() else {
+        panic!("review")
+    };
+    h.send(Message::FileOps(
+        prepare.clone().run(h.app.engine().clone()).await,
+    ))
+    .await;
+    assert!(h.app.file_ops.dialog.is_some());
+    assert!(h.app.engine().ops().jobs().is_empty());
+    let effects = h.app.on_file_ops(FileOpsMsg::Start { background: false });
+    let [Effect::Rclone(submit)] = effects.as_slice() else {
         panic!("tracked operation")
     };
-    let submitted = submit.clone().run(h.app.engine().clone()).await;
+    let FileOpsMsg::Submitted(submitted) = submit.clone().run(h.app.engine().clone()).await else {
+        panic!("expected the reviewed operation")
+    };
+    assert_eq!(h.app.engine().ops().entries()[0].list, rc_engine::AT_ONCE);
     let id = submitted.result.as_ref().unwrap()[0].id;
     let rc_engine::JobKind::RcloneSync { spec } = &submitted.result.as_ref().unwrap()[0].kind
     else {
@@ -34,7 +48,7 @@ async fn rclone_sync_adopts_foreground_progress_and_can_background_and_cancel() 
     assert_eq!(spec.sources.len(), 1);
     assert_eq!(spec.sources[0].path.file_name().unwrap(), "a.txt");
     assert_eq!(spec.target.path.file_name().unwrap(), "target");
-    h.send(Message::FileOps(FileOpsMsg::Submitted(Box::new(submitted))))
+    h.send(Message::FileOps(FileOpsMsg::Submitted(submitted)))
         .await;
     assert!(h.app.file_ops.jobs.foreground().is_some());
     tokio::time::timeout(std::time::Duration::from_secs(5), async {

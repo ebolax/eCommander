@@ -53,6 +53,9 @@ pub enum OpsError {
     /// The target has no room left.
     #[error("{}: the disk is full", path.display())]
     DiskFull { path: PathBuf },
+    /// The source changed during a move and must remain on disk.
+    #[error("{} changed during the move. The source was kept.", path.display())]
+    SourceChanged { path: PathBuf },
     /// The copy reads back different from its source.
     #[error("{}: the copy differs from its source", path.display())]
     VerifyFailed { path: PathBuf },
@@ -191,6 +194,7 @@ impl OpsError {
         "trash_unavailable",
         "trash_failed",
         "disk_full",
+        "source_changed",
         "verify_failed",
         "kind_mismatch",
         "invalid_name",
@@ -245,6 +249,7 @@ impl OpsError {
             Self::TrashUnavailable { .. } => "trash_unavailable",
             Self::TrashFailed { .. } => "trash_failed",
             Self::DiskFull { .. } => "disk_full",
+            Self::SourceChanged { .. } => "source_changed",
             Self::VerifyFailed { .. } => "verify_failed",
             Self::KindMismatch { .. } => "kind_mismatch",
             Self::InvalidName { .. } => "invalid_name",

@@ -35,6 +35,7 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+unicode-normalization.workspace = true
 zip.workspace = true
 
 # User and group names of the owner column (`local/unix.rs`); the space of a file system

@@ -83,6 +83,8 @@ thread_local! {
 /// [`events`] sets anew (muda 0.22 replaces it, RC-110-94), sends through whichever stream runs.
 static CHOSEN: Mutex<Option<UnboundedSender<String>>> = Mutex::new(None);
 
+pub const APP_QUIT: &str = "macos.application.quit";
+
 /// Builds `menus` and attaches them to the main window `id` with `look`; once.
 pub fn attach(id: window::Id, menus: Vec<BarMenu>, look: Look) -> Task<()> {
     window::run(id, move |window| {
@@ -252,7 +254,14 @@ mod macos {
         app.append(&PredefinedMenuItem::hide_others(None))?;
         app.append(&PredefinedMenuItem::show_all(None))?;
         app.append(&PredefinedMenuItem::separator())?;
-        app.append(&PredefinedMenuItem::quit(None))?;
+        // The predefined Quit terminates through AppKit before the transfer prompt can run.
+        use muda::accelerator::{Accelerator, Code, Modifiers};
+        app.append(&MenuItem::with_id(
+            super::APP_QUIT,
+            t!("keys.app.quit"),
+            true,
+            Some(Accelerator::new(Modifiers::META, Code::KeyQ)),
+        ))?;
         Ok(app)
     }
 

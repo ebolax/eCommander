@@ -125,6 +125,9 @@ impl<T: Forward> Vfs for T {
     async fn list_batches(&self, dir: &Path, batches: Sender<Vec<Entry>>) -> Result<()> {
         Forward::list_batches(self, dir, batches).await
     }
+    async fn local_stamp(&self, path: &Path) -> Result<Option<crate::LocalStamp>> {
+        self.inner().local_stamp(path).await
+    }
     async fn stat(&self, path: &Path) -> Result<Entry> {
         Forward::stat(self, path).await
     }

@@ -47,12 +47,7 @@ impl Runner {
         item: &crate::walk::Item,
         placement: &crate::resume::Placement,
     ) -> Result<Option<crate::copy::Moved>, Step> {
-        use crate::{
-            OpsError,
-            copy::Moved,
-            staging::remove_leftover,
-            temp_name::{system_copy_path, writing},
-        };
+        use crate::{OpsError, copy::Moved, staging::remove_leftover, temp_name::writing};
         use rc_vfs::{BackendId, EntryKind, WriteMode};
         if self.src_id != BackendId::Local
             || self.dst_id != Some(BackendId::Local)
@@ -67,7 +62,7 @@ impl Runner {
         // An overwrite still stages its new contents and preserves the old file until settle.
         let staged = placement.mode == WriteMode::Truncate;
         let output = if staged {
-            system_copy_path(&placement.dest, self.job.id)
+            self.free_stage(item, &placement.dest).await?
         } else {
             placement.dest.clone()
         };
@@ -90,6 +85,11 @@ impl Runner {
             }
             Err(step) => return Err(step),
         };
+        let id = if staged {
+            self.stage_id(&output).await?
+        } else {
+            None
+        };
         let checked = if staged {
             match self.checkpoint().await {
                 Ok(()) => self.check_copy_size(item, &output, copied).await,
@@ -98,6 +98,7 @@ impl Runner {
         } else {
             self.check_copy_size(item, &output, copied).await
         };
+        self.ensure_stage(&output, id).await?;
         if let Err(step) = checked {
             if staged {
                 remove_leftover(self.dst.as_ref(), &output).await;
@@ -106,7 +107,7 @@ impl Runner {
         }
         if staged {
             if let Err(unsettled) = self.settle(&output, &placement.dest, placement.mode).await {
-                if !unsettled.keep_part {
+                if !unsettled.keep_part && self.owns_stage(&output, id).await {
                     remove_leftover(self.dst.as_ref(), &output).await;
                 }
                 return Err(unsettled.step);

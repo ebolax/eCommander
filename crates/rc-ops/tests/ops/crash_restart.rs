@@ -1,7 +1,7 @@
 //! A process killed with copies running (RC-080-04): the runtime that ran the queue is shut down
 //! in the middle of three copies from disk to disk - no job ends, no cleanup runs, as when the
 //! process is killed - and a new queue on a new runtime finds the three jobs in the store. No
-//! file is incomplete under its target's name after the kill; resumed, each copy ends byte for
+//! file is incomplete under its target's name after the kill; a fresh submission copies each file byte for
 //! byte as its source.
 //!
 //! The store outlives the first runtime as the database outlives a process. The engine's own test
@@ -17,12 +17,12 @@ use std::{
 use crate::support::payload;
 use async_trait::async_trait;
 use rc_ops::{
-    Backend, EventSink, FileMark, JobKind, JobOptions, JobSpec, JobState, MARK_MIN_BYTES, Queue,
-    QueueConfig, SavedJob, Scheduling, TransferStore,
+    Backend, EventSink, FileMark, JobKind, JobOptions, JobSpec, JobState, Queue, QueueConfig,
+    SavedJob, Scheduling, TransferStore,
 };
 use rc_vfs::{BackendId, LocalFs, VfsPath, testing::Trickle};
 
-/// The files copied: each larger than a mark's least size, so each is marked while it runs.
+/// Files large enough to interrupt mid-stream.
 const FILES: [(&str, usize); 3] = [
     ("a.bin", 2 * 1024 * 1024 + 17),
     ("b.bin", 2 * 1024 * 1024 + 4099),
@@ -100,7 +100,7 @@ fn queue(scheduling: Scheduling, local: Backend, store: &Arc<Disk>) -> Queue {
 fn part_of(path: &Path) -> PathBuf {
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name().unwrap_or_default());
-    name.push(".ecpart");
+    name.push(".local.ecpart");
     path.with_file_name(name)
 }
 
@@ -118,7 +118,7 @@ async fn wait_until(what: &str, done: impl Fn() -> bool) {
 }
 
 /// Three copies from disk to disk, killed while `running` of them write their part files, then
-/// resumed after the restart.
+/// submitted again after the restart.
 fn kill_and_restart(scheduling: Scheduling, running: usize) {
     let root = tempfile::tempdir().expect("temp dir");
     let src = root.path().join("src");
@@ -173,17 +173,28 @@ fn kill_and_restart(scheduling: Scheduling, running: usize) {
     }
     let saved = store.saved();
     assert_eq!(saved.len(), FILES.len(), "every job is in the store");
-    let marked = saved.iter().filter(|job| job.mark.is_some()).count();
-    assert!(
-        marked >= running,
-        "{marked} marks for {running} running copies"
-    );
     assert!(
         saved
             .iter()
-            .filter_map(|job| job.mark.as_ref())
-            .all(|mark| mark.size >= MARK_MIN_BYTES)
+            .filter(|job| job
+                .mark
+                .as_ref()
+                .is_some_and(|mark| mark.local_part_id.is_some()))
+            .count()
+            >= running
     );
+    // Damage the prefix but keep the last 64 KiB intact. Continuing the part would corrupt the file.
+    let mut partials = Vec::new();
+    for (target, _) in &sources {
+        let path = part_of(target);
+        if size(&path) > 65536 {
+            let mut bytes = std::fs::read(&path).unwrap();
+            bytes[0] ^= 1;
+            std::fs::write(&path, &bytes).unwrap();
+            partials.push((path, bytes));
+        }
+    }
+    assert!(partials.len() >= running);
 
     let second = runtime();
     second.block_on(async {
@@ -192,17 +203,21 @@ fn kill_and_restart(scheduling: Scheduling, running: usize) {
             Backend::new(Arc::new(LocalFs::new())),
             &store,
         );
-        let mut ids = Vec::new();
+        let mut specs = Vec::new();
         for job in saved {
+            specs.push(job.spec.clone());
+            let record = job.record;
             let restored = queue.restore(job).expect("restored");
-            assert_eq!(restored.state, JobState::Paused);
-            assert!(restored.resumable);
-            ids.push(restored.id);
+            assert_eq!(restored.state, JobState::Cancelled);
+            assert!(!restored.resumable);
+            assert!(queue.resume(restored.id).is_err());
+            store.forget(record).await;
         }
-        for id in &ids {
-            queue.resume(*id).expect("resume");
+        for (path, bytes) in partials {
+            assert_eq!(std::fs::read(path).unwrap(), bytes);
         }
-        for id in ids {
+        for spec in specs {
+            let id = queue.submit(spec).unwrap().id;
             let done = tokio::time::timeout(Duration::from_secs(30), queue.wait(id))
                 .await
                 .expect("in time")
@@ -224,13 +239,13 @@ fn kill_and_restart(scheduling: Scheduling, running: usize) {
 
 /// Three copies running at once, each in its middle when the process dies.
 #[test]
-fn three_copies_killed_in_their_middle_resume_byte_for_byte() {
+fn interrupted_local_copies_are_canceled_and_recopy_from_byte_zero() {
     kill_and_restart(Scheduling::Parallel, FILES.len());
 }
 
 /// One copy at a time on one disk: two of the three still wait for their turn when the process
 /// dies, and come back as well.
 #[test]
-fn waiting_copies_are_back_after_the_restart_too() {
+fn waiting_local_copies_are_also_canceled_after_restart() {
     kill_and_restart(Scheduling::PerTargetBackend, 1);
 }

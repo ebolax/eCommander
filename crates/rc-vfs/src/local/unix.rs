@@ -82,7 +82,7 @@ fn group_name(gid: u32) -> String {
 
 /// A file or a link; a link to a directory is unlinked like any other.
 pub(super) fn remove_file(real: &Path) -> io::Result<()> {
-    fs::remove_file(real)
+    super::exfat::remove(real, |p| fs::remove_file(p))
 }
 
 /// A new mode, then read-only on top: read-only clears every write bit, writable sets the

@@ -1,6 +1,8 @@
 //! Freeze the selected local entries and current rclone settings before submitting one job.
 
-use rc_ops::{ErrorPolicy, JobKind, JobOptions, JobSpec, OpsError, rclone};
+use rc_ops::{
+    ErrorPolicy, JobKind, JobOptions, JobSnapshot, JobSpec, OpsError, QueueListId, rclone,
+};
 use rc_vfs::BackendId;
 
 use super::ops::sources_of;
@@ -12,10 +14,27 @@ use crate::{
     },
 };
 
+/// A validated selection and settings snapshot. Only the engine constructs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RclonePlan(rclone::Spec);
+
+impl RclonePlan {
+    #[must_use]
+    pub fn spec(&self) -> &rclone::Spec {
+        &self.0
+    }
+}
+
 impl Engine {
     pub(crate) async fn rclone_sync(&self, panel: Option<PanelId>) -> Result<Outcome, EngineError> {
+        let plan = self.prepare_rclone(self.resolve(panel)).await?;
+        let job = self.submit_rclone(plan, self.tool_list().await).await?;
+        Ok(Outcome::job(job))
+    }
+
+    /// Validate the current paths and executable without submitting any work.
+    pub async fn prepare_rclone(&self, id: PanelId) -> Result<RclonePlan, EngineError> {
         let (root, sources, target) = {
-            let id = self.resolve(panel);
             let state = self.state();
             let panel = state.panel(id);
             let other = state.panel(id.other());
@@ -45,6 +64,16 @@ impl Engine {
         )
         .await?;
         spec.clean_metadata = clean_metadata;
+        Ok(RclonePlan(spec))
+    }
+
+    /// Run the reviewed snapshot even if panel selections or saved filters have changed.
+    pub async fn submit_rclone(
+        &self,
+        plan: RclonePlan,
+        list: QueueListId,
+    ) -> Result<JobSnapshot, EngineError> {
+        let spec = plan.0;
         self.open_sources(&spec.sources).await?;
         self.open_sources(std::slice::from_ref(&spec.target))
             .await?;
@@ -59,9 +88,9 @@ impl Engine {
                 },
             },
             None,
-            self.tool_list().await,
+            list,
         )?;
-        Ok(Outcome::job(job))
+        Ok(job)
     }
 }
 

@@ -134,6 +134,7 @@ pub(super) fn dialog_card<'a>(
     let name = dialog.single.clone().unwrap_or_default();
     let count = dialog.count;
     let title = match (dialog.kind, dialog.single.is_some()) {
+        (FileDialog::RcloneSync, _) => t!("rclone.title").to_owned(),
         (FileDialog::Copy, true) => t!("ops.copy_one", name = name),
         (FileDialog::Copy, false) => t!("ops.copy_many", count = count),
         (FileDialog::CopyHere, true) => t!("ops.copy_here", name = name),
@@ -151,6 +152,9 @@ pub(super) fn dialog_card<'a>(
     // The title names the file: it wraps rather than leave the card.
     let title = fit::prose(title).font(theme::UI_FONT_STRONG);
     let mut body = column![].spacing(10);
+    if let Some(review) = &dialog.rclone {
+        body = body.push(super::rclone::details(review, tokens));
+    }
     if dialog.has_field() {
         body = body.push(
             // field-label: the title over it names what the field takes (a target, a name)
@@ -291,6 +295,7 @@ pub(super) fn dialog_card<'a>(
 fn ok_icon(kind: FileDialog) -> Icon {
     match kind {
         FileDialog::Copy | FileDialog::CopyHere => Icon::Copy,
+        FileDialog::RcloneSync => Icon::Synchronize,
         FileDialog::Move => Icon::Move,
         FileDialog::Mkdir => Icon::NewFolder,
         FileDialog::NewText => Icon::Add,

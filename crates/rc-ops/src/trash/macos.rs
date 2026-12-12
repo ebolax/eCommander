@@ -17,11 +17,21 @@ use crate::OpsError;
 /// Moves `path` into the Trash; a link goes there itself, never what it points to - so the path
 /// is not canonicalised here (the crate resolves its parent only).
 pub(super) fn trash(path: &Path) -> Result<(), OpsError> {
-    std::fs::symlink_metadata(path).map_err(|error| OpsError::from_io(error, path))?;
+    let original =
+        std::fs::symlink_metadata(path).map_err(|error| OpsError::from_io(error, path))?;
     let mut context = TrashContext::default();
     context.set_delete_method(DeleteMethod::NsFileManager);
-    context.delete(path).map_err(|error| OpsError::TrashFailed {
-        path: path.to_path_buf(),
-        reason: error.to_string(),
-    })
+    // NSFileManager errors are untyped in the trash crate. Retry only a verified
+    // alternate spelling of the original entry, always through the same Trash API.
+    context
+        .delete(path)
+        .or_else(|error| {
+            let alternate =
+                rc_vfs::LocalFs::exfat_delete_alternative(path, &original).ok_or(error)?;
+            context.delete(alternate)
+        })
+        .map_err(|error| OpsError::TrashFailed {
+            path: path.to_path_buf(),
+            reason: error.to_string(),
+        })
 }

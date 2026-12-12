@@ -40,7 +40,7 @@ fn staged_and_resumable_are_apart() {
     assert!(!is_staged(&BackendId::Memory(1)));
     assert!(!is_resumable(&archive, &BackendId::Local));
     assert!(is_resumable(&archive, &server));
-    assert!(is_resumable(&BackendId::Local, &BackendId::Local));
+    assert!(!is_resumable(&BackendId::Local, &BackendId::Local));
     assert!(is_resumable(&server, &BackendId::Memory(1)));
     assert!(!is_resumable(&BackendId::Memory(1), &BackendId::Memory(2)));
 }

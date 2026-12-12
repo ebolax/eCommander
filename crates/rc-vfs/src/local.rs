@@ -3,8 +3,18 @@
 //! Listing and `stat` run as one blocking task each: a directory of 100 000 entries is one task,
 //! not one per entry. Errors carry the path as the caller gave it.
 
+/// An observed filesystem revision. Access time changes during reads and is excluded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LocalStamp {
+    pub id: crate::FileId,
+    pub size: u64,
+    pub modified: Option<std::time::SystemTime>,
+    changed: (i64, i64),
+}
+
 mod batches;
 mod describe;
+mod exfat;
 mod links;
 mod publication;
 pub(crate) mod space;
@@ -120,6 +130,29 @@ impl Vfs for LocalFs {
     /// In parts of about 4096 entries as they are read (`batches.rs`, RC-110-66).
     async fn list_batches(&self, dir: &Path, parts: Sender<Vec<Entry>>) -> Result<()> {
         batches::list_batches(dir, parts).await
+    }
+
+    async fn list_named(&self, dir: &Path) -> Result<Vec<(std::ffi::OsString, Entry)>> {
+        let shown = dir.to_owned();
+        blocking(WORK, dir, move || describe::list_named(&shown)).await
+    }
+
+    async fn local_stamp(&self, path: &Path) -> Result<Option<LocalStamp>> {
+        use std::os::unix::fs::MetadataExt;
+        let shown = path.to_owned();
+        blocking(WORK, path, move || {
+            let m = std::fs::symlink_metadata(&shown).map_err(io_err(&shown))?;
+            Ok(Some(LocalStamp {
+                id: crate::FileId {
+                    device: m.dev(),
+                    index: m.ino(),
+                },
+                size: m.len(),
+                modified: m.modified().ok(),
+                changed: (m.ctime(), m.ctime_nsec()),
+            }))
+        })
+        .await
     }
 
     async fn stat(&self, path: &Path) -> Result<Entry> {
@@ -345,12 +378,15 @@ impl Vfs for LocalFs {
     async fn remove_dir(&self, path: &Path, recursive: bool) -> Result<()> {
         let real = path.to_path_buf();
         let removed = if recursive {
-            tokio::fs::remove_dir_all(real).await
+            tokio::fs::remove_dir_all(real).await.map_err(io_err(path))
         } else {
-            tokio::fs::remove_dir(real).await
+            blocking(WORK, path, move || {
+                exfat::remove(&real, |p| std::fs::remove_dir(p)).map_err(io_err(&real))
+            })
+            .await
         };
         privileged::unit(
-            removed.map_err(io_err(path)),
+            removed,
             path,
             Request::Remove {
                 path: path.into(),

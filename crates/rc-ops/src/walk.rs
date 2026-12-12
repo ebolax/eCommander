@@ -33,7 +33,26 @@ pub(crate) struct Item {
     pub(crate) entry: Entry,
 }
 
+fn validate_component(raw: &std::ffi::OsStr, entry: &Entry) -> Result<(), crate::OpsError> {
+    check_listed(&entry.name)?;
+    if raw.to_string_lossy() != entry.name {
+        return Err(crate::OpsError::InvalidName {
+            name: entry.name.clone(),
+            reason: "inconsistent entry name",
+        });
+    }
+    Ok(())
+}
+
 impl Item {
+    fn child(&self, raw: &std::ffi::OsStr, entry: Entry) -> Self {
+        Self {
+            path: self.path.join(raw),
+            rel: self.rel.join(raw),
+            entry,
+        }
+    }
+
     /// Whether the item counts as a file in the progress: anything but a directory.
     pub(crate) fn is_file(&self) -> bool {
         self.entry.kind != EntryKind::Dir
@@ -202,30 +221,35 @@ impl Runner {
                     continue;
                 }
                 let at = self.src_path(&item.path);
-                let listed = attempt!(self, &at, src.list(&item.path).await.map_err(Step::from));
+                let listed = attempt!(
+                    self,
+                    &at,
+                    src.list_named(&item.path).await.map_err(Step::from)
+                );
                 let Some(mut children) = listed else {
                     // Unreadable: neither it nor its contents are touched.
                     continue;
                 };
                 // Reversed, so the stack hands them out by name.
-                children.sort_by(|a, b| b.name.cmp(&a.name));
+                children.sort_by(|a, b| b.0.cmp(&a.0));
                 // What the panels' ignore list hides stays where it is, uncounted (`ignore.rs`).
                 if let Some(ignore) = &self.ignore {
-                    children.retain(|child| !ignore.ignores(&at, child));
+                    children.retain(|(_, child)| !ignore.ignores(&at, child));
                 }
-                for child in children {
+                for (raw, child) in children {
                     // A name a join would turn into a way out (`../x`, `/abs`) fails here: the
                     // entry is neither read nor written anywhere.
-                    if attempt!(self, &at, check_listed(&child.name).map_err(Step::from)).is_none()
+                    if attempt!(
+                        self,
+                        &at,
+                        validate_component(&raw, &child).map_err(Step::from)
+                    )
+                    .is_none()
                     {
                         continue;
                     }
-                    let below = inside.child(&child.name);
-                    let next = Item {
-                        path: item.path.join(&child.name),
-                        rel: item.rel.join(&child.name),
-                        entry: child,
-                    };
+                    let below = inside.child(&raw);
+                    let next = item.child(&raw, child);
                     stack.push((next, below, false));
                 }
                 items.push(item);

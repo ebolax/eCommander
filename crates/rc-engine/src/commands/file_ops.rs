@@ -41,6 +41,8 @@ mod tests;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FileDialog {
+    /// Review a local rclone mirror before starting or queueing it.
+    RcloneSync,
     /// F5: copy into the other panel's directory.
     Copy,
     /// Shift+F5: copy in the same directory under a new name.

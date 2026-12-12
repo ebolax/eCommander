@@ -115,7 +115,7 @@ impl QueueMenu {
             ),
             (
                 t!("queue.menu.select_all"),
-                Some("Ctrl+A"),
+                Some("Cmd+A / Ctrl+A"),
                 MenuAction::SelectAll,
                 listed,
             ),

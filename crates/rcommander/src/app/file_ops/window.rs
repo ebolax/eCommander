@@ -22,9 +22,11 @@ use crate::{
 /// RC-110-04), a new folder or text file, delete.
 pub(in crate::app) fn dialog_window(kind: FileDialog) -> Option<DialogWindow> {
     match kind {
-        FileDialog::Copy | FileDialog::CopyHere | FileDialog::Move | FileDialog::Rename => {
-            Some(DialogWindow::Transfer)
-        }
+        FileDialog::Copy
+        | FileDialog::CopyHere
+        | FileDialog::Move
+        | FileDialog::Rename
+        | FileDialog::RcloneSync => Some(DialogWindow::Transfer),
         FileDialog::Mkdir | FileDialog::NewText => Some(DialogWindow::NewItem),
         FileDialog::Delete | FileDialog::DeletePermanent => Some(DialogWindow::Delete),
     }
@@ -97,6 +99,7 @@ impl App {
             }
             _ => match ops.dialog.as_ref().map(|dialog| dialog.kind) {
                 Some(FileDialog::Copy | FileDialog::CopyHere) => t!("ops.window.copy"),
+                Some(FileDialog::RcloneSync) => t!("rclone.title"),
                 Some(FileDialog::Move) => t!("ops.window.move"),
                 Some(FileDialog::Rename) => t!("ops.window.rename"),
                 Some(FileDialog::Mkdir) => t!("ops.window.mkdir"),

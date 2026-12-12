@@ -3,11 +3,11 @@
 //! A copy or move to or from a server, or from disk to disk (RC-080-04), is kept by a
 //! [`TransferStore`] - the engine's is the table `transfer_jobs` of `rc-db` - from the moment it
 //! is submitted until it is over, a job still waiting for its turn too: the job as submitted
-//! (sources, target, options; paths and connection ids, never a secret) and, for each file of at
+//! (sources, target, options; paths and connection ids, never a secret) and, for each server transfer file of at
 //! least [`MARK_MIN_BYTES`], a [`FileMark`] of the file being written. A job that completes, is
 //! cancelled or fails is forgotten; one the app left in the middle - closed, crashed, a machine
-//! that went to sleep - stays, and the next start puts it back into the queue as a paused job
-//! ([`crate::Queue::restore`]) that the person resumes or cancels.
+//! that went to sleep - stays, and the next start reports local jobs as canceled
+//! and server jobs as paused ([`crate::Queue::restore`]).
 //!
 //! The mark is what makes a resume after a restart safe: the part file is continued only while
 //! the source still has the size and the modification time it had when the file started; a
@@ -45,6 +45,9 @@ pub struct FileMark {
     /// The job replaces an existing target with it (an "overwrite" answer).
     #[serde(default)]
     pub replace: bool,
+    /// Identifies an interrupted local staging file for cleanup only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_part_id: Option<rc_vfs::FileId>,
 }
 
 impl FileMark {
@@ -55,6 +58,7 @@ impl FileMark {
             size: entry.size,
             modified_ns: unix_nanos(entry.modified),
             replace,
+            local_part_id: None,
         }
     }
 
@@ -106,9 +110,12 @@ pub struct SavedJob {
 }
 
 /// Whether a job of `kind` is kept: a copy or move to or from a server, or from disk to disk
-/// (RC-080-04) - the transfers that write through a part file and can resume.
+/// for a canceled history row after an interruption.
 #[must_use]
 pub fn is_kept(kind: &JobKind) -> bool {
+    if kind.is_local_transfer() {
+        return true;
+    }
     match kind {
         JobKind::Copy { sources, target } | JobKind::Move { sources, target } => sources
             .iter()

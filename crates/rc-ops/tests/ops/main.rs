@@ -26,6 +26,7 @@ mod exfat_live;
 mod external_tools;
 mod extract;
 mod links;
+mod local_safety;
 mod no_replace;
 mod overwrite_replace;
 mod pack;

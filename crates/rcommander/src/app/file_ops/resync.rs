@@ -75,6 +75,7 @@ impl App {
                 self.file_ops.ended_unheard.push(job);
             }
         }
+        self.file_ops.queue_alert.resync(&self.file_ops.bar);
         // A failing file asked unheard of a job told "skip all" is skipped as any other.
         for job in running {
             effects.extend(self.skip_if_asked(job));
@@ -87,4 +88,3 @@ impl App {
         effects
     }
 }
-

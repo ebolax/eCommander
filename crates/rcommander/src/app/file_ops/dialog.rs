@@ -63,6 +63,7 @@ pub struct Dialog {
     /// `Rename` only for several selected entries (RC-110-04); one is renamed in the list
     /// ([`InlineRename`]).
     pub kind: FileDialog,
+    pub(super) rclone: Option<super::rclone::Review>,
     /// The target, the folder's or the file's name; unused for a delete.
     pub text: String,
     /// The names handed to the command, fixed when the dialog opens: a selection changed
@@ -142,6 +143,7 @@ impl Dialog {
             .filter(|entry| !entry.is_dir_like())
             .map(|entry| entry.name.clone());
         let (sources, count, single, text) = match kind {
+            FileDialog::RcloneSync => return None,
             FileDialog::Copy | FileDialog::Move => {
                 let (sources, count, single) = sources(state, on_parent)?;
                 (sources, count, single, into(other))
@@ -172,13 +174,23 @@ impl Dialog {
                 _ => return None,
             },
         };
-        Some(Self {
+        let mut dialog = Self::new(panel, kind);
+        dialog.text = text;
+        dialog.sources = sources;
+        dialog.count = count;
+        dialog.single = single;
+        Some(dialog)
+    }
+
+    pub(super) fn new(panel: PanelId, kind: FileDialog) -> Self {
+        Self {
             panel,
             kind,
-            text,
-            sources,
-            count,
-            single,
+            rclone: None,
+            text: String::new(),
+            sources: Vec::new(),
+            count: 0,
+            single: None,
             preset: Preset::default(),
             verify: false,
             file_mask: KEEP_NAMES.to_owned(),
@@ -187,7 +199,7 @@ impl Dialog {
             error: None,
             queue: DEFAULT_LIST,
             lists: Vec::new(),
-        })
+        }
     }
 
     /// The queue's `lists` to choose from, `last` chosen when it is still one of them.
@@ -235,7 +247,10 @@ impl Dialog {
 
     /// Whether the dialog asks for text.
     pub fn has_field(&self) -> bool {
-        !matches!(self.kind, FileDialog::Delete | FileDialog::DeletePermanent)
+        !matches!(
+            self.kind,
+            FileDialog::Delete | FileDialog::DeletePermanent | FileDialog::RcloneSync
+        )
     }
 
     /// Whether the dialog starts a copy or a move (with options and the queue button).
@@ -257,9 +272,13 @@ impl Dialog {
         )
     }
 
-    /// Whether F2 ("Queue") puts its job into a queue list: a copy, a move, a delete.
+    /// F2 puts transfers, deletions and reviewed syncs into a queue list.
     pub fn queues(&self) -> bool {
-        self.transfers() || matches!(self.kind, FileDialog::Delete | FileDialog::DeletePermanent)
+        self.transfers()
+            || matches!(
+                self.kind,
+                FileDialog::Delete | FileDialog::DeletePermanent | FileDialog::RcloneSync
+            )
     }
 
     /// The characters to select when the field gets the keys, from and to: the name without
@@ -347,6 +366,7 @@ impl Dialog {
                 }),
                 FollowUp::Delete,
             ),
+            FileDialog::RcloneSync => return Err("rclone_failed"), // Submitted from the prepared plan.
             FileDialog::NewText => {
                 if Path::new(text).file_name().is_none() {
                     return Err("invalid_name");

@@ -13,10 +13,8 @@
 //!
 //! A copy to or from a server goes through `.<name>.ecpart` on the target, also onto a local disk -
 //! a download that broke off must leave its part to be continued - and survives a lost
-//! connection (`resume.rs`, RC-060-07). A copy from disk to disk goes the same way (RC-080-04,
-//! unlike Total Commander, which writes in place): a process killed in the middle must not leave
-//! a half file under the target's name, and an overwritten file stays whole until its new
-//! contents are.
+//! connection (`resume.rs`, RC-060-07). Local copies restart from byte zero after interruption.
+//! An overwrite stages the new contents until the file is complete.
 //!
 //! Moving within one backend renames (a whole directory at once where its target is free) and
 //! falls back to copying when the backend reports another device. Otherwise each copied file's
@@ -209,6 +207,16 @@ impl Runner {
         let mut dirs: Vec<DirDone> = Vec::new();
         let mut open: Vec<OpenLink> = Vec::new();
         let mut targets = DirectoryTargets::default();
+        // Only remember siblings whose AppleDouble entry is present in this plan.
+        let mut paired = std::collections::HashMap::new();
+        if moving && self.src_id == BackendId::Local {
+            paired.extend(
+                items
+                    .iter()
+                    .filter_map(crate::delete::sidecar_owner)
+                    .map(|(dir, name)| (dir.join(name), false)),
+            );
+        }
         // Names out of an archive are judged as unpacking judges them, everywhere (RC-080-12).
         let strict = keeps_windows_rules(&target.backend)
             || matches!(self.src_id, BackendId::Archive { .. });
@@ -219,6 +227,19 @@ impl Runner {
             }
             self.checkpoint().await?;
             let mark = marks.get(at).copied().unwrap_or_default();
+            if !mark.below
+                && !paired.is_empty()
+                && let Some((dir, name)) = crate::delete::sidecar_owner(item)
+                && paired.get(&dir.join(name)) == Some(&true)
+                && matches!(
+                    self.src.stat(&item.path).await,
+                    Err(VfsError::NotFound { .. })
+                )
+            {
+                self.count_done(1, item.entry.size);
+                continue;
+            }
+            let before = (!paired.is_empty()).then(|| self.counts());
             let mut to = targets.path(&target.path, item);
             // On a local Windows folder every name keeps Windows' rules, the sources' own too: a
             // listed `a:b` is no stream there, `con` no device (RC-080-12).
@@ -239,6 +260,11 @@ impl Runner {
                     Some(DirOutcome::Created) => true,
                     Some(DirOutcome::Merged) => false,
                     Some(DirOutcome::Renamed) | None => {
+                        if matches!(outcome, Some(DirOutcome::Renamed))
+                            && let Some(done) = paired.get_mut(&item.path)
+                        {
+                            *done = true;
+                        }
                         let (files, bytes) = subtrees.give_up(at);
                         self.count_done(files, bytes);
                         continue;
@@ -262,10 +288,22 @@ impl Runner {
             } else if is_dir_link(&item.entry) {
                 let source = self.src_path(&item.path);
                 let moving = moving && !mark.below;
+                let stamp = if moving && self.src_id == BackendId::Local {
+                    let Some(stamp) = attempt!(
+                        self,
+                        &source,
+                        self.src.local_stamp(&item.path).await.map_err(Step::from)
+                    ) else {
+                        continue;
+                    };
+                    stamp
+                } else {
+                    None
+                };
                 match attempt!(self, &source, self.dir_link(item, &to, moving).await) {
                     Some(LinkDone::Skipped) => self.count_skipped(item.entry.size),
                     Some(LinkDone::Made) if moving => {
-                        self.remove_source(item, &source).await?;
+                        self.remove_source(item, &source, stamp).await?;
                         self.count_done(1, item.entry.size);
                     }
                     _ => self.count_done(1, item.entry.size),
@@ -283,6 +321,16 @@ impl Runner {
                     self.rename_ok = renaming;
                 }
                 copied?;
+                if !mark.below
+                    && let Some(done) = paired.get_mut(&item.path)
+                    && before == Some(self.counts())
+                    && matches!(
+                        self.src.stat(&item.path).await,
+                        Err(VfsError::NotFound { .. })
+                    )
+                {
+                    *done = true;
+                }
             } else {
                 let failure = Failure::new(
                     &self.src_path(&item.path),
@@ -313,12 +361,17 @@ impl Runner {
     }
 
     /// Removes a moved file's source; a refusal is a failure of the file.
-    async fn remove_source(&mut self, item: &Item, source: &VfsPath) -> Result<(), Stop> {
+    async fn remove_source(
+        &mut self,
+        item: &Item,
+        source: &VfsPath,
+        stamp: Option<rc_vfs::LocalStamp>,
+    ) -> Result<(), Stop> {
         let src = Arc::clone(&self.src);
         let _removed = attempt!(
             self,
             source,
-            src.remove_file(&item.path).await.map_err(Step::from)
+            file::remove_unchanged(src.as_ref(), item, stamp).await
         );
         Ok(())
     }
@@ -367,15 +420,19 @@ impl Runner {
                 Err(error) if falls_back(&error) => self.rename_ok = false,
                 Err(error) => return Err(error.into()),
             }
-            // A move to another disk: the system's copy where it can (RC-110-65).
-            let placement = Placement::new(dest.to_path_buf(), mode);
-            if let Some(moved) = self.copy_by_system(item, &placement).await? {
-                return Ok(moved);
-            }
+        }
+        // Fresh local copies and moves across volumes can both use native copying.
+        if let Some(moved) = self.copy_by_system(item, &placement).await? {
+            return Ok(moved);
         }
         self.failed_on = None;
         // Staged, the copy is written under a part name, replaced when it is left over.
-        let part = self.staged.then(|| part_path(dest));
+        let local = self.src_id == BackendId::Local && self.dst_id == Some(BackendId::Local);
+        let part = if local {
+            Some(self.free_stage(item, dest).await?)
+        } else {
+            self.staged.then(|| part_path(dest))
+        };
         let _writing = part.as_ref().and_then(|part| {
             self.dst_id
                 .clone()
@@ -386,11 +443,17 @@ impl Runner {
         let size = self.size_first(item).await;
         let reader = self.src.open_read(&item.path).await?;
         let opened = match (&part, size) {
+            (Some(part), _) if local => self.dst.open_write(part, WriteMode::CreateNew).await,
             (Some(part), _) => open_part(self.dst.as_ref(), part).await,
             (None, Some(size)) => self.dst.open_write_sized(written, mode, size).await,
             (None, None) => self.dst.open_write(written, mode).await,
         };
         let writer = opened.map_err(|error| self.target_refused(error, written))?;
+        let stage_id = if local {
+            self.remember_stage(item, dest, written).await?
+        } else {
+            None
+        };
         let hasher = blake3::Hasher::new();
         let landed = self
             .land(item, (reader, writer), pair, written, hasher, 0)
@@ -401,6 +464,9 @@ impl Runner {
         let mut keep = part.is_none()
             && mode == WriteMode::Truncate
             && matches!(self.dst_id, Some(BackendId::Device { .. }));
+        if landed.is_ok() {
+            self.ensure_stage(written, stage_id).await?;
+        }
         let landed = match (landed, &part) {
             (Ok(()), Some(part)) => match self.settle(part, dest, mode).await {
                 Ok(()) => Ok(()),
@@ -414,7 +480,7 @@ impl Runner {
         if let Err(step) = landed {
             // A copy that failed its check was written whole: the file there is the new one.
             let checked = matches!(&step, Step::Fail(OpsError::VerifyFailed { .. }));
-            if !keep || checked {
+            if (!keep || checked) && self.owns_stage(written, stage_id).await {
                 remove_leftover(self.dst.as_ref(), written).await;
             }
             return Err(step);

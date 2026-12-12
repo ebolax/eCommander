@@ -400,6 +400,7 @@ impl App {
             Action::Press(chord) => self.on_key(chord, false),
             // A workspace's row applies it with its notes for the status bar (RC-100-68).
             Action::Run(command) => match *command {
+                command @ Command::RcloneSync { .. } => self.run_bound(command),
                 Command::ApplyWorkspace { id } => self.apply_workspace_now(id),
                 // "Close all tabs" asks first (RC-100-92).
                 Command::CloseAllTabs { .. } => self.close_all_tabs(self.active),

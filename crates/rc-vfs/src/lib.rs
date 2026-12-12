@@ -55,6 +55,7 @@ pub use entry::{
     unix_seconds, unix_time,
 };
 pub use error::{Result, VfsError};
+pub use local::LocalStamp;
 pub use local::space::disk_space;
 pub use local::{LocalFs, umask};
 #[cfg(any(test, feature = "memory"))]

@@ -33,8 +33,9 @@ async fn make_dir(vfs: &dyn Vfs, path: &Path) -> Result<(), Step> {
 
 /// Only regular sidecars discovered inside a selected tree qualify. The key
 /// identifies the corresponding sibling without constructing a path to delete.
-fn sidecar_owner(item: &Item) -> Option<(&Path, &str)> {
-    let name = item.entry.name.strip_prefix("._")?;
+pub(crate) fn sidecar_owner(item: &Item) -> Option<(&Path, &std::ffi::OsStr)> {
+    use std::os::unix::ffi::OsStrExt;
+    let name = std::ffi::OsStr::from_bytes(item.path.file_name()?.as_bytes().strip_prefix(b"._")?);
     if name.is_empty() || item.entry.kind != EntryKind::File || item.rel.components().count() < 2 {
         return None;
     }
@@ -123,7 +124,8 @@ impl Runner {
                         kept.push(item.rel.clone());
                     } else if !owners.is_empty()
                         && let Some(parent) = item.path.parent()
-                        && let Some(done) = owners.get_mut(&(parent, item.entry.name.as_str()))
+                        && let Some(name) = item.path.file_name()
+                        && let Some(done) = owners.get_mut(&(parent, name))
                     {
                         *done = true;
                     }

@@ -2,6 +2,61 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.9 - 2026-12-12
+
+### Added
+
+- **Settings → Folders → Play an alert sound when the queue finishes** is on by
+  default. The alert plays once at 50% volume when the last job across all Queue
+  lists finishes, even with the window closed. This includes F2 jobs, direct F5/F6
+  transfers and rclone Sync. Renames and canceling the last job stay silent.
+- **Cmd+A** selects every row in the current Queue list. **Ctrl+A** still works.
+  The shortcut guide now shows both combinations.
+
+### Changed
+
+- **rclone Sync** now asks for confirmation before syncing. Review the source
+  and destination paths, scroll through selected entries and exclusion patterns,
+  and check the warning about permanent deletions in destination folders.
+  Choose **OK** (Enter) to start immediately, **Queue** (F2) to use the selected
+  queue list, or **Cancel** (Escape) to exit without submitting a job.
+  The job uses the paths, selection and exclusions shown at confirmation.
+- Closing the main window or quitting with **Cmd+Q** always asks for confirmation
+  when local copies or moves are running or waiting. Choose **Cancel** to keep
+  working or **Quit** to exit. The optional quit warning still covers other jobs.
+- Interrupted local copies and moves appear as **Canceled** in Queue on the next
+  launch. Partial files remain on disk. A new local transfer starts from byte zero
+  without a resume prompt. Pause and Resume still work within the same session,
+  and FTP and SFTP transfers retain resume support across restarts.
+- Queue automatically removes completed jobs with no errors, including those
+  where you chose **Skip** or **Skip All** at an overwrite prompt. Failed and
+  canceled jobs and partial results with errors remain available for inspection.
+
+### Fixed
+
+- On exFAT volumes, macOS can list a file but report it as missing during
+  deletion. eCommander retries with the alternate Unicode form (NFC or NFD)
+  only after verifying that both names identify the same entry. This covers
+  files, empty folders and moves to Trash. A failed Trash move never triggers
+  permanent deletion.
+- Local transfers use separate `.filename.local.ecpart` files to avoid conflicts
+  with FTP and SFTP downloads. If eCommander cannot verify that a temporary file
+  belongs to the transfer, it leaves the file untouched.
+- Moves recheck the local source before deleting it. If the source changed or
+  was replaced during the transfer, eCommander keeps it and reports the change.
+- Moving folders on volumes such as exFAT no longer reports a missing AppleDouble
+  (`._*`) file when macOS removed it along with its successfully moved owner.
+- Folder operations preserve original filename bytes so distinct local names
+  that look identical in the panel keep their own paths.
+
+### Maintenance and documentation
+
+- Updated the README with transfer recovery, Queue behavior and the rclone Sync
+  confirmation steps. Added a Buy Me a Coffee link.
+- Added regression tests for quit confirmation, interrupted transfers, file
+  identity checks, Queue cleanup, keyboard selection, completion alerts,
+  exFAT filename handling and rclone Sync confirmation and queueing.
+
 ## 1.0.8 - 2026-12-12
 
 ### Added

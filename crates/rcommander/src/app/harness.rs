@@ -10,11 +10,7 @@ use rc_engine::{Chord, Engine, EngineEvent, Keymap, PanelId, VfsPath};
 use tempfile::TempDir;
 use tokio::sync::broadcast::{self, error::TryRecvError};
 
-use super::{
-    App, Effect, Job, Message,
-    properties::PropsMsg,
-    run_job,
-};
+use super::{App, Effect, Job, Message, properties::PropsMsg, run_job};
 
 /// A temporary folder holding `entries`, in order: a name ending in `/` is a folder, any other
 /// a file with the text beside it; missing parents are created. The same as `rc-engine`'s
@@ -125,6 +121,10 @@ impl Harness {
                     Effect::HostKey(job) => {
                         let answer = job.run(self.app.engine().clone()).await;
                         queue.push_back(Message::HostKey(answer));
+                    }
+                    Effect::Rclone(call) => {
+                        queue
+                            .push_back(Message::FileOps(call.run(self.app.engine().clone()).await));
                     }
                     Effect::Ops(submit) => {
                         let done = submit.run(self.app.engine().clone()).await;
