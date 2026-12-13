@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::{
     Engine, EngineError, EngineEvent, Outcome, PanelChange, PanelId, SortKey, SortOrder,
     settings::{SORT_NAMES_KEY, SORT_NUMBERS_KEY, stored_setting},
-    sort::{NameOrder, names_for, set_names, sort_entries},
+    sort::{NameOrder, names_for, set_names, sort_counted_folders, sort_entries},
 };
 
 /// The setting that keeps `panel.toggle_hidden`'s choice across restarts.
@@ -23,35 +23,69 @@ impl Engine {
         descending: Option<bool>,
     ) -> Outcome {
         let id = self.resolve(panel);
-        let (entries, order, names) = {
+        let order = {
             let mut state = self.state();
             let panel = state.panel_mut(id);
-            let order = match descending {
+            panel.sort = match descending {
                 Some(descending) => SortOrder { key, descending },
                 None => panel.sort.choose(key),
             };
-            panel.sort = order;
-            (panel.listed(), order, names_for(&panel.path))
+            panel.sort
         };
-        let mut sorted = entries.to_vec();
-        sort_entries(&mut sorted, order, names);
-        let snapshot = {
-            let mut state = self.state();
-            let active = state.active == id;
-            let panel = state.panel_mut(id);
-            // A listing that arrived meanwhile is sorted already, and a later sort wins.
-            if Arc::ptr_eq(&panel.listed(), &entries) && panel.sort == order {
-                let name = panel.cursor_entry().map(|entry| entry.name.clone());
-                panel.relist(sorted.into());
-                panel.cursor = name.and_then(|name| panel.index_of(&name)).unwrap_or(0);
-            }
-            panel.snapshot(id, active)
-        };
+        self.reorder(id, Some(order));
+        let snapshot = self.snapshot(Some(id));
         self.publish(EngineEvent::Panel {
             panel: id,
             change: PanelChange::Listing,
         });
         Outcome::Panel(snapshot)
+    }
+
+    /// Explicit sorts cover all entries. Background counts and growing listings only
+    /// need to reorder the folder prefix, leaving the file order intact.
+    pub(super) fn reorder(&self, id: PanelId, requested: Option<SortOrder>) {
+        loop {
+            let (entries, order, names, sizes) = {
+                let state = self.state();
+                let panel = state.panel(id);
+                if let Some(order) = requested {
+                    if panel.sort != order {
+                        return;
+                    }
+                } else if panel.sort.key != SortKey::Size || panel.dir_sizes.is_empty() {
+                    return;
+                }
+                (
+                    panel.listed(),
+                    panel.sort,
+                    names_for(&panel.path),
+                    panel.dir_sizes.clone(),
+                )
+            };
+            let mut sorted = entries.clone();
+            if requested.is_some() {
+                sort_entries(Arc::make_mut(&mut sorted), order, names);
+            }
+            sort_counted_folders(&mut sorted, &sizes, order, names);
+            let mut state = self.state();
+            let panel = state.panel_mut(id);
+            if panel.sort != order {
+                return;
+            }
+            // A count can reorder folders while a column click is still sorting files.
+            // Retry with the latest listing so neither update overwrites the other.
+            if !Arc::ptr_eq(&panel.listed(), &entries)
+                || (order.key == SortKey::Size && !Arc::ptr_eq(&sizes, &panel.dir_sizes))
+            {
+                continue;
+            }
+            if !Arc::ptr_eq(&sorted, &entries) {
+                let name = panel.cursor_entry().map(|entry| entry.name.clone());
+                panel.relist(sorted);
+                panel.cursor = name.and_then(|name| panel.index_of(&name)).unwrap_or(0);
+            }
+            return;
+        }
     }
 
     /// `panel.toggle_hidden`: both panels read again with or without their hidden and system

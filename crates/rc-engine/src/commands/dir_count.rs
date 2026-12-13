@@ -212,6 +212,7 @@ impl Engine {
     }
 
     fn announce_sizes(&self, id: PanelId) {
+        self.reorder(id, None);
         self.publish(EngineEvent::Panel {
             panel: id,
             change: PanelChange::Listing,
@@ -219,3 +220,6 @@ impl Engine {
     }
 }
 
+#[cfg(test)]
+#[path = "dir_count_tests.rs"]
+mod tests;

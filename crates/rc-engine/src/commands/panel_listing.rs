@@ -313,6 +313,10 @@ impl Follower {
                     None => {}
                 }
             }
+            // The incremental merge keeps its own name-ordered folder prefix.
+            if self.dirty {
+                self.engine.reorder(self.panel, None);
+            }
             self.dirty = false;
             self.engine.publish(EngineEvent::Panel {
                 panel: self.panel,

@@ -32,6 +32,34 @@ fn load_list_file_is_removed_from_commands_and_menus() {
 }
 
 #[test]
+fn commands_counts_folders_immediately_after_compare_by_content() {
+    let keymap = Keymap::standard();
+    let entries = super::super::entries(&keymap, &reach::standard(), false);
+    let commands = MENUS.iter().find(|menu| menu.id == "commands").unwrap();
+    let count = rc_engine::user_commands::tc_names::row_of("cm_countdircontent").unwrap();
+    let rows = items(commands, &keymap, &entries, &[]);
+    assert!(rows.windows(2).any(|pair| matches!(
+        pair,
+        [BarItem::Entry { id: "compare.by_content", .. }, BarItem::Entry { id, text, .. }]
+            if *id == count && text.split('\t').next() == Some("Count the size of every folder")
+    )));
+    let entry = entries.iter().find(|entry| entry.name == count).unwrap();
+    let binding = keymap
+        .bindings()
+        .iter()
+        .find(|row| row.name == count)
+        .unwrap();
+    assert_eq!(
+        entry.action,
+        super::super::Action::Press(binding.chord.clone())
+    );
+    assert_eq!(
+        binding.command,
+        rc_engine::Command::CountDirContent { panel: None }
+    );
+}
+
+#[test]
 fn mark_menu_copies_names_before_names_with_paths() {
     use rc_engine::{Command, NameFormat};
 

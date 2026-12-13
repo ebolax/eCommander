@@ -2599,6 +2599,7 @@
   "ops.title.archive_update": "Changing the archive",
   "queue.kind.archive_update": "Archive",
   "menubar.compare.by_content": "Compare by content...",
+  "menubar.panel.count_dir_content": "Count the size of every folder",
   "keys.compare.by_content": "Compare two files by content",
   "compare.reload": "Compare",
   "compare.edit_mode": "Edit mode",

@@ -2,6 +2,27 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.11 - 2026-12-13
+
+### Added
+
+- **Commands > Count the size of every folder** appears directly below
+  **Compare by content...**. It runs `cm_countdircontent` in the active panel.
+  The default shortcut is **Option+Shift+Enter**.
+
+### Changed
+
+- Sorting by **Size** now orders folders by their calculated sizes in either
+  direction. Folders stay above files. Folders with unknown sizes follow the
+  measured folders in alphabetical order. The list updates as results arrive
+  and keeps the cursor and selection on the same entries.
+
+### Fixed
+
+- The test for temporary files now checks the `.local.ecpart` name used by
+  local copies. It verifies that active copies stay hidden, cancellation removes
+  the temporary file and unrelated files remain visible.
+
 ## 1.0.10 - 2026-12-12
 
 ### Added

@@ -14,9 +14,12 @@
 
 use std::{
     cmp::Ordering,
+    collections::BTreeMap,
+    sync::Arc,
     sync::atomic::{AtomicBool, AtomicU8, Ordering as Atomic},
 };
 
+use crate::DirSize;
 use fold::{Cursor, Read};
 use rc_rename::split_name;
 use rc_vfs::{BackendId, Entry, EntryKind, VfsPath};
@@ -375,6 +378,37 @@ fn split_digits(text: &str) -> (&str, &str) {
 /// keys they stay in name order; equal keys fall back to the name, so the order is total.
 pub fn sort_entries(entries: &mut [Entry], order: SortOrder, names: Names) {
     entries.sort_unstable_by(|a, b| panel_cmp(a, b, order, names));
+}
+
+/// Apply panel-local counts only to the folder prefix. Unknown and pending sizes
+/// stay together in name order after measured folders, including zero-byte ones.
+pub(crate) fn sort_counted_folders(
+    entries: &mut Arc<[Entry]>,
+    sizes: &BTreeMap<String, DirSize>,
+    order: SortOrder,
+    names: Names,
+) {
+    if order.key != SortKey::Size || sizes.is_empty() {
+        return;
+    }
+    let end = entries.partition_point(Entry::is_dir_like);
+    let size = |entry: &Entry| match sizes.get(&entry.name) {
+        Some(DirSize::Bytes(bytes)) => Some(*bytes),
+        _ => None,
+    };
+    let compare = |a: &Entry, b: &Entry| match (size(a), size(b)) {
+        (Some(x), Some(y)) => {
+            let cmp = x.cmp(&y).then_with(|| by_names(a, b, names));
+            if order.descending { cmp.reverse() } else { cmp }
+        }
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => by_names(a, b, names),
+    };
+    // Most batches leave the order unchanged. Avoid copying the whole listing then.
+    if !entries[..end].is_sorted_by(|a, b| !compare(a, b).is_gt()) {
+        Arc::make_mut(entries)[..end].sort_unstable_by(compare);
+    }
 }
 
 /// The panel order of [`sort_entries`] for two entries.

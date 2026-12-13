@@ -29,12 +29,13 @@ impl rc_vfs::testing::Forward for Gated {
 
 #[tokio::test]
 async fn live_copy_parts_are_hidden_but_orphans_and_unrelated_files_remain_visible() {
+    const LOCAL_PART: &str = ".file.txt.local.ecpart";
     let root = tree(&[
         ("source/file.txt", "data"),
         ("out/.orphan.ecpart", "partial"),
         ("out/old.rcpart", "legacy"),
         ("out/.ordinary", "hidden"),
-        ("other/.file.txt.ecpart", "unrelated"),
+        ("other/.file.txt.local.ecpart", "unrelated"),
     ]);
     let engine = headless(root.path()).await;
     let opened = Arc::new(Notify::new());
@@ -47,7 +48,7 @@ async fn live_copy_parts_are_hidden_but_orphans_and_unrelated_files_remain_visib
         })),
     );
     let dir = VfsPath::local(root.path().join("out"));
-    let part = dir.join(".file.txt.ecpart");
+    let part = dir.join(LOCAL_PART);
     let job = engine
         .ops()
         .submit(JobSpec {
@@ -68,7 +69,7 @@ async fn live_copy_parts_are_hidden_but_orphans_and_unrelated_files_remain_visib
         let rows = list_sorted(&fs, &dir, SortOrder::default(), hidden)
             .await
             .expect("list");
-        assert!(!rows.iter().any(|e| e.name == ".file.txt.ecpart"));
+        assert!(!rows.iter().any(|e| e.name == LOCAL_PART));
         assert!(rows.iter().any(|e| e.name == ".orphan.ecpart"));
         assert!(rows.iter().any(|e| e.name == "old.rcpart"));
         assert_eq!(rows.iter().any(|e| e.name == ".ordinary"), hidden);
@@ -76,7 +77,7 @@ async fn live_copy_parts_are_hidden_but_orphans_and_unrelated_files_remain_visib
             .first_entries(&fs, &dir, SortOrder::default(), hidden)
             .await
             .expect("batched list");
-        assert!(!rows.iter().any(|e| e.name == ".file.txt.ecpart"));
+        assert!(!rows.iter().any(|e| e.name == LOCAL_PART));
         assert!(rows.iter().any(|e| e.name == ".orphan.ecpart"));
     }
     let other = VfsPath::local(root.path().join("other"));
@@ -85,7 +86,7 @@ async fn live_copy_parts_are_hidden_but_orphans_and_unrelated_files_remain_visib
             .await
             .expect("other list")
             .iter()
-            .any(|e| e.name == ".file.txt.ecpart")
+            .any(|e| e.name == LOCAL_PART)
     );
     engine.ops().cancel(job.id).expect("cancel");
     release.notify_one();
@@ -102,6 +103,6 @@ async fn live_copy_parts_are_hidden_but_orphans_and_unrelated_files_remain_visib
             .await
             .expect("orphan list")
             .iter()
-            .any(|e| e.name == ".file.txt.ecpart")
+            .any(|e| e.name == LOCAL_PART)
     );
 }

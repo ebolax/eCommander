@@ -86,6 +86,7 @@ pub const MENUS: &[Menu] = &[
             Entry("sync.open_dialog"),
             Entry("rclone.sync"),
             Entry("compare.by_content"),
+            Entry("panel.count_dir_content"),
             Separator,
             Entry("hotlist.list"),
             Entry("history.list"),
