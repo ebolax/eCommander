@@ -19,6 +19,8 @@ pub enum FollowUp {
     Cursor(Option<String>),
     /// Both panels are read again.
     Refresh,
+    /// Keep the private clipboard source alive until the queue finishes or cancels the copy.
+    StagedClipboard(std::sync::Arc<crate::app::drag::TempArea>),
     /// Refresh the source and any panel showing the same directory or its descendants.
     Delete,
 }

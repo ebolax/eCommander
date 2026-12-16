@@ -37,6 +37,11 @@ pub mod testing;
 mod timeout;
 mod vfs;
 mod work;
+#[allow(
+    unsafe_code,
+    reason = "Darwin descriptor-based extended attribute calls"
+)]
+pub mod xattrs;
 
 use std::path::PathBuf;
 

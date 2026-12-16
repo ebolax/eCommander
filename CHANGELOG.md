@@ -2,6 +2,18 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.12 - 2026-12-16
+
+### Added
+
+- The context menu now includes **Cut**, **Copy** and **Paste** for files and
+  folders. **Cut** is available only for local items.
+- **Paste** saves clipboard images as `Clipboard.png` and plain text as
+  `Clipboard.txt` in the destination folder.
+- In **eCommander properties** (`cm_properties`), choose **Extended attributes**
+  to list attribute names for a local file or folder. Choose **Delete** beside
+  a name and confirm the deletion. Use **Back** to return to the form.
+
 ## 1.0.11 - 2026-12-13
 
 ### Added

@@ -191,9 +191,33 @@ impl App {
     fn items(&self, panel: PanelId, target: &Target, over_shell: bool) -> Vec<menu::Item> {
         let checksums = checksum_files(self.pane(panel), target);
         let mut items = self.association_items(panel, target);
-        items.extend(menu::items(target, over_shell, checksums, |chord| {
-            self.keymap.moved_key(chord).cloned()
-        }));
+        let pane = self.pane(panel);
+        // Both delete commands use the same archive prompt.
+        let permanent = pane.state.view == PanelView::Files
+            && !matches!(pane.state.path.backend, rc_vfs::BackendId::Archive { .. })
+            && !self.file_ops_blocks_panel();
+        items.extend(menu::items(
+            target,
+            over_shell,
+            checksums,
+            permanent,
+            |chord| self.keymap.moved_key(chord).cloned(),
+        ));
+        let local = is_local(&pane.state.path);
+        if pane.state.view == PanelView::Files
+            && (local || is_local(&self.pane(panel.other()).state.path))
+        {
+            let paste = !self.file_ops_blocks_panel()
+                && !self.drag.asking()
+                && crate::platform::clipboard_files::can_paste();
+            items.extend(menu::clipboard_items(target, local, paste, |name| {
+                self.keymap
+                    .window()
+                    .iter()
+                    .find(|binding| binding.name == name)
+                    .map(|binding| binding.chord.clone())
+            }));
+        }
         items
     }
 
@@ -332,6 +356,10 @@ impl App {
     fn run_entry(&mut self, panel: PanelId, choice: Choice) -> Vec<Effect> {
         self.context_menu = None;
         match choice {
+            Choice::DeletePermanent(_) => {
+                self.open_file_dialog(panel, rc_engine::FileDialog::DeletePermanent)
+            }
+            Choice::Clipboard(name, _) => self.panel_clipboard(panel, name),
             Choice::Key(chord) => self.apply(Message::Key(chord)),
             Choice::Internal(name) => rc_engine::user_commands::tc_names::row_of(name)
                 .map_or_else(Vec::new, |row| self.window_row(row)),

@@ -124,3 +124,52 @@ async fn here_actions_use_the_clicked_entry_and_panel_in_native_and_drawn_menus(
         }
     }
 }
+
+#[tokio::test]
+async fn permanent_delete_confirms_the_clicked_panel_before_any_removal() {
+    let left = tree(&[("keep.txt", "keep")]);
+    let right = tree(&[("target.txt", "target")]);
+    let panel = PanelId::Right;
+    for native in [true, false] {
+        let mut harness = Harness::open(left.path(), right.path()).await;
+        let row = usize::from(harness.app.pane(panel).has_parent_row());
+        harness
+            .send(Message::ContextMenu(ContextMessage::Row(panel, row)))
+            .await;
+        let open = harness.app.context_menu.clone().unwrap();
+        let index = open
+            .items
+            .iter()
+            .position(|item| matches!(item.choice, Choice::DeletePermanent(_)))
+            .unwrap();
+        assert_eq!(open.items[index - 1].key(), Some(&"F8".parse().unwrap()));
+        assert_eq!(open.items[index].key(), Some(&"Shift+F8".parse().unwrap()));
+        if native {
+            harness
+                .send(Message::ContextMenu(ContextMessage::Shell(
+                    Box::new(open),
+                    ShellOutcome::Run(index),
+                )))
+                .await;
+        } else {
+            harness
+                .send(Message::ContextMenu(ContextMessage::Shell(
+                    Box::new(open),
+                    ShellOutcome::Failed,
+                )))
+                .await;
+            let choice = harness.app.context_menu.as_ref().unwrap().items[index]
+                .choice
+                .clone();
+            harness
+                .send(Message::ContextMenu(ContextMessage::Pick(choice)))
+                .await;
+        }
+        let dialog = harness.app.file_ops.dialog.as_ref().expect("confirmation");
+        assert_eq!(dialog.kind, rc_engine::FileDialog::DeletePermanent);
+        assert_eq!(dialog.panel, panel);
+        assert_eq!(dialog.single.as_deref(), Some("target.txt"));
+        assert!(left.path().join("keep.txt").exists());
+        assert!(right.path().join("target.txt").exists());
+    }
+}

@@ -44,6 +44,16 @@ impl App {
         kind: DialogWindow,
         body: Element<'a, Message>,
     ) -> Element<'a, Message> {
+        // Wait for the actual form before fitting. The attribute list owns its scroll
+        // area and keeps the form's window size while the user browses it.
+        if kind == DialogWindow::Properties
+            && self.properties.as_ref().is_some_and(|dialog| {
+                dialog.showing_xattrs()
+                    || matches!(dialog.phase, crate::app::properties::Phase::Loading)
+            })
+        {
+            return body;
+        }
         // Packing measures the fields inside its own scroll area, above the fixed buttons.
         let fit = match kind {
             DialogWindow::Properties

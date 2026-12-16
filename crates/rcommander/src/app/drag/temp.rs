@@ -20,7 +20,7 @@ pub const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 const ATTEMPTS: u32 = 16;
 
 /// The session's temporary folder, once made, and the fetches in it.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct TempArea {
     session: Option<PathBuf>,
     fetches: u64,

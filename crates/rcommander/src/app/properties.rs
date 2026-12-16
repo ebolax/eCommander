@@ -12,6 +12,7 @@
 mod exif;
 mod form;
 mod view;
+mod xattrs;
 
 use iced::{Task, task};
 use rc_engine::{
@@ -63,6 +64,7 @@ pub struct PropsDialog {
     pub kind: DialogKind,
     pub phase: Phase,
     panel: PanelId,
+    xattrs: Option<xattrs::Section>,
     /// The properties, once read.
     pub report: Option<PropertiesReport>,
     /// The attribute fields of the properties dialog.
@@ -80,12 +82,17 @@ impl PropsDialog {
             kind,
             phase,
             panel,
+            xattrs: None,
             report: None,
             form: AttributeForm::default(),
             space: None,
             link: None,
             task: None,
         }
+    }
+
+    pub(super) fn showing_xattrs(&self) -> bool {
+        self.xattrs.as_ref().is_some_and(|section| section.visible)
     }
 
     /// The entries the report is about, as absolute paths for the next command.
@@ -105,6 +112,7 @@ impl PropsDialog {
 pub enum PropsMsg {
     /// The engine's answer: the outcome, or the code of the failure.
     Finished(Box<Result<Outcome, &'static str>>),
+    Xattrs(xattrs::Action),
     Form(form::FormMsg),
     /// Count the folders' contents in the properties dialog.
     Count,
@@ -224,6 +232,15 @@ impl App {
     /// A message of the dialogs.
     pub(super) fn on_properties(&mut self, message: PropsMsg) -> Vec<Effect> {
         match message {
+            PropsMsg::Xattrs(action) => {
+                return self
+                    .properties
+                    .as_mut()
+                    .and_then(|dialog| dialog.xattrs.as_mut())
+                    .and_then(|section| section.update(action))
+                    .into_iter()
+                    .collect();
+            }
             PropsMsg::Finished(result) => return self.properties_finished(*result),
             PropsMsg::Close => self.properties = None,
             PropsMsg::Confirm => return self.confirm_properties(),
@@ -279,6 +296,17 @@ impl App {
         }
         if !chord.is_plain() {
             return Vec::new();
+        }
+        if self
+            .properties
+            .as_ref()
+            .is_some_and(PropsDialog::showing_xattrs)
+        {
+            return if chord.key == "Escape" {
+                self.on_properties(PropsMsg::Xattrs(xattrs::Action::Back))
+            } else {
+                Vec::new()
+            };
         }
         match chord.key.as_str() {
             "Escape" => self.properties = None,
@@ -357,6 +385,7 @@ impl App {
                 if !report.items.is_empty() {
                     dialog.form = AttributeForm::from_report(&report);
                 }
+                dialog.xattrs = xattrs::Section::new(&report);
                 dialog.report = Some(report);
                 dialog.phase = Phase::Ready;
             }

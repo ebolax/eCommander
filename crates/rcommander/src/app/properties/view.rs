@@ -9,7 +9,7 @@ use rc_engine::{ApplyTo, DirUsage, EntryKind, ItemProperties, LinkKind, Properti
 
 use super::{
     DialogKind, LinkForm, Phase, PropsDialog, PropsMsg,
-    form::{AttributeForm, Flag, FormMsg, TIME_FORMAT},
+    form::{Flag, FormMsg, TIME_FORMAT},
 };
 use crate::{
     app::Message,
@@ -48,6 +48,9 @@ pub fn title(dialog: &PropsDialog) -> &'static str {
 
 /// The dialog's facts, fields and buttons: on its card, or filling a window of its own.
 pub fn body<'a>(dialog: &'a PropsDialog, tokens: &'static Tokens) -> Element<'a, Message> {
+    if let Some(section) = dialog.xattrs.as_ref().filter(|section| section.visible) {
+        return section.view(tokens);
+    }
     let mut body = column![].spacing(10);
     match (&dialog.phase, dialog.kind) {
         (Phase::Loading, DialogKind::Space) => body = body.push(note(t!("props.counting"), tokens)),
@@ -55,7 +58,7 @@ pub fn body<'a>(dialog: &'a PropsDialog, tokens: &'static Tokens) -> Element<'a,
         (_, DialogKind::Properties) => {
             if let Some(report) = &dialog.report {
                 body = body.push(facts(report, tokens));
-                body = body.push(attributes(&dialog.form, report, tokens));
+                body = body.push(attributes(dialog, report, tokens));
             }
         }
         (_, DialogKind::Space) => {
@@ -177,10 +180,11 @@ fn size_text(bytes: u64) -> String {
 /// The attribute fields: flags (Windows ones greyed out where they cannot be set), the Unix
 /// mode, the times, the recursion.
 fn attributes<'a>(
-    form: &'a AttributeForm,
+    dialog: &'a PropsDialog,
     report: &PropertiesReport,
     tokens: &'static Tokens,
 ) -> Element<'a, Message> {
+    let form = &dialog.form;
     let capabilities = report.capabilities;
     let mut flags = row![].spacing(14);
     for flag in Flag::ALL {
@@ -195,11 +199,23 @@ fn attributes<'a>(
             FormMsg::Flag(flag, on)
         }));
     }
-    let mut fields = column![
-        line(t!("props.attributes")).color(tokens.text_secondary),
-        flags
+    let mut heading = row![
+        line(t!("props.attributes"))
+            .color(tokens.text_secondary)
+            .width(iced::Fill)
     ]
-    .spacing(8);
+    .align_y(Alignment::Center);
+    if dialog.xattrs.is_some() {
+        let open = PropsMsg::Xattrs(super::xattrs::Action::Open);
+        heading = heading
+            .push(layout::secondary_button(
+                t!("props.xattrs"),
+                matches!(dialog.phase, Phase::Ready | Phase::Failed(_))
+                    .then_some(Message::Properties(open)),
+            ))
+            .padding(iced::Padding::default().right(16));
+    }
+    let mut fields = column![heading, flags].spacing(8);
     if form.has_mode {
         fields = fields.push(field(t!("props.mode"), &form.mode, true, FormMsg::Mode));
     }

@@ -72,13 +72,14 @@ pub enum Refusal {
 
 /// Where the paths came from, which decides what becomes of a file that already lies in the
 /// folder they go to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Origin {
     /// A drag dropped on a panel: a file dropped where it lies does nothing, as in the Explorer.
     Drop,
     /// The clipboard's files, pasted (RC-080-01): pasting a file into the folder it lies in
     /// duplicates it beside itself, which is what asking for a copy of it means.
     Paste,
+    Staged(std::sync::Arc<super::TempArea>),
 }
 
 /// The operation that copies (or, `moving`, moves) local `sources` into the folder of panel
@@ -112,10 +113,12 @@ pub fn transfer(
         return Err(Refusal::Nothing);
     }
     let mut options = JobOptions::default();
+    if duplicates || matches!(origin, Origin::Staged(_)) {
+        options.on_conflict = Some(ConflictChoice::Rename);
+    }
     if duplicates {
         // Into the folder itself, with a name already taken answered by the next free one: the
         // queue gives `name (2).ext`, `name (3).ext`, ... as it does for any other conflict.
-        options.on_conflict = Some(ConflictChoice::Rename);
         return Ok(Command::OpsCopyTo {
             panel: Some(target),
             sources,

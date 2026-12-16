@@ -139,10 +139,14 @@ async fn pasting_a_folder_beside_itself_creates_a_numbered_copy_and_refreshes_th
     let mut harness = Harness::open(root.path(), other.path()).await;
     for number in [2, 3] {
         // Exercise the actual paste handler without replacing the user's native clipboard.
-        let effects = harness.app.pasted(Some(ClipboardFiles {
-            paths: vec![root.path().join("folder")],
-            cut: false,
-        }));
+        let effects = harness.app.pasted(
+            PanelId::Left,
+            harness.app.pane(PanelId::Left).state.path.clone(),
+            Ok(Some(super::clipboard::Paste::Files(ClipboardFiles {
+                paths: vec![root.path().join("folder")],
+                cut: false,
+            }))),
+        );
         let submit = effects
             .into_iter()
             .find_map(|effect| match effect {

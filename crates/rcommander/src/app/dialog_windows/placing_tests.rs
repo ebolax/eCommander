@@ -187,3 +187,18 @@ async fn compact_defaults_replace_old_form_heights_but_leave_lists_and_custom_si
         assert_eq!(windows.geometry(kind, Geometry::default()).height, expected);
     }
 }
+
+#[test]
+fn properties_grows_with_metadata_and_caps_long_lists() {
+    use crate::app::window_state::WindowChange;
+    let mut windows = DialogWindows::default();
+    let id = window::Id::unique();
+    let kind = DialogWindow::Properties;
+    let mut geometry = windows.geometry(kind, Geometry::default());
+    geometry.height = 501.0;
+    windows.opened(kind, id, geometry);
+    let fitted = windows.fit_content(id, 680.0).unwrap();
+    assert_eq!(fitted, Size::new(geometry.width, 712.0));
+    windows.observe(id, WindowChange::Resized(fitted), false);
+    assert_eq!(windows.fit_content(id, 1500.0).unwrap().height, 780.0);
+}

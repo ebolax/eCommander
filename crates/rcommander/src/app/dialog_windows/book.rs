@@ -303,12 +303,23 @@ impl DialogWindows {
         }
         let default = open.kind.default_size().height;
         let expected = open.fitted.unwrap_or(default);
-        if (geometry.height - expected).abs() > 1.0 && geometry.height != default {
-            return None;
-        }
+        // Properties may include EXIF above the editable form.
+        let max_height = if open.kind == DialogWindow::Properties {
+            780.0
+        } else {
+            600.0
+        };
         let height = (content + 2.0 * DIALOG_PADDING)
             .ceil()
-            .clamp(open.kind.min_size().height, 600.0);
+            .clamp(open.kind.min_size().height, max_height);
+        // Grow a previously saved short Properties window once. Respect later manual resizes.
+        let initial_growth = open.kind == DialogWindow::Properties
+            && open.fitted.is_none()
+            && height > geometry.height;
+        if !initial_growth && (geometry.height - expected).abs() > 1.0 && geometry.height != default
+        {
+            return None;
+        }
         if open.fitted == Some(height) {
             return None;
         }

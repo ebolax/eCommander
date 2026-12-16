@@ -79,7 +79,7 @@ impl App {
                 crate::app::drag::DragMsg::FileDropped(_)
                     | crate::app::drag::DragMsg::Settled(_)
                     | crate::app::drag::DragMsg::Landed { .. }
-                    | crate::app::drag::DragMsg::Pasted(_)
+                    | crate::app::drag::DragMsg::Pasted(..)
             )
         );
         (drop || (is_input(message) && !self.dialog_windows.has_focus(kind)))

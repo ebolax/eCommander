@@ -106,6 +106,10 @@ entry selected, applicable folder actions can use the current local folder. Remo
 archive panels, oversized selections, and failures to open a native menu use eCommander's
 drawn context menu instead.
 
+Right-click a file, folder, or selection in a local or remote file list and choose
+**Delete permanently** to review the confirmation before bypassing the Trash. Inside
+archives, **Delete** already opens the archive deletion prompt.
+
 These integrations also have internal commands: `cm_openwith`, `cm_revealinfinder`,
 `cm_finderinfo`, `cm_quicklook`, `cm_share` and `cm_services`. They can be used through the
 internal-command workflow or assigned shortcuts, subject to the same local-file restrictions.
@@ -675,6 +679,13 @@ command line and a local file panel.
 | Cut and paste into the original folder | Leave those entries in place. |
 | Cut in eCommander and paste elsewhere | Use process-local cut tracking to move the entries. After a successful paste, that cut intent is consumed. |
 | Paste file paths supplied by Finder or another application | Copy the files; foreign clipboard contents do not inherit an earlier eCommander cut operation. |
+| Paste an image with Cmd+V in the file list | Save it as `Clipboard.png` in the current folder, then `Clipboard (2).png`, and so on. File URLs take priority over image previews. |
+| Paste plain text with Cmd+V in the file list | Save the text as UTF-8 in `Clipboard.txt`, then `Clipboard (2).txt`, and so on. Files and images take priority over text. |
+
+Right-click an entry to **Copy** it or the current selection to the clipboard. For local files
+and folders, **Cut** (Cmd+X) moves them when you paste into another folder. **Paste**
+appears on entries and in empty list space when the clipboard contains files, an image, or plain text.
+It targets the panel's current folder. **Copy to...** still opens the F5 dialog.
 
 Clipboard duplication is a separate action from panel-to-panel Copy, so it can create a
 sibling copy even when both panels show the same folder. Copying a directory this way also

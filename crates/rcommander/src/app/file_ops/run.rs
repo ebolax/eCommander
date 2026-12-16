@@ -26,7 +26,7 @@ use crate::{
 pub fn follow_commands(panel: PanelId, follow: &FollowUp, done: bool) -> Vec<Command> {
     let refresh = |panel| Command::Refresh { panel: Some(panel) };
     match follow {
-        FollowUp::Transfer { .. } | FollowUp::Refresh => {
+        FollowUp::Transfer { .. } | FollowUp::Refresh | FollowUp::StagedClipboard(_) => {
             vec![refresh(panel), refresh(panel.other())]
         }
         FollowUp::Delete => vec![refresh(panel)],

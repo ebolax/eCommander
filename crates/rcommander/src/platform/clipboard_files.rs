@@ -188,7 +188,9 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
             );
             return false;
         }
-        let board = objc2_app_kit::NSPasteboard::generalPasteboard();
+        let Some(board) = general_board() else {
+            return false;
+        };
         let generation = publish_files(&board, &resolved);
         *own_files().lock_or_recover("clipboard.files") = generation.map(|generation| OwnedFiles {
             generation,
@@ -204,30 +206,96 @@ pub fn write(files: ClipboardFiles) -> Option<Task<bool>> {
     }))
 }
 
-/// The files on the clipboard, if it holds any.
-pub fn read() -> Option<Task<Option<ClipboardFiles>>> {
-    use arboard::Clipboard;
+// Check advertised types only. Opening a menu must never consume a cut or decode an image.
+const IMAGES: &[&str] = &[
+    "public.png",
+    "public.tiff",
+    "public.jpeg",
+    "com.compuserve.gif",
+    "org.webmproject.webp",
+    "com.microsoft.bmp",
+];
 
-    Some(Task::future(async {
-        let board = objc2_app_kit::NSPasteboard::generalPasteboard();
-        read_current(
-            own_files(),
-            || board.changeCount(),
-            || {
-                let Ok(mut clipboard) = Clipboard::new() else {
-                    tracing::error!("the clipboard could not be opened");
-                    return None;
-                };
-                match clipboard.get().file_list() {
-                    Ok(paths) => Some(paths),
-                    Err(error) => {
-                        tracing::debug!(%error, "the clipboard holds no files to paste");
-                        None
-                    }
-                }
-            },
-        )
-    }))
+fn supported(kind: &str) -> bool {
+    file_service_type(kind) || IMAGES.contains(&kind)
+}
+
+#[allow(
+    unsafe_code,
+    reason = "The generated non-null binding panics when the pasteboard service is unavailable"
+)]
+fn general_board() -> Option<objc2::rc::Retained<objc2_app_kit::NSPasteboard>> {
+    use objc2::{ClassType, msg_send};
+    use objc2_app_kit::NSPasteboard;
+    // SAFETY: +generalPasteboard takes no arguments and returns an autoreleased
+    // NSPasteboard. Accept nil as well, e.g. in a process without a GUI session.
+    unsafe { msg_send![NSPasteboard::class(), generalPasteboard] }
+}
+
+pub fn can_paste() -> bool {
+    general_board()
+        .and_then(|board| board.types())
+        .is_some_and(|types| types.iter().any(|kind| supported(&kind.to_string())))
+}
+
+pub enum Content {
+    Files(ClipboardFiles),
+    Image(image::DynamicImage),
+    Text(String),
+}
+
+/// File URLs take precedence over any image preview Finder supplied with them.
+/// Decode on the blocking pool, keeping native objects on the reading thread.
+pub fn read() -> Result<Option<Content>, ()> {
+    use objc2_foundation::NSString;
+    let Some(board) = general_board() else {
+        return Ok(None);
+    };
+    let generation = board.changeCount();
+    if let Some(files) = read_current(
+        own_files(),
+        || board.changeCount(),
+        || arboard::Clipboard::new().ok()?.get().file_list().ok(),
+    ) {
+        return Ok(Some(Content::Files(files)));
+    }
+    let Some(types) = board.types() else {
+        return Ok(None);
+    };
+    if let Some(image) = read_image(|kind| {
+        let name = NSString::from_str(kind);
+        if !types.containsObject(&name) {
+            return None;
+        }
+        let data = board.dataForType(&name)?;
+        (board.changeCount() == generation).then(|| data.to_vec())
+    })? {
+        return Ok(Some(image));
+    }
+    // Read plain text only after file URLs and image representations have been ruled out.
+    for kind in ["public.utf8-plain-text", "NSStringPboardType"] {
+        let name = NSString::from_str(kind);
+        if types.containsObject(&name)
+            && let Some(text) = board.stringForType(&name)
+            && board.changeCount() == generation
+            && !text.is_empty()
+        {
+            return Ok(Some(Content::Text(text.to_string())));
+        }
+    }
+    Ok(None)
+}
+
+fn read_image(mut bytes: impl FnMut(&str) -> Option<Vec<u8>>) -> Result<Option<Content>, ()> {
+    let mut result = Ok(None);
+    for kind in IMAGES {
+        let Some(data) = bytes(kind) else { continue };
+        result = Err(());
+        if let Ok(image) = image::load_from_memory(&data) {
+            return Ok(Some(Content::Image(image)));
+        }
+    }
+    result
 }
 
 #[cfg(test)]

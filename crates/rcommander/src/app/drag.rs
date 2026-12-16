@@ -28,6 +28,8 @@ mod own;
 mod temp;
 mod view;
 
+pub(super) use temp::TempArea;
+
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use iced::{
@@ -40,7 +42,6 @@ use rc_engine::{Command, FileDialog, PanelId, PanelView};
 use self::{
     fetch::{Fetch, FetchKey, Purpose},
     gesture::Gesture,
-    temp::TempArea,
 };
 use super::{
     App, Effect, Message,
@@ -48,10 +49,7 @@ use super::{
 };
 use crate::{
     i18n::t,
-    platform::{
-        clipboard_files::ClipboardFiles,
-        drag_out::{self, DragOutcome, Pointer},
-    },
+    platform::drag_out::{self, DragOutcome, Pointer},
 };
 
 /// How long the window waits after a dropped file for the rest of the drop: the system hands a
@@ -121,7 +119,11 @@ pub enum DragMsg {
     /// Files went to the clipboard, or did not.
     Copied { count: usize, cut: bool, ok: bool },
     /// What Ctrl+V found on the clipboard.
-    Pasted(Option<ClipboardFiles>),
+    Pasted(
+        PanelId,
+        rc_engine::VfsPath,
+        Result<Option<clipboard::Paste>, ()>,
+    ),
     /// The stored `mouse.click_clears_marks` (`drag/marks.rs`).
     ClickClears(bool),
 }
@@ -301,7 +303,7 @@ impl App {
             }
             DragMsg::Session(result) => return self.session_made(result),
             DragMsg::Copied { count, cut, ok } => self.copied(count, cut, ok),
-            DragMsg::Pasted(files) => return self.pasted(files),
+            DragMsg::Pasted(panel, folder, result) => return self.pasted(panel, folder, result),
             DragMsg::ClickClears(on) => self.set_click_clears(on),
         }
         Vec::new()
@@ -408,11 +410,14 @@ impl App {
         }
         let target = self.pane(panel).state.path.clone();
         let other = self.pane(panel.other()).state.path.clone();
-        match dropped::transfer(panel, &target, &other, paths, moving, origin) {
+        match dropped::transfer(panel, &target, &other, paths, moving, origin.clone()) {
             Ok(command) => vec![Effect::Ops(Submit {
                 panel,
                 command,
-                follow: FollowUp::Refresh,
+                follow: match origin {
+                    dropped::Origin::Staged(temp) => FollowUp::StagedClipboard(temp),
+                    _ => FollowUp::Refresh,
+                },
                 background: false,
             })],
             Err(dropped::Refusal::Nothing) => Vec::new(),

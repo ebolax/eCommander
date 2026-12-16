@@ -61,6 +61,7 @@ enum Action {
     Move,
     Rename,
     Delete,
+    DeletePermanent,
     Properties,
     NewFolder,
     Refresh,
@@ -70,7 +71,7 @@ enum Action {
 
 impl Action {
     /// The menu for entries without the Explorer's: Total Commander's file commands.
-    const FOR_ENTRIES: [Self; 8] = [
+    const FOR_ENTRIES: [Self; 9] = [
         Self::Open,
         Self::View,
         Self::Edit,
@@ -78,11 +79,12 @@ impl Action {
         Self::Move,
         Self::Rename,
         Self::Delete,
+        Self::DeletePermanent,
         Self::Properties,
     ];
     /// Above the Explorer's entries: what Total Commander does better than the shell.
     // The macOS menu supplements our commands; it does not supply the missing Windows verbs.
-    const OVER_SHELL: [Self; 8] = Self::FOR_ENTRIES;
+    const OVER_SHELL: [Self; 9] = Self::FOR_ENTRIES;
     /// The menu of the folder without the Explorer's.
     const FOR_FOLDER: [Self; 2] = [Self::NewFolder, Self::Refresh];
 
@@ -96,6 +98,7 @@ impl Action {
             Self::Move => "F6",
             Self::Rename => "Shift+F6",
             Self::Delete => "F8",
+            Self::DeletePermanent => "Shift+F8",
             Self::Properties => "Alt+Enter",
             Self::NewFolder => "F7",
             Self::Refresh => "Ctrl+R",
@@ -113,6 +116,7 @@ impl Action {
             Self::Move => t!("context_menu.move"),
             Self::Rename => t!("context_menu.rename"),
             Self::Delete => t!("context_menu.delete"),
+            Self::DeletePermanent => t!("menubar.delete_permanent"),
             Self::Properties if over_shell => t!("context_menu.own_properties"),
             Self::Properties => t!("context_menu.properties"),
             Self::NewFolder => t!("context_menu.new_folder"),
@@ -127,6 +131,10 @@ impl Action {
 pub enum Choice {
     /// What this key runs, as if pressed.
     Key(Chord),
+    /// Open the confirmation for the clicked panel regardless of shortcut changes.
+    DeletePermanent(Option<Chord>),
+    /// Keep the action available even when its shortcut is unassigned.
+    Clipboard(&'static str, Option<Chord>),
     /// A named internal action, independent of the person's shortcut bindings.
     Internal(&'static str),
     /// The names or full paths of the selection, or of the entry under the cursor, to the
@@ -148,6 +156,7 @@ impl Item {
     pub fn key(&self) -> Option<&Chord> {
         match &self.choice {
             Choice::Key(chord) => Some(chord),
+            Choice::Clipboard(_, key) | Choice::DeletePermanent(key) => key.as_ref(),
             Choice::Internal(_) | Choice::CopyNames(_) | Choice::Association { .. } => None,
         }
     }
@@ -180,6 +189,7 @@ pub fn items(
     target: &Target,
     over_shell: bool,
     checksums: bool,
+    permanent: bool,
     key: impl Fn(&Chord) -> Option<Chord>,
 ) -> Vec<Item> {
     let actions: &[Action] = match (target, over_shell) {
@@ -190,10 +200,17 @@ pub fn items(
     let verify = (checksums && matches!(target, Target::Entries(_))).then_some(Action::Verify);
     let keys = actions.iter().copied().chain(verify).filter_map(|action| {
         let standard: Chord = action.keys().parse().ok()?;
-        let chord = key(&standard)?;
+        let choice = if action == Action::DeletePermanent {
+            if !permanent || !matches!(target, Target::Entries(names) if !names.is_empty()) {
+                return None;
+            }
+            Choice::DeletePermanent(key(&standard))
+        } else {
+            Choice::Key(key(&standard)?)
+        };
         Some(Item {
             label: action.label(over_shell).to_owned(),
-            choice: Choice::Key(chord),
+            choice,
         })
     });
     let copies: &[NameFormat] = match target {
@@ -219,6 +236,37 @@ pub fn items(
     keys.chain(archives.into_iter().flatten())
         .chain(copies)
         .collect()
+}
+
+pub fn clipboard_items(
+    target: &Target,
+    local: bool,
+    paste: bool,
+    key: impl Fn(&str) -> Option<Chord>,
+) -> Vec<Item> {
+    let mut items = Vec::new();
+    if matches!(target, Target::Entries(names) if !names.is_empty()) {
+        if local {
+            let name = "clipboard_cut_files";
+            items.push(Item {
+                label: t!("context_menu.clipboard_cut").to_owned(),
+                choice: Choice::Clipboard(name, key(name)),
+            });
+        }
+        let name = "clipboard_copy_files";
+        items.push(Item {
+            label: t!("context_menu.clipboard_copy").to_owned(),
+            choice: Choice::Clipboard(name, key(name)),
+        });
+    }
+    if paste {
+        let name = "clipboard_paste_files";
+        items.push(Item {
+            label: t!("context_menu.clipboard_paste").to_owned(),
+            choice: Choice::Clipboard(name, key(name)),
+        });
+    }
+    items
 }
 
 /// The label of a clipboard entry.

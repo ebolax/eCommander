@@ -85,3 +85,48 @@ fn an_ownership_change_during_lookup_uses_the_foreign_clipboard() {
     assert_eq!(files.paths, [PathBuf::from("/tmp/new-file")]);
     assert!(!files.cut);
 }
+
+#[test]
+fn file_menu_accepts_file_urls_images_and_plain_text() {
+    for kind in [
+        "public.file-url",
+        "public.png",
+        "public.tiff",
+        "public.jpeg",
+    ] {
+        assert!(supported(kind));
+    }
+    assert!(supported("public.utf8-plain-text"));
+    assert!(supported("NSStringPboardType"));
+    assert!(!supported("public.url"));
+}
+
+#[test]
+fn clipboard_images_decode_png_tiff_and_jpeg_with_fallback_for_bad_data() {
+    use image::{DynamicImage, ImageFormat};
+    for (kind, format) in [
+        ("public.png", ImageFormat::Png),
+        ("public.tiff", ImageFormat::Tiff),
+        ("public.jpeg", ImageFormat::Jpeg),
+    ] {
+        let mut data = std::io::Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(3, 2)
+            .write_to(&mut data, format)
+            .unwrap();
+        let result = read_image(|ty| {
+            if ty == kind {
+                Some(data.get_ref().clone())
+            } else if ty == "public.png" {
+                Some(vec![0])
+            } else {
+                None
+            }
+        });
+        let Ok(Some(Content::Image(image))) = result else {
+            panic!("cannot decode {kind}")
+        };
+        assert_eq!((image.width(), image.height()), (3, 2));
+    }
+    assert!(read_image(|_| Some(vec![0])).is_err());
+    assert!(matches!(read_image(|_| None), Ok(None)));
+}
