@@ -60,6 +60,7 @@ pub struct FileOps {
     modifiers: Modifiers,
     /// The function-key bar is switched off in the settings.
     pub hide_bar: bool,
+    pub(super) manual_properties_count: bool,
     /// The background bar lists its jobs, not only how many there are.
     pub expanded: bool,
     /// How many jobs the background bar lists (`queue.strip_rows`); `None` before it is read.
@@ -408,6 +409,7 @@ impl App {
                     .collect();
             }
             FileOpsMsg::Settings(settings) => {
+                self.file_ops.manual_properties_count = !settings.auto_count_sizes;
                 self.file_ops.hide_bar = !settings.bar;
                 self.file_ops.mkdir_blank = !settings.prefill;
                 self.file_ops.rename_inline = !settings.selection_dialog;

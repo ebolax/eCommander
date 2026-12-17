@@ -106,6 +106,11 @@ entry selected, applicable folder actions can use the current local folder. Remo
 archive panels, oversized selections, and failures to open a native menu use eCommander's
 drawn context menu instead.
 
+**eCommander properties** (`cm_properties`, Option+Enter) counts folder sizes automatically
+when the window opens. To count manually, turn off **Automatically count folder sizes when
+eCommander Properties opens** in **Settings → Folders**, then use **Count sizes** in the
+properties window. Closing the window stops the count.
+
 Right-click a file, folder, or selection in a local or remote file list and choose
 **Delete permanently** to review the confirmation before bypassing the Trash. Inside
 archives, **Delete** already opens the archive deletion prompt.

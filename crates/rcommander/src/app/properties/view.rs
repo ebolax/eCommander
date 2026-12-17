@@ -53,11 +53,13 @@ pub fn body<'a>(dialog: &'a PropsDialog, tokens: &'static Tokens) -> Element<'a,
     }
     let mut body = column![].spacing(10);
     match (&dialog.phase, dialog.kind) {
-        (Phase::Loading, DialogKind::Space) => body = body.push(note(t!("props.counting"), tokens)),
+        (Phase::Loading, DialogKind::Space) => {
+            body = body.push(note(t!("props.counting"), tokens));
+        }
         (Phase::Loading, _) => body = body.push(note(t!("props.loading"), tokens)),
         (_, DialogKind::Properties) => {
             if let Some(report) = &dialog.report {
-                body = body.push(facts(report, tokens));
+                body = body.push(facts(report, dialog.phase == Phase::Counting, tokens));
                 body = body.push(attributes(dialog, report, tokens));
             }
         }
@@ -80,13 +82,17 @@ pub fn body<'a>(dialog: &'a PropsDialog, tokens: &'static Tokens) -> Element<'a,
         Phase::Done(done) if !done.is_empty() => {
             body = body.push(prose(done.as_str()).color(tokens.accent));
         }
-        Phase::Loading | Phase::Ready | Phase::Done(_) => {}
+        Phase::Loading | Phase::Counting | Phase::Ready | Phase::Done(_) => {}
     }
     body.push(buttons(dialog)).into()
 }
 
 /// What the entries are: one entry's facts, or the sums of several.
-fn facts<'a>(report: &'a PropertiesReport, tokens: &'static Tokens) -> Element<'a, Message> {
+fn facts<'a>(
+    report: &'a PropertiesReport,
+    counting: bool,
+    tokens: &'static Tokens,
+) -> Element<'a, Message> {
     let mut rows = column![].spacing(4);
     if let (Some(total), true) = (&report.total, report.items.len() > 1) {
         rows = rows.push(fact(
@@ -94,7 +100,12 @@ fn facts<'a>(report: &'a PropertiesReport, tokens: &'static Tokens) -> Element<'
             Counted::files_and_folders(total.files, total.dirs),
             tokens,
         ));
-        rows = rows.push(fact(t!("props.size"), size_text(total.bytes), tokens));
+        let size = if counting {
+            t!("props.counting").to_owned()
+        } else {
+            size_text(total.bytes)
+        };
+        rows = rows.push(fact(t!("props.size"), size, tokens));
         return rows.into();
     }
     let Some(item) = report.items.first() else {
@@ -119,7 +130,12 @@ fn facts<'a>(report: &'a PropertiesReport, tokens: &'static Tokens) -> Element<'
             )),
         (EntryKind::Dir, None) => rows.push(fact(
             t!("props.size"),
-            t!("props.not_counted").to_owned(),
+            if counting {
+                t!("props.counting")
+            } else {
+                t!("props.not_counted")
+            }
+            .to_owned(),
             tokens,
         )),
         _ => rows.push(fact(t!("props.size"), size_text(item.entry.size), tokens)),
@@ -184,6 +200,7 @@ fn attributes<'a>(
     report: &PropertiesReport,
     tokens: &'static Tokens,
 ) -> Element<'a, Message> {
+    let idle = matches!(dialog.phase, Phase::Ready | Phase::Failed(_));
     let form = &dialog.form;
     let capabilities = report.capabilities;
     let mut flags = row![].spacing(14);
@@ -194,7 +211,7 @@ fn attributes<'a>(
             Flag::System => t!("props.system"),
             Flag::Archive => t!("props.archive"),
         };
-        let enabled = flag == Flag::Readonly || capabilities.windows_flags;
+        let enabled = idle && (flag == Flag::Readonly || capabilities.windows_flags);
         flags = flags.push(toggle(label, form.flag(flag), enabled, move |on| {
             FormMsg::Flag(flag, on)
         }));
@@ -210,26 +227,25 @@ fn attributes<'a>(
         heading = heading
             .push(layout::secondary_button(
                 t!("props.xattrs"),
-                matches!(dialog.phase, Phase::Ready | Phase::Failed(_))
-                    .then_some(Message::Properties(open)),
+                idle.then_some(Message::Properties(open)),
             ))
             .padding(iced::Padding::default().right(16));
     }
     let mut fields = column![heading, flags].spacing(8);
     if form.has_mode {
-        fields = fields.push(field(t!("props.mode"), &form.mode, true, FormMsg::Mode));
+        fields = fields.push(field(t!("props.mode"), &form.mode, idle, FormMsg::Mode));
     }
     let now = layout::secondary_icon_button(
         Icon::Clock,
         t!("props.now"),
-        Some(Message::Properties(PropsMsg::Form(FormMsg::Now))),
+        idle.then_some(Message::Properties(PropsMsg::Form(FormMsg::Now))),
     );
     fields = fields.push(
         row![
             field(
                 t!("props.set_modified"),
                 &form.modified,
-                true,
+                idle,
                 FormMsg::Modified
             ),
             now
@@ -240,14 +256,14 @@ fn attributes<'a>(
     fields = fields.push(field(
         t!("props.set_created"),
         &form.created,
-        capabilities.set_created,
+        idle && capabilities.set_created,
         FormMsg::Created,
     ));
     if form.has_dirs {
         let mut recursion = row![toggle(
             t!("props.recursive"),
             form.recursive,
-            true,
+            idle,
             FormMsg::Recursive
         )]
         .spacing(14);
@@ -257,13 +273,13 @@ fn attributes<'a>(
                 .push(toggle(
                     t!("props.apply_files"),
                     apply.files,
-                    true,
+                    idle,
                     move |on| FormMsg::ApplyTo(ApplyTo { files: on, ..apply }),
                 ))
                 .push(toggle(
                     t!("props.apply_dirs"),
                     apply.dirs,
-                    true,
+                    idle,
                     move |on| FormMsg::ApplyTo(ApplyTo { dirs: on, ..apply }),
                 ));
         }
@@ -372,13 +388,7 @@ fn buttons<'a>(dialog: &PropsDialog) -> Element<'a, Message> {
     let mut extra = Vec::new();
     let confirm = match dialog.kind {
         DialogKind::Properties => {
-            let uncounted = dialog.report.as_ref().is_some_and(|report| {
-                report
-                    .items
-                    .iter()
-                    .any(|item| item.entry.kind == EntryKind::Dir && item.usage.is_none())
-            });
-            if uncounted {
+            if dialog.can_count_sizes() {
                 extra.push(layout::secondary_icon_button(
                     Icon::Count,
                     t!("props.count"),

@@ -2,6 +2,18 @@
 
 use super::{LEFT_START_KEY, RIGHT_START_KEY, SettingKind, SettingPage, SettingSpec};
 
+pub const PROPERTIES_AUTO_COUNT_KEY: &str = "properties.auto_count_sizes";
+
+pub(super) const PROPERTIES_AUTO_COUNT: SettingSpec = SettingSpec {
+    key: PROPERTIES_AUTO_COUNT_KEY,
+    page: SettingPage::Folders,
+    kind: SettingKind::Bool { default: true },
+    label: "setting.properties.auto_count_sizes",
+    help: "setting.properties.auto_count_sizes.help",
+    protected: false,
+    restart: false,
+};
+
 pub const QUEUE_SOUND_KEY: &str = "queue.completion_sound";
 
 pub(super) const QUEUE_SOUND: SettingSpec = SettingSpec {

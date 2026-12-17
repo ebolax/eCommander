@@ -357,6 +357,8 @@
   "setting.mkdir.prefill_cursor_name.help": "When on, the new folder dialog starts with the name of the file or folder under the cursor, selected, so typing replaces it. When off, it starts empty.",
   "setting.queue.one_job_per_item": "One queue job per file or folder",
   "setting.queue.one_job_per_item.help": "When on, copying, moving or deleting several files and folders puts each of them into the queue as a job of its own, in the order selected, so each can be paused, moved or cancelled on its own; an answer for all still holds for all of them. When off, the whole selection is one job.",
+  "setting.properties.auto_count_sizes": "Automatically count folder sizes when eCommander Properties opens",
+  "setting.properties.auto_count_sizes.help": "Turn this off to count folder sizes only when you click Count sizes. Closing the window stops the count.",
   "setting.queue.completion_sound": "Play a sound when the queue finishes after more than 5 seconds",
   "setting.queue.completion_sound.help": "Play once when all operations finish if the queue ran for more than 5 seconds in total, even with the queue window closed. Pauses, waiting for input and renaming files do not count.",
   "setting.queue.window_own": "Queue in a window of its own",

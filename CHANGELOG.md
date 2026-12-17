@@ -2,6 +2,21 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.13 - 2026-12-17
+
+### Added
+
+- **eCommander properties** (`cm_properties`) now counts folder sizes
+  automatically when the window opens, including for multiple selected folders.
+  To count only when you click **Count sizes**, turn off **Automatically count
+  folder sizes when eCommander Properties opens** in **Settings → Folders**.
+
+### Changed
+
+- The properties form stays visible during automatic and manual counts.
+  The **Size** row shows **Counting...** until the results arrive. Editing is
+  disabled during the count. Closing the window stops the count.
+
 ## 1.0.12 - 2026-12-16
 
 ### Added

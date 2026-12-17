@@ -16,7 +16,7 @@ mod xattrs;
 
 use iced::{Task, task};
 use rc_engine::{
-    Chord, Command, DirSize, DirUsage, Engine, LinkKind, LinkKinds, Outcome, PanelId,
+    Chord, Command, DirSize, DirUsage, Engine, EntryKind, LinkKind, LinkKinds, Outcome, PanelId,
     PropertiesReport, VfsPath,
 };
 
@@ -38,8 +38,10 @@ pub enum DialogKind {
 /// Where a dialog stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Phase {
-    /// Its data is being read (or counted).
+    /// Waiting for the first report.
     Loading,
+    /// Show the initial properties while the folder sizes are calculated.
+    Counting,
     Ready,
     /// A change runs.
     Running,
@@ -89,6 +91,15 @@ impl PropsDialog {
             link: None,
             task: None,
         }
+    }
+
+    fn can_count_sizes(&self) -> bool {
+        self.report.as_ref().is_some_and(|report| {
+            report
+                .items
+                .iter()
+                .any(|item| item.entry.kind == EntryKind::Dir && item.usage.is_none())
+        })
     }
 
     pub(super) fn showing_xattrs(&self) -> bool {
@@ -246,7 +257,7 @@ impl App {
             PropsMsg::Confirm => return self.confirm_properties(),
             PropsMsg::Count => {
                 if let Some(dialog) = self.editable_dialog() {
-                    dialog.phase = Phase::Loading;
+                    dialog.phase = Phase::Counting;
                     let panel = dialog.panel;
                     let paths = dialog.paths();
                     let command = Command::GetProperties {
@@ -318,9 +329,12 @@ impl App {
 
     /// The open dialog unless it loads or runs.
     fn editable_dialog(&mut self) -> Option<&mut PropsDialog> {
-        self.properties
-            .as_mut()
-            .filter(|dialog| !matches!(dialog.phase, Phase::Loading | Phase::Running))
+        self.properties.as_mut().filter(|dialog| {
+            !matches!(
+                dialog.phase,
+                Phase::Loading | Phase::Counting | Phase::Running
+            )
+        })
     }
 
     /// Enter or the confirm button: apply the attributes or create the link;
@@ -386,8 +400,16 @@ impl App {
                     dialog.form = AttributeForm::from_report(&report);
                 }
                 dialog.xattrs = xattrs::Section::new(&report);
+                // A count can return incomplete usage. Only the initial report may start it.
+                let first_report = dialog.report.is_none();
                 dialog.report = Some(report);
                 dialog.phase = Phase::Ready;
+                if first_report
+                    && !self.file_ops.manual_properties_count
+                    && dialog.can_count_sizes()
+                {
+                    return self.on_properties(PropsMsg::Count);
+                }
             }
             Ok(Outcome::DirSizes { total, .. }) => {
                 dialog.space = Some(total);
@@ -440,3 +462,7 @@ fn relinked(link: &str, kind: LinkKind) -> String {
         (_, None) => link.to_owned(),
     }
 }
+
+#[cfg(test)]
+#[path = "properties_tests.rs"]
+mod tests;
