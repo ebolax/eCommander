@@ -156,7 +156,7 @@ pub const MENUS: &[Menu] = &[
         id: "configuration",
         slots: &[
             Entry("settings"),
-            Slot::Dialog("settings.host_keys", Dialog::Page(Page::HostKeys)),
+            Slot::Dialog("settings.shortcuts", Dialog::Page(Page::Shortcuts)),
             Separator,
             Slot::Dialog("import.ssh_config", Dialog::SshConfigImport),
             Separator,

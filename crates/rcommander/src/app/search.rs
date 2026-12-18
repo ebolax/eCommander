@@ -43,7 +43,13 @@ pub use self::{
 use super::{App, Effect, Message, mru};
 use crate::i18n::error_text;
 
-pub(super) const NAME_FIELD: &str = "search.name";
+const NAME_FIELD: &str = "search.name";
+
+pub(super) fn focus_name() -> Task<Message> {
+    use iced::widget::operation;
+
+    operation::focus(NAME_FIELD).chain(operation::select_all(NAME_FIELD))
+}
 
 /// The dialog's two tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,11 +265,11 @@ impl App {
             // In a window of its own, Alt+F7 brings it to the front (RC-080-15).
             let mut effects = self.dialog_window_front(super::dialog_windows::DialogWindow::Search);
             effects.push(setup);
-            effects.push(Effect::Task(iced::widget::operation::focus(NAME_FIELD)));
+            effects.push(Effect::Task(focus_name()));
             return effects;
         }
         self.search = Some(SearchDialog::new(panel, start, local));
-        let focus = Effect::Task(iced::widget::operation::focus(NAME_FIELD));
+        let focus = Effect::Task(focus_name());
         let Some(db) = db else {
             return vec![setup, focus];
         };

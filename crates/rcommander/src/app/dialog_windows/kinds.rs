@@ -318,8 +318,8 @@ pub(in crate::app) fn first_field(kind: DialogWindow) -> Option<&'static str> {
         DialogWindow::Associations => Some(associations::FILTER_FIELD),
         DialogWindow::ButtonBar => Some(button_bar::NAME_FIELD),
         DialogWindow::InternalCommand => Some(internal_command::FILTER_FIELD),
-        DialogWindow::Search => Some(search::NAME_FIELD),
-        DialogWindow::Settings
+        DialogWindow::Search
+        | DialogWindow::Settings
         | DialogWindow::Queue
         | DialogWindow::Compare
         | DialogWindow::Checksum

@@ -2078,7 +2078,7 @@
   "menubar.center_divider": "Divider to 50 %",
   "menubar.panel.refresh": "Refresh",
   "menubar.settings": "Settings...",
-  "menubar.settings.host_keys": "Host keys...",
+  "menubar.settings.shortcuts": "Shortcuts",
   "menubar.import.ssh_config": "Import ssh_config...",
   "menubar.palette": "Command palette...",
   "menubar.about": "About eCommander...",

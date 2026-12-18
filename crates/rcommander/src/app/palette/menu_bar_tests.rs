@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn configuration_opens_shortcuts_after_settings() {
+    let menu = MENUS
+        .iter()
+        .find(|menu| menu.id == "configuration")
+        .unwrap();
+    assert!(menu.slots.starts_with(&[
+        Slot::Entry("settings"),
+        Slot::Dialog("settings.shortcuts", Dialog::Page(Page::Shortcuts)),
+    ]));
+    assert!(!menu.slots.contains(&Slot::Dialog(
+        "settings.host_keys",
+        Dialog::Page(Page::HostKeys)
+    )));
+    assert_eq!(
+        i18n::code_text("menubar", "settings.shortcuts"),
+        "Shortcuts"
+    );
+}
+
+#[test]
 fn view_programs_is_removed_while_other_filters_remain() {
     let view = MENUS.iter().find(|menu| menu.id == "view").unwrap();
     assert!(!view.slots.contains(&Slot::Entry("file_filter_programs")));

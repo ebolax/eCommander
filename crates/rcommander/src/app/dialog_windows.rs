@@ -374,6 +374,9 @@ impl App {
 
     /// The field the dialog of `kind` gives the keyboard when its window shows.
     fn opening_focus(&self, kind: DialogWindow) -> Task<Message> {
+        if kind == DialogWindow::Search {
+            return super::search::focus_name();
+        }
         if kind.file_ops() {
             return self.file_ops_focus(kind);
         }

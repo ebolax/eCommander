@@ -123,6 +123,8 @@ internal-command workflow or assigned shortcuts, subject to the same local-file 
 
 - **macOS menu bar:** commands show their first assigned shortcut in parentheses,
   for example **Copy... (F5)**. Changing a shortcut updates the menu label.
+- Choose **Window → Fill** to expand the active window to the available desktop area
+  while staying out of full-screen mode. macOS provides this command.
 - **System file icons:** local entries can use macOS icons for the actual files, folders and
   application bundles. Remote and archive entries use file-type icons; Generic and Off icon
   modes are also available.
@@ -991,6 +993,9 @@ queue. Cancelling an operation does not undo already completed copies or deletio
 Open **Find files** with **Option+F7** or `cm_searchfor`. Searching reads matching entries
 and builds a results list; it does not rename, copy or delete them.
 
+Each time you open **Find files**, the **Search for** field has focus and its entire
+contents are selected. Start typing to replace the previous filename mask.
+
 1. On **General**, enter a filename mask in **Search for**, for example `*.rs` or
    `*.jpg;*.png`. Enable **Regular expression** to interpret the name as a regex instead;
    **Case sensitive** controls name matching.
@@ -1327,6 +1332,9 @@ saved order choices are preserved; the new default applies when no choice is sav
 
 ### Keyboard and contextual shortcuts
 
+Choose **Configuration → Shortcuts** to open **Settings → Shortcuts** directly.
+You can still manage trusted host keys and certificates in **Settings → Host keys**.
+
 Stateful menu items show a native macOS checkmark when enabled or selected. This includes
 Automatic column sets, hidden files, the ignore list, button-bar visibility, file filters,
 file-list views, sorting, folder trees, branch view and terminal view/maximization. Panel
@@ -1364,6 +1372,9 @@ from its applicable menu or internal-command entry point.
 ## Project status
 
 Under active development. Features and behavior may change between releases.
+
+See the [1.0.14 release notes](CHANGELOG.md#1014---2026-12-18) for changes to
+Find files and the Configuration and Window menus.
 
 The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`), and the
 interface is **English only**. This fork has its own scope and release cycle; features and

@@ -2,6 +2,21 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.14 - 2026-12-18
+
+### Changed
+
+- **Find files** now selects all text in **Search for** whenever the dialog opens.
+  Typing replaces the previous filename mask, whether the dialog opens in the main
+  window or in a separate window.
+- **Configuration → Shortcuts** replaces **Configuration → Host keys...** and opens
+  **Settings → Shortcuts** directly. **Settings → Host keys** remains available.
+
+### Fixed
+
+- eCommander now registers the **Window** menu after installing the main menu so
+  macOS can provide its native **Fill** command without a duplicate entry.
+
 ## 1.0.13 - 2026-12-17
 
 ### Added

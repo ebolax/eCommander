@@ -276,8 +276,15 @@ mod macos {
         window.append(&PredefinedMenuItem::fullscreen(None))?;
         window.append(&PredefinedMenuItem::separator())?;
         window.append(&PredefinedMenuItem::bring_all_to_front(None))?;
-        window.set_as_windows_menu_for_nsapp();
         Ok(window)
+    }
+
+    pub(super) fn install_window_menu(bar: &muda::Menu) {
+        // muda resolves the last submenu through the installed main menu.
+        // AppKit supplies Fill when the registered Window menu opens.
+        if let Some(muda::MenuItemKind::Submenu(window)) = bar.items().pop() {
+            window.set_as_windows_menu_for_nsapp();
+        }
     }
 }
 
@@ -300,6 +307,7 @@ pub fn mnemonic(label: &str) -> Option<char> {
 /// Windows attached a menu to one window's frame (`windows/menu_bar.rs`), which went with it.
 fn attach_to(_window: &dyn window::Window, menu: &Menu, _look: Look, _letters: Vec<char>) -> bool {
     menu.init_for_nsapp();
+    macos::install_window_menu(menu);
     true
 }
 
