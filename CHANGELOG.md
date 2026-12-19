@@ -2,6 +2,24 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.15 - 2026-12-19
+
+### Fixed
+
+- **Rename in place (Shift+F6)** no longer falls back to copying and deleting
+  local files or folders, including when renaming multiple entries with a mask.
+- Renaming a file to an existing file name again opens the **Overwrite** dialog.
+  **Skip** and **Cancel** keep both files. If the new name belongs to an existing
+  folder, eCommander reports an error without moving or merging anything.
+- **Move (F6)** now tries to rename files and folders directly between directories
+  on the same exFAT volume. Lack of exclusive rename support no longer triggers
+  a full copy. Moves between volumes still copy the data before removing the source.
+- The **Multi-Rename Tool** and **Rename existing** conflict option now support
+  exFAT volumes that lack exclusive rename.
+- Fixed failures when saving new archives or restoring previous archive parts on
+  exFAT. If a multipart archive operation fails, rollback checks for changed or
+  replaced parts before removing them.
+
 ## 1.0.14 - 2026-12-18
 
 ### Changed

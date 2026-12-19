@@ -223,6 +223,9 @@ pub enum ErrorPolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct JobOptions {
+    /// Local in-place rename must never merge directories or copy and delete entries.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rename_only: bool,
     /// The answer to every conflict; `None` asks for each (until one is answered "for all").
     pub on_conflict: Option<ConflictChoice>,
     /// What a failing file does.
@@ -260,6 +263,7 @@ fn default_time_diff_sec() -> u64 {
 impl Default for JobOptions {
     fn default() -> Self {
         Self {
+            rename_only: false,
             on_conflict: None,
             on_error: ErrorPolicy::default(),
             verify: false,

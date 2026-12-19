@@ -348,3 +348,39 @@ async fn live_speed_limit_changes_only_the_selected_copy_and_rejects_bad_drafts(
     assert_eq!(queue.wait(id).await.unwrap().state, JobState::Completed);
     queue.wait(ids[1]).await.unwrap();
 }
+
+#[tokio::test]
+async fn inline_rename_requests_a_local_rename_without_copy_fallback() {
+    let root = tree(&[("original", "data")]);
+    let harness = Harness::open(root.path(), root.path()).await;
+    let mut editor =
+        InlineRename::open(PanelId::Left, &harness.app.pane(PanelId::Left).state, false).unwrap();
+    editor.text = "changed".into();
+    let Some((rc_engine::Command::OpsMoveTo { options, .. }, _)) = editor.submit().unwrap() else {
+        panic!("expected a move command");
+    };
+    assert!(options.rename_only);
+}
+
+#[tokio::test]
+async fn local_shift_f6_masks_use_rename_only_for_ok_and_queue() {
+    use rc_engine::{Command, FileDialog};
+    let root = tree(&[("a.txt", "one"), ("b.txt", "two")]);
+    let harness = Harness::open(root.path(), root.path()).await;
+    let mut state = harness.app.pane(PanelId::Left).state.clone();
+    state.selection.insert("a.txt".into());
+    state.selection.insert("b.txt".into());
+    for kind in [FileDialog::Rename, FileDialog::Move] {
+        let mut dialog = super::Dialog::open(kind, PanelId::Left, &state, false, "/tmp").unwrap();
+        dialog.text = "*.bak".into();
+        for command in [
+            dialog.submit().unwrap().0,
+            dialog.submit_queued().unwrap().0,
+        ] {
+            let Command::OpsMoveTo { options, .. } = command else {
+                panic!("expected a move command");
+            };
+            assert_eq!(options.rename_only, kind == FileDialog::Rename);
+        }
+    }
+}

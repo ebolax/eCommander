@@ -65,6 +65,7 @@ pub struct Dialog {
     /// `Rename` only for several selected entries (RC-110-04); one is renamed in the list
     /// ([`InlineRename`]).
     pub kind: FileDialog,
+    local_rename: bool,
     pub(super) rclone: Option<super::rclone::Review>,
     /// The target, the folder's or the file's name; unused for a delete.
     pub text: String,
@@ -108,9 +109,7 @@ fn sources(state: &PanelState, on_parent: bool) -> Option<(Vec<String>, usize, O
 /// The mask that keeps every name, Total Commander's `*.*`.
 pub const KEEP_NAMES: &str = "*.*";
 
-/// `location` (a path here, `sftp://<name>/<path>` on a server) as a target to copy into: with
-/// a separator at its end, `/` on a server, and the mask [`KEEP_NAMES`] after it, as Total
-/// Commander offers it (RC-110-04).
+/// Append the keep-names mask using the destination's separator.
 fn into(location: &str) -> String {
     let mut text = location.to_owned();
     let separator = if text.contains("://") {
@@ -126,12 +125,8 @@ fn into(location: &str) -> String {
 }
 
 impl Dialog {
-    /// The dialog `kind` for `panel`, whose state is `state` and whose other panel shows
-    /// `other` (its location as text); `None` when it has nothing to work on (the cursor on
-    /// `..`, nothing selected). F7 offers the name under the cursor, file or folder, as Total
-    /// Commander does; Shift+F4 only a file's. Shift+F5 and Shift+F6 on several selected
-    /// entries offer the mask `*.*` for their own folder (RC-110-04); Shift+F6 on one entry
-    /// opens nothing here (the list's editor).
+    /// Shift+F6 opens a mask dialog for multiple entries. Single entries
+    /// use the inline editor. No dialog opens without a valid source.
     pub fn open(
         kind: FileDialog,
         panel: PanelId,
@@ -177,6 +172,8 @@ impl Dialog {
             },
         };
         let mut dialog = Self::new(panel, kind);
+        dialog.local_rename =
+            kind == FileDialog::Rename && state.path.backend == rc_vfs::BackendId::Local;
         dialog.text = text;
         dialog.sources = sources;
         dialog.count = count;
@@ -189,6 +186,7 @@ impl Dialog {
             panel,
             kind,
             rclone: None,
+            local_rename: false,
             text: String::new(),
             sources: Vec::new(),
             count: 0,
@@ -214,9 +212,7 @@ impl Dialog {
         self.lists = lists;
     }
 
-    /// F2 ("Queue"): [`Dialog::submit`], a copy, move or delete into the chosen queue list. OK
-    /// runs it at once instead, outside the queue's lists, as Total Commander does (owner,
-    /// 2026-10-18).
+    /// F2 submits to the chosen queue list. OK runs outside the lists.
     ///
     /// # Errors
     ///
@@ -312,6 +308,7 @@ impl Dialog {
             return Err("mask_unchanged");
         }
         let options = JobOptions {
+            rename_only: self.local_rename,
             on_conflict: self.preset.choice(),
             verify: self.verify,
             speed_limit_kbps: if self.supports_speed_limit() {
@@ -418,6 +415,7 @@ pub struct InlineRename {
     pub text: String,
     /// Character offsets selected by the latest Rename in place action.
     pub selected: (usize, usize),
+    local: bool,
     part: RenamePart,
 }
 
@@ -442,6 +440,7 @@ impl InlineRename {
             original: entry.name.clone(),
             text: entry.name.clone(),
             selected,
+            local: state.path.backend == rc_vfs::BackendId::Local,
             part: RenamePart::All,
         })
     }
@@ -467,12 +466,9 @@ impl InlineRename {
         };
     }
 
-    /// Enter: the move that renames, and the cursor on the new name; `Ok(None)` when the name
-    /// did not change.
-    ///
+    /// Enter submits a literal name, or does nothing if unchanged.
     /// # Errors
-    ///
-    /// The code of a name that is no plain file name.
+    /// Returns the validation code for an invalid name.
     pub fn submit(&self) -> Result<Option<(Command, FollowUp)>, &'static str> {
         let name = self.text.trim();
         if name == self.original {
@@ -483,7 +479,10 @@ impl InlineRename {
             panel: Some(self.panel),
             sources: vec![self.original.clone()],
             target: name.to_owned(),
-            options: JobOptions::default(),
+            options: JobOptions {
+                rename_only: self.local,
+                ..JobOptions::default()
+            },
             queue: None,
         };
         Ok(Some((rename, FollowUp::Cursor(Some(name.to_owned())))))

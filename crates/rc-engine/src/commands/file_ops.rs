@@ -118,6 +118,47 @@ impl Engine {
         (options, queue): (JobOptions, Option<QueueListId>),
         moving: bool,
     ) -> Result<Outcome, EngineError> {
+        // Shift+F6 names siblings. An existing folder is a conflict, never
+        // a destination to move into, including when a mask generated its name.
+        if moving && options.rename_only {
+            let id = self.resolve(panel);
+            let current = self.state().panel(id).path.clone();
+            if current.backend != BackendId::Local {
+                return Err(OpsError::InvalidName {
+                    name: target.into(),
+                    reason: "expected a local directory",
+                }
+                .into());
+            }
+            if sources.is_empty() {
+                return Err(OpsError::NoSources.into());
+            }
+            for name in sources {
+                if Path::new(name).file_name() != Some(name.as_ref()) {
+                    return Err(OpsError::InvalidName {
+                        name: name.clone(),
+                        reason: "expected a single entry",
+                    }
+                    .into());
+                }
+            }
+            self.open_backend(&current)?;
+            self.remember_selection(id, sources);
+            let list = queue.unwrap_or(AT_ONCE);
+            if let [original] = sources {
+                check_name(target)?;
+                let kind = JobKind::MoveAs {
+                    source: current.join(original),
+                    target: current.join(target),
+                };
+                return self.submit_items(JobSpec { kind, options }, list).await;
+            }
+            super::file_ops_mask::check_rename_mask(target)?;
+            let paths = sources.iter().map(|name| current.join(name)).collect();
+            return self
+                .submit_masked(paths, &current, target, (options, list), true)
+                .await;
+        }
         let (typed, into_by_form) = typed_target(target);
         if typed.is_empty() {
             return Err(OpsError::InvalidName {

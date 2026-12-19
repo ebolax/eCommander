@@ -173,9 +173,7 @@ pub(super) async fn place(
     let result = async {
         for (index, path) in old.iter().enumerate() {
             let backup = stage.path().join(format!("old-{index}"));
-            fs::rename(path, &backup)
-                .await
-                .map_err(|error| OpsError::from_io(error, path))?;
+            LocalFs.rename_no_replace(path, &backup).await?;
             backups.push((path.clone(), backup));
         }
         for index in 1..=count {
@@ -187,24 +185,29 @@ pub(super) async fn place(
                     base.file_stem().unwrap_or_default().to_string_lossy()
                 )),
             };
-            LocalFs::new()
-                .rename_no_replace(&stage.path().join(format!("new-{index}")), &target)
-                .await?;
-            installed.push(target);
+            super::place(&stage.path().join(format!("new-{index}")), &target, false).await?;
+            // A later failure must not remove a replacement or an edited part.
+            match LocalFs.local_stamp(&target).await {
+                Ok(stamp) => installed.push((target, stamp)),
+                Err(error) => {
+                    installed.push((target, None));
+                    return Err(error.into());
+                }
+            }
         }
         Ok::<(), OpsError>(())
     }
     .await;
     if let Err(error) = result {
         let mut restored = true;
-        for path in installed.iter().rev() {
-            if let Err(left) = fs::remove_file(path).await {
+        for (path, stamp) in installed.iter().rev() {
+            if let Err(left) = remove_installed(path, *stamp).await {
                 restored = false;
                 tracing::warn!(path=%path.display(), %left, "cannot roll back a new archive volume");
             }
         }
         for (path, backup) in backups.iter().rev() {
-            if let Err(left) = LocalFs::new().rename_no_replace(backup, path).await {
+            if let Err(left) = LocalFs.rename_no_replace(backup, path).await {
                 restored = false;
                 tracing::warn!(path=%path.display(), %left, "cannot restore an old archive volume");
             }
@@ -225,6 +228,18 @@ pub(super) async fn place(
         tracing::warn!(%error, "old archive-volume staging files could not be removed");
     }
     Ok(())
+}
+
+async fn remove_installed(
+    path: &Path,
+    expected: Option<rc_vfs::LocalStamp>,
+) -> Result<(), VfsError> {
+    match LocalFs.local_stamp(path).await {
+        Err(VfsError::NotFound { .. }) => Ok(()),
+        Ok(Some(current)) if Some(current) == expected => LocalFs.remove_file(path).await,
+        Ok(_) => Err(VfsError::AlreadyExists { path: path.into() }),
+        Err(error) => Err(error),
+    }
 }
 
 #[cfg(test)]

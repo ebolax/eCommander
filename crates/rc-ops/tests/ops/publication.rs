@@ -313,3 +313,48 @@ async fn known_volume_overwrite_still_stages_and_retains_verification() {
         assert_eq!(target.fs.list(Path::new("/target")).await.unwrap().len(), 1);
     }
 }
+
+#[tokio::test]
+async fn local_move_on_a_direct_copy_volume_never_silently_streams_on_unsupported() {
+    for directory in [true, false] {
+        let (h, volume) = setup().await;
+        volume.direct.store(true, Ordering::SeqCst);
+        let file = if directory { "/folder/item" } else { "/item" };
+        write(&volume.fs, file, b"keep").await;
+        let mut job = spec(false);
+        job.kind = JobKind::Move {
+            sources: vec![VfsPath::local(if directory { "/folder" } else { "/item" })],
+            target: VfsPath::local("/target"),
+        };
+        let done = h.run(job).await;
+        assert_eq!(done.state, JobState::Failed, "{done:?}");
+        assert_eq!(volume.copies.load(Ordering::SeqCst), 0);
+        assert_eq!(read(&volume.fs, file).await, b"keep");
+        assert!(
+            volume
+                .fs
+                .stat(Path::new(&format!("/target{file}")))
+                .await
+                .is_err()
+        );
+    }
+}
+
+#[tokio::test]
+async fn same_volume_overwrite_moves_before_considering_direct_copy() {
+    let (h, volume) = setup().await;
+    volume.direct.store(true, Ordering::SeqCst);
+    write(&volume.fs, "/item", b"new").await;
+    write(&volume.fs, "/target/item", b"old").await;
+    let mut job = spec(false);
+    job.kind = JobKind::Move {
+        sources: vec![VfsPath::local("/item")],
+        target: VfsPath::local("/target"),
+    };
+    job.options.on_conflict = Some(ConflictChoice::Overwrite);
+    let done = h.run(job).await;
+    assert_eq!(done.state, JobState::Completed, "{done:?}");
+    assert_eq!(volume.copies.load(Ordering::SeqCst), 0);
+    assert_eq!(read(&volume.fs, "/target/item").await, b"new");
+    assert!(volume.fs.stat(Path::new("/item")).await.is_err());
+}

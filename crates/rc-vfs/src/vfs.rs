@@ -173,8 +173,9 @@ pub trait Vfs: Send + Sync {
 
     /// Renames like [`Vfs::rename`], but never onto an existing entry: one at `to` is
     /// `AlreadyExists`, and nothing moves. By default `to` is looked at first, so an entry that
-    /// appears between the look and the rename can still be replaced; the local backend
-    /// overrides it with the file system's own rename that refuses (RC-080-56).
+    /// appears between the look and the rename can still be replaced. The local backend uses
+    /// atomic exclusive rename where available. On exFAT without that operation it reserves
+    /// and rechecks the target name, which cannot close the final external race.
     async fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<()> {
         rename_after_look(self, from, to).await
     }

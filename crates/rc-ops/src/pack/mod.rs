@@ -430,11 +430,9 @@ impl Runner {
 /// stays, and the pack fails with `already_exists` (RC-080-70).
 async fn place(temp: &Path, dest: &Path, overwrite: bool) -> Result<(), OpsError> {
     if overwrite {
-        tokio::fs::rename(temp, dest)
-            .await
-            .map_err(|error| OpsError::from_io(error, dest))
+        LocalFs.rename(temp, dest).await.map_err(OpsError::from)
     } else {
-        LocalFs::new()
+        LocalFs
             .rename_no_replace(temp, dest)
             .await
             .map_err(OpsError::from)

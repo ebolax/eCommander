@@ -204,7 +204,7 @@ impl Runner {
                                 Err(error) => Err(error.into()),
                             };
                         }
-                        Err(error) if falls_back(&error) => self.rename_ok = false,
+                        Err(error) if falls_back(&self.src_id, &error) => self.rename_ok = false,
                         Err(error) => return Err(error.into()),
                     }
                 }

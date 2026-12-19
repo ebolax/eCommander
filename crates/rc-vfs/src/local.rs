@@ -289,7 +289,7 @@ impl Vfs for LocalFs {
     async fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<()> {
         let result = blocking(WORK, from, {
             let (from, to) = (from.to_path_buf(), to.to_path_buf());
-            move || privileged::rename_exclusive(&from, &to).map_err(io_err(&from))
+            move || exfat::rename_no_replace(&from, &to).map_err(io_err(&from))
         })
         .await;
         privileged::unit(

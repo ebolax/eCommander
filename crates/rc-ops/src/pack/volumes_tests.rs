@@ -79,3 +79,44 @@ async fn rar_publication_failure_rolls_back_the_old_single_file_and_volume_set()
         assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 2);
     }
 }
+
+#[tokio::test]
+async fn rollback_keeps_replaced_or_edited_volumes() {
+    let root = tempfile::tempdir().unwrap();
+    let part = root.path().join("data.zip.001");
+    std::fs::write(&part, b"new").unwrap();
+    let stamp = LocalFs.local_stamp(&part).await.unwrap();
+    std::fs::write(&part, b"edited").unwrap();
+    assert!(remove_installed(&part, stamp).await.is_err());
+    assert_eq!(std::fs::read(&part).unwrap(), b"edited");
+    let stamp = LocalFs.local_stamp(&part).await.unwrap();
+    std::fs::rename(&part, root.path().join("elsewhere")).unwrap();
+    std::fs::write(&part, b"rival!").unwrap();
+    assert!(remove_installed(&part, stamp).await.is_err());
+    assert_eq!(std::fs::read(&part).unwrap(), b"rival!");
+}
+
+#[tokio::test]
+async fn numbered_failure_restores_all_old_parts_after_first_install() {
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().join("data.zip");
+    let first = part_path(&base, 1);
+    let second = part_path(&base, 2);
+    std::fs::write(&first, b"first").unwrap();
+    std::fs::write(&second, b"second").unwrap();
+    let stage = tempfile::tempdir_in(root.path()).unwrap();
+    std::fs::write(stage.path().join("new-1"), b"new").unwrap();
+    let ready = Ready {
+        stage,
+        count: 2,
+        naming: Naming::Numbered,
+    };
+    assert!(
+        place(ready, &base, true, &Control::default())
+            .await
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&first).unwrap(), b"first");
+    assert_eq!(std::fs::read(&second).unwrap(), b"second");
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 2);
+}

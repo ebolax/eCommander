@@ -91,3 +91,17 @@ fn the_archive_itself_is_found_in_the_case_of_its_disk() {
     assert!(is_itself(Path::new("/DATA/ARCHIVE.ZIP"), dest, false));
     assert!(!is_itself(Path::new("/data/archive.zip.bak"), dest, false));
 }
+
+#[tokio::test]
+async fn archive_publication_respects_an_existing_destination() {
+    let root = tempfile::tempdir().unwrap();
+    let temp = root.path().join("stage");
+    let dest = root.path().join("data.zip");
+    std::fs::write(&temp, b"new").unwrap();
+    std::fs::write(&dest, b"old").unwrap();
+    assert!(super::place(&temp, &dest, false).await.is_err());
+    assert_eq!(std::fs::read(&dest).unwrap(), b"old");
+    super::place(&temp, &dest, true).await.unwrap();
+    assert_eq!(std::fs::read(&dest).unwrap(), b"new");
+    assert!(!temp.exists());
+}

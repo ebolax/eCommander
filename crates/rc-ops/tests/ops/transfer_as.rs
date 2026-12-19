@@ -264,3 +264,116 @@ async fn only_a_move_may_change_case_and_only_case() {
     }));
     assert!(matches!(same, Err(OpsError::SameLocation { .. })));
 }
+
+#[tokio::test]
+async fn in_place_file_rename_asks_before_replacing_and_honors_the_answer() {
+    use std::os::unix::fs::MetadataExt;
+    for choice in [
+        ConflictChoice::Overwrite,
+        ConflictChoice::Skip,
+        ConflictChoice::Cancel,
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("b.txt");
+        let target = root.path().join("a.txt");
+        fs::write(&source, b"new").unwrap();
+        fs::write(&target, b"old").unwrap();
+        let inode = fs::metadata(&source).unwrap().ino();
+        let harness = Harness::start();
+        harness.local();
+        harness.on_event(move |queue, event| {
+            if let JobChange::Question { question } = &event.change {
+                let Question::Conflict {
+                    source,
+                    target,
+                    resumable,
+                } = question
+                else {
+                    panic!("expected an overwrite question, got {question:?}");
+                };
+                assert!(!resumable);
+                assert_eq!(fs::read(&source.path.path).unwrap(), b"new");
+                assert_eq!(fs::read(&target.path.path).unwrap(), b"old");
+                queue
+                    .answer(
+                        event.job,
+                        Answer::Conflict {
+                            choice,
+                            for_all: false,
+                        },
+                    )
+                    .unwrap();
+            }
+        });
+        let mut job = spec(JobKind::MoveAs {
+            source: VfsPath::local(&source),
+            target: VfsPath::local(&target),
+        });
+        job.options.rename_only = true;
+        let done = harness.run(job).await;
+        assert_eq!(
+            harness
+                .events()
+                .iter()
+                .filter(|e| matches!(e.change, JobChange::Question { .. }))
+                .count(),
+            1
+        );
+        if choice == ConflictChoice::Overwrite {
+            assert_eq!(done.state, JobState::Completed);
+            assert!(!source.exists());
+            assert_eq!(fs::metadata(&target).unwrap().ino(), inode);
+            assert_eq!(fs::read(target).unwrap(), b"new");
+        } else {
+            if choice == ConflictChoice::Skip {
+                assert_eq!(done.skipped, 1);
+            } else {
+                assert_eq!(done.state, JobState::Cancelled);
+            }
+            assert_eq!(fs::read(source).unwrap(), b"new");
+            assert_eq!(fs::read(target).unwrap(), b"old");
+        }
+    }
+}
+
+#[tokio::test]
+async fn in_place_rename_never_offers_overwrite_for_a_directory() {
+    for source_is_dir in [true, false] {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("old");
+        let target = root.path().join("existing");
+        if source_is_dir {
+            fs::create_dir(&source).unwrap();
+        } else {
+            fs::write(&source, b"data").unwrap();
+        }
+        fs::create_dir(&target).unwrap();
+        let harness = Harness::start();
+        harness.local();
+        harness.on_event(|queue, event| {
+            if let JobChange::Question { question } = &event.change {
+                let Question::Error(failure) = question else {
+                    panic!("unexpected overwrite question");
+                };
+                assert_eq!(failure.code, "already_exists");
+                queue
+                    .answer(
+                        event.job,
+                        Answer::Error {
+                            choice: ErrorChoice::Cancel,
+                        },
+                    )
+                    .unwrap();
+            }
+        });
+        let mut job = spec(JobKind::MoveAs {
+            source: VfsPath::local(&source),
+            target: VfsPath::local(&target),
+        });
+        job.options.rename_only = true;
+        let done = harness.run(job).await;
+        assert_eq!(done.state, JobState::Failed);
+        assert!(source.exists());
+        assert_eq!(fs::read_dir(target).unwrap().count(), 0);
+    }
+}

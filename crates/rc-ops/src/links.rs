@@ -197,7 +197,7 @@ impl Runner {
         if moving && self.rename_ok {
             match self.src.rename_no_replace(&item.path, to).await {
                 Ok(()) => return Ok(LinkDone::Moved),
-                Err(error) if falls_back(&error) => self.rename_ok = false,
+                Err(error) if falls_back(&self.src_id, &error) => self.rename_ok = false,
                 Err(error) => return Err(error.into()),
             }
         }

@@ -1,4 +1,5 @@
 use std::{
+    io::ErrorKind,
     path::Path,
     sync::{
         Arc,
@@ -13,7 +14,7 @@ use crate::{Backend, JobKind, JobOptions, JobSpec, JobState, Queue, QueueConfig}
 
 struct Observed {
     lists: Arc<AtomicUsize>,
-    refuse_directory_rename: bool,
+    directory_error: Option<ErrorKind>,
 }
 
 #[async_trait]
@@ -28,11 +29,8 @@ impl rc_vfs::testing::Forward for Observed {
     }
 
     async fn rename(&self, from: &Path, to: &Path) -> rc_vfs::Result<()> {
-        if self.refuse_directory_rename && from.is_dir() {
-            return Err(rc_vfs::VfsError::Io {
-                path: from.to_path_buf(),
-                source: std::io::Error::from(std::io::ErrorKind::CrossesDevices),
-            });
+        if let Some(kind) = self.directory_error.filter(|_| from.is_dir()) {
+            return Err(rc_vfs::VfsError::from_io(kind.into(), from));
         }
         LocalFs.rename_no_replace(from, to).await
     }
@@ -55,7 +53,7 @@ async fn move_tree(merge: bool, cross_volume: bool, renamed: bool) {
         BackendId::Local,
         Backend::new(Arc::new(Observed {
             lists: lists.clone(),
-            refuse_directory_rename: cross_volume,
+            directory_error: cross_volume.then_some(ErrorKind::CrossesDevices),
         })),
     );
     let kind = if renamed {
@@ -161,4 +159,95 @@ async fn local_overwrite_moves_rename_the_source_file_instead_of_copying_it() {
             assert_eq!(std::fs::read(out.join("file")).unwrap(), b"replacement");
         }
     }
+}
+
+#[tokio::test]
+async fn inline_rename_never_walks_or_merges_even_when_rename_fails() {
+    for (directory_error, taken) in [
+        (None, false),
+        (Some(ErrorKind::Unsupported), false),
+        (Some(ErrorKind::CrossesDevices), false),
+        (None, true),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("old");
+        let target = root.path().join("new");
+        std::fs::create_dir_all(source.join("nested")).unwrap();
+        std::fs::write(source.join("nested/data"), b"keep").unwrap();
+        if taken {
+            std::fs::create_dir(&target).unwrap();
+        }
+        let lists = Arc::new(AtomicUsize::new(0));
+        let queue = Queue::new(QueueConfig::default(), Arc::new(|_| {}));
+        queue.register(
+            BackendId::Local,
+            Backend::new(Arc::new(Observed {
+                lists: lists.clone(),
+                directory_error,
+            })),
+        );
+        let job = queue
+            .submit(JobSpec {
+                kind: JobKind::MoveAs {
+                    source: VfsPath::local(&source),
+                    target: VfsPath::local(&target),
+                },
+                options: JobOptions {
+                    rename_only: true,
+                    on_error: crate::ErrorPolicy::Cancel,
+                    ..JobOptions::default()
+                },
+            })
+            .unwrap();
+        let done = tokio::time::timeout(std::time::Duration::from_secs(5), queue.wait(job.id))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(lists.load(Ordering::Relaxed), 0);
+        if directory_error.is_some() || taken {
+            assert_eq!(done.state, JobState::Failed);
+            assert_eq!(std::fs::read(source.join("nested/data")).unwrap(), b"keep");
+            assert_eq!(target.exists(), taken);
+            assert!(!target.join("nested").exists());
+        } else {
+            assert_eq!(done.state, JobState::Completed);
+            assert!(!source.exists());
+            assert_eq!(std::fs::read(target.join("nested/data")).unwrap(), b"keep");
+        }
+    }
+}
+
+#[tokio::test]
+async fn unsupported_local_move_does_not_walk_or_copy_a_tree() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let out = root.path().join("out");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(source.join("data"), b"kept").unwrap();
+    let lists = Arc::new(AtomicUsize::new(0));
+    let queue = Queue::new(QueueConfig::default(), Arc::new(|_| {}));
+    queue.register(
+        BackendId::Local,
+        Backend::new(Arc::new(Observed {
+            lists: lists.clone(),
+            directory_error: Some(ErrorKind::Unsupported),
+        })),
+    );
+    let job = queue
+        .submit(JobSpec {
+            kind: JobKind::Move {
+                sources: vec![VfsPath::local(&source)],
+                target: VfsPath::local(&out),
+            },
+            options: JobOptions {
+                on_error: crate::ErrorPolicy::Cancel,
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    let done = queue.wait(job.id).await.unwrap();
+    assert_eq!(done.state, JobState::Failed);
+    assert_eq!(lists.load(Ordering::Relaxed), 0);
+    assert_eq!(std::fs::read(source.join("data")).unwrap(), b"kept");
+    assert!(!out.join("source").exists());
 }

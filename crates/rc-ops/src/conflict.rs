@@ -300,6 +300,16 @@ impl Runner {
                     }
                 },
                 Err(error) => return Err(error.into()),
+                Ok(existing)
+                    if self.options.rename_only
+                        && (existing.kind != rc_vfs::EntryKind::File
+                            || source.path == target.path) =>
+                {
+                    return Err(VfsError::AlreadyExists {
+                        path: target.path.clone(),
+                    }
+                    .into());
+                }
                 Ok(existing) if self.restored && self.already_complete(item, &existing) => {
                     return Ok(Resolved::Complete);
                 }

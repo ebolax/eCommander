@@ -60,11 +60,12 @@ pub(crate) enum Moved {
     Taken,
 }
 
-/// Whether a failed rename means "not this way" rather than "not at all".
-pub(crate) fn falls_back(error: &VfsError) -> bool {
+/// Local moves may copy only across devices. The local backend handles
+/// missing exclusive rename support on the same volume itself.
+pub(crate) fn falls_back(backend: &BackendId, error: &VfsError) -> bool {
     match error {
         VfsError::Io { source, .. } => source.kind() == io::ErrorKind::CrossesDevices,
-        VfsError::Unsupported { .. } => true,
+        VfsError::Unsupported { .. } => *backend != BackendId::Local,
         _ => false,
     }
 }
@@ -150,6 +151,9 @@ impl Runner {
         target: &VfsPath,
         moving: bool,
     ) -> Result<(), Stop> {
+        if moving && self.options.rename_only {
+            return self.rename_in_place(source, target).await;
+        }
         // The queue refused a target without a parent or a name.
         let (Some(dir), Some(name)) = (target.path.parent(), target.path.file_name()) else {
             return Ok(());
@@ -190,7 +194,7 @@ impl Runner {
             return Ok(());
         }
         self.checkpoint().await?;
-        if sources.len() == 1 && self.fast_move_entry(&sources[0], target, name).await {
+        if sources.len() == 1 && self.fast_move_entry(&sources[0], target, name).await? {
             return Ok(());
         }
         let follow = self.options.copy_links == CopyLinks::Contents;
@@ -400,9 +404,6 @@ impl Runner {
         mode: WriteMode,
     ) -> Result<Moved, Step> {
         let placement = Placement::new(dest.to_path_buf(), mode);
-        if let Some(done) = self.copy_direct_if_needed(item, &placement).await? {
-            return Ok(done);
-        }
         if self.rename_ok {
             let renamed = match mode {
                 WriteMode::CreateNew => self.src.rename_no_replace(&item.path, dest).await,
@@ -418,9 +419,12 @@ impl Runner {
                 Err(VfsError::AlreadyExists { .. }) if mode == WriteMode::CreateNew => {
                     return Ok(Moved::Taken);
                 }
-                Err(error) if falls_back(&error) => self.rename_ok = false,
+                Err(error) if falls_back(&self.src_id, &error) => self.rename_ok = false,
                 Err(error) => return Err(error.into()),
             }
+        }
+        if let Some(done) = self.copy_direct_if_needed(item, &placement).await? {
+            return Ok(done);
         }
         // Fresh local copies and moves across volumes can both use native copying.
         if let Some(moved) = self.copy_by_system(item, &placement).await? {
