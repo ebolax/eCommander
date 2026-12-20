@@ -29,9 +29,6 @@
 # installs, deleting a cache needs no mutual exclusion, and the grace of `--fresh` is what keeps a
 # running build's fresh trees.
 #
-# The rules it serves: AGENTS.md (a script is never over 500 lines), docs/ARCHITECTURE.md
-# ("Conventions").
-#
 #   scripts/tests/target-diet.sh tests this script.
 set -euo pipefail
 

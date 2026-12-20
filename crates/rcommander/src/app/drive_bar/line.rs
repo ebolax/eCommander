@@ -8,8 +8,8 @@
 //! `panels.drive_line_volume` and `panels.drive_line_buttons` hide the name and the buttons; they
 //! are read with the drive bar's `drive_bar.show_connections` (RC-110-38).
 //!
-//! The name and the free space share what the buttons leave, each shortened in the middle
-//! (`docs/design.md`); only then does the whole line show in a tooltip.
+//! The name and the free space share what the buttons leave, each shortened in the middle.
+//! Only then does the whole line show in a tooltip.
 
 use iced::{
     Alignment, Element, Length,

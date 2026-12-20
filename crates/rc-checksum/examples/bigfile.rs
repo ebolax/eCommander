@@ -1,4 +1,4 @@
-//! The measurements of RC-020-05 on real files (`docs/performance.md`): hashing a very large
+//! The measurements of RC-020-05 on real files: hashing a very large
 //! file in constant memory, splitting it into parts and combining them, and the checksum files
 //! `create` writes, for `sha256sum -c`, `md5sum -c` and an SFV tool to read.
 //!

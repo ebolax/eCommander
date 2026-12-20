@@ -1,4 +1,4 @@
-//! A bar that does not fit its width (`docs/design.md`, Bars): as many buttons as fit stay, in
+//! A bar that does not fit its width: as many buttons as fit stay, in
 //! their order, and the rest goes behind an overflow button `»` at the end; nothing is clipped
 //! unseen. The widths are estimated from the font (`theme::ellipsis::estimate_width`), as the
 //! view holds no renderer. `»` opens the drive menu with exactly the items it holds

@@ -3,7 +3,7 @@
 //! others in `text_secondary`, filled while the pointer is on them - over a 1-px `stroke` line
 //! across the page. The row is one stop of the focus ring (`theme::focus::pick`): the arrows
 //! choose the tab before and after it, a click the tab clicked. Which tab is chosen is the
-//! caller's; the strip only sends `on_select`. `docs/design.md`, Tabs.
+//! caller's; the strip only sends `on_select`.
 
 use iced::{
     Background, Border, Element, Length,

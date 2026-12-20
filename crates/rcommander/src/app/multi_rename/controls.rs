@@ -18,7 +18,7 @@ pub(super) fn wrap(message: MrMsg) -> Message {
     Message::MultiRename(message)
 }
 
-/// A dialog button with its action's `icon`, if it has one (`docs/design.md`); `None` draws it
+/// A dialog button with its action's `icon`, if it has one; `None` draws it
 /// disabled.
 pub(super) fn small_button<'a>(
     icon: impl Into<Option<Icon>>,

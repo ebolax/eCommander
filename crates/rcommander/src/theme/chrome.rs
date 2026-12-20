@@ -1,4 +1,4 @@
-//! The panels' chrome (`docs/design.md`): striped list and table rows, the folder tabs, the cells
+//! The panels' chrome: striped list and table rows, the folder tabs, the cells
 //! of a column header, the drive line.
 
 use std::sync::atomic::{AtomicBool, Ordering};

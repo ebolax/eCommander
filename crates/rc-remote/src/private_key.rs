@@ -236,7 +236,7 @@ fn open_openssh(
 
 /// Whether the key derivation an encrypted key file of `format` asks for stays within the bounds
 /// above, read from its clear parts. PEM's key derivation has no parameters; an encrypted
-/// PKCS#8 key's PBES2 parameters are not read here (`docs/security/remote.md`, R-KDF). An
+/// PKCS#8 key's PBES2 parameters are not read here. An
 /// OpenSSH key is checked where it is read ([`open_openssh`]).
 fn kdf_within_bounds(text: &str, format: KeyFormat) -> bool {
     match format {

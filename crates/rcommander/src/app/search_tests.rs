@@ -24,6 +24,53 @@ fn open(harness: &mut Harness, panel: PanelId, found: bool) {
     harness.app.search = Some(dialog);
 }
 
+#[tokio::test]
+async fn cmd_enter_goes_to_the_current_hit_even_with_a_focused_field() {
+    let root = tree(&[("hit.txt", "data"), ("next.txt", "more")]);
+    let mut harness = Harness::open(root.path(), root.path()).await;
+    let panel = PanelId::Left;
+    let cmd_enter = "Meta+Enter".parse::<rc_engine::Chord>().unwrap();
+    open(&mut harness, panel, false);
+    assert!(
+        harness
+            .app
+            .apply(Message::Key(cmd_enter.clone()))
+            .is_empty()
+    );
+    assert!(harness.app.search.as_ref().unwrap().open);
+
+    for captured in [false, true] {
+        open(&mut harness, panel, true);
+        let app = &mut harness.app;
+        let state = &app.pane(panel).state;
+        let entry = state
+            .entries
+            .iter()
+            .find(|e| e.name == "next.txt")
+            .unwrap()
+            .clone();
+        let path = VfsPath::local(state.path.path.join(&entry.name));
+        app.search
+            .as_mut()
+            .unwrap()
+            .results
+            .push(SearchHit { path, entry });
+        app.apply(Message::Key("ArrowDown".parse().unwrap()));
+        let effects = app.apply(if captured {
+            Message::KeyCaptured(cmd_enter.clone())
+        } else {
+            Message::Key(cmd_enter.clone())
+        });
+        assert!(!app.search.as_ref().unwrap().open);
+        assert!(
+            matches!(effects.as_slice(), [Effect::Dispatch(target, commands)]
+            if *target == panel && matches!(commands.last(), Some(Command::SetCursor {
+                target: rc_engine::CursorTarget::Name(name), ..
+            }) if name == "next.txt"))
+        );
+    }
+}
+
 fn fed(effects: &[Effect], panel: PanelId) -> Vec<String> {
     effects
         .iter()

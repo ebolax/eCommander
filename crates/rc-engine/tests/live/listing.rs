@@ -1,6 +1,6 @@
 //! A folder of 100 000 entries on a real server (RC-060-02): the panel shows the first of them
 //! before the listing ends, and the rest follows in the panel's order. The times are printed for
-//! the job file with the resident memory on Linux (RC-080-04 stage 2, `docs/performance.md`);
+//! the job file with the resident memory on Linux (RC-080-04 stage 2);
 //! the `many` server is not disturbed.
 
 use std::time::{Duration, Instant};
@@ -83,7 +83,6 @@ async fn a_folder_of_100_000_entries_shows_its_first_batch_before_the_end() {
         "100 000 entries over SFTP: first {} shown after {first:?}, all after {all:?}",
         shown.entry_count
     );
-    // The row of `docs/performance.md`, "Over SFTP".
     eprintln!(
         "resident memory: {connected_rss} MiB connected, {} MiB after the listing, peak {} MiB",
         memory_mib("VmRSS"),

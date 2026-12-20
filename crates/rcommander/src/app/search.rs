@@ -204,6 +204,7 @@ pub enum SearchMsg {
     Text(Field, String),
     Flag(Flag, bool),
     Attribute(Attribute, Tri),
+    Depth(Option<u32>),
     Kind(KindFilter),
     /// A kept mask chosen.
     Recall(String),
@@ -226,6 +227,10 @@ pub enum SearchMsg {
     Viewport(usize),
     /// A batch of the search numbered so.
     Updates(u64, Vec<Update>),
+}
+
+fn is_go_to_shortcut(chord: &Chord) -> bool {
+    chord.meta && !chord.ctrl && !chord.alt && !chord.shift && chord.key == "Enter"
 }
 
 impl App {
@@ -293,6 +298,7 @@ impl App {
             }
             SearchMsg::Flag(flag, on) => *dialog.form.flag_mut(flag) = on,
             SearchMsg::Attribute(attribute, tri) => *dialog.form.tri_mut(attribute) = tri,
+            SearchMsg::Depth(depth) => dialog.form.depth = depth,
             SearchMsg::Kind(kind) => dialog.form.kind = kind,
             SearchMsg::Recall(mask) => dialog.form.name = mask,
             SearchMsg::History(history) => dialog.history = mru::SEARCH.sanitized(history),
@@ -322,6 +328,9 @@ impl App {
     /// cursor keys move in the hits, F3 and F4 go to the hit and hand the key to the panel.
     /// Captured text input keeps priority, except for explicitly assigned Ctrl/Cmd shortcuts.
     fn find_key(&mut self, chord: &Chord, captured: bool) -> Vec<Effect> {
+        if is_go_to_shortcut(chord) {
+            return self.go_to_hit();
+        }
         // Search owns its keyboard, so the normal panel shortcut dispatcher never sees this.
         // Preserve Option/letter input captured by text fields on macOS.
         if (!captured || chord.ctrl || chord.meta)

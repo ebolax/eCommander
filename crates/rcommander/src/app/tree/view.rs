@@ -1,7 +1,7 @@
 //! Drawing the folder trees (RC-100-88). A tree draws only the rows on screen, each in the
 //! list's row with its sign (unfolded, folded, without sub-folders, being read, failed) and the
-//! folder's name shortened in the middle with the whole of it in a tooltip (`docs/design.md`,
-//! "Text never leaves its container"); a folder whose level failed carries the error in its
+//! folder's name shortened in the middle with the whole of it in a tooltip.
+//! A folder whose level failed carries the error in its
 //! tooltip. The tree in a panel's place fills the panel's body; the separate trees stand left of
 //! each panel's body, under its path bar and over its status line as in Total Commander, or as
 //! one card left of both panels; their right edge is dragged as the divider is (`resize.rs`).

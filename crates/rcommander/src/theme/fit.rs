@@ -1,4 +1,4 @@
-//! Text that stays in its container (`docs/design.md`, "Text never leaves its container"): one
+//! Text that stays in its container: one
 //! line that never wraps, prose and help lines that wrap, a path shortened in the middle to the
 //! width it is given, the one-line cells and rows of a dialog's table and a status line's message
 //! cut at its end, each with the whole value in a tooltip.

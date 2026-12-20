@@ -1,6 +1,6 @@
-//! Claim assigned Feed Cmd/Ctrl shortcuts before a focused field can insert their text.
+//! Claim Cmd+Enter and assigned Feed shortcuts before a focused field handles them.
 //!
-//! The event subscription still delivers the captured chord to `find_key`, which runs Feed.
+//! The event subscription still delivers the captured chord to `find_key`.
 //! No action is published here, so one physical press runs the action only once.
 
 use iced::{
@@ -42,10 +42,11 @@ impl<'a, Message> Guard<'a, Message> {
         (modifiers.logo() || modifiers.control())
             && crate::keymap::pressed(key, modified_key, *physical_key, *modifiers).is_some_and(
                 |chord| {
-                    matches!(
-                        self.keymap.lookup(&chord, PanelView::Files),
-                        Some(Command::FeedSearchResults {})
-                    )
+                    super::is_go_to_shortcut(&chord)
+                        || matches!(
+                            self.keymap.lookup(&chord, PanelView::Files),
+                            Some(Command::FeedSearchResults {})
+                        )
                 },
             )
     }

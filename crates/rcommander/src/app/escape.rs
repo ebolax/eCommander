@@ -7,8 +7,8 @@
 //! dialog is open, a captured Escape counts as a plain one ([`App::escape_to_dialog`]). Without a
 //! dialog it stays captured - a terminal's Escape is the shell's, the command line's clears it.
 //!
-//! What Escape does where a dialog has more than one layer is the dialog's own, and written in
-//! `docs/design.md` ("Keyboard first"): a question inside a dialog (a delete confirmation, the
+//! Each dialog handles Escape according to its current state.
+//! A question inside a dialog (a delete confirmation, the
 //! master-password prompt, a name typed into the tree, the synchronize confirmation) goes first;
 //! a running search or comparison stops first; a progress window goes to the background; a job's
 //! conflict or error question is cancelled; an MCP question is denied.

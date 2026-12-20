@@ -1037,14 +1037,17 @@ contents are selected. Start typing to replace the previous filename mask.
    `*.jpg;*.png`. Enable **Regular expression** to interpret the name as a regex instead;
    **Case sensitive** controls name matching.
 2. Check **Search in**, initially the active folder. Separate multiple start folders with
-   `;`. Leave **Search depth** empty for all levels or enter a numeric depth limit.
+   `;`. **Search depth** defaults to **Unlimited depth**. Choose **Current dir** to search
+   only the start folders, or select **1 level** through **50 levels** to limit how many
+   levels of subfolders to include.
 3. Optionally enter **Find text** and configure the content options below. Leave it empty
    for a name/metadata search.
 4. Set any **Advanced** filters, then choose **Start search**. Results arrive as the scan
    runs. **Stop** keeps the hits already found; unreadable entries and result limits are
    reported in the status.
-5. Double-click a result or choose **Go to file** to close the dialog and show its
-   parent folder with the cursor on that entry. **Enter** starts another search.
+5. Use the arrow keys to select a result, then press **Cmd+Enter**. This works just like
+   double-clicking the result or choosing **Go to file**. The dialog closes and the panel
+   shows the parent folder with the cursor on that entry. **Enter** starts another search.
 
 Choose **Feed to listbox** to work with search results or duplicate groups in the
 source panel. You can select and copy files to the other panel without leaving the
@@ -1411,7 +1414,7 @@ from its applicable menu or internal-command entry point.
 - **Archive updates:** encrypted archives, multipart sets and locked RAR archives are read-only.
 - **Native integration coverage:** Quick Look, native icon fidelity and native focus/menu
   behavior require interactive verification on macOS; headless tests cover only portions of
-  those flows. See [project state](docs/PROJECT_STATE.md) for recorded verification gaps.
+  those flows.
 
 ## Project status
 
@@ -1527,12 +1530,6 @@ file permissions or System Integrity Protection, so some locations may remain re
 You can revoke it in the same settings pane.
 
 See Apple's [Full Disk Access guidance](https://support.apple.com/en-us/149699) for details.
-
-## Documentation
-
-- [Commands and keyboard shortcuts](COMMANDS.md)
-- [Architecture and module responsibilities](docs/ARCHITECTURE.md)
-- [Project state and development notes](docs/PROJECT_STATE.md)
 
 ## Contributing
 

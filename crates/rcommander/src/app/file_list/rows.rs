@@ -1,5 +1,5 @@
 //! A file list's rows: an entry or `..` in the full view, a name in the brief view. Every cell
-//! is clipped to its column (`docs/design.md`, Tables): a name too long for its column is
+//! is clipped to its column: a name too long for its column is
 //! shortened at its end or in the middle (`appearance.name_cut`), the whole name in a tooltip
 //! after `appearance.name_tip_delay`; the fixed columns keep their widths.
 //! Every other row is striped while `appearance.alternate_rows` is on. The rows are in the
@@ -176,7 +176,7 @@ pub(super) fn parent_row<'a>(
 }
 
 /// `user:group` as `chown` writes it, shortened in the middle when a long name does not fit
-/// the column `width` wide (`docs/design.md`); empty where the backend names no owner.
+/// the column `width` wide; empty where the backend names no owner.
 fn owner(entry: &Entry, width: f32, state: RowState) -> String {
     let Some(owner) = &entry.owner else {
         return String::new();

@@ -81,9 +81,6 @@ const DROPS: &[&str] = &[
 /// older build wrote has them and their rows, and because a first start is seeded through one (the
 /// bar "Default" of 0033): the rows have to exist while `adopt` reads them. A migration that
 /// dropped them would run before that read and lose an upgrading person's data.
-///
-/// What it costs is written down in `docs/PROJECT_STATE.md`: from the open that drops them on, an
-/// older build can no longer read the folder.
 async fn drop_tables(
     writer: &mut SqliteConnection,
     store: &JsonStore,

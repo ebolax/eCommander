@@ -279,7 +279,7 @@ fn drawn(line: &str) -> String {
         .replace('\t', TAB)
 }
 
-/// A dialog button with its action's `icon` (`docs/design.md`); `None` draws it disabled.
+/// A dialog button with its action's `icon`; `None` draws it disabled.
 pub(super) fn button<'a>(
     icon: Icon,
     label: &'static str,

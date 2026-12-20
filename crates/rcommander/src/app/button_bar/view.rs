@@ -7,7 +7,7 @@
 //! its command's name (an own command's tooltip, a program's file name) - in the middle cut to
 //! [`MAX_TEXT`] (`theme::ellipsis`); the tooltip always names it in full. A sub-bar's button
 //! carries `▾`. The button at the keyboard's cursor has the accent's border. What the bar has no
-//! room for goes behind `»`, as in the drive bar (`docs/design.md`, Bars): nothing is cut off
+//! room for goes behind `»`, as in the drive bar: nothing is cut off
 //! unseen. The buttons' measures and look - the room around the symbol, flat or framed - are
 //! `layout.rs`'s (RC-110-15); a right click beside the buttons opens the bar's context menu. The
 //! menus are drawn by `menu_view.rs`.

@@ -18,7 +18,7 @@
 //! act on it a second time. A click anywhere takes the ring away (a text field clicked into has
 //! the keyboard then, as in Windows). A disabled control is no stop, as in Windows. The ring is
 //! the control's bounds grown by [`RING_GAP`], [`RING_WIDTH`] wide in the text colour - WinUI's
-//! focus visual (`docs/design.md`, States). A stop keeps its focus while the view is rebuilt and
+//! focus visual. A stop keeps its focus while the view is rebuilt and
 //! loses it when the control at its place changes (another label), so a new dialog never opens
 //! with a stale ring. A stop may carry an access key ([`Stop::letter`]): the window's
 //! `theme::mnemonic::Scope` arms it, and it presses itself on that key; a text field takes the

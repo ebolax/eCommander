@@ -1,6 +1,6 @@
 //! The thumbnails' grid (RC-100-89): square tiles in lines, the picture's thumbnail - or the
 //! entry's icon, large, while it loads and where there is none - over the name, shortened as the
-//! lists shorten it with the whole name in a tooltip (`docs/design.md`). Only the lines in
+//! lists shorten it with the whole name in a tooltip. Only the lines in
 //! [`Pane::visible_range`] are built. Cursor and marks colour the tile as they colour a row;
 //! a click, a double click and the right button act as on a row. Ctrl and the wheel zoom
 //! (`thumbnails.rs`).

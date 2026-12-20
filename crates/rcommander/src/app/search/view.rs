@@ -23,6 +23,7 @@ use crate::{
     },
 };
 
+mod depth;
 mod duplicates;
 mod hits;
 mod sources;
@@ -154,15 +155,7 @@ fn general<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a,
             t!("search.start"),
             field(&form.start, Field::Start, "", t!("search.start"))
         ),
-        labelled(
-            t!("search.depth"),
-            field(
-                &form.depth,
-                Field::Depth,
-                t!("search.depth_all"),
-                t!("search.depth")
-            )
-        ),
+        labelled(t!("search.depth"), depth::picker(form.depth)),
         labelled(
             t!("search.text"),
             field(
@@ -421,7 +414,6 @@ fn status<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a, 
 
 fn invalid(field: Field) -> &'static str {
     match field {
-        Field::Depth => t!("search.invalid_depth"),
         Field::MinSize | Field::MaxSize => t!("search.invalid_size"),
         Field::Days => t!("search.invalid_days"),
         Field::After | Field::Before => t!("search.invalid_date"),

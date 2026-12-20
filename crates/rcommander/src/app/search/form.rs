@@ -1,6 +1,6 @@
 //! What the find-files dialog's fields hold, and the search they make: masks, start folders,
 //! depth and text on the first tab, size, date, attributes and kind on the second, as Total
-//! Commander lays them out. Every field is text as typed; [`Form::query`] reads it and says
+//! Commander lays them out. The form keeps text fields as typed. [`Form::query`] reads it and says
 //! which field it could not read. "Search archives" sits on the first tab too (RC-100-93).
 //! "Find duplicate files" with its three criteria sits on the second tab (RC-100-98): name and size
 //! are ticked at first, as in Total Commander.
@@ -23,8 +23,6 @@ pub enum Field {
     Name,
     /// "Search in": start folders separated by `;`.
     Start,
-    /// Folder levels below a start folder; empty for all.
-    Depth,
     /// "Find text"; empty for none.
     Text,
     MinSize,
@@ -100,7 +98,7 @@ pub struct Form {
     pub name_regex: bool,
     pub name_case: bool,
     pub start: String,
-    pub depth: String,
+    pub depth: Option<u32>,
     pub text: String,
     pub text_case: bool,
     pub text_words: bool,
@@ -146,7 +144,6 @@ impl Form {
         match field {
             Field::Name => &mut self.name,
             Field::Start => &mut self.start,
-            Field::Depth => &mut self.depth,
             Field::Text => &mut self.text,
             Field::MinSize => &mut self.min_size,
             Field::MaxSize => &mut self.max_size,
@@ -237,7 +234,7 @@ impl Form {
             case_sensitive: self.name_case,
             content,
             filters,
-            max_depth: optional(&self.depth, |depth| depth.parse().ok()).ok_or(Field::Depth)?,
+            max_depth: self.depth,
             follow_symlinks: self.follow_links,
             skip_hidden: self.skip_hidden,
             archives: self.archives,
@@ -281,4 +278,3 @@ fn day_start(day: &str, days_later: u64) -> Option<u64> {
     let local = crate::format::from_local(midnight)?;
     u64::try_from(local.as_second()).ok()
 }
-

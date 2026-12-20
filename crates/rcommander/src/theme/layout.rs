@@ -1,4 +1,4 @@
-//! The shared frame of a dialog (`docs/design.md`): the card in the small, the medium or the
+//! The shared frame of a dialog: the card in the small, the medium or the
 //! large size, its head - the title and the close X at the top right (RC-080-15) - and the one
 //! row of buttons at its bottom right, in Windows' and Total Commander's order, each button with
 //! its action's icon before the label where it has one ([`icon_button`]). A dialog in a window
@@ -59,7 +59,7 @@ fn shown(icon: Option<Icon>, on: bool) -> Option<Icon> {
 
 /// The space between a card's head and its content.
 const HEAD_SPACING: f32 = 10.0;
-/// The space between a large dialog's head and its content (`docs/design.md`: 12).
+/// The space between a large dialog's head and its content (12 px).
 const LARGE_HEAD_SPACING: f32 = 12.0;
 /// The X's padding around its glyph.
 const CLOSE_PADDING: f32 = 4.0;

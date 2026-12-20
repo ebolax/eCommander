@@ -2,6 +2,23 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.17 - 2026-12-20
+
+### Added
+
+- In **Find files**, press **Cmd+Enter** to go to the selected result, just like
+  double-clicking it. The dialog closes and the panel shows the parent folder with
+  the cursor on that entry. The **Go to file** button shows the shortcut.
+  **Enter** still starts a search.
+
+### Changed
+
+- **Search depth** in **Find files** is now a dropdown. Choose **Unlimited depth**
+  (the default), **Current dir** to search only the start folders, or **1 level**
+  through **50 levels** to limit how far to search into subfolders.
+- Updated the README to cover both search changes and removed outdated documentation
+  references from the README, source comments and scripts.
+
 ## 1.0.16 - 2026-12-20
 
 ### Added

@@ -4,7 +4,7 @@
 //! (`buttonbar.button_padding`; TC sets the button's size apart from the symbol's) and flat
 //! buttons (`buttonbar.flat`, TC's "Flat icons"). A flat button has no frame and no fill; under the
 //! pointer it shows the framed button's look, at the keyboard's cursor the accent's frame, so
-//! hover and focus stay visible (`docs/design.md`). A flat button keeps its frame's room, so flat
+//! hover and focus stay visible. A flat button keeps its frame's room, so flat
 //! and framed buttons are equally large and the bar does not jump under the pointer. Between two
 //! buttons stays the bar's own small gap; TC has no setting for it, a separator of the `.bar` file
 //! is the visible gap.

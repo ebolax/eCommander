@@ -29,7 +29,7 @@ rc_rust_version() {
 }
 
 # Puts ~/.local/bin in front of PATH unless it is on it already: the pinned tools a user installs
-# (docs/development.md: shellcheck through uv) sit there, and a shell started without the profile
+# (including ShellCheck installed through uv) sit there, and a shell started without the profile
 # lacks it - check.sh then finds an older system shellcheck and fails `shellcheck-version`
 # (0.10.0, 2026-10-30). The one place for it: check.sh and release-start.sh both call this.
 rc_user_tools_path() {

@@ -1,4 +1,4 @@
-//! Shortening a path or a file name in the middle so it fits its column (`docs/design.md`): the
+//! Shortening a path or a file name in the middle so it fits its column: the
 //! start and the end stay, an ellipsis takes the place of what is cut. A file list's names are
 //! cut at their end instead while `appearance.name_cut` says so ([`end_ellipsis_by`]).
 //!

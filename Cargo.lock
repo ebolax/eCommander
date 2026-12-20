@@ -1287,7 +1287,7 @@ dependencies = [
 
 [[package]]
 name = "ecommander"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "anyhow",
  "arboard",
@@ -2751,9 +2751,9 @@ checksum = "1d7ec35daa100c021d93d843dffb47767f7a042751403fccb254424fb4ba9252"
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libloading"
@@ -4200,7 +4200,7 @@ dependencies = [
 
 [[package]]
 name = "rc-cert"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "base64 0.23.1",
  "sha1",
@@ -4210,7 +4210,7 @@ dependencies = [
 
 [[package]]
 name = "rc-checksum"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4232,7 +4232,7 @@ dependencies = [
 
 [[package]]
 name = "rc-db"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "directories",
  "jiff",
@@ -4250,7 +4250,7 @@ dependencies = [
 
 [[package]]
 name = "rc-engine"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4291,7 +4291,7 @@ dependencies = [
 
 [[package]]
 name = "rc-ops"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4325,7 +4325,7 @@ dependencies = [
 
 [[package]]
 name = "rc-recover"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "tokio",
  "tracing",
@@ -4334,7 +4334,7 @@ dependencies = [
 
 [[package]]
 name = "rc-remote"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4368,7 +4368,7 @@ dependencies = [
 
 [[package]]
 name = "rc-rename"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "jiff",
  "proptest",
@@ -4382,7 +4382,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "alacritty_terminal",
  "nix 0.32.0",
@@ -4403,7 +4403,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term-widget"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "alacritty_terminal",
  "iced",
@@ -4415,11 +4415,11 @@ dependencies = [
 
 [[package]]
 name = "rc-text"
-version = "1.0.16"
+version = "1.0.17"
 
 [[package]]
 name = "rc-vault"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -4440,7 +4440,7 @@ dependencies = [
 
 [[package]]
 name = "rc-vfs"
-version = "1.0.16"
+version = "1.0.17"
 dependencies = [
  "async-trait",
  "bzip2",
@@ -6160,9 +6160,9 @@ dependencies = [
 
 [[package]]
 name = "unrar-rs"
-version = "0.16.13"
+version = "0.16.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "383d3f95a639b31485b65d1acb7aa4c6a308f927a9d3aaece32445080fc9b071"
+checksum = "5392e6584f879ddfeecc805eaa23f19fd6693624fc93ab2b7b5fd762a304210c"
 dependencies = [
  "aes",
  "blake2s_simd",

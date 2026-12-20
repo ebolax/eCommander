@@ -8,8 +8,7 @@
 //! parameter) and stores them as the protected setting `files.associations`; Close drops what
 //! was not saved.
 //!
-//! The window is always one of its own, as the settings are: the settings' Programs page opens
-//! it beside themselves (`docs/design.md` reasoned in the job file). `known.rs` keeps the rules
+//! The Programs page opens a separate associations window. `known.rs` keeps the rules
 //! and switches the context menu reads. The edits are `form.rs`, the keys `keys.rs`, the drawing
 //! `view.rs`.
 

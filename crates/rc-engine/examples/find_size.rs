@@ -1,5 +1,5 @@
 //! The measurements of the find-files search (RC-020-03) and the folder sizes (RC-020-06) over a
-//! large tree, through the engine and without the window (`docs/performance.md`).
+//! large tree, through the engine and without the window.
 //!
 //! ```text
 //! cargo run --release -p rc-engine --example find_size -- tree <root> <folders> <files-per-folder>

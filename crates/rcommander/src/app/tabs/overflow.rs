@@ -1,4 +1,4 @@
-//! A tab row that does not fit its panel (`docs/design.md`, Bars that do not fit; RC-010-21): as
+//! A tab row that does not fit its panel (RC-010-21): as
 //! many tabs as fit stay, in their order, the active one always among them, and `»` after them
 //! lists every tab; no tab is cut off. As the drive bar (`drive_bar/overflow.rs`), the widths are
 //! estimated from the font, here the list's (RC-010-17), as the view holds no renderer.

@@ -1,8 +1,8 @@
-//! The full view's columns (`docs/design.md`, Tables): which there are, their widths - the fixed
+//! The full view's columns: which there are, their widths - the fixed
 //! ones keep theirs, the name takes the rest - and the key a click on each title sorts by. The
 //! rows and the header both take them from here, so a title's click area is its whole column.
 //!
-//! The fixed widths are the person's (RC-010-20, `docs/design.md`, Resizing): dragged at a
+//! The fixed widths are the person's (RC-010-20): dragged at a
 //! title's left edge, shared by both panels as in Total Commander, kept as settings at the
 //! default list font size and scaled with the chosen one. In a panel too narrow for them they
 //! give way, down to their least widths, so the name keeps [`NAME_MIN`].

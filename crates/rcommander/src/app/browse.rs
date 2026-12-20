@@ -198,7 +198,7 @@ pub enum BrowseMsg {
 }
 
 /// "Browse..." for `field`, which holds `current`; disabled while the field takes no input, not
-/// drawn where the system has no file dialog (`docs/design.md`, Buttons).
+/// drawn where the system has no file dialog.
 pub fn button<'a>(field: PathField, current: &str, enabled: bool) -> Option<Element<'a, Message>> {
     (file_dialog::AVAILABLE || is_application(field)).then(|| {
         let open = Message::Browse(BrowseMsg::Open(field, current.to_owned()));

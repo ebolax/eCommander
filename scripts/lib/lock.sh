@@ -36,7 +36,7 @@
 #   RC_NO_SCCACHE=1 do not put sccache in front of rustc even where it is installed
 #   SCCACHE_CACHE_SIZE  the cache's ceiling (default 40G), read only by an sccache server this
 #                   run starts; a server already running keeps its size. The size that always
-#                   holds is `[cache.disk] size` in ~/.config/sccache/config (docs/development.md)
+#                   holds is `[cache.disk] size` in ~/.config/sccache/config
 
 # Resolved while this file is sourced, which is before the caller does its `cd "$ROOT"`; after
 # that a relative "$0" would no longer name the script.

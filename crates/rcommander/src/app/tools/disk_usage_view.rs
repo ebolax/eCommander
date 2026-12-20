@@ -1,6 +1,6 @@
 //! Drawing the disk-usage window (RC-100-98): the folder shown over its two tabs - the folders
 //! with their size, share (a bar), files and folders, or the largest files -, where the walk
-//! stands, and one button row. Names are cut in the middle; sizes follow `docs/design.md`.
+//! stands, and one button row. Names are cut in the middle.
 
 use iced::{
     Alignment, Background, Element, Length,

@@ -17,7 +17,7 @@ use crate::theme::{
     mnemonic::{self, Label},
 };
 
-/// The box of a dialog's checkbox (`docs/design.md`: 14, its label at 13).
+/// The box of a dialog's checkbox (14 px with a 13 px label).
 const CHECK_SIZE: f32 = 14.0;
 /// The space between the box and its label, as the checkbox keeps it.
 const CHECK_SPACING: f32 = CHECK_SIZE / 2.0;
@@ -78,9 +78,9 @@ pub fn keyed<'a, Message: Clone + 'a>(
     stop.letter(Label::parse(label).letter).into()
 }
 
-/// The space between a caption and the field under it (`docs/design.md`, a compact group).
+/// The space between a caption and the field under it in a compact group.
 const CAPTION_SPACING: f32 = 6.0;
-/// The space between a caption and the field beside it (`docs/design.md`, a form label).
+/// The space between a caption and the field beside it in a form.
 const BESIDE_SPACING: f32 = 8.0;
 
 /// A text field under its caption `label` (RC-110-78): the caption names the field and stays

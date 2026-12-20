@@ -144,7 +144,6 @@ rc_package_begin() {
 # profile $4.
 #
 # The bundled plugins this once carried in a `plugins/` folder went with the plugin system
-# (docs/PROJECT_STATE.md); the folder is no longer made.
 rc_package_payload() {
     local stage="$1" version="$2" target="$3" profile="$4"
     install -m 644 README.md LICENSE NOTICE "$stage/" || return 1

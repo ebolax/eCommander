@@ -1,10 +1,5 @@
 //! Foreign path shapes the program may be handed: a Windows drive letter in a stored name, and a
 //! path that reaches another machine.
-//!
-//! macOS is the only supported target (docs/PROJECT_STATE.md), so there are no long-path
-//! (`\\?\`) rewrites and no distribution shares to split. What is left is text judgement: names read
-//! an archive, a listing or a terminal may still be Windows-shaped, and a path that names a
-//! network share is refused before anything opens it.
 
 /// What a path reaches on another machine, from [`network_path`].
 #[derive(Debug, Clone, PartialEq, Eq)]

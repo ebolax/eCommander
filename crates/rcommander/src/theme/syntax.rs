@@ -1,4 +1,4 @@
-//! The colours of a plugin document's coloured text (RC-100-10, `docs/design.md` "Colour"): one
+//! The colours of a plugin document's coloured text (RC-100-10): one
 //! per token class, in the light and the dark look. A plugin names a class, never a colour, so
 //! it can neither make text unreadable nor look like eCommander's own controls. The colours are
 //! Visual Studio Code's Light+ and Dark+, held to 4.5:1 against `surface` (`theme_tests.rs`).
