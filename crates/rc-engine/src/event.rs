@@ -137,6 +137,8 @@ pub enum EngineEvent {
     /// The multi-rename dialog is wanted for a panel (`multi_rename.open_dialog`, Ctrl+M); the
     /// window opens it on the panel's selection.
     MultiRenameDialog { panel: PanelId },
+    /// The image the window should display, resolved before the panel can move again.
+    OpenImage { panel: PanelId, path: VfsPath },
     /// The diff window is wanted for two files (`compare.open_diff`, `compare.by_content`);
     /// the window opens it and compares them.
     CompareFiles { left: VfsPath, right: VfsPath },

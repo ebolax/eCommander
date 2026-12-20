@@ -173,3 +173,44 @@ async fn permanent_delete_confirms_the_clicked_panel_before_any_removal() {
         assert!(right.path().join("target.txt").exists());
     }
 }
+
+#[tokio::test]
+async fn default_application_follows_open_and_targets_the_clicked_panel() {
+    let left = tree(&[("other.png", "")]);
+    let right = tree(&[("a.png", ""), ("b.png", "")]);
+    let db = rc_db::Db::open_in_memory().await.unwrap();
+    db.set(rc_engine::settings::INTERNAL_IMAGES_KEY, &true)
+        .await
+        .unwrap();
+    let mut h = Harness::open_on_db(left.path(), right.path(), db).await;
+    let panel = PanelId::Right;
+    let pane = h.app.pane(panel);
+    let row = pane.state.index_of("b.png").unwrap() + usize::from(pane.has_parent_row());
+    h.send(Message::ContextMenu(ContextMessage::Row(panel, row)))
+        .await;
+    let open = h.app.context_menu.clone().unwrap();
+    assert_eq!(h.app.pane(panel).cursor_row(), row);
+    let index = open
+        .items
+        .iter()
+        .position(|item| item.choice == Choice::OpenDefault)
+        .unwrap();
+    let native = h.app.shell_request(&open);
+    assert_eq!(native.own[index - 1].title, "Open");
+    assert_eq!(native.own[index].title, "Open with Default Application");
+    assert!(native.own[index].key.is_none());
+    let effects = h.app.shell_closed(open.clone(), ShellOutcome::Run(index));
+    h.app.shell_closed(open, ShellOutcome::Failed);
+    let drawn = h.app.context_menu.as_ref().unwrap();
+    assert_eq!(drawn.items[index].choice, Choice::OpenDefault);
+    let clicked = h
+        .app
+        .on_context_menu(ContextMessage::Pick(Choice::OpenDefault));
+    for result in [effects, clicked] {
+        assert!(
+            matches!(result.as_slice(), [Effect::Dispatch(PanelId::Right, commands)]
+            if matches!(commands.as_slice(), [Command::ShellExecute { panel: Some(PanelId::Right), path: None }]))
+        );
+    }
+    assert!(h.app.context_menu.is_none());
+}

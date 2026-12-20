@@ -20,7 +20,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "start_menu.manager",
         class: CommandClass::GuiOnly,
-        summary: "Open the own commands' window at its Start menu tab (Change Start menu...)",
+        summary: "Open the own commands' window at its Start menu tab (Change Start menu)",
     },
     CommandSpec {
         id: "start_menu.move",

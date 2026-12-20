@@ -23,6 +23,18 @@ use crate::{
 };
 
 impl Engine {
+    /// A flat search result can belong to a folder neither panel currently lists.
+    /// Read that folder in the source panel's order without changing either panel.
+    pub async fn image_folder(
+        &self,
+        folder: &VfsPath,
+        sort: crate::SortOrder,
+        show_hidden: bool,
+    ) -> Result<Vec<rc_vfs::Entry>, EngineError> {
+        let vfs = self.vfs(folder)?;
+        Ok(crate::state::list_sorted(&vfs, folder, sort, show_hidden).await?)
+    }
+
     /// `files.read_text`.
     pub(crate) async fn read_text(&self, request: ReadTextRequest) -> Result<Outcome, EngineError> {
         let (path, window) = self.open_window(request.panel, &request.path).await?;

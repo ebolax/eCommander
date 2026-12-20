@@ -2,6 +2,36 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.0.16 - 2026-12-20
+
+### Added
+
+- An optional **internal image viewer** for JPEG, PNG, GIF, WebP, BMP and ICO files.
+  Enable **Settings > Folders > Open images in the internal viewer** to use it with
+  **Open**, **Enter** and double-clicks. The setting is off by default.
+  Use `cm_openimageinternal` to open a single image without changing the setting.
+- The viewer keeps small images at their original size and fits larger images to the
+  window while preserving their proportions. Zoom, pan and browse neighboring images
+  with the viewer controls or keyboard. Press **Esc** to close the viewer.
+- **Open with Default Application** in the file-list context menu opens the current
+  entry with macOS, bypassing the internal viewer and file associations in eCommander.
+
+### Changed
+
+- **Refresh** (**Ctrl+R** or **F2**) now updates **Feed to listbox** results in place.
+  It removes missing paths without rerunning the search. Use **Backspace** to return
+  to the original folder.
+- Removed unnecessary ellipses from menu items and standardized the remaining
+  ellipses in menus, buttons and status messages on the Unicode character (…).
+
+### Fixed
+
+- Copying files and other operations that refresh a panel no longer close fed search
+  results or duplicate groups. The cursor stays on the current result when possible,
+  and copying clears only the marks on successfully copied files.
+- Disabled macOS window tabbing to prevent **Show Tab Bar** and **Show All Tabs**
+  from appearing in **View** after closing a dialog. Panel tabs are unaffected.
+
 ## 1.0.15 - 2026-12-19
 
 ### Fixed

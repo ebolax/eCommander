@@ -32,6 +32,15 @@ pub(super) const FLUSH_EVERY: Duration = Duration::from_millis(200);
 /// every half second.
 pub(super) const ENTRIES_PER_MS: usize = 200;
 
+impl PanelState {
+    /// A fixed list of search hits, including grouped duplicate results.
+    pub fn is_feed(&self) -> bool {
+        self.flat
+            .as_ref()
+            .is_some_and(|flat| matches!(flat.source, FlatSource::Paths | FlatSource::Duplicates))
+    }
+}
+
 impl Engine {
     /// `panel.branch_view`: `show` starts the flat view of the panel's folder (with `selection`,
     /// of the selected folders and files, or the entry under the cursor); not `show` leaves it
@@ -133,12 +142,11 @@ impl Engine {
         Some(self.start_flat(id, path, flat.source, flat.plan))
     }
 
-    /// The folder a flat view was made from, for the Ctrl+R command; `None` when the panel shows
-    /// no flat view.
-    pub(crate) fn flat_root(&self, id: PanelId) -> Option<VfsPath> {
+    /// Only branch views return to their root on refresh.
+    pub(crate) fn branch_root(&self, id: PanelId) -> Option<VfsPath> {
         let state = self.state();
         let panel = state.panel(id);
-        panel.flat.as_ref().map(|_| panel.path.clone())
+        (panel.flat.is_some() && !panel.is_feed()).then(|| panel.path.clone())
     }
 
     /// The panel leaves its flat view into the folder of the entry under the cursor, the cursor
@@ -178,13 +186,23 @@ impl Engine {
     ) -> Result<Outcome, EngineError> {
         let vfs = self.vfs(&path)?;
         let run = next_run();
-        let (snapshot, show_hidden) = {
+        let (snapshot, show_hidden, updating_feed) = {
             let mut state = self.state();
             let show_hidden = state.show_hidden;
             let active = state.active == id;
             let panel = state.panel_mut(id);
-            let mut next = panel.next(path.clone(), Vec::new(), panel.sort, show_hidden);
-            next.flat = Some(FlatView {
+            // Keep the old rows visible until a reread of this exact plan is complete.
+            // A new search, even at the same root, owns a different plan.
+            let updating_feed = panel.is_feed()
+                && panel
+                    .flat
+                    .as_ref()
+                    .is_some_and(|flat| Arc::ptr_eq(&flat.plan, &plan));
+            if !updating_feed {
+                *panel = panel.next(path.clone(), Vec::new(), panel.sort, show_hidden);
+            }
+            panel.show_hidden = show_hidden;
+            panel.flat = Some(FlatView {
                 source,
                 loading: true,
                 truncated: false,
@@ -192,17 +210,21 @@ impl Engine {
                 plan: Arc::clone(&plan),
                 run,
             });
-            *panel = next;
-            (panel.snapshot(id, active), show_hidden)
+            (panel.snapshot(id, active), show_hidden, updating_feed)
         };
         self.publish(EngineEvent::Panel {
             panel: id,
-            change: PanelChange::Navigated,
+            change: if updating_feed {
+                PanelChange::Listing
+            } else {
+                PanelChange::Navigated
+            },
         });
         let filler = Filler {
             engine: self.clone(),
             panel: id,
             run,
+            updating_feed,
             found: Vec::new(),
             skipped: 0,
             truncated: false,
@@ -266,6 +288,7 @@ struct Filler {
     engine: Engine,
     panel: PanelId,
     run: u64,
+    updating_feed: bool,
     found: Vec<Entry>,
     skipped: u64,
     truncated: bool,
@@ -376,6 +399,10 @@ impl Filler {
                 if !self.shown_in(panel) {
                     return false;
                 }
+                if self.updating_feed && !done {
+                    self.last_flush = Instant::now();
+                    return true;
+                }
                 (panel.sort, names_for(&panel.path))
             };
             // Sorted outside the lock: the state never waits on a long sort.
@@ -396,8 +423,18 @@ impl Filler {
                     return true;
                 }
                 let cursor = panel.cursor_entry().map(|entry| entry.name.clone());
-                panel.entries = sorted.into();
-                panel.cursor = cursor.and_then(|name| panel.index_of(&name)).unwrap_or(0);
+                if self.updating_feed {
+                    panel.relist(sorted.into());
+                    let listed = by_name(&panel.entries);
+                    panel.cursor = cursor
+                        .as_ref()
+                        .and_then(|name| listed.get(name.as_str()).copied())
+                        .unwrap_or_else(|| panel.cursor.min(panel.entries.len().saturating_sub(1)));
+                    panel.selection = panel.selection.still_listed(&listed);
+                } else {
+                    panel.entries = sorted.into();
+                    panel.cursor = cursor.and_then(|name| panel.index_of(&name)).unwrap_or(0);
+                }
                 if let Some(flat) = panel.flat.as_mut() {
                     flat.loading = !done;
                     flat.truncated = self.truncated;

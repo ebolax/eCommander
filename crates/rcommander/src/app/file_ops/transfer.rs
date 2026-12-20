@@ -56,7 +56,7 @@ impl App {
         if kind == FileDialog::NewText {
             // No job: the file is made and handed to the editor at once.
             let mut commands = vec![command];
-            commands.extend(run::follow_commands(panel, &follow, true));
+            commands.extend(run::follow_commands(panel, &follow, !self.engine.panel(panel).is_feed()));
             return vec![Effect::Dispatch(panel, commands)];
         }
         effects.push(Effect::Ops(Submit {

@@ -44,7 +44,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "button_bar.manager",
         class: CommandClass::GuiOnly,
-        summary: "Open the button bars' window (Configuration > Button bar...)",
+        summary: "Open the button bars' window (Configuration > Button bar)",
     },
     CommandSpec {
         id: "button_bar.rename",

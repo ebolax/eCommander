@@ -2,18 +2,11 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rc_engine::{Entry, VfsPath, extension};
+use rc_engine::{Entry, VfsPath, file_content::sniff::is_picture};
 use rc_vfs::BackendId;
 
 use super::settings::ThumbSettings;
 use super::picture;
-
-/// The extensions of the pictures eCommander decodes itself (`picture::decode`): PNG, JPEG,
-/// GIF, WebP, BMP and ICO. The content decides the decoder; a file that is none of them gets
-/// none.
-const PICTURES: &[&str] = &[
-    "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "bmp", "dib", "ico",
-];
 
 /// The most of a file on a server, a device or in an archive read for its tile.
 pub const REMOTE_MAX_BYTES: u64 = 32 * 1024 * 1024;
@@ -82,7 +75,7 @@ impl ThumbKey {
 /// archive gets one only with `thumbnails.remote`, and only a picture of at most
 /// [`REMOTE_MAX_BYTES`].
 pub fn source(entry: &Entry, dir: &VfsPath, settings: &ThumbSettings) -> Option<Source> {
-    if entry.is_dir_like() || entry.size == 0 {
+    if !is_picture(entry) || entry.size == 0 {
         return None;
     }
     let local = dir.backend == BackendId::Local;
@@ -94,10 +87,6 @@ pub fn source(entry: &Entry, dir: &VfsPath, settings: &ThumbSettings) -> Option<
     } else {
         REMOTE_MAX_BYTES
     };
-    let ext = extension(entry).to_ascii_lowercase();
-    if PICTURES.contains(&ext.as_str()) {
-        return (entry.size <= limit).then_some(Source::Picture);
-    }
-    None
+    (entry.size <= limit).then_some(Source::Picture)
 }
 

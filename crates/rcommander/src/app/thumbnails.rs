@@ -21,7 +21,7 @@ mod disk;
 mod jpeg;
 mod key;
 mod load;
-mod picture;
+pub(super) mod picture;
 mod settings;
 
 use std::{collections::HashSet, ops::Range, sync::Arc};

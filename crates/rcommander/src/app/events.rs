@@ -44,6 +44,7 @@ impl App {
             // The internal associations' window (RC-100-91).
             EngineEvent::AssociationsWindow => self.open_associations(),
             EngineEvent::UserCommandAsk(ref request) => self.ask_params((**request).clone()),
+            EngineEvent::OpenImage { panel, ref path } => self.show_image(panel, path.clone()),
             EngineEvent::WindowRow { ref name } => self.window_row(name),
             EngineEvent::RunAsAdminPending => {
                 self.show_info(t!("user_commands.admin_pending").to_owned());

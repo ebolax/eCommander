@@ -203,7 +203,10 @@ fn file_menu_places_here_actions_immediately_after_their_original_actions() {
         ]
     );
     assert_eq!(items.get(start + 4), Some(&BarItem::Separator));
-    for (offset, label) in [(1, "Pack Here..."), (3, "Unpack Here...")] {
+    for (offset, label) in [
+        (1, "Pack Here\u{2026}"),
+        (3, "Unpack Here\u{2026}"),
+    ] {
         let BarItem::Entry { text, .. } = &items[start + offset] else {
             unreachable!()
         };
@@ -261,4 +264,20 @@ fn menu_uses_the_current_shortcut_after_assignment_and_removal() {
     assert_eq!(label(&map), format!("{original}\t⇧⌘F12"));
     map.unassign(&key).unwrap();
     assert_eq!(label(&map), original);
+}
+
+#[test]
+fn menu_labels_distinguish_prompts_from_immediate_actions_and_windows() {
+    for (id, label) in [
+        ("copy", "Copy\u{2026}"),
+        ("mkdir", "New folder\u{2026}"),
+        ("checksum_create", "Create checksum files\u{2026}"),
+        ("checksum_verify", "Verify checksums"),
+        ("compare.by_content", "Compare by content"),
+        ("file.properties", "Properties"),
+        ("queue.window", "Queue"),
+        ("settings", "Settings"),
+    ] {
+        assert_eq!(i18n::code_text("menubar", id), label, "{id}");
+    }
 }

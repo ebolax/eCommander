@@ -24,11 +24,12 @@ fn moving_an_existing_shortcut_is_respected_by_the_native_menu() {
         false,
         |key| (key == &rename_chord()).then(|| moved.clone()),
     );
-    assert_eq!(native[0].key(), Some(&moved));
+    assert_eq!(native[0].choice, Choice::OpenDefault);
+    assert_eq!(native[1].key(), Some(&moved));
     assert_eq!(
         native.len(),
-        5,
-        "rename, archive actions, name and full-path copy"
+        6,
+        "default application, rename, archive actions, name and full-path copy"
     );
 }
 

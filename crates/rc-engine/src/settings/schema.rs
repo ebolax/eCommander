@@ -190,6 +190,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     folders::RIGHT_START,
     folders::OVERWRITE_TIME_DIFF,
     folders::QUEUE_SOUND,
+    folders::INTERNAL_IMAGES,
     folders::PROPERTIES_AUTO_COUNT,
     workspaces::APPLY_MODE,
     workspaces::ON_START,

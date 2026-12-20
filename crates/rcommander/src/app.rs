@@ -39,6 +39,7 @@ mod file_ops;
 pub(crate) mod harness;
 mod hostkeys;
 mod icons;
+mod image_viewer;
 mod intercepts;
 mod internal_command;
 mod keys;
@@ -141,6 +142,7 @@ pub struct App {
     icons: icons::Icons,
     /// The tab rows, the open popup and the hotlist dialog.
     pub tabs: tabs::TabsUi,
+    image_viewer: image_viewer::Viewer,
     /// The file operations' dialogs and jobs.
     pub file_ops: file_ops::FileOps,
     /// The command line under the panels and the quick search (RC-010-08).
@@ -237,6 +239,7 @@ impl App {
             host_keys: hostkeys::HostKeyDialogs::default(),
             icons: icons::Icons::default(),
             tabs: tab_rows,
+            image_viewer: image_viewer::Viewer::default(),
             file_ops: file_ops::FileOps::default(),
             cmdline: cmdline::CmdLine::default(),
             search: None,
@@ -453,6 +456,7 @@ impl App {
             Message::Associations(message) => return self.on_associations(message),
             Message::Tools(message) => return self.on_tools(message),
             Message::ButtonBar(message) => return self.on_button_bar(message),
+            Message::ImageViewer(id, action) => return self.update_image(id, action),
             Message::InternalCommand(message) => return self.on_internal_command(message),
             // The intercept closes the editor; without one open there is nothing to close;
             // `Refocus` is the queue's.

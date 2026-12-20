@@ -10,7 +10,6 @@ use crate::{
     SortOrder,
     archives::entry_name,
     drives::drive_key,
-    flat::FlatSource,
     state::{by_name, list_sorted, unlisted},
 };
 
@@ -64,10 +63,7 @@ impl Engine {
         let id = self.resolve(panel);
         let current = self.state().panel(id).path.clone();
         // Up first dismisses fed search results at their root, rather than skipping that folder.
-        let search_results =
-            self.state().panel(id).flat.as_ref().is_some_and(|flat| {
-                matches!(flat.source, FlatSource::Paths | FlatSource::Duplicates)
-            });
+        let search_results = self.state().panel(id).is_feed();
         if target == ".." && search_results {
             return self.show_path(id, current).await;
         }
@@ -147,9 +143,7 @@ impl Engine {
         Ok(Outcome::Panel(snapshot))
     }
 
-    /// The `panel.refresh` command (Ctrl+R, F2): a flat view (Ctrl+B, find results) is left for
-    /// the folder it was made from (owner, 2026-10-18: Ctrl+R brings the folders back); any other
-    /// panel is read again ([`Engine::refresh`], which a changed view re-reads flat views with).
+    /// Refresh keeps search results but returns branch views to their original folder.
     /// A panel on a portable device that a job writes to is refused as `device_busy` with
     /// `panels.device_transfer_hint` on (`device_transfer.rs`).
     pub(crate) async fn refresh_command(
@@ -159,7 +153,7 @@ impl Engine {
         let id = self.resolve(panel);
         // A device taking a transfer answers no listing until it is over (RC-110-16).
         self.refuse_busy_device(id).await?;
-        match self.flat_root(id) {
+        match self.branch_root(id) {
             Some(root) => self.show_path(id, root).await,
             None => self.refresh(Some(id)).await,
         }
@@ -184,7 +178,7 @@ impl Engine {
             let active = state.active == id;
             let panel = state.panel_mut(id);
             // A panel that moved on while the listing ran keeps where it went.
-            if panel.path == path {
+            if panel.path == path && panel.flat.is_none() {
                 let mut next = panel.next(path, entries, sort, show_hidden);
                 next.archive = archive;
                 // One index for the cursor and every selected name: the folder is not searched

@@ -99,6 +99,9 @@ impl App {
     /// While a modal dialog's window is open, the main window takes no click.
     pub fn window_view(&self, id: window::Id) -> Element<'_, Message> {
         let tokens = theme::tokens(self.dark);
+        if let Some(viewer) = self.image_viewer.window(id) {
+            return viewer.view();
+        }
         let kind = self.dialog_windows.kind_of(id);
         let mut layers = match kind {
             Some(DialogWindow::Queue) => {
@@ -307,7 +310,7 @@ impl App {
             };
             return Task::done(Message::DialogWindow(ready));
         }
-        let (id, opened) = window::open(dialog_settings(kind, geometry));
+        let (id, opened) = crate::platform::native_window::open(dialog_settings(kind, geometry));
         self.dialog_windows.opening(kind, id, geometry);
         opened.map(move |id| {
             Message::DialogWindow(DialogWindowMsg::Ready {

@@ -286,7 +286,7 @@ impl App {
             window.platform_specific.titlebar_transparent = true;
             window.platform_specific.fullsize_content_view = true;
         }
-        let (main, opened) = window::open(window);
+        let (main, opened) = crate::platform::native_window::open(window);
         let mut app = Self::new(setup.engine, setup.keymap);
         app.dialog_windows = DialogWindows::new(main, setup.dialogs);
         app.db = setup.db;
@@ -351,8 +351,9 @@ impl App {
         let start = Task::batch(start.collect::<Vec<_>>());
         // Once the main window is open: whether the menu bar shows - the bar is attached
         // to the window then (RC-080-18).
-        let opened = opened
-            .discard()
+        // Opt out before AppKit creates the first window.
+        let opened = window::allow_automatic_tabbing(false)
+            .chain(opened.discard())
             .chain(app.menu_bar_task())
             // Beside it the terminal shells, whose search of PATH may take a moment (RC-110-64).
             .chain(Task::batch([Task::future(crate::term::load_shells(

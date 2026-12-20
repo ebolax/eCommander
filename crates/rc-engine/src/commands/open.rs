@@ -1,8 +1,5 @@
-//! `file.open`, what Enter does in Total Commander: a directory is shown in the panel; a file an
-//! internal association takes runs that rule's `open` (RC-100-91, `associations/run.rs`; an
-//! archive only by a rule naming its extension); an archive is shown in the panel too (by its
-//! extension, while `archive.enter_opens` is on); any other entry is handed to the system - a
-//! program starts, a document opens in the program associated with it through macOS `open`.
+//! Ordinary opens navigate folders, then check the internal image viewer, associations,
+//! archive browsing and finally macOS. An archive association must name its extension.
 //! `file.shell_execute` bypasses panel browsing and internal associations, so local application
 //! bundles launch instead of being entered as directories. A file inside an archive is unpacked into a
 //! temporary folder first, read-only; a file on a server is fetched into a watched copy
@@ -16,8 +13,9 @@ use rc_vfs::{BackendId, Entry, EntryKind, VfsError, VfsPath};
 use super::panel::resolve_path;
 use crate::recover::LogPanic as _;
 use crate::{
-    Engine, EngineError, Outcome, PanelId, archives::opens_on_enter, mcp_questions::check_mcp_pin,
-    remote_edit::OpenRemote,
+    Engine, EngineError, EngineEvent, Outcome, PanelId, archives::opens_on_enter,
+    file_content::sniff::is_picture, mcp_questions::check_mcp_pin, remote_edit::OpenRemote,
+    settings::INTERNAL_IMAGES_KEY,
 };
 
 impl Engine {
@@ -59,18 +57,18 @@ impl Engine {
             (panel.path.clone(), panel.cursor_entry().cloned())
         };
         let listed = cursor.clone().filter(|_| path.is_none());
-        let (target, is_dir) = match path {
+        let (target, is_dir, picture) = match path {
             Some(path) => {
                 let target = resolve_path(&directory, path);
                 let entry = self.vfs(&target)?.stat(&target.path).await?;
                 let is_dir = entry.is_dir_like();
-                (target, is_dir)
+                (target, is_dir, is_picture(&entry))
             }
             None => match cursor {
                 Some(entry) => {
                     let target = directory.join(&entry.name);
                     let is_dir = self.leads_to_dir(&target, &entry).await?;
-                    (target, is_dir)
+                    (target, is_dir, is_picture(&entry))
                 }
                 None => return Ok(Outcome::Panel(self.snapshot(Some(id)))),
             },
@@ -79,6 +77,11 @@ impl Engine {
             // The path as it is: a name that is no UTF-8 would not survive a round trip through
             // text (RC-080-50).
             return self.show_path(id, target).await;
+        }
+        // All ordinary opens, including a double-click's queued cursor change, resolve here.
+        if !system_only && picture && self.setting_on(INTERNAL_IMAGES_KEY).await {
+            self.publish(EngineEvent::OpenImage { panel: id, path: target });
+            return Ok(Outcome::Panel(self.snapshot(Some(id))));
         }
         if is_dir && target.backend != BackendId::Local {
             // A remote/archive directory cannot be handed to Launch Services as a local bundle.

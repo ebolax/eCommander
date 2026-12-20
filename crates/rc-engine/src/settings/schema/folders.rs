@@ -2,6 +2,18 @@
 
 use super::{LEFT_START_KEY, RIGHT_START_KEY, SettingKind, SettingPage, SettingSpec};
 
+pub const INTERNAL_IMAGES_KEY: &str = "folders.internal_images";
+
+pub(super) const INTERNAL_IMAGES: SettingSpec = SettingSpec {
+    key: INTERNAL_IMAGES_KEY,
+    page: SettingPage::Folders,
+    kind: SettingKind::Bool { default: false },
+    label: "setting.folders.internal_images",
+    help: "setting.folders.internal_images.help",
+    protected: false,
+    restart: false,
+};
+
 pub const PROPERTIES_AUTO_COUNT_KEY: &str = "properties.auto_count_sizes";
 
 pub(super) const PROPERTIES_AUTO_COUNT: SettingSpec = SettingSpec {

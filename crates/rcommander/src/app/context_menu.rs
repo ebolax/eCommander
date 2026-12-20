@@ -356,6 +356,13 @@ impl App {
     fn run_entry(&mut self, panel: PanelId, choice: Choice) -> Vec<Effect> {
         self.context_menu = None;
         match choice {
+            Choice::OpenDefault => vec![Effect::Dispatch(
+                panel,
+                vec![Command::ShellExecute {
+                    panel: Some(panel),
+                    path: None,
+                }],
+            )],
             Choice::DeletePermanent(_) => {
                 self.open_file_dialog(panel, rc_engine::FileDialog::DeletePermanent)
             }

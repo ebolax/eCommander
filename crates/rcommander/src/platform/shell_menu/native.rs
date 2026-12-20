@@ -2,7 +2,7 @@
 
 #![allow(
     unsafe_code,
-    reason = "borrowed AppKit window handle, menu selectors and typed sharing items"
+    reason = "AppKit menu selectors and typed sharing items"
 )]
 
 use std::cell::RefCell;
@@ -12,12 +12,11 @@ use objc2::{
     AnyThread, DefinedClass, MainThreadOnly, rc::Retained, runtime::NSObjectProtocol, sel,
 };
 use objc2_app_kit::{
-    NSEventModifierFlags, NSMenu, NSMenuItem, NSSharingServicePicker, NSView, NSWorkspace,
+    NSEventModifierFlags, NSMenu, NSMenuItem, NSSharingServicePicker, NSWorkspace,
 };
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSCopying, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL,
 };
-use raw_window_handle::RawWindowHandle;
 use tokio::sync::oneshot;
 
 use super::{
@@ -67,7 +66,7 @@ pub(super) fn show_action(
     let Some(urls): Option<Vec<_>> = paths.iter().map(NSURL::from_file_path).collect() else {
         return ready(ShellOutcome::Failed);
     };
-    let Some(view) = native_view(window) else {
+    let Some(view) = crate::platform::native_window::native_view(window, mtm) else {
         return ready(ShellOutcome::Failed);
     };
     let Some(native_window) = view.window() else {
@@ -238,14 +237,6 @@ pub(super) fn show_action(
         None if chosen || source.ivars().service_used.get() => ready(ShellOutcome::Invoked),
         None => ready(ShellOutcome::Dismissed),
     }
-}
-
-fn native_view(window: &dyn window::Window) -> Option<Retained<NSView>> {
-    let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
-        return None;
-    };
-    // SAFETY: Called only on Iced's main thread with a borrowed live AppKit view.
-    unsafe { Retained::retain(handle.ns_view.as_ptr().cast::<NSView>()) }
 }
 
 fn new_menu(title: &str, mtm: MainThreadMarker) -> Retained<NSMenu> {

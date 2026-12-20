@@ -7,6 +7,15 @@ use serde::{Deserialize, Serialize};
 
 use super::{Detected, encoding::TextEncoding};
 
+/// Supported names for opening images and requesting thumbnails. The decoder checks the bytes.
+pub fn is_picture(entry: &crate::Entry) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "bmp", "dib", "ico",
+    ];
+    let extension = crate::extension(entry);
+    EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext))
+}
+
 /// Supported image signatures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

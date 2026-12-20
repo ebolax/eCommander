@@ -36,6 +36,7 @@ impl App {
             return effects;
         }
         match name {
+            "file.open_image_internal" => return self.open_current_image(),
             "rclone.sync" => {
                 return self.run_bound(rc_engine::Command::RcloneSync {
                     panel: Some(self.active),

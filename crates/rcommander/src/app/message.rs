@@ -30,6 +30,7 @@ use crate::theme::{
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    ImageViewer(window::Id, super::image_viewer::Action),
     AdminPrompt(rc_vfs::privileged::Prompt),
     AdminFinished,
     /// A transient status message reached its display deadline.

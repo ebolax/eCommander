@@ -131,6 +131,8 @@ impl Action {
 pub enum Choice {
     /// What this key runs, as if pressed.
     Key(Chord),
+    /// Ask macOS to open the clicked entry, bypassing internal viewers and associations.
+    OpenDefault,
     /// Open the confirmation for the clicked panel regardless of shortcut changes.
     DeletePermanent(Option<Chord>),
     /// Keep the action available even when its shortcut is unassigned.
@@ -157,7 +159,10 @@ impl Item {
         match &self.choice {
             Choice::Key(chord) => Some(chord),
             Choice::Clipboard(_, key) | Choice::DeletePermanent(key) => key.as_ref(),
-            Choice::Internal(_) | Choice::CopyNames(_) | Choice::Association { .. } => None,
+            Choice::OpenDefault
+            | Choice::Internal(_)
+            | Choice::CopyNames(_)
+            | Choice::Association { .. } => None,
         }
     }
 }
@@ -198,21 +203,31 @@ pub fn items(
         (Target::Entries(_), false) => &Action::FOR_ENTRIES,
     };
     let verify = (checksums && matches!(target, Target::Entries(_))).then_some(Action::Verify);
-    let keys = actions.iter().copied().chain(verify).filter_map(|action| {
-        let standard: Chord = action.keys().parse().ok()?;
+    let mut items = Vec::new();
+    for action in actions.iter().copied().chain(verify) {
+        let standard: Chord = action.keys().parse().expect("standard context menu chord");
         let choice = if action == Action::DeletePermanent {
             if !permanent || !matches!(target, Target::Entries(names) if !names.is_empty()) {
-                return None;
+                continue;
             }
-            Choice::DeletePermanent(key(&standard))
+            Some(Choice::DeletePermanent(key(&standard)))
         } else {
-            Choice::Key(key(&standard)?)
+            key(&standard).map(Choice::Key)
         };
-        Some(Item {
-            label: action.label(over_shell).to_owned(),
-            choice,
-        })
-    });
+        if let Some(choice) = choice {
+            items.push(Item {
+                label: action.label(over_shell).to_owned(),
+                choice,
+            });
+        }
+        // This action remains available even when Open has no assigned key.
+        if action == Action::Open && matches!(target, Target::Entries(names) if !names.is_empty()) {
+            items.push(Item {
+                label: t!("context_menu.open_default").to_owned(),
+                choice: Choice::OpenDefault,
+            });
+        }
+    }
     let copies: &[NameFormat] = match target {
         Target::Folder => &[],
         Target::Entries(_) => &COPY,
@@ -233,9 +248,9 @@ pub fn items(
             },
         ]
     });
-    keys.chain(archives.into_iter().flatten())
-        .chain(copies)
-        .collect()
+    items.extend(archives.into_iter().flatten());
+    items.extend(copies);
+    items
 }
 
 pub fn clipboard_items(

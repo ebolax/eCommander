@@ -21,9 +21,9 @@ use crate::{
     i18n::{error_text, t},
 };
 
-/// The commands that follow a finished operation of `panel`; `done` when it went through, so
-/// the cursor may go to what it made.
-pub fn follow_commands(panel: PanelId, follow: &FollowUp, done: bool) -> Vec<Command> {
+/// Commands following a finished operation. Only place the cursor on a created name
+/// when the operation succeeded and the panel can show it.
+pub fn follow_commands(panel: PanelId, follow: &FollowUp, place_cursor: bool) -> Vec<Command> {
     let refresh = |panel| Command::Refresh { panel: Some(panel) };
     match follow {
         FollowUp::Transfer { .. } | FollowUp::Refresh | FollowUp::StagedClipboard(_) => {
@@ -32,7 +32,7 @@ pub fn follow_commands(panel: PanelId, follow: &FollowUp, done: bool) -> Vec<Com
         FollowUp::Delete => vec![refresh(panel)],
         FollowUp::Cursor(name) => {
             let mut commands = vec![refresh(panel)];
-            if let (true, Some(name)) = (done, name) {
+            if let (true, Some(name)) = (place_cursor, name) {
                 commands.push(Command::SetCursor {
                     panel: Some(panel),
                     target: cursor_on(name),
@@ -289,7 +289,9 @@ impl App {
         let batch_left = later || self.file_ops.jobs.batch_followed(snapshot.batch);
         if !batch_left {
             let clean = completed && snapshot.failures.is_empty();
-            commands.extend(follow_commands(panel, &done.follow, clean));
+            // Newly created names are not part of the fixed search result.
+            let place_cursor = clean && !self.engine.panel(panel).is_feed();
+            commands.extend(follow_commands(panel, &done.follow, place_cursor));
             if done.follow == (FollowUp::Transfer { deselect: true }) {
                 commands.retain(|command| match command {
                     Command::Refresh { panel: Some(id) } => {
@@ -344,14 +346,22 @@ impl App {
         kinds
             .into_iter()
             .flat_map(jobs::sources_of)
-            .filter(|source| source.path.parent() == Some(state.path.path.as_path()))
+            .filter(|source| source.backend == state.path.backend)
             .filter(|source| {
                 !failures
                     .iter()
                     .any(|failure| failure.path.path.starts_with(&source.path))
             })
-            .filter_map(|source| source.path.file_name())
-            .map(|name| name.to_string_lossy().into_owned())
+            .filter_map(|source| {
+                if state.is_feed() {
+                    let name = source.path.strip_prefix(&state.path.path).unwrap_or(&source.path);
+                    Some(name.to_string_lossy().into_owned())
+                } else if source.path.parent() == Some(state.path.path.as_path()) {
+                    Some(source.path.file_name()?.to_string_lossy().into_owned())
+                } else {
+                    None
+                }
+            })
             .filter(|name| state.selection.contains(name))
             .collect()
     }

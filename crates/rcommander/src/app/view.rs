@@ -32,6 +32,9 @@ impl App {
     /// The main window's title, fixed as Total Commander's (owner, 2026-10-18): name, version
     /// and author; the panels show the path. A dialog's window has the dialog's.
     pub(in crate::app) fn title(&self, id: iced::window::Id) -> String {
+        if let Some(viewer) = self.image_viewer.window(id) {
+            return viewer.title.clone();
+        }
         self.window_title(id)
     }
 

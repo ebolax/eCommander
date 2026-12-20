@@ -34,56 +34,18 @@ impl App {
         // Every event, captured or not: a terminal captures the keys it handles - the toggle
         // among them - and every click inside it.
         // A key a widget used is told apart, so a prompt's typing never runs a panel's key.
-        let input = event::listen_with(|event, status, id| match event {
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                key,
-                modified_key,
-                physical_key,
-                modifiers,
-                text,
-                ..
-            }) => keymap::pressed(&key, &modified_key, physical_key, modifiers).map(|chord| {
-                match status {
-                    event::Status::Captured => Message::KeyCaptured(chord),
-                    // A typed character may be the command line's (RC-010-08).
-                    event::Status::Ignored => super::cmdline::key_message(chord, text.as_deref()),
+        // Route input by window before a printable key becomes command-line text.
+        let input = event::listen_with(|event, status, id| Some((event, status, id)))
+            .with((self.records_shortcut(), self.image_viewer.id()))
+            .filter_map(|((recording, viewer), (event, status, id))| {
+                if viewer == Some(id) {
+                    return super::image_viewer::input(id, event);
                 }
-            }),
-            Event::Mouse(mouse::Event::ButtonPressed(_)) => Some(Message::Press),
-            Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => Some(
-                Message::FileOps(super::file_ops::FileOpsMsg::Modifiers(modifiers)),
-            ),
-            // iced reports the corner divided by the text size's scale as well, but places a
-            // window at a position without it: kept as the place it opens at (RC-110-79).
-            Event::Window(window::Event::Moved(at)) => {
-                let scale = crate::theme::access::text_scale();
-                let at = iced::Point::new(at.x * scale, at.y * scale);
-                Some(Message::WindowChanged(id, WindowChange::Moved(at)))
-            }
-            Event::Window(window::Event::Resized(size)) => {
-                Some(Message::WindowChanged(id, WindowChange::Resized(size)))
-            }
-            Event::Window(window::Event::CloseRequested) => Some(Message::CloseRequested(id)),
-            // Which window has the keyboard: a modeless dialog's own window - the queue, the
-            // connection manager, find files, compare - takes keys only then.
-            Event::Window(window::Event::Focused) => {
-                Some(Message::Queue(QueueMsg::Focused(id, true)))
-            }
-            Event::Window(window::Event::Unfocused) => {
-                Some(Message::Queue(QueueMsg::Focused(id, false)))
-            }
-            Event::Window(window::Event::FileDropped(path)) => {
-                Some(super::drag::file_dropped(path))
-            }
-            _ => None,
-        });
-        // Capture the recording state with this subscription, so the Enter that activates
-        // Record is still ignored, while later keys captured by widgets can be recorded.
-        let input = input
-            .with(self.records_shortcut())
-            .map(|(recording, message)| match (recording, message) {
-                (true, Message::KeyCaptured(chord)) => Message::Key(chord),
-                (_, message) => message,
+                let message = window_input(event, status, id)?;
+                Some(match (recording, message) {
+                    (true, Message::KeyCaptured(chord)) => Message::Key(chord),
+                    (_, message) => message,
+                })
             });
         let mut all = vec![
             input,
@@ -185,4 +147,46 @@ fn admin_prompts() -> impl Stream<Item = Message> {
             .await
             .map(|prompt| (Message::AdminPrompt(prompt), ()))
     })
+}
+
+fn window_input(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
+    match event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            modified_key,
+            physical_key,
+            modifiers,
+            text,
+            ..
+        }) => keymap::pressed(&key, &modified_key, physical_key, modifiers).map(|chord| {
+            match status {
+                event::Status::Captured => Message::KeyCaptured(chord),
+                // A typed character may be the command line's (RC-010-08).
+                event::Status::Ignored => super::cmdline::key_message(chord, text.as_deref()),
+            }
+        }),
+        Event::Mouse(mouse::Event::ButtonPressed(_)) => Some(Message::Press),
+        Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => Some(Message::FileOps(
+            super::file_ops::FileOpsMsg::Modifiers(modifiers),
+        )),
+        // iced reports the corner divided by the text size's scale as well, but places a
+        // window at a position without it: kept as the place it opens at (RC-110-79).
+        Event::Window(window::Event::Moved(at)) => {
+            let scale = crate::theme::access::text_scale();
+            let at = iced::Point::new(at.x * scale, at.y * scale);
+            Some(Message::WindowChanged(id, WindowChange::Moved(at)))
+        }
+        Event::Window(window::Event::Resized(size)) => {
+            Some(Message::WindowChanged(id, WindowChange::Resized(size)))
+        }
+        Event::Window(window::Event::CloseRequested) => Some(Message::CloseRequested(id)),
+        // Which window has the keyboard: a modeless dialog's own window - the queue, the
+        // connection manager, find files, compare - takes keys only then.
+        Event::Window(window::Event::Focused) => Some(Message::Queue(QueueMsg::Focused(id, true))),
+        Event::Window(window::Event::Unfocused) => {
+            Some(Message::Queue(QueueMsg::Focused(id, false)))
+        }
+        Event::Window(window::Event::FileDropped(path)) => Some(super::drag::file_dropped(path)),
+        _ => None,
+    }
 }

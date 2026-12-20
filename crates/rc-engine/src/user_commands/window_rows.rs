@@ -18,6 +18,7 @@ pub const ROWS: &[&str] = &[
     "copy_names",
     "disconnect",
     "file.associations",
+    "file.open_image_internal",
     "forwards.stop_all",
     "hotlist.add_current",
     "hotlist.configure",

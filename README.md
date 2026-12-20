@@ -59,7 +59,9 @@ brew uninstall --cask ebolax/tap/ecommander
   compressed TAR formats; direct gzip output; RAR reading and extraction. Creating or updating
   RAR archives requires a separate RAR executable configured in Settings.
 - **File tools:** search by name and content, duplicate detection, directory synchronization,
-  built-in content comparison, checksums and multi-rename.
+  built-in content comparison, checksums, multi-rename and an optional image viewer.
+- **[Command Palette](#command-palette)** lets you find and run actions by name or
+  shortcut with **Cmd+Shift+P**.
 - **Terminal workflow:** embedded local and SSH terminals, a command line, and configurable
   external terminal, viewer and editor applications.
 - **Customization:** editable shortcuts, user commands, button bars, themes and workspaces.
@@ -93,6 +95,7 @@ eCommander's file actions alongside macOS actions:
 
 | Action | Behavior |
 |---|---|
+| **Open with Default Application** | Open the current entry with the macOS default application, bypassing internal associations and the image viewer. |
 | **Open With** | Choose an application from the handlers discovered through macOS Launch Services. |
 | **Show in Finder** | Reveal the selected files or folders in Finder. |
 | **Get Info** | Request Finder's information window for the selected items. |
@@ -122,7 +125,7 @@ internal-command workflow or assigned shortcuts, subject to the same local-file 
 ### Other native features
 
 - **macOS menu bar:** commands show their first assigned shortcut in parentheses,
-  for example **Copy... (F5)**. Changing a shortcut updates the menu label.
+  for example **Copy… (F5)**. Changing a shortcut updates the menu label.
 - Choose **Window → Fill** to expand the active window to the available desktop area
   while staying out of full-screen mode. macOS provides this command.
 - **System file icons:** local entries can use macOS icons for the actual files, folders and
@@ -150,6 +153,22 @@ Native integrations require a usable macOS application session. The **Current li
 section describes the limits of automated verification for Quick Look, icons and native UI
 behavior.
 
+## Command Palette
+
+Press **Cmd+Shift+P** or choose **Help > Command palette** to find and run an action,
+including commands without an assigned shortcut. The internal command is
+`cm_commandpalette`.
+
+1. Type part of a command name or shortcut. Matching ignores case and checks every
+   word you type. For example, `rename multi` finds **Multi-rename tool**.
+2. Use **Up** and **Down** to select a result, or **Page Up** and **Page Down** to
+   move through longer lists.
+3. Press **Enter** to run the selected action or **Esc** to close the palette.
+
+The palette also lists themes, saved workspaces, column sets, user commands and
+Start menu entries. For example, activate a panel, type `column set` and choose a
+saved layout to apply it to that panel.
+
 ## Internal commands
 
 eCommander exposes built-in actions through named **internal commands**. Names such as
@@ -169,7 +188,7 @@ list while preserving the command text.
   **Kind: Internal** and enter a command name in the **Command** field. The shared
   **Add internal command** picker can insert names for you.
 - Assign a shortcut in **Settings > Shortcuts** using
-  **Add key for an internal command...**, then record a key and apply the change.
+  **Add key for an internal command…**, then record a key and apply the change.
 - Save a reusable user command under an `em_*` name, then reference it from other command
   definitions or assign it a shortcut.
 
@@ -218,7 +237,7 @@ and additional behavior details.
 | `cm_comparedirs` | `Shift+F2` | Compare two directories and select differences |
 | `cm_comparefilesbycontent` | `Ctrl+Shift+F3` | Compare two files by content |
 | `cm_configurebuttonbars` | None | Button bars |
-| `cm_configurecolumns` | None | Column sets... |
+| `cm_configurecolumns` | None | Column sets |
 | `cm_configurehotlist` | None | Configure directory hotlist |
 | `cm_contextmenu` | `Shift+F10`, `ContextMenu` | Show the context menu for the selected item |
 | `cm_copy` | `F5` | Copy files |
@@ -252,7 +271,7 @@ and additional behavior details.
 | `cm_exchange` | `Ctrl+U` | Swap left and right panels |
 | `cm_exchangeselection` | `NumMultiply` | Invert selection |
 | `cm_exchangewithtabs` | `Ctrl+Shift+U` | Swap panels including their tabs |
-| `cm_executeinternalcommand` | None | Execute internal command... |
+| `cm_executeinternalcommand` | None | Execute internal command… |
 | `cm_exit` | `F10` | Exit the program |
 | `cm_externalterminal` | None | Open the configured external terminal in the active local panel folder |
 | `cm_feedtolist` | None | Feed results from the open Search window to its source panel, like Feed to listbox; no default shortcut |
@@ -270,20 +289,21 @@ and additional behavior details.
 | `cm_gotoparent` | `Backspace`, `Ctrl+PageUp` | Go to parent folder |
 | `cm_gotopreviousdir` | `Option+ArrowLeft` | Go to previous directory in history |
 | `cm_gotoroot` | `Ctrl+\` | Go to root folder |
-| `cm_hostkeys` | None | Host keys... |
-| `cm_importsshconfig` | None | Import ssh_config... |
+| `cm_hostkeys` | None | Host keys |
+| `cm_importsshconfig` | None | Import ssh_config… |
 | `cm_leftchangedrive` | `Option+F1` | Show drive menu for left panel |
 | `cm_list` | `F3` | View file externally |
 | `cm_locktab` | None | Lock or unlock the tab |
 | `cm_lockvault` | None | Lock vault |
 | `cm_maximizeterminal` | `Ctrl+[Quote]` | Terminal over the whole window width, and back |
 | `cm_mkdir` | `F7` | Create directory |
-| `cm_mountnetworkshare` | None | Map network drive... |
+| `cm_mountnetworkshare` | None | Map network drive… |
 | `cm_multirenamefiles` | `Ctrl+M` | Open multi-rename dialog |
 | `cm_open` | `Enter` | Open: show a folder, start a program, open a file, verify a checksum file |
 | `cm_opendirinnewtab` | `Ctrl+ArrowUp` | Open folder under cursor in new tab |
 | `cm_opendirinnewtabother` | `Ctrl+Shift+ArrowUp` | Open folder under cursor in new tab in other panel |
 | `cm_openentry` | `Ctrl+PageDown` | Open the entry under the cursor, also an archive |
+| `cm_openimageinternal` | None | Open the current image in the internal viewer, regardless of the viewer setting |
 | `cm_opennewtab` | `Cmd+T` | Open new tab |
 | `cm_openterminal` | `Ctrl+Shift+[Semicolon]`, `Ctrl+Shift+[Backquote]` | New terminal, with a shell choice |
 | `cm_openterminalhere` | None | Terminal in the panel's folder |
@@ -307,7 +327,7 @@ and additional behavior details.
 | `cm_revealinfinder` | None | Reveal in Finder |
 | `cm_rightchangedrive` | `Option+F2` | Show drive menu for right panel |
 | `cm_saveselection` | None | Save selection names for restoring in either panel |
-| `cm_saveworkspace` | None | Save current state as... |
+| `cm_saveworkspace` | None | Save current state as… |
 | `cm_searchfor` | `Option+F7` | Find files dialog |
 | `cm_selectall` | `Cmd+A`, `Ctrl+NumAdd` | Select all files |
 | `cm_selectandcalculatesize` | `Space` | Select the entry under the cursor; count a folder's size |
@@ -364,7 +384,7 @@ and additional behavior details.
 | `cm_toggleterminalandlist` | `Ctrl+[Semicolon]`, `Ctrl+[Backquote]` | Switch between the active panel's file list and embedded terminal (Commands > File list or terminal) |
 | `cm_transferleft` | `Cmd+ArrowLeft` | Transfer to left panel |
 | `cm_transferright` | `Cmd+ArrowRight` | Transfer to right panel |
-| `cm_unmountnetworkshare` | None | Disconnect network drive... |
+| `cm_unmountnetworkshare` | None | Disconnect network drive… |
 | `cm_unpackfiles` | `Option+F6`, `Option+F9` | Unpack archive |
 | `cm_unpackfileshere` | None | Open Unpack with the active folder as the destination |
 | `cm_unselectcurrentextension` | `Option+NumSubtract` | Deselect files with same extension |
@@ -561,7 +581,7 @@ meanwhile. Verify reads the finished output back; Pause and Cancel remain availa
 cancellation removes only this operation's output. The destination is visible while being
 written and this path does not retain a resumable part file. Existing-target overwrites still
 use staging. Unknown volumes retain staged publication, with a compatibility copy only if
-exclusive rename actually returns Unsupported. At 100%, “Finishing...” indicates that flush,
+exclusive rename actually returns Unsupported. At 100%, “Finishing…” indicates that flush,
 verification or metadata work remains. Native copies flush each 8 MiB to bound pending disk
 writes. Actual filesystem sync uses the longer, finite timeout; ordinary transfer silence still
 uses the short request timeout.
@@ -692,7 +712,7 @@ command line and a local file panel.
 Right-click an entry to **Copy** it or the current selection to the clipboard. For local files
 and folders, **Cut** (Cmd+X) moves them when you paste into another folder. **Paste**
 appears on entries and in empty list space when the clipboard contains files, an image, or plain text.
-It targets the panel's current folder. **Copy to...** still opens the F5 dialog.
+It targets the panel's current folder. **Copy to…** still opens the F5 dialog.
 
 Clipboard duplication is a separate action from panel-to-panel Copy, so it can create a
 sibling copy even when both panels show the same folder. Copying a directory this way also
@@ -790,6 +810,23 @@ stay read-only. Updates are also refused if names cannot be addressed unambiguou
 
 ### Viewing, editing and remote write-back
 
+Enable **Settings > Folders > Open images in the internal viewer** to open JPEG, PNG,
+GIF, WebP, BMP and ICO files with **Open**, **Enter** or a double-click. This setting
+is off by default. When enabled, the viewer takes precedence over internal file
+associations. To bypass it for one file, right-click the file and choose **Open with
+Default Application**. To use the viewer with the setting off, run
+`cm_openimageinternal` from **Commands > Execute internal command**.
+
+The viewer centers smaller images at their original size and scales larger images down
+to fit without changing their proportions. Click **Prev image** or **Next image** to browse
+the folder. **Page Up** and **Up** go back, while **Page Down** and **Down** go forward.
+Zoom resets on each change.
+
+Use **+** and **-** or the scroll wheel to zoom, drag to pan, and press **0** or click
+**Fit** to reset. The percentage is relative to the initial size. Press **Esc** or click
+**Close** to return. Animated images show a single frame. The viewer accepts files up
+to 256 MiB and may reduce the resolution of large images for display.
+
 With the default shortcuts, **F3** uses the configured external viewer or the macOS default
 application, **Option+F3** bypasses the configured viewer, and **F4** uses the configured
 editor. Programs can be changed in Settings.
@@ -851,7 +888,7 @@ and determines individual copies and deletions when the job runs.
 
 #### Scope, filters and cleanup
 
-Run **Commands > RClone sync** (immediately after **Synchronize directories...**), use
+Run **Commands > RClone sync** (immediately after **Synchronize directories…**), use
 **Commands > Execute internal command > cm_rclonesync**, assign that command a shortcut,
 use it in a User Command/button bar, or choose **rclone Sync** in the Command Palette.
 Configure the executable and exclusions in **Settings > Programs** first. An empty, missing,
@@ -942,7 +979,7 @@ in the dialog.
 
 ### Synchronize folders
 
-The built-in **Commands > Synchronize directories...** dialog (**Option+Shift+F2**,
+The built-in **Commands > Synchronize directories…** dialog (**Option+Shift+F2**,
 `cm_syncdirs`) compares the two panel folders, lets you review a plan, then submits its
 chosen actions to the operations queue. It does not require rclone. The roots are the
 left and right panel folders, regardless of which panel is active or which entries are
@@ -1006,10 +1043,18 @@ contents are selected. Start typing to replace the previous filename mask.
 4. Set any **Advanced** filters, then choose **Start search**. Results arrive as the scan
    runs. **Stop** keeps the hits already found; unreadable entries and result limits are
    reported in the status.
-5. Select a result and choose **Go to file** to close the dialog and show its folder with
-   the cursor on that entry. **Feed to listbox** instead places the results in a flat panel
-   list for further selection and ordinary file operations. Assign a shortcut to
-   `cm_feedtolist` in **Settings > Shortcuts** to show it on the button.
+5. Double-click a result or choose **Go to file** to close the dialog and show its
+   parent folder with the cursor on that entry. **Enter** starts another search.
+
+Choose **Feed to listbox** to work with search results or duplicate groups in the
+source panel. You can select and copy files to the other panel without leaving the
+list. To give the button a shortcut, assign one to `cm_feedtolist` in
+**Settings > Shortcuts**.
+
+After file operations, the panel updates the original list of paths. **Ctrl+R** and
+**F2** do the same. Missing paths drop out and the list stays open even when empty.
+Run the search again to include new matches. Press **Backspace** to return to the
+original folder.
 
 Content searching offers case sensitivity, whole words, regular expressions and **Not
 containing** for inverse matching. **Skip binary files** avoids scanning detected binary
@@ -1095,8 +1140,8 @@ a set in Settings edits its definition; it does not by itself select that layout
 
 #### Create and manage sets
 
-Open **Settings > Appearance > Columns**. You can also use **View > Column sets...**,
-or right-click a file panel's column header and choose **Configure...**.
+Open **Settings > Appearance > Columns**. You can also use **View > Column sets**,
+or right-click a file panel's column header and choose **Configure**.
 
 1. Click **New** to create a set, or select an existing set and click **Copy** to use its
    saved definition as a starting point.
@@ -1159,10 +1204,10 @@ below **Full view**, **Brief view** and **Thumbnails**, in the same order as the
 Select a set to apply it to that panel. The active panel's current set has a checkmark;
 switching panels updates the mark. Creating, renaming, reordering or deleting sets updates
 the menu without restarting. With no saved sets, only the built-in views are listed there.
-Use **View > Column sets...** to edit the definitions and automatic-selection rules.
+Use **View > Column sets** to edit the definitions and automatic-selection rules.
 
 You can also right-click a column header such as **Name** or **Size**, then select your set by name.
-The menu also offers **Full view**, **Brief view** and **Configure...**. The current view is
+The menu also offers **Full view**, **Brief view** and **Configure**. The current view is
 marked. Select a set separately in each panel if you want both panels to use it.
 
 Alternatively, activate the target panel, open the Command Palette with the default
@@ -1357,8 +1402,7 @@ from its applicable menu or internal-command entry point.
 
 - **Platform and language:** macOS on Apple Silicon and an English interface are the current
   supported scope. Portable mode is unavailable on macOS.
-- **External applications:** file viewing and editing use external applications; there is
-  no built-in file viewer. RAR creation and updates require a separately installed executable.
+- **External applications:** F3 and F4 use external applications. RAR creation and updates require a separately installed executable.
 - **General file/folder pickers:** general-purpose Browse dialogs are not implemented in
   this build, so affected path fields use typed or recalled paths. Dedicated native
   application pickers for configured viewer, editor and terminal applications are separate.

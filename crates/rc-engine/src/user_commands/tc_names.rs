@@ -87,6 +87,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_opendirinnewtab", "tab_open_cursor"),
     ("cm_opendirinnewtabother", "tab_open_cursor_other"),
     ("cm_openentry", "panel.open_entry"),
+    ("cm_openimageinternal", "file.open_image_internal"),
     ("cm_opennewtab", "tabs.open"),
     ("cm_openterminal", "terminal.open"),
     ("cm_openterminalhere", "panel.open_terminal_here"),

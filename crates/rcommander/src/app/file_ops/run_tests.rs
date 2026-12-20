@@ -147,3 +147,162 @@ async fn copying_refreshes_the_destination_and_still_deselects_the_sources() {
         );
     }
 }
+
+async fn wait_for_feed(engine: &rc_engine::Engine, panel: PanelId) -> rc_engine::PanelState {
+    let mut events = engine.subscribe();
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            let shown = engine.panel(panel);
+            assert!(shown.is_feed(), "refresh left the search results");
+            if !shown.flat.as_ref().unwrap().loading {
+                return shown;
+            }
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .expect("feed finished loading")
+}
+
+#[tokio::test]
+async fn copying_from_a_feed_keeps_the_results_cursor_and_other_selections() {
+    use crate::app::{Job, Message, run_job};
+    use rc_engine::{CursorTarget, VfsPath};
+    for panel in PanelId::BOTH {
+        let source = tree(&[
+            ("sub/a.txt", "a"),
+            ("sub/b.txt", "b"),
+            ("other.txt", "other"),
+        ]);
+        let target = tree(&[]);
+        let mut h = if panel == PanelId::Left {
+            Harness::open(source.path(), target.path()).await
+        } else {
+            Harness::open(target.path(), source.path()).await
+        };
+        let engine = h.app.engine().clone();
+        let paths = vec!["sub/a.txt".to_owned(), "sub/b.txt".to_owned()];
+        let groups = if panel == PanelId::Left {
+            vec![]
+        } else {
+            vec![1, 1]
+        };
+        engine
+            .dispatch(Command::FeedPaths {
+                panel: Some(panel),
+                root: None,
+                paths: paths.clone(),
+                groups,
+            })
+            .await
+            .unwrap();
+        let original = wait_for_feed(&engine, panel).await;
+        engine
+            .dispatch(Command::SetCursor {
+                panel: Some(panel),
+                target: CursorTarget::Name(paths[1].clone()),
+            })
+            .await
+            .unwrap();
+        engine
+            .dispatch(Command::ToggleSelection {
+                panel: Some(panel),
+                names: paths.clone(),
+            })
+            .await
+            .unwrap();
+        let job = engine
+            .ops()
+            .submit(JobSpec {
+                kind: JobKind::Copy {
+                    sources: vec![VfsPath::local(source.path().join(&paths[1]))],
+                    target: VfsPath::local(target.path()),
+                },
+                options: JobOptions::default(),
+            })
+            .unwrap();
+        let snapshot = engine.ops().wait(job.id).await.unwrap();
+        assert_eq!(snapshot.state, JobState::Completed);
+        let done = h
+            .app
+            .file_ops
+            .jobs
+            .adopt(snapshot, panel, FollowUp::Transfer { deselect: true }, true)
+            .unwrap();
+        let effects = h.app.job_finished(done, false);
+        let [Effect::Dispatch(_, commands)] = effects.as_slice() else {
+            panic!("expected follow-up")
+        };
+        let result = run_job(
+            &engine,
+            Job {
+                panel,
+                commands: commands.clone(),
+            },
+        )
+        .await;
+        assert!(matches!(result, Message::Done(_, Ok(()))), "{result:?}");
+        let shown = wait_for_feed(&engine, panel).await;
+        assert_eq!(
+            shown.flat.as_ref().unwrap().source,
+            original.flat.unwrap().source
+        );
+        assert!(
+            shown
+                .entries
+                .iter()
+                .map(|entry| &entry.name)
+                .eq(original.entries.iter().map(|entry| &entry.name))
+        );
+        assert_eq!(shown.cursor_entry().unwrap().name, paths[1]);
+        assert_eq!(shown.selection, ["sub/a.txt"]);
+        assert!(engine.panel(panel.other()).index_of("b.txt").is_some());
+        assert_eq!(std::fs::read(target.path().join("b.txt")).unwrap(), b"b");
+    }
+}
+
+#[tokio::test]
+async fn automatic_and_manual_refresh_prune_missing_hits_without_leaving_the_feed() {
+    use crate::app::{Job, Message, run_job};
+    let root = tree(&[("a.txt", "a"), ("b.txt", "b"), ("unrelated", "")]);
+    let h = Harness::headless(root.path()).await;
+    let engine = h.app.engine();
+    let panel = PanelId::Left;
+    let paths = vec!["a.txt".to_owned(), "b.txt".to_owned()];
+    engine
+        .dispatch(Command::FeedPaths {
+            panel: Some(panel),
+            root: None,
+            paths: paths.clone(),
+            groups: vec![],
+        })
+        .await
+        .unwrap();
+    wait_for_feed(engine, panel).await;
+    engine
+        .dispatch(Command::ToggleSelection {
+            panel: Some(panel),
+            names: paths,
+        })
+        .await
+        .unwrap();
+    std::fs::remove_file(root.path().join("a.txt")).unwrap();
+    let commands = follow_commands(panel, &FollowUp::Delete, true);
+    assert!(matches!(
+        run_job(engine, Job { panel, commands }).await,
+        Message::Done(_, Ok(()))
+    ));
+    let shown = wait_for_feed(engine, panel).await;
+    assert_eq!(shown.entries.len(), 1);
+    assert_eq!(shown.selection, ["b.txt"]);
+    assert_eq!(shown.cursor_entry().unwrap().name, "b.txt");
+    std::fs::remove_file(root.path().join("b.txt")).unwrap();
+    let commands = vec![Command::Refresh { panel: None }];
+    assert!(matches!(
+        run_job(engine, Job { panel, commands }).await,
+        Message::Done(_, Ok(()))
+    ));
+    let shown = wait_for_feed(engine, panel).await;
+    assert!(shown.entries.is_empty());
+    assert!(shown.selection.is_empty());
+}

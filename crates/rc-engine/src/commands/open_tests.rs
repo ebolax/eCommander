@@ -114,3 +114,48 @@ async fn shell_execute_follows_local_bundle_links_without_entering_them() {
     assert!(called.load(Ordering::SeqCst));
     assert_eq!(engine.snapshot(None).path, VfsPath::local(root.path()));
 }
+
+#[tokio::test]
+async fn ordinary_image_opens_follow_the_live_preference_before_launching() {
+    use crate::{EngineEvent, settings::INTERNAL_IMAGES_KEY, test_support::engine_with_db};
+
+    let (root, engine) = engine_with_db(&[("photo.JPEG", ""), ("notes.txt", "")]).await;
+    let mut events = engine.subscribe();
+    for (enabled, name, internal) in [
+        (false, "photo.JPEG", false),
+        (true, "photo.JPEG", true),
+        (true, "notes.txt", false),
+        (false, "photo.JPEG", false),
+    ] {
+        engine
+            .db()
+            .unwrap()
+            .set(INTERNAL_IMAGES_KEY, &enabled)
+            .await
+            .unwrap();
+        let launched = Arc::new(AtomicBool::new(false));
+        let called = launched.clone();
+        engine
+            .open_file_using(None, Some(name), false, move |_| {
+                called.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(launched.load(Ordering::SeqCst), !internal);
+        let mut opened = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            if let EngineEvent::OpenImage { path, .. } = event {
+                opened.push(path);
+            }
+        }
+        assert_eq!(
+            opened,
+            if internal {
+                vec![VfsPath::local(root.path().join(name))]
+            } else {
+                Vec::new()
+            }
+        );
+    }
+}
