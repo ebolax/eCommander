@@ -14,9 +14,8 @@
 //! delete, a job's conflict and error questions, the progress window (`dialog_windows/
 //! file_ops.rs`) - off, they lie over the main window as cards.
 //!
-//! A window opens invisible: made - or, for the small dialogs asked for again and again, taken
-//! back from where it was hidden when its dialog closed ([`DialogWindow::reused`]) -, then placed,
-//! owned and shown when it is ready, then booked as shown ([`DialogWindowMsg`]). A dialog that
+//! Each dialog gets a fresh native window. Keep its geometry across openings without
+//! retaining a hidden rendering surface after the dialog closes. A dialog that
 //! closed before its window was ready lets that window go unshown; one that closes while it is
 //! being shown closes it once shown, so a close never overtakes the main window's lock.
 //!
@@ -66,24 +65,15 @@ pub(super) use self::kinds::first_field;
 use self::placing::dialog_settings;
 pub use self::placing::load;
 
-/// A dialog's window on its way to the screen: `since` the update that opened it, `reused` when
-/// it was taken back hidden rather than made - for the time it took, in the debug log.
+/// Time the opening from the request until the window is shown.
 #[derive(Debug, Clone)]
 pub enum DialogWindowMsg {
     /// Natural form height before window padding.
     ContentHeight(window::Id, f32),
     /// The window is there, invisible: it is placed and shown if its dialog is still open.
-    Ready {
-        id: window::Id,
-        since: Instant,
-        reused: bool,
-    },
+    Ready { id: window::Id, since: Instant },
     /// The window is shown and has the keyboard.
-    Shown {
-        id: window::Id,
-        since: Instant,
-        reused: bool,
-    },
+    Shown { id: window::Id, since: Instant },
 }
 use super::{App, Effect, Message, connections, ssh_exec, window_state::WindowChange, workspaces};
 use crate::{
@@ -290,8 +280,7 @@ impl App {
         }
     }
 
-    /// Makes the window of `kind`, invisible, or takes back the one hidden since its dialog
-    /// last closed; it shows when it is ready ([`App::on_dialog_window`]).
+    /// Only show the new window once it is ready and the dialog is still wanted.
     fn open_dialog_window(&mut self, kind: DialogWindow) -> Task<Message> {
         let mut geometry = self.dialog_windows.geometry(kind, self.window.geometry());
         if let DialogWindow::Progress(id) = kind
@@ -302,23 +291,9 @@ impl App {
             geometry.height = geometry.height.max(280.0);
         }
         let since = Instant::now();
-        if let Some(id) = self.dialog_windows.reopen(kind, geometry) {
-            let ready = DialogWindowMsg::Ready {
-                id,
-                since,
-                reused: true,
-            };
-            return Task::done(Message::DialogWindow(ready));
-        }
         let (id, opened) = crate::platform::native_window::open(dialog_settings(kind, geometry));
         self.dialog_windows.opening(kind, id, geometry);
-        opened.map(move |id| {
-            Message::DialogWindow(DialogWindowMsg::Ready {
-                id,
-                since,
-                reused: false,
-            })
-        })
+        opened.map(move |id| Message::DialogWindow(DialogWindowMsg::Ready { id, since }))
     }
 
     /// A dialog's window on its way: ready, it is placed, owned and shown while its dialog is
@@ -333,7 +308,7 @@ impl App {
                 .map(|size| Effect::Task(window::resize(id, size)))
                 .into_iter()
                 .collect(),
-            DialogWindowMsg::Ready { id, since, reused } => {
+            DialogWindowMsg::Ready { id, since } => {
                 let Some(kind) = self.dialog_windows.kind_of(id) else {
                     return Vec::new();
                 };
@@ -342,14 +317,14 @@ impl App {
                 }
                 self.dialog_windows.advance(id, true);
                 if let DialogWindow::Question(question) = kind {
-                    let show = self.show_question_window(id, question, since, reused);
+                    let show = self.show_question_window(id, question, since);
                     return vec![Effect::Task(show)];
                 }
                 let main = self.dialog_windows.main();
                 // The field the dialog gives the keyboard at its opening, again once its window
                 // is there: the focus asked for with the dialog reached no window yet.
                 let focus = self.opening_focus(kind);
-                let shown = DialogWindowMsg::Shown { id, since, reused };
+                let shown = DialogWindowMsg::Shown { id, since };
                 let show = if matches!(kind, DialogWindow::Progress(_))
                     && self.question_window().is_some()
                 {
@@ -362,11 +337,10 @@ impl App {
                     .chain(Task::done(Message::DialogWindow(shown)));
                 vec![Effect::Task(show)]
             }
-            DialogWindowMsg::Shown { id, since, reused } => {
+            DialogWindowMsg::Shown { id, since } => {
                 self.dialog_windows.advance(id, false);
                 tracing::debug!(
                     window = ?self.dialog_windows.kind_of(id),
-                    reused,
                     millis = since.elapsed().as_millis(),
                     "a dialog window is shown"
                 );
@@ -394,22 +368,14 @@ impl App {
         first_field(kind).map_or_else(Task::none, |field| operation::focus(Id::new(field)))
     }
 
-    /// The window `id`, ready but no longer wanted, goes without being shown: hidden for the
-    /// next opening, or closed.
+    /// A request can be cancelled before Iced finishes opening its window.
     fn drop_dialog_window(&mut self, id: window::Id) -> Task<Message> {
-        match self.dialog_windows.closed(id) {
-            Some((kind, _)) if kind.reused() && self.dialog_windows.hides => {
-                self.dialog_windows.park(kind, id);
-                Task::none()
-            }
-            // A reused window was shown before and may carry the taskbar's relaunch.
-            _ => window::close(id),
-        }
+        self.dialog_windows.closed(id);
+        window::close(id)
     }
 
-    /// Closes window `id` - hides it, for a dialog asked for again and again - and stores where
-    /// it was; the main window takes input again with the last modal dialog's window closing,
-    /// and the window to the front takes the keyboard it had (`front.rs`).
+    /// Save the geometry and release the native window even for frequent operations.
+    /// Choose the focus target while the closing window still has its opener.
     fn close_dialog_window(&mut self, id: window::Id) -> Task<Message> {
         if let Some(closed) = self.close_question_first(id) {
             return closed;
@@ -433,13 +399,7 @@ impl App {
             _ => Task::none(),
         };
         let main = self.dialog_windows.main();
-        let closed = match closing {
-            Some((kind, _)) if kind.reused() && self.dialog_windows.hides => {
-                self.dialog_windows.park(kind, id);
-                platform::dialog_window::hide(id, main, modal, front)
-            }
-            _ => platform::dialog_window::close(id, main, modal, front),
-        };
+        let closed = platform::dialog_window::close(id, main, modal, front);
         Task::batch([stored, closed])
     }
 

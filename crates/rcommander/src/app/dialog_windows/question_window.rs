@@ -52,7 +52,6 @@ impl App {
         id: window::Id,
         question: Question,
         since: Instant,
-        reused: bool,
     ) -> Task<Message> {
         let owner = self.question_owner(question);
         self.dialog_windows.question_owner = owner.map(|owner| (id, owner));
@@ -60,7 +59,7 @@ impl App {
         let restored = main.map_or_else(Task::none, |main| window::minimize(main, false));
         let focus = self.opening_focus(DialogWindow::Question(question));
         let attention = window::request_user_attention(id, Some(window::UserAttention::Critical));
-        let shown = DialogWindowMsg::Shown { id, since, reused };
+        let shown = DialogWindowMsg::Shown { id, since };
         restored
             .chain(platform::dialog_window::show(id, owner, true))
             .chain(focus)
@@ -124,4 +123,3 @@ impl App {
         .discard()
     }
 }
-

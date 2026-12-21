@@ -48,6 +48,8 @@ pub(super) fn shown(location: &VfsPath) -> String {
 fn new_tab(tab: &TabSpec, (sort, mode): (SortOrder, ListMode)) -> Tab {
     Tab {
         id: TabId(0),
+        shown: None,
+        terminal_visible: false,
         history: History::new(tab.location.clone()),
         path: tab.location.clone(),
         sort: tab.sort.unwrap_or(sort),

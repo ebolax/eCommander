@@ -143,6 +143,10 @@ internal-command workflow or assigned shortcuts, subject to the same local-file 
 - **Application launching:** the default-application workflow uses macOS Launch Services.
   **Open App** / `cm_shellexecute` launches a local `.app` bundle instead of navigating into
   its directory. Normal file-panel navigation retains its own behavior.
+- **Embedded terminal:** each folder tab remembers its file list or terminal view and
+  its own shell sessions. New tabs start with the file list. Switching tabs leaves
+  running shells in their current directories. Returning to files follows only that
+  tab's shell when folder synchronization is enabled.
 - **External terminal:** `cm_externalterminal` opens the active local folder in the configured
   terminal application, defaulting to Terminal.app. The selected application must support
   opening folders.
@@ -533,11 +537,15 @@ During a copy, edit the limit in the progress window and press **Enter** or
 **Apply**. Clear it and apply to remove the limit. The change covers the current
 file and remaining files in this operation, including parallel queued transfers.
 
-With separate dialog windows enabled, each directly started operation has its own modeless
-progress window. Return to the main file panels and use **F5** or **F6** to start another
-operation without hiding the existing windows. Each window controls its own operation,
-including all files selected for that operation. FTP/FTPS/SFTP transfers and rclone Sync
-use the same progress-window management. Overwrite and error questions remain modal.
+Each directly started operation has its own progress window. With **Dialogs in windows
+of their own** turned off in **Settings > Appearance**, these appear as floating cards
+inside the main window. Drag a card by its title bar to move it. Click a card to bring
+it to the front. Its close button sends the operation to the background.
+
+Click a file panel to continue browsing or use **F5** or **F6** to start another
+operation. Each progress window controls only its own operation, including all files
+selected for it. FTP/FTPS/SFTP transfers and rclone Sync use the same controls.
+Overwrite and error questions remain modal.
 
 In a transfer dialog, **OK** starts an independent operation without waiting behind queued
 transfers. **Queue**, or the dialog's default **F2**
@@ -606,7 +614,10 @@ hides the progress window and lets it continue without opening or raising Queue.
 The bottom background bar shows a live progress bar and percentage even when collapsed.
 For multiple unfinished jobs it combines their progress by bytes, or by file count when
 there are no byte totals (such as moving items to Trash). `~` marks estimated progress
-while some jobs are still being counted. Expand the bar to see individual job progress.
+while some jobs are still being counted. Sending a job to the background expands the bar
+to show one row per job with its progress and controls. Click **Show** on a row to reopen
+that operation's progress window. Scroll to see jobs beyond the configured row limit.
+Click the summary to collapse or expand the list.
 The **Queue (F2)** button or F2 in the initial Copy/Move dialog opens the Queue window
 after the operation is accepted into the queue.
 

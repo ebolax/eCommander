@@ -49,17 +49,6 @@ impl App {
         if self.file_ops.jobs.get(job).is_none() {
             return Vec::new();
         }
-        if !self.dialog_windows.own {
-            let shown: Vec<_> = self
-                .file_ops
-                .jobs
-                .foreground_jobs()
-                .map(Tracked::id)
-                .collect();
-            for id in shown {
-                self.file_ops.jobs.set_foreground(id, false);
-            }
-        }
         self.file_ops.jobs.set_foreground(job, true);
         let Some(tracked) = self.file_ops.jobs.get(job) else {
             return Vec::new();
@@ -80,6 +69,7 @@ impl App {
             return Vec::new();
         }
         self.file_ops.jobs.set_foreground(job, false);
+        self.file_ops.collapsed = false;
         Vec::new()
     }
 
@@ -162,6 +152,9 @@ impl App {
                 foreground = false;
             }
             adopted.push(id);
+        }
+        if background && !adopted.is_empty() {
+            self.file_ops.collapsed = false;
         }
         // The pace once per operation, the panels read again once per batch (RC-080-45).
         self.file_ops.jobs.measure_adopted(&adopted);

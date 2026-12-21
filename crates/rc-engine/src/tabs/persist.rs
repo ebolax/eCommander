@@ -104,6 +104,8 @@ fn tab_from_row(row: &StoredTab) -> Option<Tab> {
     let ahead = locations(row.history.iter().filter(|visit| visit.step > 0));
     Some(Tab {
         id: TabId(0),
+        shown: None,
+        terminal_visible: false,
         history: History::restore(back, path.clone(), ahead),
         path,
         sort: serde_json::from_str::<SortOrder>(&row.sort).unwrap_or_default(),

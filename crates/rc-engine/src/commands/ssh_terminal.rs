@@ -41,6 +41,7 @@ impl Engine {
         size: Option<TermSize>,
     ) -> Result<Outcome, EngineError> {
         let panel = self.resolve(panel);
+        let tab = self.active_terminal_tab(panel);
         let size = match size {
             Some(size) => TermSize::new(size.rows, size.cols)?,
             None => TermSize::default(),
@@ -106,7 +107,7 @@ impl Engine {
             connection,
             login: cell,
         };
-        Ok(self.adopt(session, panel, None, Some(remote)))
+        Ok(self.adopt(session, panel, tab, None, Some(remote)))
     }
 }
 

@@ -1,6 +1,5 @@
-//! Drawing the file operations: the dialogs, the conflict and error questions and the progress
-//! window over the window (one layer, the dialog host's look), and Shift+F6's editor in its row;
-//! the background bar above the function keys is `strip.rs`.
+//! File operation dialogs, questions, shared progress content and inline rename.
+//! The embedded progress cards are positioned in `floating.rs`.
 
 use iced::{
     Alignment, Element, Length,
@@ -25,8 +24,7 @@ use crate::{
 };
 
 impl App {
-    /// `base` with the file operations' card over it: a question first, else the open dialog,
-    /// else the progress window; none while they have windows of their own (RC-080-23).
+    /// Modal forms and questions stay above the independent progress cards.
     pub(crate) fn file_ops_layer<'a>(
         &'a self,
         base: Element<'a, Message>,
@@ -46,15 +44,9 @@ impl App {
                 dialog_card(dialog, &ops.mask_history, tokens),
                 dialog_width(dialog),
             )
-        } else if let Some(job) = ops.jobs.foreground() {
-            let totals = ops.jobs.totals(job.id());
-            let timing = ops.jobs.timing(job.id(), std::time::Instant::now());
-            (
-                progress_card(job, (totals, timing), tokens),
-                layout::MEDIUM_DIALOG_WIDTH,
-            )
         } else {
-            return base;
+            // Keep the same stack while a transfer form opens so the cards retain their state.
+            return stack![base].into();
         };
         let head = Message::dialog_head(title);
         stack![base, layout::dialog_card(head, card, width, tokens)].into()
@@ -65,16 +57,10 @@ impl App {
         let mut parts = Column::new().spacing(4);
         let background = self.background();
         if !background.is_empty() {
-            let jobs = &self.file_ops.jobs;
             let look = strip::Look {
-                expanded: self.file_ops.expanded,
+                expanded: !self.file_ops.collapsed,
                 rows: self.file_ops.strip_rows.unwrap_or(strip::DEFAULT_ROWS),
-                // Show brings forward a job the window follows; an agent's has no window.
-                show: background
-                    .iter()
-                    .map(|entry| entry.job.id)
-                    .find(|id| jobs.get(*id).is_some()),
-                at_once_hidden: self.file_ops.hide_at_once,
+                tracked: &self.file_ops.jobs,
             };
             parts = parts.push(strip::background_bar(&background, &look, tokens));
         }

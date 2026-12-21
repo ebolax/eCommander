@@ -64,24 +64,23 @@ impl App {
 
     /// Whether keyboard input belongs to a file-operation window or its in-window card.
     pub(in crate::app) fn file_ops_have_keys(&self) -> bool {
-        !self.dialog_windows.own
-            || self
-                .dialog_windows
-                .focused_kind()
-                .is_some_and(DialogWindow::file_ops)
+        if !self.dialog_windows.own {
+            return self.file_ops_blocks_panel();
+        }
+        self.dialog_windows
+            .focused_kind()
+            .is_some_and(DialogWindow::file_ops)
     }
 
     /// A modeless progress window does not block new commands in the main panels.
     pub(in crate::app) fn file_ops_blocks_panel(&self) -> bool {
-        self.file_ops.dialog.is_some()
-            || self.file_ops.jobs.asking().is_some()
-            || (!self.dialog_windows.own && self.file_ops.jobs.foreground().is_some())
+        self.file_ops.dialog.is_some() || self.file_ops.jobs.asking().is_some()
     }
 
     /// Keyboard actions always address the operation belonging to the focused window.
     pub(in crate::app) fn progress_job_with_keys(&self) -> Option<rc_engine::JobId> {
         if !self.dialog_windows.own {
-            return self.file_ops.jobs.foreground().map(|job| job.id());
+            return None;
         }
         let DialogWindow::Progress(id) = self.dialog_windows.focused_kind()? else {
             return None;

@@ -5,6 +5,7 @@
 mod device_hint;
 mod dialog;
 mod fkey_bar;
+mod floating;
 mod jobs;
 mod mask_history;
 mod pace;
@@ -61,9 +62,9 @@ pub struct FileOps {
     /// The function-key bar is switched off in the settings.
     pub hide_bar: bool,
     pub(super) manual_properties_count: bool,
-    /// The background bar lists its jobs, not only how many there are.
-    pub expanded: bool,
-    /// How many jobs the background bar lists (`queue.strip_rows`); `None` before it is read.
+    /// The user collapsed the background bar to its summary.
+    pub collapsed: bool,
+    /// How many jobs fit before scrolling (`queue.strip_rows`); `None` before it is read.
     pub strip_rows: Option<usize>,
     /// The background bar's jobs, the queue window's order (RC-010-25, `strip.rs`).
     pub bar: Vec<rc_engine::QueueEntry>,
@@ -92,8 +93,7 @@ pub struct FileOps {
 }
 
 impl FileOps {
-    /// Whether a dialog has the keys and the clicks: an input dialog, a question, the progress
-    /// window.
+    /// Input forms and questions are modal. Native progress windows can own keys.
     pub fn modal(&self) -> bool {
         self.dialog.is_some() || self.jobs.asking().is_some() || self.jobs.foreground().is_some()
     }
@@ -131,6 +131,7 @@ pub enum FileOpsMsg {
     /// The job's progress window goes into the background bar, or comes back.
     Background(JobId),
     Foreground(JobId),
+    WalkProgress(JobId, bool),
     /// The background bar lists the jobs, or only counts them.
     Expand(bool),
     /// Pause all, Resume all or Cancel all in the background bar.
@@ -149,7 +150,6 @@ pub enum FileOpsMsg {
         choice: ErrorChoice,
         all: bool,
     },
-    /// The keyboard's modifiers changed.
     Modifiers(Modifiers),
     /// A click on the function-key bar: the key's command.
     Key(Box<Command>),
@@ -375,7 +375,8 @@ impl App {
             FileOpsMsg::Abort(job) => return self.steer_all(job, |job| Command::OpsCancel { job }),
             FileOpsMsg::Background(job) => return self.background_job(job),
             FileOpsMsg::Foreground(job) => return self.foreground_job(job),
-            FileOpsMsg::Expand(open) => self.file_ops.expanded = open,
+            FileOpsMsg::WalkProgress(id, back) => return floating::walk(id, back),
+            FileOpsMsg::Expand(open) => self.file_ops.collapsed = !open,
             FileOpsMsg::All(all) => return self.steer_background(all),
             FileOpsMsg::Conflict {
                 job,

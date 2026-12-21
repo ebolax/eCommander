@@ -315,7 +315,6 @@ async fn late_progress_shown_event_refocuses_the_modal_question() {
     let shown = |id| DialogWindowMsg::Shown {
         id,
         since: Instant::now(),
-        reused: false,
     };
     assert!(matches!(
         harness.app.on_dialog_window(shown(progress.id)).as_slice(),
@@ -383,4 +382,45 @@ async fn copying_window_is_hidden_during_question_and_restored_for_foreground_jo
             .wanted_windows()
             .contains(&DialogWindow::Progress(1))
     );
+}
+
+#[tokio::test]
+async fn file_dialog_reopens_with_a_fresh_window_after_close_or_early_cancel() {
+    use crate::app::dialog_windows::DialogWindows;
+
+    let (_root, mut harness) = Harness::temp().await;
+    let app = &mut harness.app;
+    let main = window::Id::unique();
+    app.dialog_windows = DialogWindows::new(main, Vec::new());
+    app.dialog_windows.own = true;
+    for kind in [
+        DialogWindow::Transfer,
+        DialogWindow::Delete,
+        DialogWindow::NewItem,
+        DialogWindow::Conflict,
+        DialogWindow::JobError,
+    ] {
+        app.dialog_windows.focus(main, true);
+        let _ = app.open_dialog_window(kind);
+        let first = app.dialog_windows.id_of(kind).unwrap();
+        app.dialog_windows.advance(first, false);
+        app.dialog_windows.focus(first, true);
+        assert!(app.dialog_windows.modal_open());
+        let _ = app.close_dialog_window(first);
+        assert!(!app.dialog_windows.modal_open());
+
+        let _ = app.open_dialog_window(kind);
+        let second = app.dialog_windows.id_of(kind).unwrap();
+        assert_ne!(second, first);
+        // A late close request from the previous window must not close this one.
+        assert!(app.close_requested(first).is_empty());
+        assert_eq!(app.dialog_windows.id_of(kind), Some(second));
+        let _ = app.drop_dialog_window(second);
+
+        let _ = app.open_dialog_window(kind);
+        let third = app.dialog_windows.id_of(kind).unwrap();
+        assert_ne!(third, second);
+        let _ = app.drop_dialog_window(third);
+        assert!(app.dialog_windows.open_geometries().is_empty());
+    }
 }

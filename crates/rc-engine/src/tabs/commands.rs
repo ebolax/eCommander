@@ -26,7 +26,7 @@ pub(super) fn split(state: &mut State, id: PanelId) -> (&mut PanelState, &mut Ta
     (panel, &mut state.tabs)
 }
 
-/// The state of a panel that shows `path` in another tab: view stays the panel's,
+/// The state of a panel that shows `path` in another tab: the terminal belongs to the tab,
 /// sort and mode are the tab's (`entries` are listed in `sort` order), the cursor
 /// returns to `cursor` when that entry is still there.
 pub(super) fn tab_state(
@@ -38,7 +38,9 @@ pub(super) fn tab_state(
     cursor: Option<&str>,
 ) -> PanelState {
     let mut next = PanelState::showing(path, entries);
-    next.view = previous.view;
+    if previous.view == crate::PanelView::Tree {
+        next.view = crate::PanelView::Tree;
+    }
     next.sort = sort;
     next.mode = mode;
     next.show_hidden = show_hidden;
@@ -194,6 +196,9 @@ impl Engine {
                 show_hidden,
                 cursor.as_deref(),
             );
+            if shown.terminal_visible {
+                panel.view = crate::PanelView::Terminal;
+            }
             panel.set_file_filter(files);
             panel.archive = archive;
         }

@@ -28,7 +28,7 @@ impl Engine {
         } else {
             PanelView::Files
         };
-        self.set_view(id, view, None)
+        self.set_view(id, view)
     }
 
     /// A panel that shows its tree shows its files: Ctrl+F1, Ctrl+F2 and a drive change end the
@@ -36,7 +36,7 @@ impl Engine {
     pub(crate) fn leave_tree(&self, outcome: Outcome) -> Outcome {
         match outcome {
             Outcome::Panel(snapshot) if snapshot.view == PanelView::Tree => {
-                self.set_view(snapshot.panel, PanelView::Files, None)
+                self.set_view(snapshot.panel, PanelView::Files)
             }
             other => other,
         }

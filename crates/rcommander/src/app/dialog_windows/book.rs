@@ -69,18 +69,12 @@ pub struct DialogWindows {
     /// The setting `appearance.dialog_windows`, as read: the dialogs open in windows of their
     /// own.
     pub own: bool,
-    /// Whether a closed dialog's window can be hidden for its next opening
-    /// ([`DialogWindow::reused`]): not on Wayland (`platform::dialog_window::hides`).
-    pub hides: bool,
     /// The window that has the keyboard, as the system last said; `None` while unknown.
     focused: Option<window::Id>,
     /// Whether the app came back from another program, for the panels' refresh (RC-100-69).
     pub refocus: Refocus,
     /// The file operation's question the main window showed when last looked at.
     asked: Option<JobId>,
-    /// The windows hidden since their dialog closed, for its next opening
-    /// ([`DialogWindow::reused`]).
-    parked: Vec<(DialogWindow, window::Id)>,
     /// The small question's window, once shown, and the window it is owned by and locks
     /// (`question_window.rs`).
     pub question_owner: Option<(window::Id, window::Id)>,
@@ -98,11 +92,9 @@ impl DialogWindows {
             menu_bar: MenuBar::default(),
             queue_own: false,
             own: false,
-            hides: crate::platform::dialog_window::hides(),
             focused: None,
             refocus: Refocus::default(),
             asked: None,
-            parked: Vec::new(),
             question_owner: None,
             handing: HandBack::default(),
         }
@@ -256,21 +248,6 @@ impl DialogWindows {
         });
     }
 
-    /// The window of `kind` hidden since its dialog closed opens again at `geometry`, where it
-    /// was hidden: its id, `None` when there is none to take back.
-    pub fn reopen(&mut self, kind: DialogWindow, geometry: Geometry) -> Option<window::Id> {
-        let at = self.parked.iter().position(|(parked, _)| *parked == kind)?;
-        let (_, id) = self.parked.remove(at);
-        self.opening(kind, id, geometry);
-        Some(id)
-    }
-
-    /// The window `id` of `kind`, closed in the books, stays hidden for its dialog's next
-    /// opening.
-    pub fn park(&mut self, kind: DialogWindow, id: window::Id) {
-        self.parked.push((kind, id));
-    }
-
     /// The window `id` is being placed and shown (`true`) or is shown.
     pub fn advance(&mut self, id: window::Id, showing: bool) {
         if let Some(open) = self.open.iter_mut().find(|open| open.id == id) {
@@ -323,7 +300,6 @@ impl DialogWindows {
         if open.fitted == Some(height) {
             return None;
         }
-        // A parked native window may still have the previous form's actual height.
         open.fitted = Some(height);
         Some(Size::new(geometry.width, height))
     }
@@ -373,7 +349,7 @@ impl DialogWindows {
             .collect()
     }
 
-    /// The window to give the keyboard once window `id` closes or hides (`front::after_close`),
+    /// The window to give the keyboard once window `id` closes (`front::after_close`),
     /// asked before it is booked closed; `None` while the keyboard is in a window that stays or
     /// in another program - a window that goes without the keyboard takes nobody's focus.
     pub fn front_after(&self, id: window::Id) -> Option<window::Id> {

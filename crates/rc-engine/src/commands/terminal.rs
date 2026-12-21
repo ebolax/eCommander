@@ -24,7 +24,7 @@ use super::{
 use crate::recover::LockOrRecover as _;
 use crate::recover::LogPanic as _;
 use crate::{
-    ConnectionId, Engine, EngineError, EngineEvent, Outcome, PanelId, PanelView, TerminalChange,
+    ConnectionId, Engine, EngineError, EngineEvent, Outcome, PanelId, TerminalChange,
     settings::{END_PROGRAMS_KEY, INTEGRATION_KEY},
 };
 
@@ -35,6 +35,7 @@ const CLOSE_WAIT: Duration = Duration::from_secs(3);
 pub(crate) struct Terminal {
     pub(super) session: Arc<TermSession>,
     pub(super) panel: PanelId,
+    pub(super) tab: crate::TabId,
     /// What a shell on an SSH server has besides.
     pub(super) remote: Option<Remote>,
     /// The clipboard images pasted as paths (`terminal_image.rs`), removed when it goes.
@@ -158,6 +159,7 @@ impl Engine {
             Some(size) => TermSize::new(size.rows, size.cols)?,
             None => TermSize::default(),
         };
+        let tab = self.active_terminal_tab(id);
         self.require_folder(&start).await?;
         let shell = shell.as_deref();
         let shells = off_runtime(|| Ok(local_shells())).await?;
@@ -194,7 +196,7 @@ impl Engine {
             )
         })
         .await?;
-        Ok(self.adopt(Arc::new(session), id, None, None))
+        Ok(self.adopt(Arc::new(session), id, tab, None, None))
     }
 
     /// Fails unless `start` is an existing folder.
@@ -215,6 +217,7 @@ impl Engine {
         &self,
         session: Arc<TermSession>,
         panel: PanelId,
+        tab: crate::TabId,
         notice: Option<String>,
         remote: Option<Remote>,
     ) -> Outcome {
@@ -223,13 +226,14 @@ impl Engine {
         let entry = Terminal {
             session: Arc::clone(&session),
             panel,
+            tab,
             remote,
             images: Vec::new(),
         };
         let info = TerminalInfo::of(&entry, false);
         self.terminals().insert(terminal, entry);
         self.publish_terminal(terminal, TerminalChange::Opened);
-        self.set_view(panel, PanelView::Terminal, Some(terminal));
+        self.select_session(panel, tab, terminal);
         if session.state().is_exited() {
             // It ended before the watcher could find it in the list.
             self.terminal_ended(terminal);
@@ -248,7 +252,7 @@ impl Engine {
         let removed = self.terminals().remove(&terminal);
         let mut entry = removed.ok_or(TermError::NotFound(terminal))?;
         self.remove_images(std::mem::take(&mut entry.images));
-        self.session_gone(terminal, entry.panel);
+        self.session_gone(terminal, entry.panel, entry.tab);
         entry.session.shutdown();
         if tokio::time::timeout(CLOSE_WAIT, entry.session.wait_exit())
             .await
@@ -295,12 +299,12 @@ impl Engine {
     }
 
     /// The sessions of the panels `wanted` accepts, oldest first.
-    pub(super) fn infos(&self, wanted: impl Fn(PanelId) -> bool) -> Vec<TerminalInfo> {
+    pub(super) fn infos(&self, wanted: impl Fn(&Terminal) -> bool) -> Vec<TerminalInfo> {
         // Read first: the state and the sessions are never locked together.
-        let shown = self.state().shown;
+        let shown = self.shown_sessions();
         self.terminals()
             .values()
-            .filter(|entry| wanted(entry.panel))
+            .filter(|entry| wanted(entry))
             .map(|entry| {
                 let terminal = entry.session.id();
                 let shown = shown[entry.panel.index()] == Some(terminal);
@@ -312,7 +316,7 @@ impl Engine {
     /// A session as commands answer it.
     fn info(&self, terminal: TermId) -> Result<TerminalInfo, EngineError> {
         // Read first: the state and the sessions are never locked together.
-        let shown = self.state().shown;
+        let shown = self.shown_sessions();
         self.terminals()
             .get(&terminal)
             .map(|entry| TerminalInfo::of(entry, shown[entry.panel.index()] == Some(terminal)))

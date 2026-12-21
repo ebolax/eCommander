@@ -102,8 +102,8 @@ impl Engine {
     }
 
     /// `panel.swap`: the panels exchange their folders, with cursor, selection, sort and mode
-    /// (Ctrl+U), or their whole tab rows (Ctrl+Shift+U). Each panel keeps showing its files or
-    /// its terminal; locked tabs take the other folder too, as the swap is asked for by name.
+    /// (Ctrl+U), or their whole tab rows (Ctrl+Shift+U). Terminal sessions travel with their tabs.
+    /// A folder-only swap keeps the sessions in place, even on locked tabs.
     pub(crate) fn swap_panels(&self, with_tabs: bool) -> Outcome {
         let snapshot = {
             let mut guard = self.state();
@@ -112,16 +112,19 @@ impl Engine {
             state.tabs.sync(PanelId::Right, &state.right);
             let views = (state.left.view, state.right.view);
             std::mem::swap(&mut state.left, &mut state.right);
-            (state.left.view, state.right.view) = views;
             if with_tabs {
                 state.tabs.swap();
             } else {
+                (state.left.view, state.right.view) = views;
                 state.tabs.visited(PanelId::Left, &state.left.path);
                 state.tabs.visited(PanelId::Right, &state.right.path);
             }
             let active = state.active;
             state.panel(active).snapshot(active, true)
         };
+        if with_tabs {
+            self.swap_terminal_panels();
+        }
         for panel in PanelId::BOTH {
             self.publish(EngineEvent::Panel {
                 panel,

@@ -1,21 +1,10 @@
-//! The background bar above the function keys (RC-010-14; owner, 2026-10-19): how many jobs run
-//! in the background and, opened, the first `queue.strip_rows` of them, each with its bar, Pause
-//! and Cancel; the queue window has them all. One Show brings the first the window follows into
-//! the progress window - every job of a batch shows the same operation there -, Pause all (or
-//! Resume all) and Cancel all steer every job of the bar at once.
-//!
-//! The bar previews the queue window (RC-010-25, owner 2026-10-20): its jobs are the window's in
-//! the window's order (`queue_window/shown.rs`) - every list's and the ones run at once -, the
-//! job in the progress window aside, which is on screen already. "N more in the queue" counts
-//! the rest; with `queue.show_at_once` off the window leaves out the jobs run at once, which the
-//! bar still shows, so the line says "in the background" then.
-//!
-//! The settings of the file operations are read here too: the function-key bar, F7's name, the
-//! bar's rows and whether the queue window lists the jobs run at once.
+//! The background bar above the function keys lists jobs in queue order, excluding jobs
+//! with a progress window. Each row has its own progress and controls. The summary stays
+//! visible when collapsed or scrolling beyond `queue.strip_rows`.
 
 use iced::{
     Alignment, Element, Length, Task,
-    widget::{Column, Space, container, mouse_area, progress_bar, row},
+    widget::{Column, Space, container, mouse_area, progress_bar, row, scrollable},
 };
 use rc_engine::{
     Command, JobId, JobState, QueueEntry,
@@ -242,39 +231,17 @@ impl App {
     }
 }
 
-/// What the opened bar lists of `jobs`: its first `rows`, and how many more there are.
-pub(super) fn preview<'a, 'b>(
-    jobs: &'b [&'a QueueEntry],
-    rows: usize,
-) -> (&'b [&'a QueueEntry], usize) {
-    let listed = &jobs[..rows.min(jobs.len())];
-    (listed, jobs.len() - listed.len())
-}
+const JOB_ROW_HEIGHT: f32 = 28.0;
 
-/// The line under the rows for `more` jobs not listed: in the queue window's queue, or - while
-/// the window leaves out the jobs run at once (`at_once_hidden`) - in the background.
-pub(super) fn more_line(more: usize, at_once_hidden: bool) -> Option<String> {
-    match (more, at_once_hidden) {
-        (0, _) => None,
-        (more, false) => Some(t!("ops.more_in_queue", count = more)),
-        (more, true) => Some(t!("ops.more_in_background", count = more)),
-    }
-}
-
-/// How the bar is drawn: opened, its rows, the job Show brings forward, and whether the queue
-/// window leaves out the jobs run at once.
-pub(super) struct Look {
+pub(super) struct Look<'a> {
     pub expanded: bool,
     pub rows: usize,
-    pub show: Option<JobId>,
-    pub at_once_hidden: bool,
+    pub tracked: &'a jobs::Jobs,
 }
 
-/// The background jobs: how many and the buttons for all of them, and on a click the first
-/// `rows` each with its bar and its buttons.
 pub(super) fn background_bar<'a>(
     jobs: &[&'a QueueEntry],
-    look: &Look,
+    look: &Look<'_>,
     tokens: &'static Tokens,
 ) -> Element<'a, Message> {
     let (share, percent) = background_progress(jobs);
@@ -308,13 +275,6 @@ pub(super) fn background_bar<'a>(
         FileOpsMsg::All(All::Cancel),
         tokens,
     ));
-    if let Some(first) = look.show {
-        header = header.push(action(
-            t!("ops.show"),
-            FileOpsMsg::Foreground(first),
-            tokens,
-        ));
-    }
     // The queue window, with every job and its order (RC-010-14).
     let queue = action(
         t!("ops.queue_window"),
@@ -324,13 +284,19 @@ pub(super) fn background_bar<'a>(
     let header = header.push(queue).spacing(8).align_y(Alignment::Center);
     let mut lines = Column::new().spacing(4).push(header);
     if look.expanded {
-        let (listed, more) = preview(jobs, look.rows);
-        for &entry in listed {
-            lines = lines.push(background_row(entry, tokens));
-        }
-        if let Some(more) = more_line(more, look.at_once_hidden) {
-            lines = lines.push(fit::line(more).color(tokens.text_secondary));
-        }
+        const GAP: f32 = 4.0;
+        let rows = Column::with_children(jobs.iter().map(|entry| {
+            // Jobs owned by an agent have no progress window in this application.
+            background_row(entry, look.tracked.get(entry.job.id).is_some(), tokens)
+        }))
+        .spacing(GAP);
+        let visible = look.rows.max(1);
+        lines = if jobs.len() > visible {
+            let height = (JOB_ROW_HEIGHT + GAP) * visible as f32 - GAP;
+            lines.push(scrollable(rows.padding(iced::Padding::ZERO.right(14))).height(height))
+        } else {
+            lines.push(rows)
+        };
     }
     container(lines)
         .padding([4, 12])
@@ -339,7 +305,11 @@ pub(super) fn background_bar<'a>(
         .into()
 }
 
-fn background_row<'a>(entry: &'a QueueEntry, tokens: &'static Tokens) -> Element<'a, Message> {
+fn background_row<'a>(
+    entry: &'a QueueEntry,
+    can_show: bool,
+    tokens: &'static Tokens,
+) -> Element<'a, Message> {
     let job = &entry.job;
     let id = job.id;
     let what = jobs::sources_of(&job.kind)
@@ -353,7 +323,7 @@ fn background_row<'a>(entry: &'a QueueEntry, tokens: &'static Tokens) -> Element
         action(t!("ops.pause"), FileOpsMsg::Pause(id), tokens)
     };
     let share = share_of(job);
-    row![
+    let controls = row![
         fit::line(kind_title(&job.kind)),
         fit::path_line(what, tokens.text_secondary, tokens),
         progress_bar(0.0..=1.0, share)
@@ -363,8 +333,15 @@ fn background_row<'a>(entry: &'a QueueEntry, tokens: &'static Tokens) -> Element
         fit::line(crate::format::percent(share)),
         pause,
         action(t!("ops.cancel"), FileOpsMsg::Abort(id), tokens),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center)
-    .into()
+    ];
+    let controls = if can_show {
+        controls.push(action(t!("ops.show"), FileOpsMsg::Foreground(id), tokens))
+    } else {
+        controls
+    };
+    controls
+        .height(JOB_ROW_HEIGHT)
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into()
 }

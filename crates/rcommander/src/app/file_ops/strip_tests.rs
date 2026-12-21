@@ -140,3 +140,79 @@ async fn folder_copy_final_progress_clears_success_including_skipped_overwrites(
         assert!(h.app.queue_window.is_none());
     }
 }
+
+#[test]
+fn expanded_bar_keeps_a_row_for_every_job_even_when_scrolling() {
+    use iced::advanced::widget::Tree;
+
+    let entries: Vec<_> = (1..=7)
+        .map(|id| entry(id, copy(), Progress::default()))
+        .collect();
+    let jobs: Vec<_> = entries.iter().collect();
+    let look = Look {
+        expanded: true,
+        rows: DEFAULT_ROWS,
+        tracked: &jobs::Jobs::default(),
+    };
+    let bar = background_bar(&jobs[..2], &look, theme::tokens(false));
+    let tree = Tree::new(bar.as_widget());
+    assert_eq!(tree.children[1].children.len(), 2);
+
+    let bar = background_bar(&jobs, &look, theme::tokens(false));
+    let tree = Tree::new(bar.as_widget());
+    let scroll = &tree.children[1];
+    assert_eq!(scroll.children[0].children.len(), jobs.len());
+}
+
+#[tokio::test]
+async fn show_on_second_background_row_restores_only_that_operation() {
+    use crate::app::file_ops::tests::active_copies;
+    use iced::{
+        Event, Font, Pixels, Renderer, Size,
+        advanced::{Layout, Shell, clipboard, layout::Limits, renderer::Headless, widget::Tree},
+        mouse,
+    };
+
+    let (_root, mut h, _) = active_copies().await;
+    for id in [1001, 1002] {
+        h.send(wrap(FileOpsMsg::Background(id))).await;
+        h.app
+            .file_ops
+            .bar
+            .push(entry(id, copy(), Progress::default()));
+    }
+    h.app.file_ops.hide_bar = true;
+    let renderer = <Renderer as Headless>::new(Font::DEFAULT, Pixels(13.0), Some("tiny-skia"))
+        .await
+        .unwrap();
+    let mut messages = Vec::new();
+    {
+        let mut bar = h.app.file_ops_bottom(theme::tokens(false));
+        let mut tree = Tree::new(bar.as_widget());
+        let limits = Limits::new(Size::ZERO, Size::new(1000., 300.));
+        let node = bar.as_widget_mut().layout(&mut tree, &renderer, &limits);
+        let layout = Layout::new(&node);
+        let lines = layout.children().next().unwrap().children().next().unwrap();
+        let mut parts = lines.children();
+        assert_eq!(parts.next().unwrap().children().count(), 5);
+        let second = parts.next().unwrap().children().nth(1).unwrap();
+        let show = second.children().last().unwrap().bounds().center();
+        bar.as_widget_mut().update(
+            &mut tree,
+            &Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            layout,
+            mouse::Cursor::Available(show),
+            &renderer,
+            &mut clipboard::Null,
+            &mut Shell::new(&mut messages),
+            &node.bounds(),
+        );
+    }
+    assert!(matches!(
+        messages.as_slice(),
+        [Message::FileOps(FileOpsMsg::Foreground(1002))]
+    ));
+    h.send(messages.pop().unwrap()).await;
+    assert!(!h.app.file_ops.jobs.get(1001).unwrap().foreground);
+    assert!(h.app.file_ops.jobs.get(1002).unwrap().foreground);
+}

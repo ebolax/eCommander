@@ -2,7 +2,7 @@ use super::*;
 use crate::app::dialog_windows::DialogWindows;
 
 #[tokio::test]
-async fn delete_geometry_stays_compact_after_storage_and_window_reuse() {
+async fn delete_geometry_stays_compact_after_storage_and_reopening() {
     let root = tempfile::tempdir().unwrap();
     let db = Db::open(&root.path().join("ecommander.db")).await.unwrap();
     let kind = DialogWindow::Delete;
@@ -24,9 +24,9 @@ async fn delete_geometry_stays_compact_after_storage_and_window_reuse() {
         windows.opened(kind, id, geometry);
         let (_, closed) = windows.closed(id).unwrap();
         assert_eq!(closed, geometry);
-        windows.park(kind, id);
         let next = windows.geometry(kind, Geometry::default());
-        assert_eq!(windows.reopen(kind, next), Some(id));
+        windows.opening(kind, window::Id::unique(), next);
+        assert_eq!(windows.kind_of(id), None);
         assert_eq!(windows.open_geometries()[0].1, geometry);
 
         db.set(kind.key(), &closed).await.unwrap();
@@ -139,8 +139,8 @@ fn measured_forms_follow_content_without_saving_temporary_heights() {
     windows.observe(id, WindowChange::Resized(tall), false);
     assert_eq!(windows.closed(id).unwrap().1, geometry);
     assert_eq!(windows.fit_content(id, 180.0), None);
-    windows.park(kind, id);
-    assert_eq!(windows.reopen(kind, geometry), Some(id));
+    let id = window::Id::unique();
+    windows.opening(kind, id, geometry);
     let fitted = windows.fit_content(id, 10.0).unwrap();
     assert_eq!(fitted.height, kind.min_size().height);
     windows.observe(id, WindowChange::Resized(fitted), false);

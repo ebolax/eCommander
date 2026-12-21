@@ -20,6 +20,9 @@ pub struct TabId(pub u64);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tab {
     pub id: TabId,
+    /// Runtime only. Returning to files keeps this session for the next toggle.
+    pub shown: Option<rc_term::TermId>,
+    pub terminal_visible: bool,
     /// Its folder; the panel's own while the tab is active.
     pub path: VfsPath,
     pub sort: SortOrder,
@@ -144,6 +147,8 @@ impl Tabs {
     pub fn new_tab(&mut self, path: VfsPath, sort: SortOrder, mode: ListMode) -> Tab {
         Tab {
             id: TabId(self.next_id_take()),
+            shown: None,
+            terminal_visible: false,
             history: History::new(path.clone()),
             path,
             sort,
@@ -159,6 +164,8 @@ impl Tabs {
     pub fn copy_tab(&mut self, tab: &Tab) -> Tab {
         Tab {
             id: TabId(self.next_id_take()),
+            shown: None,
+            terminal_visible: false,
             locked: false,
             ..tab.clone()
         }

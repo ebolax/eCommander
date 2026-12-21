@@ -1,9 +1,9 @@
 //! Which terminal a panel shows: `panel.toggle_terminal`, `panel.show_files`, `terminal.show`,
 //! `terminal.maximize`, and what a panel shows after its shell ended or was closed.
 //!
-//! A panel shows its files or one of its terminal sessions ([`PanelView`]). The session it shows
+//! Each folder tab shows its files or one of its terminal sessions ([`PanelView`]). The session it shows
 //! is kept while it shows its files, so the toggle returns to the same shell; when that session
-//! ends or is closed, the panel shows its newest other running session, or its files when it has
+//! ends or is closed, the tab shows its newest other running session, or its files when it has
 //! none. Turning to the terminal sends the shell to the panel's folder, turning back shows the
 //! shell's folder in the panel, each as its setting says (`terminal_sync.rs`, RC-040-04).
 
@@ -12,20 +12,75 @@ use rc_vfs::{BackendId, VfsPath};
 
 use super::terminal::Terminal;
 use crate::{
-    Engine, EngineError, EngineEvent, Outcome, PanelChange, PanelId, PanelView, TerminalInfo,
+    Engine, EngineError, EngineEvent, Outcome, PanelChange, PanelId, PanelView, TabId, TerminalInfo,
 };
 
 impl Engine {
     /// The session `panel` shows in its terminal view, or will show when it turns to it again.
     #[must_use]
     pub fn shown_terminal(&self, panel: PanelId) -> Option<TermId> {
-        self.state().shown[panel.index()]
+        self.state().tabs.set(panel).active_tab().shown
     }
 
     /// The terminal sessions of `panel`, oldest first: the tabs of its terminal view.
     #[must_use]
     pub fn panel_terminals(&self, panel: PanelId) -> Vec<TerminalInfo> {
-        self.infos(|owner| owner == panel)
+        self.infos(|entry| entry.panel == panel)
+    }
+
+    pub(super) fn active_terminal_tab(&self, panel: PanelId) -> TabId {
+        self.state().tabs.set(panel).active_tab().id
+    }
+
+    pub(super) fn shown_sessions(&self) -> [Option<TermId>; 2] {
+        let state = self.state();
+        PanelId::BOTH.map(|panel| state.tabs.set(panel).active_tab().shown)
+    }
+
+    /// Sessions offered in the current folder tab. Keep shells from closed tabs
+    /// accessible for explicit selection without reusing them on a toggle.
+    #[must_use]
+    pub fn tab_terminals(&self, panel: PanelId) -> Vec<TerminalInfo> {
+        let (active, tabs) = {
+            let state = self.state();
+            let set = state.tabs.set(panel);
+            (
+                set.active_tab().id,
+                set.tabs().iter().map(|tab| tab.id).collect::<Vec<_>>(),
+            )
+        };
+        self.infos(|entry| {
+            entry.panel == panel && (entry.tab == active || !tabs.contains(&entry.tab))
+        })
+    }
+
+    pub(crate) fn swap_terminal_panels(&self) {
+        for entry in self.terminals().values_mut() {
+            entry.panel = entry.panel.other();
+        }
+    }
+
+    /// Starting a shell can take longer than switching tabs. Only change the
+    /// live panel when the tab that requested the shell is still active.
+    pub(super) fn select_session(&self, panel: PanelId, tab: TabId, terminal: TermId) {
+        {
+            let mut state = self.state();
+            let set = state.tabs.set_mut(panel);
+            let Some(index) = set.index_of(tab) else {
+                return;
+            };
+            let owner = &mut set.tabs_mut()[index];
+            owner.shown = Some(terminal);
+            owner.terminal_visible = true;
+            if index != set.active() {
+                return;
+            }
+            state.panel_mut(panel).view = PanelView::Terminal;
+        }
+        self.publish(EngineEvent::Panel {
+            panel,
+            change: PanelChange::View,
+        });
     }
 
     /// `panel.toggle_terminal`: a panel showing its files shows its terminal - the session it
@@ -41,10 +96,14 @@ impl Engine {
         if self.state().panel(id).view == PanelView::Terminal {
             return Ok(self.show_files(Some(id)).await);
         }
-        let folder = self.state().panel(id).path.clone();
-        match self.running_session(id, |entry| fits(entry, &folder)) {
+        let (folder, tab, shown) = {
+            let state = self.state();
+            let active = state.tabs.set(id).active_tab();
+            (state.panel(id).path.clone(), active.id, active.shown)
+        };
+        match self.running_session(tab, shown, |entry| fits(entry, &folder)) {
             Some(terminal) => {
-                self.set_view(id, PanelView::Terminal, Some(terminal));
+                self.select_session(id, tab, terminal);
                 self.terminal_follows_panel(id).await;
                 Ok(Outcome::Panel(self.snapshot(Some(id))))
             }
@@ -76,7 +135,7 @@ impl Engine {
     pub(crate) async fn show_files(&self, panel: Option<PanelId>) -> Outcome {
         let id = self.resolve(panel);
         let was_terminal = self.state().panel(id).view == PanelView::Terminal;
-        self.set_view(id, PanelView::Files, None);
+        self.set_view(id, PanelView::Files);
         if was_terminal {
             let previous = self.state().panel(id).path.clone();
             self.panel_follows_terminal(id).await;
@@ -99,12 +158,36 @@ impl Engine {
     ///
     /// `terminal_not_found`, or `terminal_exited` for a session whose program has ended.
     pub(crate) async fn show_terminal(&self, terminal: TermId) -> Result<Outcome, EngineError> {
-        let (session, panel) = self.terminal(terminal)?;
-        if session.state().is_exited() {
-            return Err(TermError::Exited.into());
+        let (panel, owner) = {
+            let sessions = self.terminals();
+            let entry = sessions
+                .get(&terminal)
+                .ok_or(TermError::NotFound(terminal))?;
+            if entry.session.state().is_exited() {
+                return Err(TermError::Exited.into());
+            }
+            (entry.panel, entry.tab)
+        };
+        let (active, exists) = {
+            let state = self.state();
+            let set = state.tabs.set(panel);
+            (set.active_tab().id, set.index_of(owner).is_some())
+        };
+        if exists && owner != active {
+            self.select_tab(Some(panel), owner).await?;
         }
+        let tab = if exists {
+            owner
+        } else {
+            // Explicitly selecting a shell left by a closed folder tab adopts it here.
+            self.terminals()
+                .get_mut(&terminal)
+                .ok_or(TermError::NotFound(terminal))?
+                .tab = active;
+            active
+        };
         let turned = self.state().panel(panel).view == PanelView::Files;
-        self.set_view(panel, PanelView::Terminal, Some(terminal));
+        self.select_session(panel, tab, terminal);
         if turned {
             // Only a panel turning from its files: a tab switch leaves each shell where it is.
             self.terminal_follows_panel(panel).await;
@@ -112,19 +195,13 @@ impl Engine {
         Ok(Outcome::Panel(self.snapshot(Some(panel))))
     }
 
-    /// `panel` shows `view`, and `terminal` in its terminal view when one is given.
-    pub(super) fn set_view(
-        &self,
-        id: PanelId,
-        view: PanelView,
-        terminal: Option<TermId>,
-    ) -> Outcome {
+    /// Change the active tab's view without forgetting its selected shell.
+    pub(super) fn set_view(&self, id: PanelId, view: PanelView) -> Outcome {
         let snapshot = {
             let mut state = self.state();
             let active = state.active == id;
-            if terminal.is_some() {
-                state.shown[id.index()] = terminal;
-            }
+            let tab = state.tabs.set_mut(id).active_tab_mut();
+            tab.terminal_visible = view == PanelView::Terminal;
             let panel = state.panel_mut(id);
             panel.view = view;
             panel.snapshot(id, active)
@@ -141,30 +218,37 @@ impl Engine {
         let ended = self
             .terminals()
             .get_mut(&terminal)
-            .map(|entry| (entry.panel, std::mem::take(&mut entry.images)));
-        let Some((panel, images)) = ended else {
+            .map(|entry| (entry.panel, entry.tab, std::mem::take(&mut entry.images)));
+        let Some((panel, tab, images)) = ended else {
             // Closed already; the close turned the panel.
             return;
         };
         self.remove_images(images);
-        self.session_gone(terminal, panel);
+        self.session_gone(terminal, panel, tab);
     }
 
     /// After `terminal` of `panel` ended or was closed: a panel that showed it shows its newest
     /// other running session, or its files when it has none.
-    pub(super) fn session_gone(&self, terminal: TermId, panel: PanelId) {
-        if self.shown_terminal(panel) != Some(terminal) {
-            return;
-        }
-        let next = self.running_session(panel, |entry| entry.session.id() != terminal);
+    pub(super) fn session_gone(&self, terminal: TermId, panel: PanelId, tab: TabId) {
+        let next = self.running_session(tab, None, |entry| entry.session.id() != terminal);
         {
             let mut state = self.state();
-            if state.shown[panel.index()] != Some(terminal) {
-                // Another command chose a session meanwhile.
+            let set = state.tabs.set_mut(panel);
+            let Some(index) = set.index_of(tab) else {
+                return;
+            };
+            let owner = &mut set.tabs_mut()[index];
+            if owner.shown != Some(terminal) {
                 return;
             }
-            state.shown[panel.index()] = next;
+            owner.shown = next;
             if next.is_none() {
+                owner.terminal_visible = false;
+            }
+            if index != set.active() {
+                return;
+            }
+            if next.is_none() && state.panel(panel).view == PanelView::Terminal {
                 state.panel_mut(panel).view = PanelView::Files;
             }
         }
@@ -178,14 +262,14 @@ impl Engine {
     /// running one; only sessions `wanted` accepts.
     fn running_session(
         &self,
-        panel: PanelId,
+        tab: TabId,
+        shown: Option<TermId>,
         wanted: impl Fn(&Terminal) -> bool,
     ) -> Option<TermId> {
-        let shown = self.shown_terminal(panel);
         let running: Vec<TermId> = self
             .terminals()
             .values()
-            .filter(|entry| entry.panel == panel && !entry.session.state().is_exited())
+            .filter(|entry| entry.tab == tab && !entry.session.state().is_exited())
             .filter(|&entry| wanted(entry))
             .map(|entry| entry.session.id())
             .collect();

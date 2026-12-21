@@ -25,7 +25,7 @@ fn snapshot(id: JobId, batch: Option<u64>) -> JobSnapshot {
     }
 }
 
-async fn active_copies() -> (tempfile::TempDir, Harness, iced::window::Id) {
+pub(super) async fn active_copies() -> (tempfile::TempDir, Harness, iced::window::Id) {
     let root = tree(&[("source/file", "payload"), ("target/", "")]);
     let mut h = Harness::open(&root.path().join("source"), &root.path().join("target")).await;
     let main = iced::window::Id::unique();
@@ -99,7 +99,11 @@ async fn each_progress_window_routes_keys_controls_and_close_to_its_own_operatio
         DialogWindow::Progress(1001).focus_id(),
         DialogWindow::Progress(1002).focus_id()
     );
+    assert!(!h.app.file_ops.collapsed);
+    h.send(Message::FileOps(FileOpsMsg::Expand(false))).await;
+    assert!(h.app.file_ops.collapsed);
     h.press("F2").await;
+    assert!(!h.app.file_ops.collapsed);
     assert!(h.app.file_ops.jobs.get(1001).unwrap().foreground);
     assert!(!h.app.file_ops.jobs.get(1002).unwrap().foreground);
     h.app.foreground_job(1002);

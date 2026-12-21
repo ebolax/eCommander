@@ -33,7 +33,7 @@ impl App {
             return None;
         }
         let active = side == self.active;
-        let tabs = self.engine.panel_terminals(side);
+        let tabs = self.engine.tab_terminals(side);
         let shown = self.shown_terminal(side);
         let body: Element<'_, Message> = match (&self.terms.paste, shown) {
             (Some((waiting, pasted)), Some(shown)) if *waiting == shown => {

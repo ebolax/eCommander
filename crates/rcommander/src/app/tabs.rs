@@ -207,7 +207,7 @@ impl App {
         }
         let sessions = self
             .engine
-            .panel_terminals(panel)
+            .tab_terminals(panel)
             .into_iter()
             .filter(|session| !session.state.is_exited())
             .map(|session| (session.terminal, session.title, session.shown));

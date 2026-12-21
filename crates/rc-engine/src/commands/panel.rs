@@ -87,6 +87,16 @@ impl Engine {
         id: PanelId,
         path: VfsPath,
     ) -> Result<Outcome, EngineError> {
+        self.show_path_for_session(id, path, None).await
+    }
+
+    /// A shell's directory listing can finish after another folder tab took over.
+    pub(super) async fn show_path_for_session(
+        &self,
+        id: PanelId,
+        path: VfsPath,
+        session: Option<rc_term::TermId>,
+    ) -> Result<Outcome, EngineError> {
         let (current, sort, show_hidden) = self.listing_of(id);
         // A locked tab keeps its folder; another one opens in a new tab (RC-010-03).
         let locked = self.state().tabs.locked(id);
@@ -110,6 +120,11 @@ impl Engine {
         };
         let (snapshot, placed) = {
             let mut state = self.state();
+            if session.is_some() && state.tabs.set(id).active_tab().shown != session {
+                return Ok(Outcome::Panel(
+                    state.panel(id).snapshot(id, state.active == id),
+                ));
+            }
             if let Some(drive) = drive {
                 state.last_shown.insert(drive.clone(), path.clone());
                 state.last_dirs[id.index()].insert(drive, path.clone());

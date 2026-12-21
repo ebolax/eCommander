@@ -1287,7 +1287,7 @@ dependencies = [
 
 [[package]]
 name = "ecommander"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4200,7 +4200,7 @@ dependencies = [
 
 [[package]]
 name = "rc-cert"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "sha1",
@@ -4210,7 +4210,7 @@ dependencies = [
 
 [[package]]
 name = "rc-checksum"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4232,7 +4232,7 @@ dependencies = [
 
 [[package]]
 name = "rc-db"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "directories",
  "jiff",
@@ -4250,7 +4250,7 @@ dependencies = [
 
 [[package]]
 name = "rc-engine"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4291,7 +4291,7 @@ dependencies = [
 
 [[package]]
 name = "rc-ops"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4325,7 +4325,7 @@ dependencies = [
 
 [[package]]
 name = "rc-recover"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "tokio",
  "tracing",
@@ -4334,7 +4334,7 @@ dependencies = [
 
 [[package]]
 name = "rc-remote"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4368,7 +4368,7 @@ dependencies = [
 
 [[package]]
 name = "rc-rename"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "jiff",
  "proptest",
@@ -4382,7 +4382,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "alacritty_terminal",
  "nix 0.32.0",
@@ -4403,7 +4403,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term-widget"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "alacritty_terminal",
  "iced",
@@ -4415,11 +4415,11 @@ dependencies = [
 
 [[package]]
 name = "rc-text"
-version = "1.0.17"
+version = "1.1.0"
 
 [[package]]
 name = "rc-vault"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -4440,7 +4440,7 @@ dependencies = [
 
 [[package]]
 name = "rc-vfs"
-version = "1.0.17"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "bzip2",
@@ -5907,9 +5907,9 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
-version = "1.54.2"
+version = "1.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
+checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
 dependencies = [
  "bytes",
  "libc",
@@ -5918,7 +5918,7 @@ dependencies = [
  "signal-hook-registry",
  "socket2",
  "tokio-macros",
- "windows-sys 0.61.2",
+ "windows-link 0.101.0",
 ]
 
 [[package]]

@@ -2,6 +2,38 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.0 - 2026-12-21
+
+### Added
+
+- Each folder tab now remembers its own **embedded terminal** sessions and whether
+  it shows the terminal or the file list. New tabs start with the file list. You can
+  keep separate shells running even in two tabs open to the same folder.
+- Monitor multiple file operations at once and keep browsing the panels. Each
+  operation has its own progress window with independent **Pause**, **Resume**,
+  **Cancel** and **Background** controls.
+- With **Settings > Appearance > Dialogs in windows of their own** turned off,
+  progress windows appear as floating cards inside the main window. Drag a card
+  by its title bar, click it to bring it forward or close it to send the operation
+  to the background.
+
+### Changed
+
+- Pressing **F2** in a progress window now expands the background bar and shows
+  each job on a separate row. Scroll to see jobs beyond the configured row limit.
+  **Show** moved from the summary to each job's row so you can reopen the exact
+  progress window you want.
+- Updated the dialog setting's help text to explain both window modes and when
+  a question requires an answer before you can continue.
+
+### Fixed
+
+- Returning to the file list after switching tabs no longer takes you to the
+  previous tab's terminal directory. Folder synchronization follows only the
+  current tab's shell.
+- Reduced delays in file list updates and brief pauses when switching panels
+  after copy, move or delete dialogs closed in separate macOS windows.
+
 ## 1.0.17 - 2026-12-20
 
 ### Added

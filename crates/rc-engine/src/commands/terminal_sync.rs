@@ -50,7 +50,8 @@ impl Engine {
         let Some((terminal, session)) = self.shown_session(panel) else {
             return;
         };
-        if !self.setting_on(FOLLOW_PANEL_KEY).await {
+        if !self.setting_on(FOLLOW_PANEL_KEY).await || self.shown_terminal(panel) != Some(terminal)
+        {
             return;
         }
         match session.follow(&folder.path) {
@@ -82,10 +83,14 @@ impl Engine {
         if current.backend == BackendId::Local && same_folder(&current.path, &reported) {
             return;
         }
-        if !self.setting_on(PANEL_FOLLOWS_KEY).await {
+        if !self.setting_on(PANEL_FOLLOWS_KEY).await || self.shown_terminal(panel) != Some(terminal)
+        {
             return;
         }
-        if let Err(error) = self.show_path(panel, VfsPath::local(reported)).await {
+        if let Err(error) = self
+            .show_path_for_session(panel, VfsPath::local(reported), Some(terminal))
+            .await
+        {
             tracing::debug!(%terminal, code = error.code(), "the panel cannot show the shell's folder");
         }
     }

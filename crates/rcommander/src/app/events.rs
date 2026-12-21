@@ -16,8 +16,17 @@ impl App {
         // Other events (from later jobs) concern no panel: they are ignored here.
         let effects = match event {
             EngineEvent::Panel { panel, change } => {
+                let active_tab = |app: &Self| {
+                    app.tabs.strips[panel.index()]
+                        .iter()
+                        .find(|tab| tab.active)
+                        .map(|tab| tab.id)
+                };
+                let previous = (change == PanelChange::Navigated).then(|| active_tab(self));
                 self.refresh(panel, Some(change));
-                let mut effects = self.terminal_wanted(panel, change == PanelChange::View);
+                let switched = previous.is_some_and(|tab| tab != active_tab(self));
+                let mut effects =
+                    self.terminal_wanted(panel, change == PanelChange::View || switched);
                 // The panel's trees follow it (RC-100-88).
                 effects.extend(self.tree_follows_panel(panel, change));
                 effects

@@ -188,14 +188,6 @@ impl DialogWindow {
         matches!(self, Self::Conflict | Self::JobError)
     }
 
-    /// Whether its window is hidden when it closes and shown again at the next opening, so a
-    /// dialog asked for again and again (F7, F8, a conflict per file) opens without a window
-    /// to make (RC-080-23). Not the progress window: the time its window takes to be made keeps
-    /// a job of a moment from flashing one.
-    pub fn reused(self) -> bool {
-        self.file_ops() && !matches!(self, Self::Progress(_))
-    }
-
     /// Unique widget scope per window, independent of the shared persisted geometry key.
     pub fn focus_id(self) -> iced::widget::Id {
         match self {

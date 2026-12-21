@@ -1,12 +1,12 @@
 //! Which window has the keyboard when a dialog's window goes, and where a focus that lands under
 //! a question or a modal dialog goes back to (RC-080-73).
 //!
-//! A window that closes or hides while it has the keyboard leaves the choice of the next one to
+//! A window that closes while it has the keyboard leaves the choice of the next one to
 //! the system: Windows takes the next window in the z-order, an X11 window manager or a Wayland
 //! compositor whichever it likes - often another program's, and rCommander "goes to the
 //! background". So the app names it ([`after_close`]): the open question, else the modal dialog
 //! opened last, else the window the closing one was opened from, else the main window
-//! (`platform::dialog_window::close`, `hide`).
+//! (`platform::dialog_window::close`).
 //!
 //! On Windows a modal dialog's or a question's owner is disabled and the system keeps the focus
 //! off it. Linux and macOS know no such lock: a click on the main window raised it over the modal

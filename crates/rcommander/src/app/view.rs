@@ -111,7 +111,8 @@ impl App {
             .width(Length::Fill)
             .height(Length::Fill)
             .style(move |_| theme::window(tokens));
-        let window = drive_bar::with_menu(self, window.into(), tokens);
+        let window = self.floating_progress(window.into(), tokens);
+        let window = drive_bar::with_menu(self, window, tokens);
         let window = tabs::with_tabs_overlay(self, window, tokens);
         let window = context_menu::with_menu(self, window, tokens);
         let window = button_bar::with_menu(self, window, tokens);

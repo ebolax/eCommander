@@ -237,9 +237,6 @@ struct State {
     /// The directory either panel last showed on each drive: where an open connection's button
     /// returns (RC-110-38).
     last_shown: BTreeMap<String, VfsPath>,
-    /// The terminal session each panel shows in its terminal view, by [`PanelId::index`]; kept
-    /// while the panel shows its files, so the toggle returns to the same shell.
-    shown: [Option<TermId>; 2],
     /// Both panels' tabs; the panel's own state is its active tab's.
     tabs: tabs::Tabs,
     /// The running folder counts of each panel's size column, by [`PanelId::index`].
@@ -300,7 +297,6 @@ impl Engine {
                     show_hidden: false,
                     last_dirs: Default::default(),
                     last_shown: BTreeMap::new(),
-                    shown: [None; 2],
                     tabs,
                     counting: Default::default(),
                 }),
