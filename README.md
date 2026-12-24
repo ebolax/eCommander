@@ -74,6 +74,7 @@ brew uninstall --cask ebolax/tap/ecommander
 eCommander supports **Light**, **Dark** and **System** appearance modes. System follows
 the Mac's appearance as it changes. Choose the mode in **Settings > Appearance > Window**,
 and select a separate color theme for each mode in **Settings > Appearance > Themes**.
+Choose **Configuration > Themes** to open that tab directly.
 
 The built-in collection includes **Fluent, Mac, Classic, High contrast, Solarized, Nord,
 Gruvbox, Dracula, Catppuccin, Tokyo Night, Everforest, Rose Pine, Kanagawa and Ayu**,
@@ -1119,7 +1120,22 @@ folder names do not imply that their contents are equal. Use **Synchronize direc
 for recursive planning or content comparison, and **RClone sync** for the configured
 external transfer workflow over selected entries.
 
+### Workspaces
+
+Choose **Workspaces > Save current state as…** to save your current panel layout.
+To edit a saved workspace, choose **Workspaces > Manage** (**Ctrl+Shift+W**) and
+select it in the list.
+
+- **Save** stores your edits without applying the workspace.
+- **Apply** saves your edits and applies the workspace. The window stays open
+  so you can make further changes.
+- To apply a workspace and close the window, double-click it or press **Enter**
+  while the filter or list has focus.
+
 ### Settings and persistence
+
+Choose **Configuration > Folders** or **Configuration > Programs** to open the
+corresponding Settings page directly.
 
 **Settings > Programs** includes **rclone executable path** (for example
 `/opt/homebrew/bin/rclone`) and **rclone exclusions** directly below it. Add one rclone
@@ -1154,8 +1170,9 @@ a set in Settings edits its definition; it does not by itself select that layout
 
 #### Create and manage sets
 
-Open **Settings > Appearance > Columns**. You can also use **View > Column sets**,
-or right-click a file panel's column header and choose **Configure**.
+Choose **Configuration > Columns** to open **Settings > Appearance > Columns**.
+You can also use **View > Column sets** or right-click a file panel's column
+header and choose **Configure**.
 
 1. Click **New** to create a set, or select an existing set and click **Copy** to use its
    saved definition as a starting point.
@@ -1394,7 +1411,9 @@ saved order choices are preserved; the new default applies when no choice is sav
 Choose **Configuration → Shortcuts** to open **Settings → Shortcuts** directly.
 You can still manage trusted host keys and certificates in **Settings → Host keys**.
 
-**F10** defaults to **Exit**. Change or remove that assignment in **Settings > Shortcuts**.
+In the file list, **F10** quits eCommander by default. To change or remove the
+shortcut, find **Quit eCommander** in **Settings > Shortcuts**. Use **Esc** to
+close a dialog.
 
 Stateful menu items show a native macOS checkmark when enabled or selected. This includes
 Automatic column sets, hidden files, the ignore list, button-bar visibility, file filters,
@@ -1433,8 +1452,8 @@ from its applicable menu or internal-command entry point.
 
 Under active development. Features and behavior may change between releases.
 
-See the [1.0.14 release notes](CHANGELOG.md#1014---2026-12-18) for changes to
-Find files and the Configuration and Window menus.
+See the [1.1.1 release notes](CHANGELOG.md#111---2026-12-24) for changes to
+the Configuration menu, F10 and Workspaces.
 
 The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`), and the
 interface is **English only**. This fork has its own scope and release cycle; features and

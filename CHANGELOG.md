@@ -2,6 +2,26 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.1 - 2026-12-24
+
+### Added
+
+- Four new entries follow **Shortcuts** in the **Configuration** menu.
+  **Themes** and **Columns** open their tabs in **Settings > Appearance**.
+  **Folders** and **Programs** open their respective Settings pages.
+
+### Changed
+
+- Removed the separate **F10** preference from **Settings > Keyboard**.
+  **F10** still defaults to **Exit**. Change or remove the binding in
+  **Settings > Shortcuts**. F10 no longer acts as Escape in dialogs.
+
+### Fixed
+
+- In **Workspaces > Manage**, **Apply** now saves and applies changes without
+  closing the window. Pressing **Enter** in the filter or list, or double-clicking
+  a workspace, still applies it and closes the window.
+
 ## 1.1.0 - 2026-12-21
 
 ### Added
