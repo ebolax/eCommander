@@ -23,6 +23,10 @@ mod panel_edit;
 mod update;
 mod view;
 
+#[cfg(test)]
+#[path = "workspaces_tests.rs"]
+mod tests;
+
 use iced::widget::{Id, operation};
 use rc_engine::{Drive, Outcome, Workspace, WorkspaceId};
 
@@ -101,8 +105,10 @@ pub enum WsMsg {
     Form(FormMsg),
     /// Take current state: the panels as they are into the workspace at the cursor.
     Capture,
-    /// Apply the workspace at the cursor - saved first when the form has changes - and close.
-    Apply,
+    /// Apply keeps the editor open. Enter in the list or filter closes it.
+    Apply {
+        close: bool,
+    },
     Save,
     /// "Add key...": the Shortcuts tab with this workspace chosen.
     AddKey,
@@ -246,4 +252,3 @@ impl App {
         })
     }
 }
-

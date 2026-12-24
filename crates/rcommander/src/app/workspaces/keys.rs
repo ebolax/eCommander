@@ -94,7 +94,7 @@ pub fn key(focus: Focus, pending: Option<&Pending>, chord: &Chord, captured: boo
         ("End", false, false, false) if list => WsMsg::Step(isize::MAX),
         ("ArrowUp", true, false, false) => WsMsg::Move(true),
         ("ArrowDown", true, false, false) => WsMsg::Move(false),
-        ("Enter", false, false, false) => WsMsg::Apply,
+        ("Enter", false, false, false) => WsMsg::Apply { close: true },
         ("Insert", false, false, false) => WsMsg::New,
         ("F2", false, false, false) => WsMsg::Rename,
         ("F8", false, false, false) => WsMsg::Delete,
@@ -103,4 +103,3 @@ pub fn key(focus: Focus, pending: Option<&Pending>, chord: &Chord, captured: boo
     };
     KeyAction::Run(message)
 }
-

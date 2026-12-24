@@ -290,10 +290,6 @@ impl App {
         {
             return effects;
         }
-        // F10 closes a dialog as Escape does, or quits, as `keys.f10` says (RC-080-17).
-        let Some(message) = self.f10_key(message) else {
-            return Vec::new();
-        };
         let message = self.escape_to_dialog(message);
         if let Some(effects) = self.intercept(&message) {
             return effects;

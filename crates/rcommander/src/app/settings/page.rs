@@ -5,7 +5,7 @@
 pub enum Page {
     Appearance,
     Folders,
-    /// What F10 does (RC-080-17).
+    /// Keyboard interaction and menu shortcut display.
     Keyboard,
     /// Every key in a table, to change (RC-100-21).
     Shortcuts,

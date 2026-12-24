@@ -64,7 +64,7 @@ pub use fonts::{
     TEXT_SHAPING_KEY, TEXT_WEIGHT_KEY,
 };
 pub use keys::{
-    CONFIRM_QUIT_KEY, CONNECTIONS_FOCUS_LIST_KEY, CONTEXT_MENU_KEYS_KEY, F10_KEY, KEYMAP_KEY,
+    CONFIRM_QUIT_KEY, CONNECTIONS_FOCUS_LIST_KEY, CONTEXT_MENU_KEYS_KEY, KEYMAP_KEY,
     UNDERLINE_ACCESS_KEYS_KEY,
 };
 pub use lookup::{is_protected, setting};
@@ -282,7 +282,6 @@ pub const SETTINGS: &[SettingSpec] = &[
     terminal::OSC52_REMOTE,
     terminal::SHIFT_SELECTS,
     terminal::PASTE_IMAGE,
-    keys::F10,
     keys::UNDERLINE_ACCESS_KEYS,
     keys::CONTEXT_MENU_KEYS,
     keys::CONNECTIONS_FOCUS_LIST,

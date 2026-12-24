@@ -407,7 +407,6 @@ async fn remapping_escape_and_f10_runs_the_new_action_without_default_side_effec
         .keymap
         .assign("F10".parse().unwrap(), "palette")
         .unwrap();
-    h.app.quit.f10 = crate::app::quit::F10Mode::Off;
     h.press("F10").await;
     assert!(h.app.palette.is_some());
     assert!(!h.app.quit.leaving);

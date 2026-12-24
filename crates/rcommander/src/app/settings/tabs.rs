@@ -1,6 +1,6 @@
 //! The tabs of the settings' Appearance, Keyboard and Shortcuts pages (RC-100-20),
 //! drawn with `theme::page_tabs`. The Appearance page groups its schema rows by
-//! what they set ([`APPEARANCE`]); the Keyboard page shows its schema rows (F10, access keys)
+//! what they set ([`APPEARANCE`]); the Keyboard page shows its schema rows (access keys, menu shortcuts)
 //! under one tab; the Shortcuts page shows the table of keys (RC-100-21, `shortcuts.rs`). The
 //! tab each page shows is kept for the session - across pages and after the window closed - and
 //! never stored, so it is the app's ([`Tabs`]), not the dialog's.
@@ -38,7 +38,7 @@ pub enum Tab {
     /// colours by file type (RC-100-50, RC-100-56, RC-100-43); drawn by `themes_page.rs`, not
     /// row by row.
     Themes,
-    /// Keyboard: the page's schema rows - F10, the access keys, the menus' keys.
+    /// Keyboard: the page's schema rows: access keys and menu shortcuts.
     Keys,
     /// Shortcuts: every key in a table, to change (RC-100-21).
     Shortcuts,

@@ -47,12 +47,12 @@ impl App {
             }
             WsMsg::AddKey => return self.workspace_key(),
             WsMsg::StartUp(on) => return self.workspace_start_up(on),
-            WsMsg::Apply => return self.apply_workspace(),
+            WsMsg::Apply { close } => return self.apply_workspace(close),
             WsMsg::Activate(id) => {
                 if let Some(window) = self.workspaces.as_mut() {
                     window.select(Some(id), &known::all());
                 }
-                return self.apply_workspace();
+                return self.apply_workspace(true);
             }
             WsMsg::Form(form) => return self.workspace_form(form),
             _ => {}
@@ -170,7 +170,7 @@ impl App {
                     Ok(request) => {
                         window.busy = true;
                         let command = Command::UpdateWorkspace(request);
-                        return run(Then::Saved { apply: false }, command);
+                        return run(Then::Saved, command);
                     }
                     Err(code) => window.note = Some((error_text(code), true)),
                 }
@@ -182,7 +182,7 @@ impl App {
             | WsMsg::Answer(..)
             | WsMsg::Activate(_)
             | WsMsg::Form(_)
-            | WsMsg::Apply
+            | WsMsg::Apply { .. }
             | WsMsg::AddKey
             | WsMsg::StartUp(_) => {}
         }
@@ -204,10 +204,8 @@ impl App {
         vec![Effect::Dispatch(self.active, vec![set])]
     }
 
-    /// Enter, a double click or Apply: the workspace at the cursor applied - its changes saved
-    /// first - and the window closed. A failure shows in the active panel's status line, as a
-    /// key's does.
-    fn apply_workspace(&mut self) -> Vec<Effect> {
+    /// Save edits before applying. Only Enter and double-click dismiss the manager.
+    fn apply_workspace(&mut self, close: bool) -> Vec<Effect> {
         let Some(window) = self.workspaces.as_mut() else {
             return Vec::new();
         };
@@ -223,7 +221,7 @@ impl App {
                 Ok(request) => {
                     window.busy = true;
                     let command = Command::UpdateWorkspace(request);
-                    let then = Then::Saved { apply: true };
+                    let then = Then::SavedAndApply { close };
                     vec![Effect::Task(calls::run(self.engine.clone(), then, command))]
                 }
                 Err(code) => {
@@ -232,7 +230,9 @@ impl App {
                 }
             };
         }
-        self.workspaces = None;
+        if close {
+            self.workspaces = None;
+        }
         self.apply_workspace_now(id)
     }
 
@@ -316,12 +316,12 @@ impl App {
                 window.filter.clear();
                 window.select(id, &known::all());
             }
-            Then::Saved { apply } => {
+            Then::Saved | Then::SavedAndApply { .. } => {
                 if let Some(form) = window.form.as_mut() {
                     form.saved();
                 }
-                if apply {
-                    return self.apply_workspace();
+                if let Then::SavedAndApply { close } = then {
+                    return self.apply_workspace(close);
                 }
                 window.note = Some((t!("workspaces.saved").to_owned(), false));
             }

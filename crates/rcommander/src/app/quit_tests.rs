@@ -4,6 +4,42 @@ use rc_engine::{JobKind, JobState, VfsPath};
 use rc_ops::JobSpec;
 
 #[tokio::test]
+async fn f10_uses_shortcut_overrides_and_ignores_the_removed_preference() {
+    let root = tree(&[("file.txt", "data")]);
+    let db = rc_db::Db::open_in_memory().await.unwrap();
+    db.set("keys.f10", &"off").await.unwrap();
+    let mut h = Harness::open_on_db(root.path(), root.path(), db).await;
+    assert!(rc_engine::settings::setting("keys.f10").is_none());
+
+    h.app.panes[0].state.view = rc_engine::PanelView::Terminal;
+    h.press("F10").await;
+    assert!(!h.app.quit.leaving);
+    h.app.panes[0].state.view = rc_engine::PanelView::Files;
+
+    let key = "F10".parse().unwrap();
+    h.app.keymap.unassign(&key).unwrap();
+    h.press("F10").await;
+    assert!(!h.app.quit.leaving);
+
+    h.app.keymap.assign(key, "app.quit").unwrap();
+    h.press("F10").await;
+    assert!(h.app.quit.leaving);
+}
+
+#[tokio::test]
+async fn f10_does_not_act_as_escape_in_settings() {
+    use crate::app::{Message, settings::SettingsMessage};
+
+    let root = tree(&[]);
+    let mut h = Harness::open(root.path(), root.path()).await;
+    h.send(Message::Settings(SettingsMessage::Open)).await;
+    assert!(h.app.settings.is_some());
+    h.press("F10").await;
+    assert!(h.app.settings.is_some());
+    assert!(!h.app.quit.leaving);
+}
+
+#[tokio::test]
 async fn local_copy_always_prompts_and_only_confirm_pauses_it() {
     let left = tree(&[("source", "data")]);
     let right = tree(&[]);

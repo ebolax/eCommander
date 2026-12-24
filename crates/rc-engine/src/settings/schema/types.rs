@@ -11,7 +11,7 @@ pub enum SettingPage {
     /// Copies and moves: buffer and how many run at once (RC-060-05), retries of a lost
     /// connection (RC-060-07).
     Transfers,
-    /// What keys do beyond the keymap: F10 (RC-080-17); and the keymap's deviations (RC-100-21).
+    /// Keyboard interaction preferences and keymap overrides.
     Keyboard,
 }
 

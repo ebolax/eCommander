@@ -37,7 +37,7 @@ use crate::{
         App, Effect, Message,
         cmdline::SearchKeys,
         connections::{ConnMsg, ImportMsg},
-        settings::{Page, SettingsMessage},
+        settings::{Page, SettingsMessage, Tab},
         workspaces::WsMsg,
     },
     i18n,
@@ -74,6 +74,8 @@ pub enum Dialog {
     Palette,
     /// A page of the settings.
     Page(Page),
+    /// The settings' Appearance page with its Themes tab selected.
+    Themes,
     /// The connection manager's import of an ssh_config (RC-050-06).
     SshConfigImport,
     /// The workspaces window asking the name of a new workspace of the panels (RC-100-68).
@@ -333,6 +335,13 @@ impl App {
         match dialog {
             Dialog::Palette => self.open_palette(),
             Dialog::Page(page) => self.apply(Message::Settings(SettingsMessage::OpenPage(page))),
+            Dialog::Themes => {
+                let effects = self.apply(Message::Settings(SettingsMessage::OpenPage(
+                    Page::Appearance,
+                )));
+                self.settings_tabs.choose(Tab::Themes);
+                effects
+            }
             Dialog::SshConfigImport => {
                 let connections = Message::Connections;
                 let mut effects = self.apply(connections(ConnMsg::Open));

@@ -1,15 +1,4 @@
-//! F10 and quitting (owner, 2026-10-18; RC-080-17).
-//!
-//! With a dialog open, F10 closes it exactly as Escape does: the key becomes Escape before any
-//! dialog sees it ([`App::f10_key`]), also when a text field captured it, so every rule of
-//! Escape (`escape.rs`) holds for F10 too. Without a dialog, F10 is the keymap's `app.quit` in
-//! the file list; in a terminal it stays the shell's, as every F key. The main window's X and
-//! Alt+F4 run `app.quit` too (`dialog_windows.rs`), so they ask the same. The engine announces the
-//! wish ([`EngineEvent::Quit`]); with jobs running or waiting the window asks first - Quit or
-//! Cancel, Cancel the default, Enter and Escape cancel - otherwise it stores the tabs and the
-//! places and ends ([`App::store_session`]). The setting `keys.f10` narrows the key to closing
-//! dialogs or switches it off; it is read at the start and whenever it changes. The command
-//! palette's row runs `app.quit` whatever the setting says.
+//! Quitting through the configured shortcut, menus or window close button.
 //!
 //! Copies of server files with a change not on the server (RC-110-01, `quit/remote_edit.rs`) are
 //! asked about too, the first three named with their server: Cancel, or "Quit and keep changes" -
@@ -43,8 +32,8 @@ use iced::{
     widget::column,
 };
 use rc_engine::{
-    Chord, EngineEvent, RemoteEditQuestion,
-    settings::{F10_KEY, GPU_LOSS_NOTICE_KEY, stored_bool, stored_setting},
+    EngineEvent, RemoteEditQuestion,
+    settings::{GPU_LOSS_NOTICE_KEY, stored_bool},
 };
 
 use super::{
@@ -61,33 +50,9 @@ use crate::{
     theme::{self, Tokens, fit::label, icon::Icon, layout},
 };
 
-/// What F10 does, as the setting `keys.f10` says.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum F10Mode {
-    /// Closes the open dialog; without one it quits.
-    #[default]
-    CloseAndQuit,
-    /// Closes the open dialog; without one it does nothing.
-    CloseDialogs,
-    /// Nothing.
-    Off,
-}
-
-impl F10Mode {
-    /// The mode a stored value names; the default for anything else.
-    pub fn from_value(value: Option<&str>) -> Self {
-        match value {
-            Some("close_dialogs") => Self::CloseDialogs,
-            Some("off") => Self::Off,
-            _ => Self::CloseAndQuit,
-        }
-    }
-}
-
-/// F10's mode, the question before quitting and the way out.
+/// The question before quitting and the way out.
 #[derive(Debug, Default)]
 pub struct Quit {
-    pub f10: F10Mode,
     /// The question while it is open: how many jobs run or wait.
     pub asking: Option<usize>,
     local_transfer: bool,
@@ -105,8 +70,6 @@ pub struct Quit {
 pub enum QuitMsg {
     /// The server files edited through copies (`quit/remote_edit.rs`).
     RemoteEdit(remote_edit::RemoteEditMsg),
-    /// The setting `keys.f10`, read.
-    Mode(F10Mode),
     /// Quit in the question.
     Confirm,
     /// Cancel in the question, Enter or Escape.
@@ -117,44 +80,13 @@ pub enum QuitMsg {
     Restart(bool),
 }
 
-/// The F10 key without modifiers.
-pub fn f10() -> Chord {
-    Chord::plain("F10").expect("F10 is a named key")
-}
-
 impl App {
-    /// `message`, with F10 as the setting wants it: Escape while a dialog is open; nothing when
-    /// it would quit and the setting says otherwise, or when the setting switched it off.
-    pub(super) fn f10_key(&self, message: Message) -> Option<Message> {
-        let (Message::Key(chord) | Message::KeyCaptured(chord)) = &message else {
-            return Some(message);
-        };
-        if *chord != f10()
-            || !matches!(
-                self.keymap.lookup(chord, rc_engine::PanelView::Files),
-                Some(rc_engine::Command::Quit {})
-            )
-        {
-            return Some(message);
-        }
-        match self.quit.f10 {
-            F10Mode::Off => None,
-            _ if self.dialog_open() => Some(Message::Key(escape())),
-            F10Mode::CloseDialogs => None,
-            F10Mode::CloseAndQuit => Some(message),
-        }
-    }
-
-    /// The quit's share of every message: the engine's wish to quit, a changed `keys.f10`, the
-    /// question's buttons, and while it is open every key and click. `None` for a message it
-    /// leaves to the rest of the window.
+    /// Handles quit requests, confirmation controls and input while confirmation is open.
+    /// `None` leaves a message to the rest of the window.
     pub(super) fn quit_intercept(&mut self, message: &Message) -> Option<Vec<Effect>> {
         match message {
             Message::Engine(EngineEvent::Quit { unfinished }) => {
                 Some(self.quit_wanted(*unfinished))
-            }
-            Message::Engine(EngineEvent::SettingChanged { key }) if key == F10_KEY => {
-                Some(vec![Effect::Task(self.f10_task())])
             }
             Message::Quit(message) => Some(self.on_quit(*message)),
             // The edits' list stays current under the question.
@@ -208,7 +140,6 @@ impl App {
 
     pub(super) fn on_quit(&mut self, message: QuitMsg) -> Vec<Effect> {
         match message {
-            QuitMsg::Mode(mode) => self.quit.f10 = mode,
             QuitMsg::RemoteEdit(message) => return self.on_remote_edit(message),
             // The question closes at once, so a second click cannot send it again.
             QuitMsg::Confirm if self.quit.asking.take().is_some() => return self.leave(),
@@ -283,14 +214,6 @@ impl App {
             .map_or(QUIT_LIMIT, |at| QUIT_LIMIT.saturating_sub(at.elapsed()))
     }
 
-    /// Reads `keys.f10` (at the start and when it changed).
-    pub(super) fn f10_task(&self) -> Task<Message> {
-        let Some(db) = self.db.clone() else {
-            return Task::none();
-        };
-        Task::perform(f10_mode(db), |mode| Message::Quit(QuitMsg::Mode(mode)))
-    }
-
     /// The question over the window while it is open.
     pub(super) fn quit_layer(&self, tokens: &'static Tokens) -> Option<Element<'_, Message>> {
         let title = label(t!("quit.title")).font(theme::UI_FONT_STRONG);
@@ -357,10 +280,4 @@ fn lost() -> impl Stream<Item = Message> {
     gpu_loss::lost()
         .map(|()| Message::Quit(QuitMsg::GpuLost))
         .into_stream()
-}
-
-/// The stored `keys.f10`, or its default.
-pub async fn f10_mode(db: rc_db::Db) -> F10Mode {
-    let value = stored_setting(&db, F10_KEY).await;
-    F10Mode::from_value(value.as_ref().and_then(|value| value.as_str()))
 }

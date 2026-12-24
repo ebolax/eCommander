@@ -39,7 +39,6 @@ Total Commander's keys where it has them; *rC* marks rCommander's own.
 | Esc (while folder sizes are counted) | Stop counting |
 | Tab / Shift+Tab (in a dialog) | Next / previous text field of any dialog, such as the master password and its repeat |
 | Enter (in the settings) | OK |
-| F10 (in any dialog) | *rC* What Esc does there; without a dialog F10 quits (setting `keys.f10`) |
 | Alt+underlined letter (in a dialog) | The button or checkbox with that letter; the text field, pick list or option group after the caption with it gets the keyboard; the letter alone while a button or checkbox has the focus ring (underlined while Alt is held, or always: `keys.underline_access_keys`) |
 
 ### Menus and lists

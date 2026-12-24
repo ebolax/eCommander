@@ -1394,6 +1394,8 @@ saved order choices are preserved; the new default applies when no choice is sav
 Choose **Configuration → Shortcuts** to open **Settings → Shortcuts** directly.
 You can still manage trusted host keys and certificates in **Settings → Host keys**.
 
+**F10** defaults to **Exit**. Change or remove that assignment in **Settings > Shortcuts**.
+
 Stateful menu items show a native macOS checkmark when enabled or selected. This includes
 Automatic column sets, hidden files, the ignore list, button-bar visibility, file filters,
 file-list views, sorting, folder trees, branch view and terminal view/maximization. Panel

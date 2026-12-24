@@ -18,8 +18,10 @@ pub enum Then {
     /// A new workspace of the panels as they are (`workspaces.capture` without an id): the
     /// cursor goes to it.
     Created,
-    /// The form saved (`workspaces.update`); applied then, and the window closed, when `apply`.
-    Saved { apply: bool },
+    /// The form saved without applying the workspace.
+    Saved,
+    /// Apply after saving, preserving the original action's window behavior.
+    SavedAndApply { close: bool },
     /// The panels as they are taken into the workspace at the cursor: its form is read again.
     Captured,
     /// A rename, a move or a delete: the next list shows it.
@@ -76,4 +78,3 @@ pub fn field<T: DeserializeOwned>(outcome: &Outcome, name: &str) -> Option<T> {
     let value = serde_json::to_value(outcome).ok()?;
     serde_json::from_value(value.get(name)?.clone()).ok()
 }
-

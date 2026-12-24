@@ -20,6 +20,6 @@
   { "keys": "Alt+F12", "kind": "free", "tc": "breadcrumb bar of the right panel", "why": "keyboard access to the path bar is not planned yet (later)" },
   { "keys": "Ctrl+Shift+M", "kind": "free", "tc": "FTP transfer mode", "why": "not planned yet (later)" },
   { "keys": "F9", "kind": "free", "tc": "the menu above the active panel", "why": "rCommander's menu bar has no menu per panel; Alt opens the menu bar, the command palette (Ctrl+Shift+P) and the context menu (Shift+F10) reach the rest" },
-  { "keys": "F10", "kind": "differs", "tc": "the menu bar", "why": "rCommander opens its menu bar with Alt, so F10 closes the open dialog as Escape does and quits without one (owner 2026-10-18, RC-080-17); the setting keys.f10 narrows or switches it off" },
+  { "keys": "F10", "kind": "differs", "tc": "the menu bar", "why": "eCommander opens its menu bar with Alt; F10 defaults to app.quit and can be changed or removed in Settings > Shortcuts" },
   { "keys": "F1", "kind": "free", "tc": "help", "why": "the help is the wiki; no in-app help yet" }
 ]

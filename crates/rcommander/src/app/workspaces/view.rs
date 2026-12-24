@@ -102,7 +102,7 @@ pub fn body<'a>(
         .push(layout::primary_icon_button(
             Icon::Confirm,
             t!("workspaces.apply"),
-            (chosen && idle).then(|| wrap(WsMsg::Apply)),
+            (chosen && idle).then(|| wrap(WsMsg::Apply { close: false })),
         ))
         .push(layout::secondary_icon_button(
             Icon::Save,

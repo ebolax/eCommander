@@ -52,7 +52,6 @@ pub const MENUS: &[Menu] = &[
             // Total Commander's Files > "Internal associations" (RC-100-91).
             Entry("file.associations"),
             Separator,
-            // F10 (RC-080-17); runs whatever `keys.f10` says, as the palette's row does.
             Entry("app.quit"),
         ],
     },
@@ -157,6 +156,10 @@ pub const MENUS: &[Menu] = &[
         slots: &[
             Entry("settings"),
             Slot::Dialog("settings.shortcuts", Dialog::Page(Page::Shortcuts)),
+            Slot::Dialog("settings.themes", Dialog::Themes),
+            Slot::Dialog("settings.columns", Dialog::ColumnSets),
+            Slot::Dialog("settings.folders", Dialog::Page(Page::Folders)),
+            Slot::Dialog("settings.programs", Dialog::Page(Page::Programs)),
             Separator,
             Slot::Dialog("import.ssh_config", Dialog::SshConfigImport),
             Separator,
