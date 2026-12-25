@@ -190,6 +190,16 @@ impl Tabs {
         self.sets.swap(0, 1);
     }
 
+    /// Move the remembered session and its visibility with the folder, keeping tab identities.
+    pub fn swap_active_terminals(&mut self) -> [TabId; 2] {
+        let [left, right] = &mut self.sets;
+        let left = left.active_tab_mut();
+        let right = right.active_tab_mut();
+        std::mem::swap(&mut left.shown, &mut right.shown);
+        std::mem::swap(&mut left.terminal_visible, &mut right.terminal_visible);
+        [left.id, right.id]
+    }
+
     /// Whether the panel's active tab is locked.
     #[must_use]
     pub fn locked(&self, panel: PanelId) -> bool {

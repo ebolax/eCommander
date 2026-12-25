@@ -2,6 +2,43 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.2 - 2026-12-25
+
+### Added
+
+- Type `cm_` in the **Command Palette** (**Cmd+Shift+P**) to browse all internal
+  commands. Type a name such as `cm_swappanels` and press **Enter** to run it,
+  even if its shortcut has been changed or removed.
+- The **Commands** menu now includes **Swap panels with tabs**, **Next tab**
+  and **Previous tab**. Each shows its current shortcut.
+- `cm_settingsthemes` and `cm_settingscolumns` open the **Themes** and **Columns**
+  tabs in **Settings > Appearance**.
+
+### Changed
+
+- **Swap panels** (**Ctrl+U**) moves each active folder's view and running terminal
+  sessions to the other panel. Inactive tabs stay in place. **Swap panels with tabs**
+  (**Ctrl+Shift+U**) moves all tabs and sessions. Both menu actions work while a
+  terminal has focus.
+- **Next tab** and **Previous tab** now work in the embedded terminal. Their default
+  shortcuts are **Ctrl+Tab** and **Ctrl+Shift+Tab**. Changes to terminal shortcuts
+  take effect in open sessions immediately.
+- **Workspaces > Manage > Save** closes the window after a successful save without
+  applying the workspace. **Apply** saves and applies changes with the window open.
+
+### Removed
+
+The following internal command names no longer work. Update saved user commands,
+Start menu entries, toolbar buttons and file associations that use them.
+
+| Removed name | Use instead |
+|---|---|
+| `cm_exchange` | `cm_swappanels` |
+| `cm_exchangewithtabs` | `cm_swappanelswithtabs` |
+| `cm_exchangeselection` | `cm_invertselection` |
+| `cm_configurecolumns` | `cm_settingscolumns` |
+| `cm_settingsappearance` | `cm_settings` |
+
 ## 1.1.1 - 2026-12-24
 
 ### Added

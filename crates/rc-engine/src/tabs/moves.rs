@@ -102,34 +102,39 @@ impl Engine {
     }
 
     /// `panel.swap`: the panels exchange their folders, with cursor, selection, sort and mode
-    /// (Ctrl+U), or their whole tab rows (Ctrl+Shift+U). Terminal sessions travel with their tabs.
-    /// A folder-only swap keeps the sessions in place, even on locked tabs.
+    /// and terminal sessions (Ctrl+U), or their whole tab rows (Ctrl+Shift+U).
     pub(crate) fn swap_panels(&self, with_tabs: bool) -> Outcome {
-        let snapshot = {
+        let (snapshot, active_tabs, views) = {
             let mut guard = self.state();
             let state = &mut *guard;
             state.tabs.sync(PanelId::Left, &state.left);
             state.tabs.sync(PanelId::Right, &state.right);
-            let views = (state.left.view, state.right.view);
             std::mem::swap(&mut state.left, &mut state.right);
-            if with_tabs {
+            let active_tabs = if with_tabs {
                 state.tabs.swap();
+                None
             } else {
-                (state.left.view, state.right.view) = views;
                 state.tabs.visited(PanelId::Left, &state.left.path);
                 state.tabs.visited(PanelId::Right, &state.right.path);
-            }
+                Some(state.tabs.swap_active_terminals())
+            };
             let active = state.active;
-            state.panel(active).snapshot(active, true)
+            let snapshot = state.panel(active).snapshot(active, true);
+            (snapshot, active_tabs, [state.left.view, state.right.view])
         };
-        if with_tabs {
-            self.swap_terminal_panels();
-        }
+        self.swap_terminal_panels(active_tabs);
         for panel in PanelId::BOTH {
             self.publish(EngineEvent::Panel {
                 panel,
                 change: PanelChange::Navigated,
             });
+            // A cached terminal needs focus even when the active tab ID stayed the same.
+            if !with_tabs && views[panel.index()] == crate::PanelView::Terminal {
+                self.publish(EngineEvent::Panel {
+                    panel,
+                    change: PanelChange::View,
+                });
+            }
         }
         Outcome::Panel(snapshot)
     }
@@ -151,4 +156,3 @@ impl Engine {
         self.show_path(request.side, path).await
     }
 }
-

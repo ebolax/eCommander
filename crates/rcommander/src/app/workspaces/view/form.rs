@@ -59,7 +59,7 @@ pub(super) fn side<'a>(
     let name = field("", &form.name)
         .id(FORM_NAME_FIELD)
         .on_input(|typed| form_message(FormMsg::Name(typed)))
-        .on_submit(wrap(WsMsg::Save));
+        .on_submit(wrap(WsMsg::Save { close: false }));
     let key = row![
         fit::label(key.unwrap_or_else(|| t!("workspaces.key_none").to_owned())).width(Length::Fill),
         layout::secondary_icon_button(

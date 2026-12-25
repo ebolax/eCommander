@@ -277,3 +277,25 @@ async fn elevated_programs_share_launch_routing_and_keep_parameters_and_folder()
         );
     }
 }
+
+#[test]
+fn removed_aliases_are_unknown_and_current_commands_still_resolve() {
+    for name in [
+        "cm_settingsappearance",
+        "cm_exchange",
+        "cm_exchangewithtabs",
+        "cm_exchangeselection",
+    ] {
+        assert_eq!(tc_names::row_of(name), None, "{name}");
+    }
+    assert!(row_command("settings.appearance").is_none());
+    for (name, row) in [
+        ("cm_settings", "settings"),
+        ("cm_swappanels", "panel.swap"),
+        ("cm_swappanelswithtabs", "swap_with_tabs"),
+        ("cm_invertselection", "panel.invert_selection"),
+    ] {
+        assert_eq!(tc_names::row_of(&name.to_ascii_uppercase()), Some(row));
+        assert!(row_command(row).is_some(), "{name}");
+    }
+}

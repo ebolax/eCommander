@@ -5,6 +5,7 @@ use super::{Binding, Chord, KeyContext};
 use crate::{BarKind, Command};
 
 pub(super) fn binding(chord: Chord, name: &str) -> Option<Binding> {
+    let name = crate::user_commands::window_rows::canonical(name);
     let command = match name {
         "rclone.sync" => Command::RcloneSync { panel: None },
         "files.feed_to_list" => Command::FeedSearchResults {},

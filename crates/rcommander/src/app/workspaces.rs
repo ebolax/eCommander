@@ -109,7 +109,9 @@ pub enum WsMsg {
     Apply {
         close: bool,
     },
-    Save,
+    Save {
+        close: bool,
+    },
     /// "Add key...": the Shortcuts tab with this workspace chosen.
     AddKey,
     /// "Call up when rCommander starts" switched on or off for the workspace at the cursor.

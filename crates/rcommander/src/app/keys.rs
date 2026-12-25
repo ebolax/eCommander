@@ -122,6 +122,13 @@ impl App {
         let Some(command) = self.keymap.lookup(&chord, view).cloned() else {
             return Vec::new();
         };
+        // Captured text input also uses the terminal keymap. Keep it in the field.
+        if captured
+            && self.pane(active).state.view != PanelView::Terminal
+            && matches!(command, Command::NextTab(_))
+        {
+            return Vec::new();
+        }
         self.run_bound(command)
     }
 

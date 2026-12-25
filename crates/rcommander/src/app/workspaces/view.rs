@@ -111,7 +111,7 @@ pub fn body<'a>(
                 .form
                 .as_ref()
                 .filter(|form| form.dirty && idle)
-                .map(|_| wrap(WsMsg::Save)),
+                .map(|_| wrap(WsMsg::Save { close: true })),
         ))
         .push(layout::secondary_icon_button(
             Icon::Close,

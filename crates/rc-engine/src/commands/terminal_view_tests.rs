@@ -150,3 +150,63 @@ async fn identical_paths_do_not_share_shells_or_late_directory_updates() {
     assert_eq!(engine.panel(panel.other()).view, PanelView::Files);
     engine.close_terminal(second).await.unwrap();
 }
+
+#[tokio::test]
+async fn swap_moves_only_active_folders_and_their_live_sessions() {
+    let root = tree(&[("Other/a", ""), ("Projects/b", ""), ("Photos/c", "")]);
+    let folder = |name: &str| VfsPath::local(root.path().join(name));
+    let engine = Engine::open(folder("Other"), folder("Photos"))
+        .await
+        .unwrap();
+    let [left, right] = PanelId::BOTH;
+    let other = engine.active_terminal_tab(left);
+    engine.toggle_terminal(Some(left)).await.unwrap();
+    let inactive = engine.shown_terminal(left).unwrap();
+    engine.open_tab_at(left, folder("Projects")).await.unwrap();
+    let projects = engine.active_terminal_tab(left);
+    let photos = engine.active_terminal_tab(right);
+    engine.toggle_terminal(Some(left)).await.unwrap();
+    let first = engine.shown_terminal(left).unwrap();
+    engine
+        .open_terminal(Some(left), None, None, None)
+        .await
+        .unwrap();
+    let second = engine.shown_terminal(left).unwrap();
+    let session = engine.terminal_session(second).unwrap();
+
+    engine.swap_panels(false);
+    assert_eq!(engine.active_terminal_tab(left), projects);
+    assert_eq!(engine.active_terminal_tab(right), photos);
+    assert_eq!(engine.panel_path(left), folder("Photos"));
+    assert_eq!(engine.panel(left).view, PanelView::Files);
+    assert!(engine.tab_terminals(left).is_empty());
+    assert_eq!(engine.panel_path(right), folder("Projects"));
+    assert_eq!(engine.panel(right).view, PanelView::Terminal);
+    assert_eq!(engine.shown_terminal(right), Some(second));
+    assert_eq!(engine.tab_terminals(right).len(), 2);
+    assert!(std::sync::Arc::ptr_eq(
+        &session,
+        &engine.terminal_session(second).unwrap()
+    ));
+    engine.close_terminal(second).await.unwrap();
+    assert_eq!(engine.shown_terminal(right), Some(first));
+
+    engine.select_tab(Some(left), other).await.unwrap();
+    assert_eq!(engine.shown_terminal(left), Some(inactive));
+    engine.select_tab(Some(left), projects).await.unwrap();
+    assert_eq!(engine.panel(left).view, PanelView::Files);
+    engine.toggle_terminal(Some(left)).await.unwrap();
+    let third = engine.shown_terminal(left).unwrap();
+    engine.swap_panels(false);
+    assert_eq!(engine.shown_terminal(left), Some(first));
+    assert_eq!(engine.shown_terminal(right), Some(third));
+    engine.show_files(Some(right)).await;
+    engine.swap_panels(false);
+    assert_eq!(engine.panel(left).view, PanelView::Files);
+    engine.toggle_terminal(Some(left)).await.unwrap();
+    assert_eq!(engine.shown_terminal(left), Some(third));
+    engine.close_terminal(first).await.unwrap();
+    assert_eq!(engine.panel(right).view, PanelView::Files);
+    engine.close_terminal(third).await.unwrap();
+    engine.close_terminal(inactive).await.unwrap();
+}

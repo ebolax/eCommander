@@ -19,7 +19,7 @@ pub enum Then {
     /// cursor goes to it.
     Created,
     /// The form saved without applying the workspace.
-    Saved,
+    Saved { close: bool },
     /// Apply after saving, preserving the original action's window behavior.
     SavedAndApply { close: bool },
     /// The panels as they are taken into the workspace at the cursor: its form is read again.

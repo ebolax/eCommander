@@ -375,6 +375,7 @@ pub(super) enum RowCommand {
 
 /// Resolve archive dialogs, standard keymap rows and bar palette rows (RC-110-15).
 pub(super) fn row_command(name: &str) -> Option<RowCommand> {
+    let name = super::window_rows::canonical(name);
     if name == "files.feed_to_list" {
         return Some(RowCommand::Binding(Box::new(Command::FeedSearchResults {})));
     }

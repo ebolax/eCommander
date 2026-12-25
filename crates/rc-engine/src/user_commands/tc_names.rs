@@ -3,7 +3,7 @@
 //! catalogue remains sorted so lookup can use binary search. UI-owned rows reach the app
 //! through `WindowRow`, while ordinary command rows retain their engine execution path.
 
-/// Canonical `cm_` names and action rows, sorted by alias. Existing aliases stay stable.
+/// Canonical `cm_` names and action rows, sorted by alias.
 pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_addfilenametocmdline", "cmdline_insert_name"),
     ("cm_addfoldertohotlist", "hotlist.add_current"),
@@ -21,7 +21,6 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_comparedirs", "compare.select_differences"),
     ("cm_comparefilesbycontent", "compare.by_content"),
     ("cm_configurebuttonbars", "button_bar.manager"),
-    ("cm_configurecolumns", "columns.configure"),
     ("cm_configurehotlist", "hotlist.configure"),
     ("cm_contextmenu", "panel.context_menu"),
     ("cm_copy", "copy"),
@@ -52,9 +51,6 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_diskusage", "files.disk_usage_dialog"),
     ("cm_edit", "edit_file"),
     ("cm_editnewfile", "new_text_file"),
-    ("cm_exchange", "panel.swap"),
-    ("cm_exchangeselection", "panel.invert_selection"),
-    ("cm_exchangewithtabs", "swap_with_tabs"),
     ("cm_executeinternalcommand", "commands.execute_internal"),
     ("cm_exit", "app.quit"),
     ("cm_externalterminal", "terminal.external"),
@@ -75,6 +71,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_gotoroot", "root_folder"),
     ("cm_hostkeys", "settings.host_keys"),
     ("cm_importsshconfig", "import.ssh_config"),
+    ("cm_invertselection", "panel.invert_selection"),
     ("cm_leftchangedrive", "drive_menu_left"),
     ("cm_list", "view_file"),
     ("cm_locktab", "tabs.lock"),
@@ -124,13 +121,14 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_selectup", "select_up"),
     ("cm_services", "shell.services"),
     ("cm_settings", "settings"),
-    ("cm_settingsappearance", "settings.appearance"),
+    ("cm_settingscolumns", "settings.columns"),
     ("cm_settingsfolders", "settings.folders"),
     ("cm_settingskeyboard", "settings.keyboard"),
     ("cm_settingsprograms", "settings.programs"),
     ("cm_settingsretention", "settings.retention"),
     ("cm_settingsshortcuts", "settings.shortcuts"),
     ("cm_settingsterminal", "settings.terminal"),
+    ("cm_settingsthemes", "settings.themes"),
     ("cm_settingstransfers", "settings.transfers"),
     ("cm_share", "shell.share"),
     ("cm_shellexecute", "file.shell_execute"),
@@ -148,6 +146,8 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_srcfull", "view_full"),
     ("cm_startmenu", "start_menu.manager"),
     ("cm_stopallforwards", "forwards.stop_all"),
+    ("cm_swappanels", "panel.swap"),
+    ("cm_swappanelswithtabs", "swap_with_tabs"),
     ("cm_switchpanel", "panel.switch_active"),
     ("cm_switchtonexttab", "tabs.next"),
     ("cm_switchtoprevioustab", "tab_previous"),

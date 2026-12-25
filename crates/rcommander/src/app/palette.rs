@@ -14,6 +14,10 @@
 //! workspaces, one each (RC-100-68, `workspaces.rs`), and the own commands and the Start menu's
 //! entries, one each (RC-100-86, `user_commands.rs`).
 
+#[cfg(test)]
+#[path = "palette_tests.rs"]
+mod tests;
+
 mod column_sets;
 pub mod menu_bar;
 pub mod reach;
@@ -57,6 +61,8 @@ pub enum Surface {
 /// What running a row does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
+    /// Run the internal command by its row even if its shortcut was reassigned.
+    Internal(&'static str),
     /// What pressing the chord does.
     Press(Chord),
     /// A command without a key, for the active panel; boxed, a command is large.
@@ -71,7 +77,7 @@ pub enum Action {
 /// One row of the palette.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// The i18n key's part after `keys.`.
+    /// The action name or its canonical `cm_` alias.
     pub name: String,
     pub label: String,
     /// Its chords, as the keymap prints them (`Backspace, Ctrl+PageUp`); empty without a key.
@@ -268,15 +274,36 @@ impl Palette {
         self.entries.get(index)
     }
 
+    /// Keep the alphabetic internal command list separate from ordinary search results.
+    /// A complete name sorts before longer names with the same prefix.
+    fn add_internal_commands(&mut self, keymap: &Keymap) {
+        self.entries.extend(
+            super::internal_command::picker::choices(false)
+                .into_iter()
+                .map(|choice| Entry {
+                    name: choice.name.to_owned(),
+                    label: choice.to_string(),
+                    keys: menu_bar::key_of(keymap, choice.row).unwrap_or_default(),
+                    chords: String::new(),
+                    action: Action::Internal(choice.row),
+                    current: false,
+                }),
+        );
+    }
+
     /// The entries whose label or keys hold every word of the query, ignoring case.
     fn filter(&mut self) {
         let query = self.query.to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
+        let internal = query.trim_start().starts_with("cm_");
         self.shown = self
             .entries
             .iter()
             .enumerate()
             .filter(|(_, entry)| {
+                if matches!(entry.action, Action::Internal(_)) != internal {
+                    return false;
+                }
                 let text =
                     format!("{} {} {}", entry.label, entry.keys, entry.chords).to_lowercase();
                 words.iter().all(|word| text.contains(word))
@@ -346,7 +373,9 @@ impl App {
             super::user_commands::known::start_menu(),
         );
         user_commands::add_rows(&mut entries, &commands, &items);
-        self.palette = Some(Palette::new(entries));
+        let mut palette = Palette::new(entries);
+        palette.add_internal_commands(&self.keymap);
+        self.palette = Some(palette);
         vec![Effect::Task(operation::focus(Id::new(FIELD_ID)))]
     }
 
@@ -397,6 +426,7 @@ impl App {
     pub(in crate::app) fn run_palette(&mut self, action: Action) -> Vec<Effect> {
         self.palette = None;
         match action {
+            Action::Internal(row) => self.run_internal_row(row),
             Action::Press(chord) => self.on_key(chord, false),
             // A workspace's row applies it with its notes for the status bar (RC-100-68).
             Action::Run(command) => match *command {

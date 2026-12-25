@@ -214,6 +214,7 @@ fn items(
 /// The first key the keymap gives `name`, as the palette prints it: a key named by place as the
 /// active layout prints it.
 pub fn key_of(keymap: &Keymap, name: &str) -> Option<String> {
+    let name = rc_engine::user_commands::window_rows::canonical(name);
     let binding = keymap
         .bindings()
         .iter()
@@ -318,6 +319,12 @@ impl App {
 
     /// What the palette's row `name` runs.
     fn run_menu_entry(&mut self, name: &str) -> Vec<Effect> {
+        // A menu click can swap a focused terminal even though its shell owns Ctrl+U.
+        if let Some(binding) = Keymap::shared_standard().bindings().iter().find(|binding| {
+            binding.name == name && matches!(binding.command, rc_engine::Command::SwapPanels(_))
+        }) {
+            return self.run_bound(binding.command.clone());
+        }
         if matches!(
             name,
             "clipboard_copy_files" | "clipboard_cut_files" | "clipboard_paste_files"

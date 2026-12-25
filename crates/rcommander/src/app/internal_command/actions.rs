@@ -162,7 +162,6 @@ impl App {
 
 fn settings_page(name: &str) -> Option<Page> {
     Some(match name {
-        "settings.appearance" => Page::Appearance,
         "settings.folders" => Page::Folders,
         "settings.keyboard" => Page::Keyboard,
         "settings.shortcuts" => Page::Shortcuts,

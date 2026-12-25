@@ -54,8 +54,16 @@ impl Engine {
         })
     }
 
-    pub(crate) fn swap_terminal_panels(&self) {
+    /// A full swap keeps each session's tab ID. Otherwise only the two active folders
+    /// move, including their hidden shells, and each takes the destination tab's ID.
+    pub(crate) fn swap_terminal_panels(&self, active_tabs: Option<[TabId; 2]>) {
         for entry in self.terminals().values_mut() {
+            if let Some(tabs) = active_tabs {
+                if entry.tab != tabs[entry.panel.index()] {
+                    continue;
+                }
+                entry.tab = tabs[entry.panel.other().index()];
+            }
             entry.panel = entry.panel.other();
         }
     }

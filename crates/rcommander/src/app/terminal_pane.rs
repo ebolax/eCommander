@@ -398,6 +398,13 @@ impl App {
         }
     }
 
+    pub(super) fn refresh_terminal_shortcuts(&mut self) {
+        let reserved = term::reserved_keys(&self.keymap);
+        for widget in self.terms.widgets.values_mut() {
+            widget.set_reserved_keys(&reserved);
+        }
+    }
+
     /// The terminals in the light or dark look the window just took. The
     /// sessions stay.
     pub(super) fn restyle_terminals(&mut self) {

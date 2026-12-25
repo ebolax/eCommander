@@ -118,6 +118,7 @@ impl App {
     /// and the function-key bar read it; the menu bar's entries show its keys.
     pub(in crate::app) fn keymap_read(&mut self, keymap: Keymap) -> Vec<Effect> {
         self.keymap = keymap;
+        self.refresh_terminal_shortcuts();
         vec![Effect::Task(self.relabel_menu_bar())]
     }
 

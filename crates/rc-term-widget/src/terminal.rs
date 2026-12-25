@@ -158,6 +158,11 @@ pub struct Terminal {
 }
 
 impl Terminal {
+    /// Update the shortcuts kept by the app without restarting the session.
+    pub fn set_reserved_keys(&mut self, keys: &[ReservedKey]) {
+        keys.clone_into(&mut self.reserved);
+    }
+
     #[must_use]
     pub fn new(session: Arc<TermSession>, settings: &Settings) -> Self {
         Self {

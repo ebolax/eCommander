@@ -145,9 +145,16 @@ internal-command workflow or assigned shortcuts, subject to the same local-file 
   **Open App** / `cm_shellexecute` launches a local `.app` bundle instead of navigating into
   its directory. Normal file-panel navigation retains its own behavior.
 - **Embedded terminal:** each folder tab remembers its file list or terminal view and
-  its own shell sessions. New tabs start with the file list. Switching tabs leaves
-  running shells in their current directories. Returning to files follows only that
-  tab's shell when folder synchronization is enabled.
+  its own shell sessions. New tabs start with the file list. **Next tab** and **Previous tab**
+  also work when the terminal has focus. Their default shortcuts are **Ctrl+Tab** and
+  **Ctrl+Shift+Tab**, respectively. Changes in **Settings > Shortcuts** take effect
+  in open sessions immediately. Switching tabs leaves running shells in their current
+  directories. Returning to files follows only that tab's shell when folder
+  synchronization is enabled.
+- **Commands > Swap panels** exchanges the active folders, their file or terminal views
+  and all their shell sessions. Other tabs stay in place. **Swap panels with tabs**
+  exchanges both tab bars, including their running sessions. Use the menu when the
+  terminal has focus so the shell can keep its own shortcuts, including **Ctrl+U**.
 - **External terminal:** `cm_externalterminal` opens the active local folder in the configured
   terminal application, defaulting to Terminal.app. The selected application must support
   opening folders.
@@ -170,6 +177,10 @@ including commands without an assigned shortcut. The internal command is
    move through longer lists.
 3. Press **Enter** to run the selected action or **Esc** to close the palette.
 
+Type `cm_` to browse all internal commands, or type a name such as `cm_swappanels`
+and press **Enter** to run it directly. This works even if the command has no shortcut
+or its original shortcut now runs another action.
+
 The palette also lists themes, saved workspaces, column sets, user commands and
 Start menu entries. For example, activate a panel, type `column set` and choose a
 saved layout to apply it to that panel.
@@ -188,7 +199,8 @@ list while preserving the command text.
 
 ### Using internal commands
 
-- Run an action from **Commands > Execute internal command**.
+- Type `cm_` in the [Command Palette](#command-palette) or choose
+  **Commands > Execute internal command**.
 - In User Commands, Start menu entries, button bars or file associations, select
   **Kind: Internal** and enter a command name in the **Command** field. The shared
   **Add internal command** picker can insert names for you.
@@ -216,7 +228,7 @@ are Total Commander formats, not eCommander's active configuration files.
 
 ### Internal command list
 
-The following list contains all 173 aliases currently defined in
+The following list contains all 174 aliases currently defined in
 [`tc_names.rs`](crates/rc-engine/src/user_commands/tc_names.rs). Shortcuts are factory
 defaults from [`default.json`](crates/rc-engine/keymap/default.json); user overrides may
 change them. **None** means no default shortcut. **Cmd**, **Ctrl** and **Option** refer
@@ -242,7 +254,6 @@ and additional behavior details.
 | `cm_comparedirs` | `Shift+F2` | Compare two directories and select differences |
 | `cm_comparefilesbycontent` | `Ctrl+Shift+F3` | Compare two files by content |
 | `cm_configurebuttonbars` | None | Button bars |
-| `cm_configurecolumns` | None | Column sets |
 | `cm_configurehotlist` | None | Configure directory hotlist |
 | `cm_contextmenu` | `Shift+F10`, `ContextMenu` | Show the context menu for the selected item |
 | `cm_copy` | `F5` | Copy files |
@@ -273,9 +284,6 @@ and additional behavior details.
 | `cm_diskusage` | `Ctrl+Shift+L` | Disk usage |
 | `cm_edit` | `F4` | Edit file |
 | `cm_editnewfile` | `Shift+F4` | Create and edit new text file |
-| `cm_exchange` | `Ctrl+U` | Swap left and right panels |
-| `cm_exchangeselection` | `NumMultiply` | Invert selection |
-| `cm_exchangewithtabs` | `Ctrl+Shift+U` | Swap panels including their tabs |
 | `cm_executeinternalcommand` | None | Execute internal command… |
 | `cm_exit` | `F10` | Exit the program |
 | `cm_externalterminal` | None | Open the configured external terminal in the active local panel folder |
@@ -296,6 +304,7 @@ and additional behavior details.
 | `cm_gotoroot` | `Ctrl+\` | Go to root folder |
 | `cm_hostkeys` | None | Host keys |
 | `cm_importsshconfig` | None | Import ssh_config… |
+| `cm_invertselection` | `NumMultiply` | Invert selection |
 | `cm_leftchangedrive` | `Option+F1` | Show drive menu for left panel |
 | `cm_list` | `F3` | View file externally |
 | `cm_locktab` | None | Lock or unlock the tab |
@@ -345,13 +354,14 @@ and additional behavior details.
 | `cm_selectup` | `Shift+ArrowUp` | Select while moving up |
 | `cm_services` | None | Services |
 | `cm_settings` | None | Settings |
-| `cm_settingsappearance` | None | Open Appearance settings |
+| `cm_settingscolumns` | None | Open Columns settings |
 | `cm_settingsfolders` | None | Open Folders settings |
 | `cm_settingskeyboard` | None | Open Keyboard settings |
 | `cm_settingsprograms` | None | Open Programs settings |
 | `cm_settingsretention` | None | Open Retention settings |
 | `cm_settingsshortcuts` | None | Open Shortcuts settings |
 | `cm_settingsterminal` | None | Open Terminal settings |
+| `cm_settingsthemes` | None | Open Themes settings |
 | `cm_settingstransfers` | None | Open Transfers settings |
 | `cm_share` | None | Share selected files |
 | `cm_shellexecute` | None | Open the item under the cursor with macOS; launch `.app` bundles instead of entering them |
@@ -369,6 +379,8 @@ and additional behavior details.
 | `cm_srcfull` | `Ctrl+F2` | Full view |
 | `cm_startmenu` | None | Change Start menu |
 | `cm_stopallforwards` | None | Stop all port forwards |
+| `cm_swappanels` | `Ctrl+U` | Swap active folders and their terminal sessions |
+| `cm_swappanelswithtabs` | `Ctrl+Shift+U` | Swap panels including their tabs |
 | `cm_switchpanel` | `Tab` | Switch to the other panel |
 | `cm_switchtonexttab` | `Ctrl+Tab` | Switch to next tab |
 | `cm_switchtoprevioustab` | `Ctrl+Shift+Tab` | Switch to previous tab |
@@ -1126,7 +1138,8 @@ Choose **Workspaces > Save current state as…** to save your current panel layo
 To edit a saved workspace, choose **Workspaces > Manage** (**Ctrl+Shift+W**) and
 select it in the list.
 
-- **Save** stores your edits without applying the workspace.
+- **Save** stores your edits and closes the window without applying the workspace.
+  If saving fails, the window stays open with your edits intact.
 - **Apply** saves your edits and applies the workspace. The window stays open
   so you can make further changes.
 - To apply a workspace and close the window, double-click it or press **Enter**
@@ -1452,8 +1465,9 @@ from its applicable menu or internal-command entry point.
 
 Under active development. Features and behavior may change between releases.
 
-See the [1.1.1 release notes](CHANGELOG.md#111---2026-12-24) for changes to
-the Configuration menu, F10 and Workspaces.
+See the [1.1.2 release notes](CHANGELOG.md#112---2026-12-25) for changes to the
+Command Palette, terminal sessions, panel swapping and Workspaces. The release
+notes also list replacements for removed internal command names.
 
 The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`), and the
 interface is **English only**. This fork has its own scope and release cycle; features and

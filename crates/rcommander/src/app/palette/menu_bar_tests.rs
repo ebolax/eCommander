@@ -281,3 +281,79 @@ fn menu_labels_distinguish_prompts_from_immediate_actions_and_windows() {
         assert_eq!(i18n::code_text("menubar", id), label, "{id}");
     }
 }
+
+#[tokio::test]
+async fn commands_menu_navigates_tabs_in_both_directions() {
+    let (_root, mut h) = crate::app::harness::Harness::temp().await;
+    let commands = MENUS.iter().find(|menu| menu.id == "commands").unwrap();
+    let map = &h.app.keymap;
+    let entries = super::super::entries(map, &reach::standard(), false);
+    let rows = items(commands, map, &entries, &[]);
+    for (name, label, backwards) in [
+        ("tabs.next", "Next tab", false),
+        ("tab_previous", "Previous tab", true),
+    ] {
+        let expected = format!("{label}\t{}", key_of(&h.app.keymap, name).unwrap());
+        assert!(rows.iter().any(|row| matches!(
+            row, BarItem::Entry { id, text, .. } if *id == name && text == &expected
+        )));
+        let effects = h.app.on_menu_bar(MenuBarMsg::Chosen(name.into()));
+        assert!(matches!(
+            effects.as_slice(), [Effect::Dispatch(_, commands)]
+                if matches!(commands.as_slice(), [rc_engine::Command::NextTab(request)] if request.backwards == backwards)
+        ));
+    }
+}
+
+#[tokio::test]
+async fn swap_menu_moves_the_cached_terminal_and_optionally_its_tab() {
+    use crate::app::{
+        Message,
+        harness::{Harness, tree},
+        palette::PaletteMsg,
+    };
+    use rc_engine::{Command, PanelId};
+
+    let root = tree(&[("Left/a", ""), ("Right/b", "")]);
+    let mut h = Harness::open(&root.path().join("Left"), &root.path().join("Right")).await;
+    let commands = MENUS.iter().find(|menu| menu.id == "commands").unwrap();
+    let map = &h.app.keymap;
+    let entries = super::super::entries(map, &reach::standard(), false);
+    let rows = items(commands, map, &entries, &[]);
+    assert!(rows.windows(2).any(|pair| matches!(pair,
+        [BarItem::Entry { id: "panel.swap", .. }, BarItem::Entry { id: "swap_with_tabs", text, .. }]
+        if text.starts_with("Swap panels with tabs\t")
+    )));
+
+    let [left, right] = PanelId::BOTH;
+    let left_tab = h.app.engine.tabs(left)[0].id;
+    h.app
+        .engine
+        .dispatch(Command::ToggleTerminal { panel: Some(right) })
+        .await
+        .unwrap();
+    h.settle().await;
+    let terminal = h.app.shown_terminal(right).unwrap();
+    drop(h.app.show_terminal(right));
+    h.terminals_shown.clear();
+    let choose =
+        |name: &str| Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(name.into())));
+    h.send(choose("panel.swap")).await;
+    assert_eq!(h.app.shown_terminal(left), Some(terminal));
+    assert!(h.app.shown_terminal(right).is_none());
+    assert!(h.terminals_shown.contains(&left));
+    assert_eq!(h.app.engine.tabs(left)[0].id, left_tab);
+
+    h.send(choose("swap_with_tabs")).await;
+    assert_eq!(h.app.shown_terminal(right), Some(terminal));
+    assert_eq!(h.app.engine.tabs(right)[0].id, left_tab);
+    h.send(choose("panel.swap")).await;
+    assert_eq!(h.app.shown_terminal(left), Some(terminal));
+    h.send(choose("panel.swap")).await;
+    assert_eq!(h.app.shown_terminal(right), Some(terminal));
+    h.app
+        .engine
+        .dispatch(Command::CloseTerminal { terminal })
+        .await
+        .unwrap();
+}

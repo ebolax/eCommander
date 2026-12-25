@@ -13,7 +13,6 @@ pub const ROWS: &[&str] = &[
     "cmdline_insert_name",
     "cmdline_insert_path",
     "cmdline_toggle_focus",
-    "columns.configure",
     "commands.execute_internal",
     "copy_names",
     "disconnect",
@@ -34,7 +33,7 @@ pub const ROWS: &[&str] = &[
     "panel.view_menu",
     "remote_edit.window",
     "settings",
-    "settings.appearance",
+    "settings.columns",
     "settings.folders",
     "settings.host_keys",
     "settings.keyboard",
@@ -42,6 +41,7 @@ pub const ROWS: &[&str] = &[
     "settings.retention",
     "settings.shortcuts",
     "settings.terminal",
+    "settings.themes",
     "settings.transfers",
     "shell.info",
     "shell.open_with",
@@ -63,6 +63,16 @@ pub const ROWS: &[&str] = &[
     "vault.lock",
     "workspaces.save_as",
 ];
+
+/// View > Column sets keeps its own menu label. Saved shortcuts and raw rows
+/// from that menu use the same action as Configuration > Columns.
+#[must_use]
+pub fn canonical(name: &str) -> &str {
+    match name {
+        "columns.configure" => "settings.columns",
+        _ => name,
+    }
+}
 
 #[must_use]
 pub fn contains(name: &str) -> bool {

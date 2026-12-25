@@ -100,3 +100,22 @@ async fn escape_closes_prompts_and_clears_command_entry_before_deselecting() {
     harness.press("Escape").await;
     assert!(harness.app.pane(PanelId::Left).state.selection.is_empty());
 }
+
+#[tokio::test]
+async fn remapped_tab_navigation_runs_in_terminal_but_not_from_captured_file_input() {
+    let (_root, mut h) = Harness::temp().await;
+    for (name, backwards) in [("tabs.next", false), ("tab_previous", true)] {
+        h.app.pane_mut(PanelId::Left).state.view = PanelView::Files;
+        let key: rc_engine::Chord = "Meta+F11".parse().unwrap();
+        h.app.keymap.assign(key.clone(), name).unwrap();
+        assert!(h.app.on_key(key.clone(), true).is_empty());
+
+        h.app.pane_mut(PanelId::Left).state.view = PanelView::Terminal;
+        let effects = h.app.on_key(key, false);
+        assert!(matches!(
+            effects.as_slice(),
+            [super::Effect::Dispatch(PanelId::Left, commands)]
+                if matches!(commands.as_slice(), [Command::NextTab(request)] if request.backwards == backwards)
+        ));
+    }
+}

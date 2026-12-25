@@ -162,7 +162,7 @@ impl App {
                     return run(Then::Captured, command);
                 }
             }
-            WsMsg::Save => {
+            WsMsg::Save { close } => {
                 let Some(form) = window.form.as_ref() else {
                     return Vec::new();
                 };
@@ -170,7 +170,7 @@ impl App {
                     Ok(request) => {
                         window.busy = true;
                         let command = Command::UpdateWorkspace(request);
-                        return run(Then::Saved, command);
+                        return run(Then::Saved { close }, command);
                     }
                     Err(code) => window.note = Some((error_text(code), true)),
                 }
@@ -316,7 +316,11 @@ impl App {
                 window.filter.clear();
                 window.select(id, &known::all());
             }
-            Then::Saved | Then::SavedAndApply { .. } => {
+            Then::Saved { close: true } => {
+                self.workspaces = None;
+                return Vec::new();
+            }
+            Then::Saved { close: false } | Then::SavedAndApply { .. } => {
                 if let Some(form) = window.form.as_mut() {
                     form.saved();
                 }

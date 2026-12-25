@@ -96,7 +96,8 @@ fn every_static_user_action_has_an_alias_and_a_localized_description() {
     for menu in menu_bar::MENUS {
         for slot in menu.slots {
             if let Slot::Entry(row) | Slot::Dialog(row, _) = slot {
-                assert!(has_alias(row), "{row}");
+                let action = rc_engine::user_commands::window_rows::canonical(row);
+                assert!(has_alias(action), "{row}");
             }
         }
     }
@@ -220,17 +221,43 @@ async fn folder_tree_runs_from_selector_user_command_toolbar_and_persisted_short
     }
 }
 
+#[test]
+fn both_columns_menus_share_one_internal_command_and_shortcut() {
+    let mut map = Keymap::standard();
+    map.assign("Meta+F11".parse().unwrap(), "columns.configure")
+        .unwrap();
+    let shortcut = menu_bar::key_of(&map, "settings.columns").unwrap();
+    assert_eq!(menu_bar::key_of(&map, "columns.configure"), Some(shortcut));
+    assert_eq!(
+        tc_names::row_of("cm_settingscolumns"),
+        Some("settings.columns")
+    );
+    assert_eq!(tc_names::row_of("cm_configurecolumns"), None);
+}
+
 #[tokio::test]
 async fn ui_surfaces_and_existing_window_commands_run_by_identity() {
     let root = tree(&[("sample.txt", "text")]);
     let mut h = Harness::open(root.path(), root.path()).await;
     for (name, expected) in [
+        ("cm_settings", Page::Appearance),
         ("cm_settingsshortcuts", Page::Shortcuts),
         ("cm_settingsfolders", Page::Folders),
         ("cm_hostkeys", Page::HostKeys),
     ] {
         h.app.run_internal_row(name);
         assert_eq!(h.app.settings.as_ref().unwrap().page(), expected);
+        h.app.settings = None;
+    }
+    use crate::app::settings::Tab;
+    for (name, tab) in [
+        ("cm_settingsthemes", Tab::Themes),
+        ("cm_settingscolumns", Tab::Columns),
+        ("columns.configure", Tab::Columns),
+    ] {
+        h.app.run_internal_row(name);
+        assert_eq!(h.app.settings.as_ref().unwrap().page(), Page::Appearance);
+        assert_eq!(h.app.settings_tabs.chosen(Page::Appearance), Some(tab));
         h.app.settings = None;
     }
     h.press("ArrowDown").await;
