@@ -9,13 +9,12 @@
 //! reservation for its command. A row with `"window"` names a key the window handles itself,
 //! because what it does is the window's own state (the command line, the command palette):
 //! `{"keys": "Ctrl+P", "window": "cmdline_insert_folder"}`. Every row has a name, the i18n key
-//! `keys.<name>` the command palette and the keyboard reference show: a window row's value, a
+//! `keys.<name>` shown in the command palette. The name is a window row's value, a
 //! binding's `"name"` or else its command id (a binding with parameters names itself, so Ctrl+F3
 //! reads "Sort by name", not "Sort"). The window turns a key press into a [`Chord`] and asks
-//! [`Keymap::lookup`] and [`Keymap::window_key`]. The keyboard reference
-//! (`scripts/keyboard-reference.sh`) reads the same data. The keymap in force is the standard
-//! with the person's deviations from it (RC-100-21): `overrides.rs` keeps them as the setting
-//! `keys.overrides`, `edit.rs` applies them and makes the Shortcuts tab's edits. A key whose
+//! [`Keymap::lookup`] and [`Keymap::window_key`]. The active keymap combines the standard
+//! bindings with user overrides. `overrides.rs` stores them in `keys.overrides` and
+//! `edit.rs` applies them and handles edits on the Shortcuts page. A key whose
 //! character the layout decides can be bound by where it sits, `Ctrl+[Semicolon]` (RC-100-48,
 //! `physical.rs`). A key the person adds for a colour theme is a row of no standard name,
 //! `theme:<mode>:<id>` (RC-100-55, `theme_keys.rs`), and one for a workspace `workspace:<id>`

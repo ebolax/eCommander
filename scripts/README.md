@@ -16,7 +16,6 @@ Build and packaging helpers for the macOS-only eCommander fork.
 | `jobs.sh` | Parallelism defaults used by `package-macos.sh`. |
 | `lock.sh` | Build lock helpers used by the packaging script. |
 | `package.sh` | Shared package logic: the one version guard, the documents beside the program, the portable-mode refusal. |
-| `tool-versions.sh` | Pinned tool versions for CI. |
 
 ## Tests (`scripts/tests/`)
 

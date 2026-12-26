@@ -1,6 +1,5 @@
-//! How the window reaches the registry commands that have no key (RC-080-05), kept as data in
-//! `reach.json` beside this file: one row per command, which the command palette and the
-//! keyboard reference (`scripts/keyboard-reference.sh`) both read.
+//! The command palette reads one row per registry command without a shortcut from
+//! `reach.json` to determine how the window can reach it.
 //!
 //! A row says one of: `palette` - the command palette runs it without parameters; `listed` - the
 //! palette has a row per item of a list for it, each with its parameters (`theme.select`, a row

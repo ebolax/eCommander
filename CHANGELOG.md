@@ -2,6 +2,20 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.3 - 2026-12-26
+
+This maintenance release leaves app behavior, default shortcuts and bundled
+license notices unchanged.
+
+### Removed
+
+- Removed obsolete keyboard reference files and an unused snapshot of engine
+  error codes and messages.
+- Removed unused scripts for documentation generation, plugin manifests,
+  repository exports, packaging templates and development tool versions.
+- Removed the dependency inventory, overrides and license templates used by
+  the retired license generator.
+
 ## 1.1.2 - 2026-12-25
 
 ### Added

@@ -1465,9 +1465,10 @@ from its applicable menu or internal-command entry point.
 
 Under active development. Features and behavior may change between releases.
 
-See the [1.1.2 release notes](CHANGELOG.md#112---2026-12-25) for changes to the
-Command Palette, terminal sessions, panel swapping and Workspaces. The release
-notes also list replacements for removed internal command names.
+[Version 1.1.3](CHANGELOG.md#113---2026-12-26) removes unused files and scripts
+without changing app behavior. If you use saved commands, see the
+[1.1.2 release notes](CHANGELOG.md#112---2026-12-25) for replacements for
+removed internal command names.
 
 The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`), and the
 interface is **English only**. This fork has its own scope and release cycle; features and
