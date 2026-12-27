@@ -72,6 +72,11 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
         summary: "Save a new workspace: a name, what each panel shows, a theme for each mode",
     },
     CommandSpec {
+        id: "workspaces.deactivate",
+        class: CommandClass::Write,
+        summary: "Deactivate the current workspace and use the application theme without changing the panels",
+    },
+    CommandSpec {
         id: "workspaces.delete",
         class: CommandClass::Destructive,
         summary: "Delete a workspace",
@@ -126,6 +131,7 @@ macro_rules! commands {
             "workspaces.rename" => RenameWorkspace { id: WorkspaceId, name: String },
             /// `position` counts from 0 among all workspaces; beyond the end is the last place.
             "workspaces.move" => MoveWorkspace { id: WorkspaceId, position: usize },
+            "workspaces.deactivate" => DeactivateWorkspace {},
             "workspaces.delete" => DeleteWorkspace { id: WorkspaceId },
             /// The tabs after `workspaces.apply_mode`; answers the parts left out.
             "workspaces.apply" => ApplyWorkspace { id: WorkspaceId },

@@ -88,6 +88,16 @@ fn merged(kept: Vec<Tab>, wanted: Vec<Tab>, active: usize) -> (Vec<Tab>, usize) 
 }
 
 impl Engine {
+    /// Leave the panels in place and release the workspace theme after any pending apply.
+    pub(crate) async fn deactivate_workspace(&self) -> Outcome {
+        let _turn = self.inner.workspaces.applying.lock().await;
+        if self.active_workspace().is_some() {
+            self.inner.workspaces.set_active(None);
+            self.publish(EngineEvent::WorkspacesChanged);
+        }
+        answer(WorkspacesOutcome::Done {})
+    }
+
     /// `workspaces.apply`.
     pub(crate) async fn apply_workspace(&self, id: WorkspaceId) -> Result<Outcome, EngineError> {
         let _turn = self.inner.workspaces.applying.lock().await;

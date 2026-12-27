@@ -14,6 +14,7 @@ use super::{
 use crate::{
     app::{App, Effect},
     i18n::{error_text, t},
+    platform::theme_picker,
     theme,
 };
 
@@ -238,37 +239,34 @@ impl App {
                     _ => Vec::new(),
                 }
             }
-            ThemesMsg::File(text) => {
-                page.file = text;
+            ThemesMsg::FileCancelled => {
+                page.busy = false;
                 Vec::new()
             }
-            ThemesMsg::Import => match file::path_of(&page.file, false) {
-                Some(path) => {
-                    page.busy = true;
-                    vec![Effect::Task(Task::perform(file::read(path), |read| {
+            ThemesMsg::Import => {
+                page.busy = true;
+                vec![Effect::Task(theme_picker::open().then(|path| match path {
+                    Some(path) => Task::perform(file::read(path), |read| {
                         page_message(ThemesMsg::Imported(read.map(Box::new)))
-                    }))]
-                }
-                None => {
-                    page.note = Some((t!("settings.themes.no_file").to_owned(), true));
-                    Vec::new()
-                }
-            },
+                    }),
+                    None => Task::done(page_message(ThemesMsg::FileCancelled)),
+                }))]
+            }
             ThemesMsg::Export => {
-                let bytes = page.marked().map(file::exported);
-                match (bytes, file::path_of(&page.file, true)) {
-                    (Some(bytes), Some(path)) => {
-                        page.busy = true;
-                        vec![Effect::Task(Task::perform(
-                            file::write(path, bytes),
-                            |done| page_message(ThemesMsg::Exported(done)),
-                        ))]
-                    }
-                    _ => {
-                        page.note = Some((t!("settings.themes.no_file").to_owned(), true));
-                        Vec::new()
-                    }
-                }
+                let Some(theme) = page.marked() else {
+                    return Vec::new();
+                };
+                let name = file::suggested_stem(theme);
+                let bytes = file::exported(theme);
+                page.busy = true;
+                vec![Effect::Task(theme_picker::save(name).then(
+                    move |path| match path {
+                        Some(path) => Task::perform(file::write(path, bytes.clone()), |done| {
+                            page_message(ThemesMsg::Exported(done))
+                        }),
+                        None => Task::done(page_message(ThemesMsg::FileCancelled)),
+                    },
+                ))]
             }
             ThemesMsg::Imported(Ok(imported)) => {
                 page.busy = false;

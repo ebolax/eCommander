@@ -12,7 +12,7 @@
 //! neither changed nor deleted - Duplicate makes an own theme of one. Own themes are rows of
 //! `rc_db`'s `themes` table, checked here on the way in and on the way back. `theme.list` and
 //! `theme.select` are commands (`commands.rs`); the editor, the import and the export of a
-//! `.rctheme` file (`file.rs`) are the window's, through `theme.save` and `theme.delete`. The
+//! `.ectheme` file (`file.rs`) are the window's, through `theme.save` and `theme.delete`. The
 //! colours of RC-100-43 become an own theme at the start (`adopt.rs`).
 
 mod adopt;

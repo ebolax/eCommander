@@ -26,7 +26,6 @@ use super::{
 use crate::{
     app::{
         Message,
-        browse::{self, PathField},
         settings::{
             SettingsMessage,
             draft::Draft,
@@ -311,35 +310,23 @@ fn buttons<'a>(page: &'a ThemesPage, tokens: &'static Tokens) -> Element<'a, Mes
     block.into()
 }
 
-/// The file Import reads and Export writes, with Browse... where the system has a dialog.
 fn file_row<'a>(page: &'a ThemesPage, tokens: &'static Tokens) -> Element<'a, Message> {
     let ready = !page.busy;
-    let on = |message: ThemesMsg| ready.then(|| page_message(message));
-    let export = page.marked().is_some().then_some(ThemesMsg::Export);
-    column![
-        label(t!("settings.themes.file")),
-        row![
-            text_input(t!("settings.themes.file_placeholder"), &page.file)
-                .style(theme::text_field)
-                .on_input(|text| page_message(ThemesMsg::File(text)))
-                .width(Length::Fill),
-        ]
-        .push(browse::button(PathField::ThemeFile, &page.file, ready))
-        .push(secondary_icon_button(
+    row![
+        secondary_icon_button(
             Icon::Import,
             t!("settings.themes.import"),
-            on(ThemesMsg::Import)
-        ))
-        .push(secondary_icon_button(
+            ready.then(|| page_message(ThemesMsg::Import))
+        ),
+        secondary_icon_button(
             Icon::Export,
             t!("settings.themes.export"),
-            export.and_then(on)
-        ))
-        .spacing(6)
-        .align_y(Alignment::Center),
+            (ready && page.marked().is_some()).then(|| page_message(ThemesMsg::Export))
+        ),
         hint(t!("settings.themes.file_help"), tokens),
     ]
-    .spacing(4)
+    .spacing(6)
+    .align_y(Alignment::Center)
     .into()
 }
 

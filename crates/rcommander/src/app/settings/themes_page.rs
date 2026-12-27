@@ -1,7 +1,7 @@
 //! The Themes tab of the Appearance page (RC-100-50; the Colours tab of RC-100-43 before): the
 //! theme of the light and of the dark mode, each a pick list that edits the draft like any
 //! setting; the list of every theme with a tile of its colours and New, Duplicate, Rename, Edit
-//! and Delete; a file field with Import and Export of a `.rctheme` file; and the colours by file
+//! and Delete; native dialogs for importing and exporting `.ectheme` files; and the colours by file
 //! type, which stay global.
 //!
 //! Only own themes change: New and Duplicate make one (`theme.save`) and open it in the editor
@@ -99,8 +99,6 @@ pub struct ThemesPage {
     selected: Option<String>,
     /// The new name typed while the marked theme is renamed.
     renaming: Option<String>,
-    /// The file Import reads and Export writes.
-    file: String,
     conflict: Option<Box<Conflict>>,
     /// The last outcome: a text, and whether it is an error.
     note: Option<(String, bool)>,
@@ -157,8 +155,7 @@ pub enum ThemesMsg {
     RenameText(String),
     RenameDone,
     RenameCancel,
-    /// The file field typed or browsed.
-    File(String),
+    FileCancelled,
     Import,
     Export,
     /// The file read and checked; the error's code otherwise.

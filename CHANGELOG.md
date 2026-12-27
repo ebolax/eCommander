@@ -2,6 +2,32 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.4 - 2026-12-27
+
+### Added
+
+- Choose **Workspaces > Deactivate Workspace** or run **Deactivate Workspace**
+  from the Command Palette to return to the application theme. Your current tabs,
+  panel layout, saved workspace and startup preference stay unchanged.
+- Try the [ebolax dark theme](ebolax_dark.ectheme) with the
+  [import instructions](README.md#try-the-ebolax-dark-theme).
+
+### Changed
+
+- In **Settings > Appearance > Themes**, **Import…** and **Export…** now open
+  the native macOS Open and Save dialogs. Export suggests a filename based on
+  the theme name and mode, such as `Mac Light.ectheme`.
+- Theme files now use `.ectheme`. To import an older `.rctheme` file, change
+  its extension to `.ectheme`. The file contents are compatible.
+- Renamed **The window's** to **Use application theme** in both workspace
+  theme selectors. Each mode can follow the application theme independently.
+- Updated the locked versions of `async-trait`, `curve25519-dalek`, `error-code`
+  and `proc-macro2`.
+
+### Fixed
+
+- The Save dialog no longer suggests a filename with two `.ectheme` extensions.
+
 ## 1.1.3 - 2026-12-26
 
 This maintenance release leaves app behavior, default shortcuts and bundled

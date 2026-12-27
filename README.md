@@ -82,8 +82,46 @@ each with Light and Dark variants. Themes provide coordinated colors for the int
 file panels and embedded local and SSH terminals.
 
 You can create your own themes or duplicate a built-in theme and edit its colors with
-live preview, hexadecimal values and the native macOS color wheel. Custom themes can
-also be imported and exported as `.rctheme` files.
+live preview, hexadecimal values and the native macOS color wheel.
+
+### Try the ebolax dark theme
+
+The repository includes [`ebolax_dark.ectheme`](ebolax_dark.ectheme), a sample
+dark theme. Importing it adds **ebolax** to the theme list. To use it, follow
+these steps.
+
+1. Download the sample file or locate it in the root of your local checkout.
+2. Open **Configuration > Themes**, click **Import…** and select `ebolax_dark.ectheme`.
+3. Select **ebolax** under **Theme of the dark mode** and click **Apply**.
+4. To see it immediately, choose **Dark** in **Settings > Appearance > Window**
+   and click **Apply**. If you prefer **System**, the theme appears when macOS
+   switches to dark mode.
+
+If an active [workspace](#workspace-themes) has its own dark theme, set
+**Theme (dark)** to **Use application theme** in **Workspaces > Manage** and
+click **Apply**.
+
+### Share a theme
+
+To export a built-in or custom theme, select it in **Configuration > Themes**,
+click **Export…** and choose a name and folder in the macOS Save dialog.
+Use **Import…** to open the resulting `.ectheme` file on another Mac.
+To import an older `.rctheme` file, rename its extension to `.ectheme` first.
+
+### Workspace themes
+
+Open **Workspaces > Manage**, select a workspace and choose **Theme (light)** and
+**Theme (dark)** independently. Choose **Apply** to see your changes.
+
+- **Use application theme** follows the theme selected for that mode in
+  **Settings > Appearance > Themes**. If you change it there, the workspace
+  follows automatically.
+- **A named theme** such as **Mac** stays in effect for that mode whenever the
+  workspace is active, even if you change the application's theme.
+
+For example, set **Theme (light)** to **Use application theme** and **Theme (dark)**
+to **Mac**. In **System** mode, the workspace uses your application's light theme
+when macOS is light and switches to **Mac Dark** when macOS turns dark.
 
 ## macOS integrations
 
@@ -1135,8 +1173,8 @@ external transfer workflow over selected entries.
 ### Workspaces
 
 Choose **Workspaces > Save current state as…** to save your current panel layout.
-To edit a saved workspace, choose **Workspaces > Manage** (**Ctrl+Shift+W**) and
-select it in the list.
+To edit a saved workspace or [choose its themes](#workspace-themes), open
+**Workspaces > Manage** (**Ctrl+Shift+W**) and select it in the list.
 
 - **Save** stores your edits and closes the window without applying the workspace.
   If saving fails, the window stays open with your edits intact.
@@ -1144,6 +1182,11 @@ select it in the list.
   so you can make further changes.
 - To apply a workspace and close the window, double-click it or press **Enter**
   while the filter or list has focus.
+
+Choose **Workspaces > Deactivate Workspace** or run **Deactivate Workspace**
+from the Command Palette to return to the application theme. Your current tabs
+and panel layout stay in place. The workspace remains saved. If **Call up when
+eCommander starts** is enabled, the workspace will open again at the next launch.
 
 ### Settings and persistence
 
@@ -1451,9 +1494,9 @@ from its applicable menu or internal-command entry point.
 - **Platform and language:** macOS on Apple Silicon and an English interface are the current
   supported scope. Portable mode is unavailable on macOS.
 - **External applications:** F3 and F4 use external applications. RAR creation and updates require a separately installed executable.
-- **General file/folder pickers:** general-purpose Browse dialogs are not implemented in
-  this build, so affected path fields use typed or recalled paths. Dedicated native
-  application pickers for configured viewer, editor and terminal applications are separate.
+- **File and folder pickers:** theme import and export use native macOS dialogs,
+  as do the viewer, editor and terminal application pickers. Other path fields
+  without a Browse button require a typed or recalled path.
 - **Clipboard images:** pasting an image from the clipboard into a terminal is not
   implemented. The corresponding command remains listed in the command catalogue.
 - **Archive updates:** encrypted archives, multipart sets and locked RAR archives are read-only.
@@ -1465,8 +1508,11 @@ from its applicable menu or internal-command entry point.
 
 Under active development. Features and behavior may change between releases.
 
-[Version 1.1.3](CHANGELOG.md#113---2026-12-26) removes unused files and scripts
-without changing app behavior. If you use saved commands, see the
+[Version 1.1.4](CHANGELOG.md#114---2026-12-27) adds **Deactivate Workspace** and
+native macOS dialogs for importing and exporting `.ectheme` files. Try the
+[ebolax dark theme](#try-the-ebolax-dark-theme) to see how theme import works.
+
+If you use saved commands, see the
 [1.1.2 release notes](CHANGELOG.md#112---2026-12-25) for replacements for
 removed internal command names.
 

@@ -20,3 +20,4 @@ pub mod native_window;
 pub mod popup_menus;
 pub mod shell_menu;
 pub mod sound;
+pub mod theme_picker;

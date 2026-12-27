@@ -7,6 +7,7 @@ macro_rules! arms {
             Command::ApplyWorkspace { id } => $self.apply_workspace(id).await,
             Command::CaptureWorkspace { id, name } => $self.capture_workspace(id, name).await,
             Command::CreateWorkspace(request) => $self.create_workspace(request).await,
+            Command::DeactivateWorkspace {} => Ok($self.deactivate_workspace().await),
             Command::DeleteWorkspace { id } => $self.delete_workspace(id).await,
             Command::GetWorkspace { id } => $self.get_workspace(id).await,
             Command::ListWorkspaces {} => $self.list_workspaces().await,

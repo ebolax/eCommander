@@ -179,6 +179,7 @@ pub const MENUS: &[Menu] = &[
         slots: &[
             Slot::Dialog("workspaces.save_as", Dialog::SaveWorkspace),
             Entry("workspaces.manager"),
+            Entry("workspaces.deactivate"),
         ],
     },
     Menu {

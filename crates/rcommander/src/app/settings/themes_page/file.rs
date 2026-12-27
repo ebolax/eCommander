@@ -1,12 +1,14 @@
-//! The `.rctheme` files of the Themes tab (RC-100-50): the path the field names, the file read and
-//! checked - at most `MAX_FILE_BYTES`, never more read - and a theme written, both off the window's
-//! thread. A built-in theme is written with its colours as they are seen, so the file draws the
-//! same on another installation.
+//! Theme file I/O runs off the UI thread. Imports are bounded by `MAX_FILE_BYTES`.
+//! Built-in exports preserve the colours shown in the app.
+
+#[cfg(test)]
+#[path = "file_tests.rs"]
+mod tests;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
 use rc_engine::settings::themes::{
-    FILE_EXTENSION, ImportedTheme, MAX_FILE_BYTES, Theme, ThemeAccent, parse_file, write_file,
+    ImportedTheme, MAX_FILE_BYTES, Theme, ThemeAccent, parse_file, write_file,
 };
 use tokio::io::AsyncReadExt as _;
 
@@ -15,24 +17,11 @@ use crate::theme::{
     themes::{flatten, hex_of},
 };
 
-/// The file the field names: an absolute path without control characters; for an export with
-/// the ending `.rctheme` added where it has another. `None` for anything else.
-pub fn path_of(text: &str, export: bool) -> Option<PathBuf> {
-    let text = text.trim();
-    let path = PathBuf::from(text);
-    if text.is_empty() || text.chars().any(char::is_control) || !path.is_absolute() {
-        return None;
-    }
-    let ends = path
-        .extension()
-        .is_some_and(|ending| ending.eq_ignore_ascii_case(FILE_EXTENSION));
-    if !export || ends {
-        return Some(path);
-    }
-    let mut named = path.into_os_string();
-    named.push(".");
-    named.push(FILE_EXTENSION);
-    Some(PathBuf::from(named))
+/// NSSavePanel adds the allowed extension to this stem.
+pub fn suggested_stem(theme: &Theme) -> String {
+    let name = super::actions::shown_name(theme).replace(['/', ':'], "-");
+    let mode = if theme.dark { "Dark" } else { "Light" };
+    format!("{} {mode}", name.trim_start_matches('.'))
 }
 
 /// The theme in the file at `path`, checked whole; the code of why not otherwise.
@@ -77,9 +66,7 @@ pub fn own_colours(theme: &Theme) -> (ThemeAccent, BTreeMap<String, String>) {
 /// `theme` as a file holds it; a built-in one under its catalogue name.
 pub fn exported(theme: &Theme) -> Vec<u8> {
     let (accent, tokens) = own_colours(theme);
-    let name = theme::builtin::name(&theme.id)
-        .filter(|_| theme.builtin)
-        .map_or_else(|| theme.name.clone(), str::to_owned);
+    let name = super::actions::shown_name(theme).to_owned();
     write_file(&Theme {
         name,
         accent,

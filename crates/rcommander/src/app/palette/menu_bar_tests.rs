@@ -357,3 +357,50 @@ async fn swap_menu_moves_the_cached_terminal_and_optionally_its_tab() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn deactivate_workspace_menu_keeps_tabs_and_saved_workspace() {
+    use crate::app::harness::Harness;
+    use rc_engine::{Command, EngineEvent, Outcome, PanelId, workspaces::WorkspacesOutcome};
+
+    let (_root, mut h) = Harness::temp_with_db().await;
+    let engine = h.app.engine.clone();
+    let saved = engine
+        .dispatch(Command::CaptureWorkspace {
+            id: None,
+            name: Some("Development".into()),
+        })
+        .await
+        .unwrap();
+    let Outcome::Workspaces(answer) = saved else {
+        panic!("expected workspace outcome");
+    };
+    let WorkspacesOutcome::Saved { id } = *answer else {
+        panic!("expected saved workspace");
+    };
+    engine
+        .dispatch(Command::ApplyWorkspace { id })
+        .await
+        .unwrap();
+    assert_eq!(engine.active_workspace(), Some(id));
+    let tabs = PanelId::BOTH.map(|panel| engine.tabs(panel));
+    let mut events = engine.subscribe();
+    let deactivate = || {
+        Message::Palette(PaletteMsg::MenuBar(MenuBarMsg::Chosen(
+            "workspaces.deactivate".into(),
+        )))
+    };
+    h.send(deactivate()).await;
+    assert_eq!(engine.active_workspace(), None);
+    assert!(matches!(
+        events.try_recv(),
+        Ok(EngineEvent::WorkspacesChanged)
+    ));
+    h.send(deactivate()).await;
+    assert_eq!(PanelId::BOTH.map(|panel| engine.tabs(panel)), tabs);
+    let Outcome::Workspaces(answer) = engine.dispatch(Command::GetWorkspace { id }).await.unwrap()
+    else {
+        panic!("expected workspace outcome");
+    };
+    assert!(matches!(*answer, WorkspacesOutcome::Workspace(ws) if !ws.active));
+}

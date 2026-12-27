@@ -59,8 +59,7 @@ impl WorkspaceDesk {
 }
 
 impl Engine {
-    /// The workspace applied last in this window; `None` before the first and after it was
-    /// deleted.
+    /// The workspace currently active in this window, if any.
     #[must_use]
     pub fn active_workspace(&self) -> Option<WorkspaceId> {
         self.inner.workspaces.active()
@@ -110,6 +109,7 @@ pub(crate) fn one_of_each() -> Vec<crate::Command> {
         Command::MoveWorkspace { id: 1, position: 0 },
         Command::DeleteWorkspace { id: 1 },
         Command::ApplyWorkspace { id: 1 },
+        Command::DeactivateWorkspace {},
         Command::WorkspaceManager {},
     ]
 }

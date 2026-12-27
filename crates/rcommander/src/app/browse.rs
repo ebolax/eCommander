@@ -19,7 +19,7 @@ use super::{
     connections::{ConnMsg, Edit, ImportMsg},
     multi_rename::{Field, MrMsg, NamesMsg},
     quick_connect::QuickMsg,
-    settings::{SettingsMessage, ThemesMsg},
+    settings::SettingsMessage,
     user_commands::{CmdMsg, OwnMsg, UcMsg},
 };
 use crate::{
@@ -43,9 +43,6 @@ pub enum PathField {
     RenameLog,
     /// The folder split and combine write into.
     ChecksumTarget,
-    /// A plugin package to install (RC-100-09).
-    /// The `.rctheme` file the Themes tab imports or exports (RC-100-50).
-    ThemeFile,
     /// The multi-rename tool's file of new names, one per line (RC-100-96).
     RenameNames,
     /// A button's program, its symbol and a `.bar` file to import (RC-100-87).
@@ -122,17 +119,6 @@ impl PathField {
             Self::Setting(_) | Self::ChecksumTarget => (Kind::Folder, Vec::new(), Fallback::Dialog),
             // An ssh_config file has no ending of its own.
             Self::SshConfig => (Kind::Open, vec![all], Fallback::SshFolder),
-            Self::ThemeFile => (
-                Kind::Open,
-                vec![
-                    Filter {
-                        label: t!("browse.filter.themes"),
-                        spec: "*.rctheme",
-                    },
-                    all,
-                ],
-                Fallback::Dialog,
-            ),
             Self::RenameNames => (
                 Kind::Open,
                 vec![
@@ -174,7 +160,6 @@ impl PathField {
             Self::RenameLog => Message::MultiRename(MrMsg::Text(Field::LogPath, path)),
             Self::RenameNames => Message::MultiRename(MrMsg::Names(NamesMsg::File(path))),
             Self::ChecksumTarget => Message::Checksum(ChecksumMsg::Target(path)),
-            Self::ThemeFile => Message::Settings(SettingsMessage::Themes(ThemesMsg::File(path))),
             Self::ButtonProgram => bar_window(WinMsg::Cmd(CmdMsg::Command(path))),
             Self::ButtonIcon => bar_window(WinMsg::IconPath(path)),
             Self::BarImport => bar_window(WinMsg::ImportPath(path)),

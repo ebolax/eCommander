@@ -153,7 +153,7 @@ pub enum WorkspacesOutcome {
     Workspace(Box<Workspace>),
     /// `workspaces.create` and `workspaces.capture`: the workspace saved.
     Saved { id: WorkspaceId },
-    /// `workspaces.update`, `.rename`, `.move`, `.delete`.
+    /// `workspaces.update`, `.rename`, `.move`, `.delete`, `.deactivate`.
     Done {},
     /// `workspaces.apply`: the parts left out, each `<error code>:<what>` - the code the
     /// window's `error.<code>` text explains, then the folder, connection or terminal.

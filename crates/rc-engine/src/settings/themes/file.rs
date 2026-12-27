@@ -1,4 +1,4 @@
-//! A theme as a file (`*.rctheme`, RC-100-50): JSON with `format`, `version`, `name`, `dark`,
+//! A theme as a file (`*.ectheme`, RC-100-50): JSON with `format`, `version`, `name`, `dark`,
 //! `accent` and `tokens`, written by the export and read by the import of the Themes tab.
 //!
 //! A file comes from anywhere, so it is checked whole before anything of it is used: at most
@@ -20,7 +20,7 @@ pub const FILE_FORMAT: &str = "rcommander-theme";
 /// The version this build writes and reads.
 pub const FILE_VERSION: u64 = 1;
 /// The file ending, without the dot.
-pub const FILE_EXTENSION: &str = "rctheme";
+pub const FILE_EXTENSION: &str = "ectheme";
 /// The largest file the import reads.
 pub const MAX_FILE_BYTES: usize = 64 * 1024;
 

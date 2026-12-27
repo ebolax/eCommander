@@ -847,6 +847,10 @@
     "omitted": "the window makes a workspace of the panels as they are (workspaces.capture); one from a whole spec is for agents over MCP"
   },
   {
+    "command": "workspaces.deactivate",
+    "palette": true
+  },
+  {
     "command": "workspaces.delete",
     "via": "workspaces.manager",
     "how": "Delete or F8 on a workspace, after a question"
