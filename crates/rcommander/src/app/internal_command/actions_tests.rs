@@ -465,3 +465,13 @@ async fn explicitly_assigned_letter_chords_take_priority_over_starting_quick_sea
     h.app.panes[0].state.view = rc_engine::PanelView::Terminal;
     assert!(h.app.on_key("Ctrl+c".parse().unwrap(), false).is_empty());
 }
+
+#[tokio::test]
+async fn deactivate_workspace_alias_dispatches_without_a_default_shortcut() {
+    let root = tree(&[]);
+    let mut h = Harness::headless(root.path()).await;
+    let effects = h.app.run_internal_row("cm_deactivateworkspace");
+    assert!(effects.iter().any(|effect| matches!(effect,
+        Effect::Dispatch(_, commands) if matches!(commands.as_slice(), [Command::DeactivateWorkspace {}])
+    )));
+}

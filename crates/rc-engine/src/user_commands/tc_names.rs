@@ -42,6 +42,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_cursorup", "cursor_up"),
     ("cm_cuttoclipboard", "clipboard_cut_files"),
     ("cm_cycleseparatetree", "panel.cycle_separate_tree"),
+    ("cm_deactivateworkspace", "workspaces.deactivate"),
     ("cm_delete", "delete"),
     ("cm_deletepermanently", "delete_permanent"),
     ("cm_dirbranch", "panel.branch_view"),

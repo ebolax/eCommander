@@ -1,13 +1,14 @@
 //! `files.search`, paged, and the streaming search the find-files dialog runs.
 
 use std::{
+    collections::{BTreeMap, HashSet},
     hash::{Hash, Hasher},
     path::PathBuf,
     sync::Arc,
     time::Instant,
 };
 
-use rc_vfs::{BackendId, Vfs, VfsError};
+use rc_vfs::{BackendId, Vfs, VfsError, VfsPath};
 use tokio::sync::mpsc;
 
 use super::panel::resolve_path;
@@ -167,13 +168,64 @@ impl Engine {
         query: &SearchQuery,
     ) -> Result<SearchHandle, EngineError> {
         let (vfs, backend, roots) = self.search_roots(panel, paths).await?;
+        self.stream_search(vfs, backend, roots, None, query).await
+    }
+
+    /// Search only the entries marked when Find files opened. Flat panels can
+    /// contain names relative to the panel or absolute paths from other folders.
+    ///
+    /// # Errors
+    /// Returns an error for an empty selection, unavailable backend or invalid query.
+    pub async fn start_selected_search(
+        &self,
+        folder: &VfsPath,
+        selection: &crate::Selection,
+        query: &SearchQuery,
+    ) -> Result<SearchHandle, EngineError> {
+        let mut selected = BTreeMap::<PathBuf, HashSet<String>>::new();
+        for name in selection {
+            let path = folder.path.join(name);
+            let (Some(parent), Some(base)) = (path.parent(), path.file_name()) else {
+                continue;
+            };
+            selected
+                .entry(parent.to_owned())
+                .or_default()
+                .insert(base.to_string_lossy().into_owned());
+        }
+        if selected.is_empty() {
+            return Err(EngineError::InvalidSearch {
+                reason: "no selected entries".to_owned(),
+            });
+        }
+        let roots = selected.keys().cloned().collect();
+        self.stream_search(
+            self.vfs(folder)?,
+            folder.backend.clone(),
+            roots,
+            Some(selected),
+            query,
+        )
+        .await
+    }
+
+    async fn stream_search(
+        &self,
+        vfs: Arc<dyn Vfs>,
+        backend: BackendId,
+        roots: Vec<PathBuf>,
+        selected: Option<BTreeMap<PathBuf, HashSet<String>>>,
+        query: &SearchQuery,
+    ) -> Result<SearchHandle, EngineError> {
         let cancel = SearchCancel::default();
         // Taken here: the task the walk runs in below does not inherit the dispatch's guard.
         let guard = read_guard::current(&backend);
         let finder = query
             .duplicates
             .map(|duplicates| Finder::new(Arc::clone(&vfs), duplicates, cancel.clone(), guard));
-        let walk = Walk::new(vfs, backend, roots, query.compile()?, cancel.clone()).guarded(guard);
+        let walk = Walk::new(vfs, backend, roots, query.compile()?, cancel.clone())
+            .guarded(guard)
+            .selected(selected);
         let mut walk = self.with_archive_limits(walk).await;
         let (sender, events) = mpsc::channel(EVENT_BUFFER);
         tokio::spawn(async move {

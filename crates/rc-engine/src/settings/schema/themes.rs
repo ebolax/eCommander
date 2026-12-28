@@ -6,6 +6,22 @@
 
 use super::{SettingKind, SettingPage, SettingSpec, choices};
 
+/// The interface language is read before building the native menus.
+pub const LANGUAGE_KEY: &str = "appearance.language";
+
+pub(super) const LANGUAGE: SettingSpec = SettingSpec {
+    key: LANGUAGE_KEY,
+    page: SettingPage::Appearance,
+    kind: SettingKind::Choice {
+        choices: choices::LANGUAGES,
+        default: "en",
+    },
+    label: "setting.appearance.language",
+    help: "setting.appearance.language.help",
+    protected: false,
+    restart: true,
+};
+
 /// The light and dark look: the system's, light or dark.
 pub const THEME_KEY: &str = "appearance.theme";
 /// The theme of the light mode.

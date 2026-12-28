@@ -2,6 +2,33 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.5 - 2026-12-28
+
+### Added
+
+- Choose English (the default), German, Spanish, French or Turkish under
+  **Settings > Appearance > Theme and window > Language**. Save the change
+  and restart eCommander to apply the [interface language](README.md#interface-language).
+- [Find files](README.md#find-files) now checks **Selected directories and files**
+  automatically when you open it with items marked in the active panel. Clear the
+  checkbox to search the folders in **Search in**. With no selection, the checkbox
+  is disabled.
+- Run **Deactivate Workspace** with `cm_deactivateworkspace` or assign it a shortcut
+  in **Settings > Shortcuts**. It has no default shortcut.
+
+### Changed
+
+- Updated the pinned Rust toolchain to 1.101.0 and the minimum Rust version to 1.101.
+- Updated locked dependencies, including `flate2`, `unrar-rs`, `tokio` and `thiserror`.
+
+### Fixed
+
+- Fixed a macOS crash that could occur when context menus queried the clipboard
+  at the same time.
+- Repeated status messages and panel warnings now get a fresh five-second timeout
+  even when they arrive in the same clock tick. An earlier timeout can no longer
+  clear the replacement.
+
 ## 1.1.4 - 2026-12-27
 
 ### Added

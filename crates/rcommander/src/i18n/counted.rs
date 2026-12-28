@@ -2,12 +2,12 @@
 //! its form from one number, its `{count}` (RC-110-82); a text with several numbers a word agrees
 //! with is a frame `<frame>` whose placeholders are parts, each a pair `<frame>.<part>` of its own
 //! chosen by its own number, so "1 file, 2 folders" reads right. The frame puts the parts in the
-//! order English reads them. The repo lint `counted_texts` keeps a number from going into a text
+//! order chosen by the translator. The repo lint `counted_texts` keeps a number from going into a text
 //! any other way.
 
 use crate::{format, i18n::t};
 
-/// The texts with several numbers, from the English catalogue (RC-100-47 dropped the others).
+/// The texts with several numbers, from the active catalogue.
 pub struct Counted;
 
 impl Counted {

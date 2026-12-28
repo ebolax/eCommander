@@ -13,8 +13,7 @@ use rc_engine::{Entry, EntryKind};
 
 use crate::i18n::t;
 
-/// The marks English writes a number with: `1,234.5`. The other languages' marks went with their
-/// catalogues (RC-100-47, owner 2026-12-03); dates still follow the system's region (`date_pattern`).
+/// Interface language changes leave number formatting and regional dates unchanged.
 const DECIMAL: char = '.';
 const GROUP: char = ',';
 

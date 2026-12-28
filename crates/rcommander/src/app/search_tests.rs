@@ -254,3 +254,82 @@ async fn backspace_leaves_fed_results_in_the_search_folder_then_goes_up_normally
         VfsPath::local(root.path())
     );
 }
+
+async fn json_hits(harness: &Harness) -> Vec<String> {
+    let dialog = harness.app.search.as_ref().unwrap();
+    let mut query = dialog.form.query().unwrap();
+    query.name = "*.json".to_owned();
+    let mut search = dialog
+        .scope()
+        .start(harness.app.engine(), &query)
+        .await
+        .unwrap();
+    let mut hits = Vec::new();
+    while let Some(event) = search.next().await {
+        match event {
+            rc_engine::SearchEvent::Hit(hit) => hits.push(hit.entry.name),
+            rc_engine::SearchEvent::Finished { cancelled, stats } => {
+                assert!(!cancelled);
+                assert_eq!(stats.skipped, 0);
+                hits.sort();
+                return hits;
+            }
+            _ => {}
+        }
+    }
+    panic!("search ended without a final event");
+}
+
+#[tokio::test]
+async fn selected_search_limits_recursion_and_restores_the_typed_folder() {
+    let root = tree(&[
+        ("a/sub/one.json", ""),
+        ("a/sub/skip.txt", ""),
+        ("b/two.json", ""),
+        ("c/three.json", ""),
+        ("direct;file.json", ""),
+        ("other.json", ""),
+    ]);
+    let mut h = Harness::headless(root.path()).await;
+    let panel = PanelId::Left;
+    h.app.open_search(panel);
+    h.app.on_search(SearchMsg::SelectedOnly(true));
+    let dialog = h.app.search.as_ref().unwrap();
+    assert!(dialog.selection.is_none());
+    assert!(!dialog.selected_only);
+    assert_eq!(
+        json_hits(&h).await,
+        [
+            "direct;file.json",
+            "one.json",
+            "other.json",
+            "three.json",
+            "two.json"
+        ]
+    );
+    h.app.on_search(SearchMsg::Close);
+
+    h.app.panes[panel.index()].state.selection =
+        ["a".into(), "b".into(), "direct;file.json".into()].into();
+    h.app.open_search(panel);
+    assert!(h.app.search.as_ref().unwrap().selected_only);
+    assert_eq!(
+        json_hits(&h).await,
+        ["direct;file.json", "one.json", "two.json"]
+    );
+    h.app.on_search(SearchMsg::Depth(Some(0)));
+    assert_eq!(json_hits(&h).await, ["direct;file.json"]);
+    h.app.on_search(SearchMsg::Depth(None));
+    h.app.on_search(SearchMsg::SelectedOnly(false));
+    assert_eq!(json_hits(&h).await.len(), 5);
+    h.app
+        .on_search(SearchMsg::Text(super::Field::Start, "c".into()));
+    h.app.on_search(SearchMsg::SelectedOnly(true));
+    assert_eq!(json_hits(&h).await.len(), 3);
+    h.app.on_search(SearchMsg::SelectedOnly(false));
+    assert_eq!(json_hits(&h).await, ["three.json"]);
+    h.app.on_search(SearchMsg::Close);
+    h.app.panes[panel.index()].state.selection.clear();
+    h.app.open_search(panel);
+    assert!(h.app.search.as_ref().unwrap().selection.is_none());
+}

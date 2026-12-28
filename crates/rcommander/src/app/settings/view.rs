@@ -272,6 +272,13 @@ fn setting_row<'a>(
                 .on_toggle(move |on| wrap(SettingsMessage::Toggle(key, on)));
             focus::toggle(check, key, Some(wrap(SettingsMessage::Toggle(key, !on))))
         }
+        SettingKind::Choice { choices, .. } if key == rc_engine::settings::LANGUAGE_KEY => {
+            let options: Vec<_> = choices.iter().map(|choice| NamedChoice {
+                id: choice.value.to_owned(),
+                name: lookup(choice.label).to_owned(),
+            }).collect();
+            named_picker(key, text, options)
+        }
         SettingKind::Choice { choices, .. } => {
             let current = choices
                 .iter()
@@ -296,26 +303,15 @@ fn setting_row<'a>(
         SettingKind::Id { .. } => {
             if key == ON_START_KEY {
                 // Workspace selection: list workspaces with their names for display
-                let mut options = vec![WorkspaceChoice {
+                let mut options = vec![NamedChoice {
                     id: String::new(),
                     name: t!("settings.workspace_auto").to_owned(),
                 }];
-                options.extend(draft.workspaces().iter().map(|(name, id)| WorkspaceChoice {
+                options.extend(draft.workspaces().iter().map(|(name, id)| NamedChoice {
                     id: id.clone(),
                     name: name.clone(),
                 }));
-                let chosen = WorkspaceChoice {
-                    id: text.to_owned(),
-                    name: options
-                        .iter()
-                        .find(|opt| opt.id == text)
-                        .map(|opt| opt.name.clone())
-                        .unwrap_or_default(),
-                };
-                let edit = move |choice: WorkspaceChoice| wrap(SettingsMessage::Edit(key, choice.id));
-                let moves = focus::moves(&options, Some(&chosen), &edit);
-                let list = pick_list(options, Some(chosen), edit).width(240);
-                focus::Stop::pick(list, key, moves).into()
+                named_picker(key, text, options)
             } else {
                 // Shell selection (default): list shells
                 let mut options = vec![ShellChoice(String::new())];
@@ -460,19 +456,27 @@ impl fmt::Display for ShellChoice {
     }
 }
 
-/// A workspace in the list, the empty one for "none". Stores workspace id but displays the name.
+/// A stored identifier and its display name in a settings picker.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct WorkspaceChoice {
+struct NamedChoice {
     id: String,
     name: String,
 }
 
-impl fmt::Display for WorkspaceChoice {
+impl fmt::Display for NamedChoice {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.id.is_empty() {
-            formatter.write_str(t!("settings.workspace_auto"))
-        } else {
-            write!(formatter, "{}", self.name)
-        }
+        formatter.write_str(&self.name)
     }
+}
+
+fn named_picker(
+    key: &'static str,
+    id: &str,
+    options: Vec<NamedChoice>,
+) -> Element<'static, Message> {
+    let chosen = options.iter().find(|choice| choice.id == id).cloned();
+    let edit = move |choice: NamedChoice| wrap(SettingsMessage::Edit(key, choice.id));
+    let moves = focus::moves(&options, chosen.as_ref(), &edit);
+    let list = pick_list(options, chosen, edit).width(240);
+    focus::Stop::pick(list, key, moves).into()
 }

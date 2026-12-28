@@ -1,9 +1,20 @@
-use super::INFO_DURATION;
+use super::{INFO_DURATION, next_deadline};
 use crate::app::{
     Message,
     harness::{Harness, tree},
 };
 use std::time::Instant;
+
+#[test]
+fn deadlines_stay_distinct_within_one_clock_tick() {
+    let now = Instant::now();
+    let first = next_deadline(now, None);
+    let second = next_deadline(now, Some(first));
+    let third = next_deadline(now, Some(second));
+    assert_eq!(first, now + INFO_DURATION);
+    assert!(first < second && second < third);
+    assert_eq!(next_deadline(first, Some(third)), first + INFO_DURATION);
+}
 
 #[tokio::test]
 async fn status_messages_expire_after_five_seconds_and_preserve_startup_notices() {

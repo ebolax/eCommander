@@ -75,7 +75,7 @@ pub use quick_search::{
     QUICK_SEARCH_KEYS_KEY,
 };
 pub use ssh_agent::AGENT_MAX_KEYS_KEY;
-pub use themes::{THEME_DARK_KEY, THEME_KEY, THEME_LIGHT_KEY};
+pub use themes::{LANGUAGE_KEY, THEME_DARK_KEY, THEME_KEY, THEME_LIGHT_KEY};
 pub use transfers::{
     HIDE_SINGLE_LANE_KEY, ONE_JOB_PER_ITEM_KEY, QUEUE_WINDOW_OWN_KEY, SHOW_AT_ONCE_KEY,
     STRIP_ROWS_KEY, TOOLS_AT_ONCE_KEY, TOTAL_SPEED_KEY, TRANSFER_BUFFER_KEY,
@@ -123,6 +123,7 @@ pub const INTEGRATION_KEY: &str = "terminal.shell_integration";
 
 /// Every setting, in the dialog's order.
 pub const SETTINGS: &[SettingSpec] = &[
+    themes::LANGUAGE,
     themes::THEME,
     themes::THEME_LIGHT,
     themes::THEME_DARK,

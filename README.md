@@ -19,7 +19,7 @@ eCommander is an independently maintained fork of
 [rCommander](https://github.com/degoya/rCommander), originally developed by
 Alexander Herling / DEGOYA.digital. It builds on rCommander's foundation with substantial
 changes to the interface, platform integrations, features and development direction, focusing
-on an English-language macOS experience.
+on macOS for Apple Silicon.
 
 [Source code](https://github.com/ebolax/eCommander) ·
 [Releases](https://github.com/ebolax/eCommander/releases) ·
@@ -65,6 +65,8 @@ brew uninstall --cask ebolax/tap/ecommander
 - **Terminal workflow:** embedded local and SSH terminals, a command line, and configurable
   external terminal, viewer and editor applications.
 - **Customization:** editable shortcuts, user commands, button bars, themes and workspaces.
+- **[Interface language](#interface-language)** supports English (default), German,
+  Spanish, French and Turkish.
 - **Light and Dark themes:** built-in color palettes, automatic switching with macOS appearance
   and custom themes for the interface, file panels and embedded terminals.
 - **macOS integration:** native menus, file icons, file clipboard support and drag and drop.
@@ -266,7 +268,7 @@ are Total Commander formats, not eCommander's active configuration files.
 
 ### Internal command list
 
-The following list contains all 174 aliases currently defined in
+The following list contains all 175 aliases currently defined in
 [`tc_names.rs`](crates/rc-engine/src/user_commands/tc_names.rs). Shortcuts are factory
 defaults from [`default.json`](crates/rc-engine/keymap/default.json); user overrides may
 change them. **None** means no default shortcut. **Cmd**, **Ctrl** and **Option** refer
@@ -313,6 +315,7 @@ and additional behavior details.
 | `cm_cursorup` | `ArrowUp` | Cursor up |
 | `cm_cuttoclipboard` | `Cmd+X` | Cut selected files to clipboard |
 | `cm_cycleseparatetree` | `Ctrl+Shift+F8` | Separate tree: off, one, two |
+| `cm_deactivateworkspace` | None | Deactivate Workspace |
 | `cm_delete` | `F8`, `Delete` | Delete files |
 | `cm_deletepermanently` | `Shift+F8`, `Shift+Delete` | Delete permanently |
 | `cm_dirbranch` | `Ctrl+B` | Show branch view (tree of subdirectories) |
@@ -1095,11 +1098,21 @@ and builds a results list; it does not rename, copy or delete them.
 Each time you open **Find files**, the **Search for** field has focus and its entire
 contents are selected. Start typing to replace the previous filename mask.
 
+If you mark files or folders before opening **Find files**, **Selected directories
+and files** starts checked and **Search in** is disabled. For example, mark folders
+`A` and `B` and the file `notes.json`, then search for `*.json`. With unlimited depth,
+the results include `notes.json` and matching files under `A` and `B`. Folder `C` and
+other unmarked items alongside them are skipped.
+
+Clear the checkbox to use **Search in** again. The field keeps any folders you
+entered. With no marked items, the checkbox is disabled. Moving the cursor onto
+a file or folder does not select it for this search.
+
 1. On **General**, enter a filename mask in **Search for**, for example `*.rs` or
    `*.jpg;*.png`. Enable **Regular expression** to interpret the name as a regex instead;
    **Case sensitive** controls name matching.
-2. Check **Search in**, initially the active folder. Separate multiple start folders with
-   `;`. **Search depth** defaults to **Unlimited depth**. Choose **Current dir** to search
+2. To search by location, use **Search in**, initially the active folder. Separate multiple
+   start folders with `;`. **Search depth** defaults to **Unlimited depth**. Choose **Current dir** to search
    only the start folders, or select **1 level** through **50 levels** to limit how many
    levels of subfolders to include.
 3. Optionally enter **Find text** and configure the content options below. Leave it empty
@@ -1188,6 +1201,9 @@ from the Command Palette to return to the application theme. Your current tabs
 and panel layout stay in place. The workspace remains saved. If **Call up when
 eCommander starts** is enabled, the workspace will open again at the next launch.
 
+You can also run `cm_deactivateworkspace` from the [internal command list](#internal-command-list)
+or assign it a key in **Settings > Shortcuts**. It has no default shortcut.
+
 ### Settings and persistence
 
 Choose **Configuration > Folders** or **Configuration > Programs** to open the
@@ -1216,6 +1232,13 @@ Use the application's settings and managers for supported edits. Settings that s
 application take effect through **Apply** or **OK**; settings marked as requiring a restart
 follow that requirement. Manual changes to `ecommander.json` are read on the next start;
 there is no live file watcher for external edits.
+
+### Interface language
+
+Open **Settings > Appearance > Theme and window > Language** and choose **English**
+(the default), **Deutsch**, **Español**, **Français** or **Türkçe**. Click **Apply**
+or **OK**, then quit and reopen eCommander. The language applies to menus, dialogs
+and messages. macOS controls the language of system dialogs.
 
 ### Custom column sets
 
@@ -1491,8 +1514,7 @@ from its applicable menu or internal-command entry point.
 
 ## Current limitations
 
-- **Platform and language:** macOS on Apple Silicon and an English interface are the current
-  supported scope. Portable mode is unavailable on macOS.
+- **Platform:** eCommander supports macOS on Apple Silicon. Portable mode is unavailable on macOS.
 - **External applications:** F3 and F4 use external applications. RAR creation and updates require a separately installed executable.
 - **File and folder pickers:** theme import and export use native macOS dialogs,
   as do the viewer, editor and terminal application pickers. Other path fields
@@ -1508,22 +1530,24 @@ from its applicable menu or internal-command entry point.
 
 Under active development. Features and behavior may change between releases.
 
-[Version 1.1.4](CHANGELOG.md#114---2026-12-27) adds **Deactivate Workspace** and
-native macOS dialogs for importing and exporting `.ectheme` files. Try the
-[ebolax dark theme](#try-the-ebolax-dark-theme) to see how theme import works.
+[Version 1.1.5](CHANGELOG.md#115---2026-12-28) adds five [interface languages](#interface-language),
+lets you [search selected files and folders](#find-files) and makes
+[Deactivate Workspace](#workspaces) available as an internal command. It also fixes
+a clipboard crash and the timeout for repeated status messages.
 
 If you use saved commands, see the
 [1.1.2 release notes](CHANGELOG.md#112---2026-12-25) for replacements for
 removed internal command names.
 
-The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`), and the
-interface is **English only**. This fork has its own scope and release cycle; features and
+The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`).
+This fork has its own scope and release cycle. Features and
 platforms available in upstream rCommander are not necessarily available in eCommander.
 
 ## Build and run
 
 Build on an Apple Silicon Mac with Apple's command line developer tools and Rust installed
-through [rustup](https://rustup.rs/). The repository pins its Rust toolchain in
+through [rustup](https://rustup.rs/). The workspace requires Rust 1.101 or later.
+The repository pins Rust 1.101.0 in
 [`rust-toolchain.toml`](rust-toolchain.toml).
 
 ```sh

@@ -232,10 +232,20 @@ fn general_board() -> Option<objc2::rc::Retained<objc2_app_kit::NSPasteboard>> {
     unsafe { msg_send![NSPasteboard::class(), generalPasteboard] }
 }
 
+/// AppKit can mutate its shared type cache even during a read. Serialize the
+/// query and take a snapshot before another menu or paste reads the same board.
+/// Never hold this lock while fetching data from another app or decoding images.
+fn pasteboard_types(board: &objc2_app_kit::NSPasteboard) -> Vec<String> {
+    static TYPES: Mutex<()> = Mutex::new(());
+    let _guard = TYPES.lock_or_recover("clipboard.types");
+    board
+        .types()
+        .map(|types| types.iter().map(|kind| kind.to_string()).collect())
+        .unwrap_or_default()
+}
+
 pub fn can_paste() -> bool {
-    general_board()
-        .and_then(|board| board.types())
-        .is_some_and(|types| types.iter().any(|kind| supported(&kind.to_string())))
+    general_board().is_some_and(|board| pasteboard_types(&board).iter().any(|kind| supported(kind)))
 }
 
 pub enum Content {
@@ -259,12 +269,10 @@ pub fn read() -> Result<Option<Content>, ()> {
     ) {
         return Ok(Some(Content::Files(files)));
     }
-    let Some(types) = board.types() else {
-        return Ok(None);
-    };
+    let types = pasteboard_types(&board);
     if let Some(image) = read_image(|kind| {
         let name = NSString::from_str(kind);
-        if !types.containsObject(&name) {
+        if !types.iter().any(|ty| ty == kind) {
             return None;
         }
         let data = board.dataForType(&name)?;
@@ -275,7 +283,7 @@ pub fn read() -> Result<Option<Content>, ()> {
     // Read plain text only after file URLs and image representations have been ruled out.
     for kind in ["public.utf8-plain-text", "NSStringPboardType"] {
         let name = NSString::from_str(kind);
-        if types.containsObject(&name)
+        if types.iter().any(|ty| ty == kind)
             && let Some(text) = board.stringForType(&name)
             && board.changeCount() == generation
             && !text.is_empty()

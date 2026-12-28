@@ -151,10 +151,7 @@ fn general<'a>(dialog: &'a SearchDialog, tokens: &'static Tokens) -> Element<'a,
             ]
             .spacing(16)
         ),
-        labelled(
-            t!("search.start"),
-            field(&form.start, Field::Start, "", t!("search.start"))
-        ),
+        labelled(t!("search.start"), sources::start(dialog)),
         labelled(t!("search.depth"), depth::picker(form.depth)),
         labelled(
             t!("search.text"),

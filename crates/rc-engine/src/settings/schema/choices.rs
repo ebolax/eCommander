@@ -3,6 +3,29 @@
 
 use super::Choice;
 
+pub(super) const LANGUAGES: &[Choice] = &[
+    Choice {
+        value: "en",
+        label: "setting.appearance.language.en",
+    },
+    Choice {
+        value: "de",
+        label: "setting.appearance.language.de",
+    },
+    Choice {
+        value: "es",
+        label: "setting.appearance.language.es",
+    },
+    Choice {
+        value: "fr",
+        label: "setting.appearance.language.fr",
+    },
+    Choice {
+        value: "tr",
+        label: "setting.appearance.language.tr",
+    },
+];
+
 pub(super) const THEMES: &[Choice] = &[
     Choice {
         value: "system",

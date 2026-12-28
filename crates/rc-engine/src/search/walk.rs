@@ -9,7 +9,7 @@
 //! it with the last one.
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     path::{Component, Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant, SystemTime},
@@ -65,6 +65,7 @@ pub(crate) struct Walk {
     guard: Option<ReadGuard>,
     /// The limits archives open with; `None` when no archive is entered.
     limits: Option<ArchiveLimits>,
+    selected: Option<BTreeMap<PathBuf, HashSet<String>>>,
     stack: Vec<Dir>,
     current: Option<Listing>,
     /// Real directories entered through a link: each is searched once.
@@ -106,6 +107,7 @@ impl Walk {
             cancel,
             guard: None,
             limits,
+            selected: None,
             stack,
             current: None,
             visited: HashSet::new(),
@@ -115,6 +117,11 @@ impl Walk {
             last_progress: Instant::now(),
             finished: false,
         }
+    }
+
+    pub(crate) fn selected(mut self, selected: Option<BTreeMap<PathBuf, HashSet<String>>>) -> Self {
+        self.selected = selected;
+        self
     }
 
     /// The walk with the read guard of an MCP search, if any.
@@ -181,6 +188,14 @@ impl Walk {
             let vfs = Arc::clone(dir.scope.as_ref().map_or(&self.vfs, |scope| &scope.vfs));
             match vfs.list(&dir.path).await {
                 Ok(mut entries) => {
+                    // Filter before visiting entries so unmarked siblings are never
+                    // scanned or queued. Descendants use the normal depth and mask rules.
+                    if dir.depth == 0
+                        && let Some(selected) = &mut self.selected
+                    {
+                        let names = selected.remove(&dir.path).unwrap_or_default();
+                        entries.retain(|entry| names.contains(&entry.name));
+                    }
                     entries.sort_by(|a, b| a.name.cmp(&b.name));
                     self.stats.dirs += 1;
                     self.current = Some(Listing {

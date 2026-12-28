@@ -141,3 +141,37 @@ fn row_height_padding_is_on_the_lists_tab() {
     assert!(spec.check(&serde_json::json!(-9)).is_err());
     assert!(spec.check(&serde_json::json!(25)).is_err());
 }
+
+#[tokio::test]
+async fn window_language_defaults_to_english_and_persists_for_next_start() {
+    use crate::app::harness::{Harness, tree};
+    use rc_engine::settings::{LANGUAGE_KEY, stored_setting};
+    use serde_json::json;
+
+    let spec = setting(LANGUAGE_KEY).unwrap();
+    assert!(spec.restart && shows(Some(Tab::Window), spec));
+    assert_eq!(spec.page, SettingPage::Appearance);
+    assert!(spec.check(&json!("auto")).is_err());
+    let SettingKind::Choice { choices, .. } = spec.kind else {
+        panic!("expected a language picker");
+    };
+    let codes: Vec<_> = choices.iter().map(|option| option.value).collect();
+    assert_eq!(codes, ["en", "de", "es", "fr", "tr"]);
+
+    let db = rc_db::Db::open_in_memory().await.unwrap();
+    let root = tree(&[]);
+    let harness = Harness::on_db(root.path(), db.clone()).await;
+    assert_eq!(stored_setting(&db, LANGUAGE_KEY).await, Some(json!("en")));
+    for code in codes {
+        harness
+            .app
+            .engine()
+            .dispatch(rc_engine::Command::SetSetting {
+                key: LANGUAGE_KEY.into(),
+                value: json!(code),
+            })
+            .await
+            .unwrap();
+        assert_eq!(stored_setting(&db, LANGUAGE_KEY).await, Some(json!(code)));
+    }
+}

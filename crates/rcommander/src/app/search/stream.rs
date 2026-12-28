@@ -15,11 +15,30 @@ use crate::app::Message;
 /// Events handed over in one message at most.
 const BATCH: usize = 512;
 
+pub(super) enum Scope {
+    Folders(PanelId, Vec<String>),
+    Selected(rc_engine::VfsPath, rc_engine::Selection),
+}
+
+impl Scope {
+    pub(super) async fn start(
+        &self,
+        engine: &Engine,
+        query: &SearchQuery,
+    ) -> Result<SearchHandle, rc_engine::EngineError> {
+        match self {
+            Self::Folders(panel, paths) => engine.start_search(Some(*panel), paths, query).await,
+            Self::Selected(folder, selection) => {
+                engine.start_selected_search(folder, selection, query).await
+            }
+        }
+    }
+}
+
 enum Step {
     Start {
         engine: Engine,
-        panel: PanelId,
-        paths: Vec<String>,
+        scope: Scope,
         query: Box<SearchQuery>,
     },
     /// The search and the counts of its last progress.
@@ -47,29 +66,26 @@ fn heard(event: Option<SearchEvent>, stats: SearchStats) -> (SearchEvent, Option
     }
 }
 
-/// Searches `paths` (the panel's folder when empty) for `query`; every batch carries
+/// Searches `scope` for `query`; every batch carries
 /// `generation`. The search stops when the dialog cancels it or the task is dropped.
-pub fn search(
+pub(super) fn search(
     engine: Engine,
-    panel: PanelId,
-    paths: Vec<String>,
+    scope: Scope,
     query: SearchQuery,
     generation: u64,
 ) -> Task<Message> {
     let start = Step::Start {
         engine,
-        panel,
-        paths,
+        scope,
         query: Box::new(query),
     };
     let updates = stream::unfold(start, |step| async move {
         match step {
             Step::Start {
                 engine,
-                panel,
-                paths,
+                scope,
                 query,
-            } => match engine.start_search(Some(panel), &paths, &query).await {
+            } => match scope.start(&engine, &query).await {
                 Ok(handle) => {
                     let started = Update::Started(handle.canceller());
                     Some((started, Step::Running(handle, SearchStats::default())))
@@ -88,4 +104,3 @@ pub fn search(
         Message::Search(SearchMsg::Updates(generation, batch))
     })
 }
-

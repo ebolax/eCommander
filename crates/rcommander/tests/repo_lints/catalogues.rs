@@ -1,12 +1,5 @@
-//! Guards the one catalogue (RC-100-47 retired: eCommander is English only, owner 2026-12-03).
-//! `crates/rcommander/locales/en.json` is the whole of the interface's words, and this holds its
-//! shape: no key twice, no empty text, and every plural pair whole (RC-110-82) - a form that names
-//! `{count}` has its partner, the partner names `{count}` too, and the `one` form names no
-//! placeholder the `other` form lacks, since one call fills both. A second `.json` in `locales/`
-//! would be a language the window cannot switch to, so it is a fault too.
-//!
-//! `i18n_keys` holds the `t!` keys and this catalogue against each other; `counted_texts` keeps a
-//! number from going into a text any other way than a pair or a frame of parts.
+//! All embedded catalogues have the English keys, placeholders and complete plural
+//! pairs. The language picker uses the same native language names in every locale.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -18,7 +11,7 @@ use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 
 use crate::workspace_root;
 
-/// The catalogue file, and the only one `locales/` may hold.
+const LANGUAGES: [&str; 5] = ["en", "de", "es", "fr", "tr"];
 const ENGLISH: &str = "en";
 
 /// The placeholder that chooses a pair's form, and the forms.
@@ -114,7 +107,7 @@ fn text_faults(entries: &[(String, String)]) -> Vec<String> {
     let mut faults = Vec::new();
     for (what, keys) in [("keys given more than once", twice), ("empty texts", empty)] {
         if !keys.is_empty() {
-            faults.push(format!("en.json: {} {what}: {}", keys.len(), listed(&keys)));
+            faults.push(format!("{} {what}: {}", keys.len(), listed(&keys)));
         }
     }
     faults
@@ -163,7 +156,7 @@ fn pair_faults(entries: &[(String, String)]) -> Vec<String> {
         ("one forms with a placeholder the other form lacks", extra),
     ] {
         if !keys.is_empty() {
-            faults.push(format!("en.json: {} {what}: {}", keys.len(), listed(&keys)));
+            faults.push(format!("{} {what}: {}", keys.len(), listed(&keys)));
         }
     }
     faults
@@ -191,25 +184,41 @@ fn every_plural_pair_is_whole() {
     );
 }
 
-/// `locales/` holds the English catalogue and no other: a language is a catalogue, a `Lang` and a
-/// setting the window no longer has (RC-100-47 retired).
 #[test]
-fn english_is_the_only_catalogue() {
+fn translated_catalogues_match_the_english_interface() {
+    let root = workspace_root();
+    let english: BTreeMap<_, _> = entries(&root, ENGLISH).into_iter().collect();
+    for language in LANGUAGES.into_iter().filter(|code| *code != ENGLISH) {
+        let translated = entries(&root, language);
+        let mut faults = text_faults(&translated);
+        faults.extend(pair_faults(&translated));
+        assert!(faults.is_empty(), "{language}.json: {faults:?}");
+        let texts: BTreeMap<_, _> = translated.into_iter().collect();
+        for (key, value) in &english {
+            let text = texts
+                .get(key)
+                .unwrap_or_else(|| panic!("{language}.json lacks {key}"));
+            assert_eq!(placeholders(text), placeholders(value), "{language}: {key}");
+            if LANGUAGES
+                .iter()
+                .any(|code| key == &format!("setting.appearance.language.{code}"))
+            {
+                assert_eq!(text, value, "{language}: {key}");
+            }
+        }
+        assert_eq!(texts.len(), english.len(), "extra keys in {language}.json");
+    }
+}
+
+#[test]
+fn catalogue_files_match_the_language_picker() {
     let directory = workspace_root().join("crates/rcommander/locales");
-    let found: Vec<String> = std::fs::read_dir(&directory)
+    let found: BTreeSet<_> = std::fs::read_dir(directory)
         .expect("locales/ is readable")
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            name.strip_suffix(".json").map(str::to_owned)
-        })
-        .filter(|lang| lang != ENGLISH)
+        .map(|entry| entry.unwrap().file_name())
+        .filter_map(|name| name.to_str()?.strip_suffix(".json").map(str::to_owned))
         .collect();
-    assert!(
-        found.is_empty(),
-        "locales/ holds {found:?}, but eCommander is English only: the app has no language to \
-         switch to and `i18n.rs` compiles no second catalogue in"
-    );
+    assert_eq!(found, LANGUAGES.map(str::to_owned).into_iter().collect());
 }
 
 /// The lint fails on what it is for: a key twice and an empty text.
@@ -227,8 +236,8 @@ fn the_lint_reports_a_broken_text() {
     assert_eq!(
         text_faults(&entries),
         [
-            "en.json: 1 keys given more than once: app.quit",
-            "en.json: 1 empty texts: copy.count",
+            "1 keys given more than once: app.quit",
+            "1 empty texts: copy.count",
         ]
     );
     assert_eq!(
@@ -257,9 +266,9 @@ fn the_lint_reports_a_broken_pair() {
     assert_eq!(
         pair_faults(&entries),
         [
-            "en.json: 2 plural forms without their partner (with {count}): ops.failed.one, \
+            "2 plural forms without their partner (with {count}): ops.failed.one, \
              queue.title.other",
-            "en.json: 1 one forms with a placeholder the other form lacks: drop.refused",
+            "1 one forms with a placeholder the other form lacks: drop.refused",
         ]
     );
 }

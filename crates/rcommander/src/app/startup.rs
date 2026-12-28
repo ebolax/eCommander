@@ -12,7 +12,7 @@ use iced::{Task, system, window};
 use rc_db::Db;
 use rc_engine::{
     Engine, EngineError, Keymap, VfsPath,
-    settings::{MACOS_LOOK_KEY, THEME_KEY, stored_bool, stored_setting},
+    settings::{LANGUAGE_KEY, MACOS_LOOK_KEY, THEME_KEY, stored_bool, stored_setting},
 };
 use rc_vault::Vault;
 
@@ -122,6 +122,8 @@ async fn prepare() -> Result<Setup, EngineError> {
         }
     };
     if let Some(db) = &db {
+        let language = stored_setting(db, LANGUAGE_KEY).await;
+        crate::i18n::initialize(language.as_ref().and_then(|value| value.as_str()));
         // Warn and error lines into the error log, the console on stderr; the watch for a lost
         // graphics device beside them.
         rc_db::install_diagnostics_with(db, crate::gpu_loss::layer());

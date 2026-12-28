@@ -22,10 +22,20 @@ use std::time::{Duration, Instant};
 
 const INFO_DURATION: Duration = Duration::from_secs(5);
 
+/// The deadline also identifies the subscription. Two messages can arrive
+/// during the same clock tick, so their expiry events must still be distinct.
+fn next_deadline(now: Instant, previous: Option<Instant>) -> Instant {
+    let deadline = now + INFO_DURATION;
+    match previous {
+        Some(old) if old >= deadline => old + Duration::from_nanos(1),
+        _ => deadline,
+    }
+}
+
 impl Pane {
     pub(super) fn show_error(&mut self, text: String) {
         self.error = Some(text);
-        self.error_deadline = Some(Instant::now() + INFO_DURATION);
+        self.error_deadline = Some(next_deadline(Instant::now(), self.error_deadline));
     }
 }
 
@@ -55,7 +65,7 @@ impl App {
 
     pub(super) fn show_info(&mut self, text: String) {
         self.info = Some(text);
-        self.info_deadline = Some(Instant::now() + INFO_DURATION);
+        self.info_deadline = Some(next_deadline(Instant::now(), self.info_deadline));
     }
 
     pub(super) fn expire_info(&mut self, deadline: Instant) {

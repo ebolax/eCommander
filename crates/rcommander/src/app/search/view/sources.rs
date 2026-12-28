@@ -1,9 +1,12 @@
 //! Where the dialog looks besides the folders (RC-100-93): "Search archives", off with a tooltip
 //! where the panel is no local file system.
 
-use iced::{Element, widget::row};
+use iced::{
+    Alignment, Element,
+    widget::{row, text_input},
+};
 
-use super::wrap;
+use super::{Field, field, theme, wrap};
 use crate::{
     app::{
         Message,
@@ -12,6 +15,32 @@ use crate::{
     i18n::t,
     theme::{Tokens, fit, layout},
 };
+
+/// Keep the typed folders intact while the selection overrides them.
+pub(super) fn start(dialog: &SearchDialog) -> Element<'_, Message> {
+    let path = &dialog.form.start;
+    let input = if dialog.selected_only {
+        // field-label: the Search in caption beside this row in view::general
+        text_input("", path)
+            .style(theme::text_field)
+            .font(theme::UI_FONT)
+            .size(theme::TEXT_SIZE)
+            .padding([5, 8])
+            .into()
+    } else {
+        field(path, Field::Start, "", t!("search.start"))
+    };
+    let selected = layout::check(
+        t!("search.selected_only"),
+        dialog.selected_only,
+        dialog.selection.is_some(),
+        |on| wrap(SearchMsg::SelectedOnly(on)),
+    );
+    row![input, selected]
+        .spacing(12)
+        .align_y(Alignment::Center)
+        .into()
+}
 
 /// The row of the boxes on the first tab.
 pub(super) fn sources<'a>(

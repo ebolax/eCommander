@@ -4,7 +4,7 @@
 //! * `no_german` - Rust sources are English-only.
 //! * `i18n_keys` - every `t!` key is in `locales/en.json`, every key there is used, none twice;
 //!   a plural pair is named with its `count`.
-//! * `catalogues` - the English catalogue is well formed and `locales/` holds no other; every
+//! * `catalogues` - the catalogues have matching keys and placeholders, and every
 //!   plural pair is whole.
 //! * `counted_texts` - a number a word agrees with is the `{count}` of a pair; a text with several
 //!   is a frame of parts.

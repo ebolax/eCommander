@@ -89,6 +89,8 @@ pub struct SearchDialog {
     pub panel: PanelId,
     pub tab: Tab,
     pub form: Form,
+    selection: Option<(VfsPath, rc_engine::Selection)>,
+    selected_only: bool,
     pub results: Results,
     pub run: Run,
     /// The field that did not read when Start was pressed.
@@ -109,12 +111,28 @@ pub struct SearchDialog {
 }
 
 impl SearchDialog {
+    fn set_selection(&mut self, selection: Option<(VfsPath, rc_engine::Selection)>) {
+        self.selected_only = selection.is_some();
+        self.selection = selection;
+    }
+
+    fn scope(&self) -> stream::Scope {
+        if self.selected_only
+            && let Some((folder, names)) = &self.selection
+        {
+            return stream::Scope::Selected(folder.clone(), names.clone());
+        }
+        stream::Scope::Folders(self.panel, self.form.start_folders())
+    }
+
     fn new(panel: PanelId, start: String, local: bool) -> Self {
         Self {
             open: true,
             panel,
             tab: Tab::General,
             form: Form::starting_in(start),
+            selection: None,
+            selected_only: false,
             results: Results::default(),
             run: Run::Idle,
             invalid: None,
@@ -203,6 +221,7 @@ pub enum SearchMsg {
     Tab(Tab),
     Text(Field, String),
     Flag(Flag, bool),
+    SelectedOnly(bool),
     Attribute(Attribute, Tri),
     Depth(Option<u32>),
     Kind(KindFilter),
@@ -252,7 +271,10 @@ impl App {
     /// Opens the dialog for `panel`: a new one on the panel's folder, or the last one with its
     /// hits, now starting in the panel's folder.
     fn open_search(&mut self, panel: PanelId) -> Vec<Effect> {
-        let location = &self.pane(panel).state.path;
+        let state = &self.pane(panel).state;
+        let location = &state.path;
+        let selection =
+            (!state.selection.is_empty()).then(|| (location.clone(), state.selection.clone()));
         let start = location.path.display().to_string();
         let local = location.backend == BackendId::Local;
         let db = self.db.clone();
@@ -265,6 +287,7 @@ impl App {
             if !dialog.running() {
                 dialog.panel = panel;
                 dialog.form.start = start;
+                dialog.set_selection(selection);
                 dialog.local = local;
             }
             // In a window of its own, Alt+F7 brings it to the front (RC-080-15).
@@ -273,7 +296,9 @@ impl App {
             effects.push(Effect::Task(focus_name()));
             return effects;
         }
-        self.search = Some(SearchDialog::new(panel, start, local));
+        let mut dialog = SearchDialog::new(panel, start, local);
+        dialog.set_selection(selection);
+        self.search = Some(dialog);
         let focus = Effect::Task(focus_name());
         let Some(db) = db else {
             return vec![setup, focus];
@@ -296,6 +321,7 @@ impl App {
                     dialog.invalid = None;
                 }
             }
+            SearchMsg::SelectedOnly(on) => dialog.selected_only = on && dialog.selection.is_some(),
             SearchMsg::Flag(flag, on) => *dialog.form.flag_mut(flag) = on,
             SearchMsg::Attribute(attribute, tri) => *dialog.form.tri_mut(attribute) = tri,
             SearchMsg::Depth(depth) => dialog.form.depth = depth,
@@ -383,11 +409,14 @@ impl App {
                 return Vec::new();
             }
         };
-        let paths = dialog.form.start_folders();
+        let scope = dialog.scope();
         let folder = &self.panes[dialog.panel.index()].state.path.path;
-        dialog.root = paths
-            .first()
-            .map(|first| folder.join(first).display().to_string());
+        dialog.root = match &scope {
+            stream::Scope::Selected(root, _) => Some(root.path.display().to_string()),
+            stream::Scope::Folders(_, paths) => paths
+                .first()
+                .map(|first| folder.join(first).display().to_string()),
+        };
         dialog.invalid = None;
         dialog.generation += 1;
         dialog.results.clear();
@@ -398,13 +427,7 @@ impl App {
         dialog.cancel = None;
         dialog.stop_wanted = false;
         mru::SEARCH.remember(&mut dialog.history, dialog.form.name.trim());
-        let search = stream::search(
-            self.engine.clone(),
-            dialog.panel,
-            paths,
-            query,
-            dialog.generation,
-        );
+        let search = stream::search(self.engine.clone(), scope, query, dialog.generation);
         let mut effects = vec![Effect::Task(search)];
         if let Some(db) = self.db.clone() {
             effects.push(Effect::Task(
