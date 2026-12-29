@@ -53,7 +53,7 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "panel.select_and_size",
         class: CommandClass::Read,
-        summary: "Space: flip the selection of the entry under the cursor and count it when it is a folder",
+        summary: "Space: toggle selection and recalculate folder size only when selecting",
     },
 ];
 

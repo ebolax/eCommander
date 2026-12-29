@@ -29,6 +29,18 @@ on macOS for Apple Silicon.
 
 eCommander is available through Homebrew for macOS on Apple Silicon.
 
+**Optional:** To [trust only the eCommander cask](https://docs.brew.sh/Tap-Trust)
+before installing it, run this command. You can skip this step because the install
+command below already grants the same trust.
+
+```bash
+brew tap ebolax/tap
+brew trust ebolax/tap
+brew install --cask ecommander
+```
+
+To install eCommander:
+
 ```bash
 brew install --cask ebolax/tap/ecommander
 ```

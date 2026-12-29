@@ -75,3 +75,34 @@ async fn count_every_folder_updates_an_existing_size_sort() {
     engine.sort(None, SortKey::Size, None);
     assert_eq!(rows(&engine), ["a", "c", "b"]);
 }
+
+#[tokio::test]
+async fn space_keeps_size_on_deselection_and_recounts_on_reselection() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("folder");
+    fs::create_dir(&folder).unwrap();
+    let data = folder.join("data");
+    fs::write(&data, [0; 3]).unwrap();
+    let engine = Engine::headless(VfsPath::local(root.path())).await.unwrap();
+    let id = PanelId::Left;
+    let mut events = engine.subscribe();
+
+    for bytes in [3, 7] {
+        engine.select_and_size(Some(id)).await;
+        assert!(engine.state().panel(id).selection.contains("folder"));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while engine.state().panel(id).dir_sizes.get("folder") != Some(&DirSize::Bytes(bytes)) {
+                events.recv().await.unwrap();
+            }
+        })
+        .await
+        .expect("selecting a folder should measure its current size");
+
+        fs::write(&data, [0; 7]).unwrap();
+        engine.select_and_size(Some(id)).await;
+        let state = engine.state();
+        let panel = state.panel(id);
+        assert!(!panel.selection.contains("folder"));
+        assert_eq!(panel.dir_sizes.get("folder"), Some(&DirSize::Bytes(bytes)));
+    }
+}

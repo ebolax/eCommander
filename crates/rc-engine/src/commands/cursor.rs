@@ -67,29 +67,37 @@ impl Engine {
     /// `panel.toggle_cursor_selection`: the entry under the cursor flips its selection and the
     /// cursor moves one down, as Insert does in Total Commander.
     pub(crate) fn toggle_cursor_selection(&self, panel: Option<PanelId>) -> Outcome {
-        self.flip_cursor_selection(panel, true)
+        self.flip_cursor_selection(panel, true).0
     }
 
-    /// The entry under the cursor flips its selection; the cursor moves one down when `down`.
-    pub(crate) fn flip_cursor_selection(&self, panel: Option<PanelId>, down: bool) -> Outcome {
+    /// Return the folder newly selected by this toggle, before any cursor movement.
+    pub(crate) fn flip_cursor_selection(
+        &self,
+        panel: Option<PanelId>,
+        down: bool,
+    ) -> (Outcome, Option<String>) {
         let id = self.resolve(panel);
-        let (snapshot, flipped) = {
+        let (snapshot, flipped, selected_folder) = {
             let mut state = self.state();
             let active = state.active == id;
             let panel = state.panel_mut(id);
-            let flipped = match panel.cursor_entry().map(|entry| entry.name.clone()) {
-                Some(name) => {
-                    if !panel.selection.remove(&name) {
-                        panel.selection.insert(name);
-                    }
-                    true
+            let entry = panel
+                .cursor_entry()
+                .map(|entry| (entry.name.clone(), entry.kind == rc_vfs::EntryKind::Dir));
+            let flipped = entry.is_some();
+            let mut selected_folder = None;
+            if let Some((name, is_folder)) = entry
+                && !panel.selection.remove(&name)
+            {
+                if is_folder {
+                    selected_folder = Some(name.clone());
                 }
-                None => false,
-            };
+                panel.selection.insert(name);
+            }
             if down {
                 panel.cursor = stepped(panel.cursor, panel.entries.len(), 1, 0, CursorStep::Down);
             }
-            (panel.snapshot(id, active), flipped)
+            (panel.snapshot(id, active), flipped, selected_folder)
         };
         if flipped {
             self.publish(EngineEvent::Panel {
@@ -101,7 +109,7 @@ impl Engine {
             panel: id,
             change: PanelChange::Cursor,
         });
-        Outcome::Panel(snapshot)
+        (Outcome::Panel(snapshot), selected_folder)
     }
 }
 
@@ -199,4 +207,3 @@ impl Engine {
         self.state().page_tiles[panel.index()] = tiles.max(1);
     }
 }
-

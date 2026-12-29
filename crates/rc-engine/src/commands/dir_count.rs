@@ -1,4 +1,4 @@
-//! The size column's counted folders (RC-020-06): Space on a folder (`panel.select_and_size`)
+//! The size column's counted folders (RC-020-06): Space when selecting a folder (`panel.select_and_size`)
 //! and Alt+Shift+Enter for all of them (`panel.count_dir_content`), as in Total Commander.
 //!
 //! A count runs in the background, one folder after the other, and answers at once. The results
@@ -45,19 +45,11 @@ impl Batch {
 }
 
 impl Engine {
-    /// `panel.select_and_size`: the cursor entry's selection flips and the cursor moves down,
-    /// as Insert does, or stays with `selection.space_moves_down` off; a folder under the cursor
-    /// is counted too.
+    /// Space recounts a newly selected folder and leaves its size intact on deselection.
     pub(crate) async fn select_and_size(&self, panel: Option<PanelId>) -> Outcome {
         let id = self.resolve(panel);
-        let folder = self
-            .state()
-            .panel(id)
-            .cursor_entry()
-            .filter(|entry| entry.kind == EntryKind::Dir)
-            .map(|entry| entry.name.clone());
         let down = self.setting_on(SPACE_MOVES_DOWN_KEY).await;
-        let outcome = self.flip_cursor_selection(Some(id), down);
+        let (outcome, folder) = self.flip_cursor_selection(Some(id), down);
         if let Some(name) = folder {
             self.count_folders(id, vec![name]);
         }

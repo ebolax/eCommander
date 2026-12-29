@@ -2,6 +2,18 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.6 - 2026-12-29
+
+### Changed
+
+- Updated `bitflags` from 2.13.2 to 2.13.3, `data-encoding` from 2.11.1 to 2.12.0,
+  and both `num_enum` and `num_enum_derive` from 0.7.6 to 0.7.7 in `Cargo.lock`.
+
+### Fixed
+
+- Pressing **Space** to deselect a folder now keeps its displayed size without
+  recalculating it. Selecting the folder again with **Space** recalculates its size.
+
 ## 1.1.5 - 2026-12-28
 
 ### Added
