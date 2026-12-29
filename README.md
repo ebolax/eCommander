@@ -45,7 +45,7 @@ To install eCommander:
 brew install --cask ebolax/tap/ecommander
 ```
 
-To upgrade to the latest available version:
+To upgrade to the latest available release:
 
 ```bash
 brew upgrade --cask ebolax/tap/ecommander
@@ -1541,15 +1541,7 @@ from its applicable menu or internal-command entry point.
 ## Project status
 
 Under active development. Features and behavior may change between releases.
-
-[Version 1.1.5](CHANGELOG.md#115---2026-12-28) adds five [interface languages](#interface-language),
-lets you [search selected files and folders](#find-files) and makes
-[Deactivate Workspace](#workspaces) available as an internal command. It also fixes
-a clipboard crash and the timeout for repeated status messages.
-
-If you use saved commands, see the
-[1.1.2 release notes](CHANGELOG.md#112---2026-12-25) for replacements for
-removed internal command names.
+See [CHANGELOG.md](CHANGELOG.md) for release history and notable changes.
 
 The supported platform is **macOS on Apple Silicon** (`aarch64-apple-darwin`).
 This fork has its own scope and release cycle. Features and
@@ -1558,8 +1550,7 @@ platforms available in upstream rCommander are not necessarily available in eCom
 ## Build and run
 
 Build on an Apple Silicon Mac with Apple's command line developer tools and Rust installed
-through [rustup](https://rustup.rs/). The workspace requires Rust 1.101 or later.
-The repository pins Rust 1.101.0 in
+through [rustup](https://rustup.rs/). The repository's Rust toolchain configuration is in
 [`rust-toolchain.toml`](rust-toolchain.toml).
 
 ```sh
@@ -1589,23 +1580,21 @@ in restricted environments. Headless tests do not replace interactive UI verific
 ./scripts/package-macos.sh --profile release
 ```
 
-For version `1.0.0`, this creates the following files under
-`artifacts/macos/ecommander-1.0.0-macos-aarch64/`:
+This creates an application bundle directory under `artifacts/macos/`:
 
 | Output | Contents |
 |---|---|
 | `eCommander.app` | Application bundle for Apple Silicon |
-| `ecommander-1.0.0-macos-aarch64.zip` | Application bundle ZIP, preserving executable permissions and macOS metadata |
-| `ecommander-1.0.0-macos-aarch64.dmg` | Compressed disk image containing the app and an Applications folder shortcut |
+| `*.zip` | Application bundle ZIP, preserving executable permissions and macOS metadata |
+| `*.dmg` | Compressed disk image containing the app and an Applications folder shortcut |
 
 Open the DMG, drag **eCommander.app** onto **Applications**, and eject the disk image
 before launching the installed app. No additional disk-image packaging tools are required.
 
 Use `--profile release-test` for the faster optimized test profile. Omitting `--profile`
-selects `release`. Output names follow the version in `Cargo.toml`. The script signs the
-app ad hoc and does not notarize it. The existing version guard rejects replacing a build
-from a different or dirty working tree; use `RC_REPACK=1` only when intentionally replacing
-that version's packages.
+selects `release`. The script signs the app ad hoc and does not notarize it.
+The existing package guard rejects replacing a build from a different or dirty working
+tree; use `RC_REPACK=1` only when intentionally replacing existing packages.
 
 ### First launch and Gatekeeper
 
@@ -1665,8 +1654,8 @@ See Apple's [Full Disk Access guidance](https://support.apple.com/en-us/149699) 
 Bug reports and focused improvements are welcome through the
 [issue tracker](https://github.com/ebolax/eCommander/issues) and pull requests.
 
-For bug reports, include the eCommander version, macOS version, reproduction steps and the
-expected and actual behavior. Keep credentials and other private data out of reports.
+For bug reports, include the macOS version, reproduction steps and the expected and actual
+behavior. Keep credentials and other private data out of reports.
 
 ## Credits and license
 
