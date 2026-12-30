@@ -214,3 +214,41 @@ async fn default_application_follows_open_and_targets_the_clicked_panel() {
     }
     assert!(h.app.context_menu.is_none());
 }
+
+#[tokio::test]
+async fn make_alias_captures_only_local_entries_in_both_menus() {
+    let left = tree(&[("other", "")]);
+    let right = tree(&[("one", ""), ("two", "")]);
+    let mut harness = Harness::open(left.path(), right.path()).await;
+    let panel = PanelId::Right;
+    let row = usize::from(harness.app.pane(panel).has_parent_row());
+    harness
+        .send(Message::ContextMenu(ContextMessage::Row(panel, row)))
+        .await;
+    let open = harness.app.context_menu.as_ref().unwrap();
+    let request = harness.app.shell_request(open);
+    let mut moved = request
+        .own
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.after_finder_info);
+    let (index, _) = moved.next().expect("entry after Finder info");
+    assert!(matches!(open.items[index].choice, Choice::MakeAlias(_)));
+    assert!(moved.next().is_none());
+
+    let folder = &harness.app.pane(panel).state.path.path;
+    let target = Target::Entries(vec!["one".into(), "two".into()]);
+    for native in [true, false] {
+        let items = harness.app.items(panel, &target, native);
+        assert!(items.iter().any(|item| matches!(&item.choice,
+            Choice::MakeAlias(paths) if paths.as_ref() == [folder.join("one"), folder.join("two")]
+        )));
+        assert!(
+            !harness
+                .app
+                .items(panel, &Target::Folder, native)
+                .iter()
+                .any(|item| matches!(item.choice, Choice::MakeAlias(_)))
+        );
+    }
+}

@@ -98,10 +98,11 @@ pub(super) fn show_action(
     let menu = new_menu("", mtm);
     menu.setAutoenablesItems(false);
     let mut actions = Vec::new();
-    for (index, entry) in request.own.iter().enumerate() {
+    let own = request.own.iter().enumerate();
+    for (index, entry) in own.clone().filter(|(_, item)| !item.after_finder_info) {
         add(&menu, &source, entry, Action::Own(index), &mut actions);
     }
-    if !request.own.is_empty() {
+    if !actions.is_empty() {
         menu.addItem(&NSMenuItem::separatorItem(mtm));
     }
     let applications = new_menu(t!("context_menu.open_with"), mtm);
@@ -141,6 +142,9 @@ pub(super) fn show_action(
         Action::Info,
         &mut actions,
     );
+    for (index, entry) in own.filter(|(_, item)| item.after_finder_info) {
+        add(&menu, &source, entry, Action::Own(index), &mut actions);
+    }
 
     add(
         &menu,
@@ -247,6 +251,7 @@ fn entry(title: &str) -> ShellEntry {
     ShellEntry {
         title: title.to_owned(),
         key: None,
+        after_finder_info: false,
     }
 }
 

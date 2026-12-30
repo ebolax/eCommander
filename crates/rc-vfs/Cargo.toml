@@ -41,6 +41,8 @@ zip.workspace = true
 # User and group names of the owner column (`local/unix.rs`); the space of a file system
 # (`local/space.rs`); a macOS-only build still pulls the shared workspace features.
 nix.workspace = true
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }
 unrar-rs = { version = "0.16.11", default-features = false, features = ["crypto-rust"] }
 
 [dev-dependencies]

@@ -13,6 +13,7 @@
 //! or the cursor's row. After a shell entry ran, the panel is read again. The keys beside the
 //! entries, in this menu and the others rCommander draws, are `keys.rs`.
 
+mod alias;
 pub(super) mod keys;
 mod menu;
 mod view;
@@ -55,6 +56,7 @@ pub enum ContextMessage {
     Shell(Box<ContextMenu>, ShellOutcome),
     /// Result of an internal command invoking a native action directly.
     InternalShell(PanelId, ShellOutcome),
+    AliasesCreated(PanelId, Option<String>),
 }
 
 impl App {
@@ -78,6 +80,15 @@ impl App {
                 Vec::new()
             }
             ContextMessage::Shell(menu, outcome) => self.shell_closed(*menu, outcome),
+            ContextMessage::AliasesCreated(panel, error) => {
+                if let Some(error) = error {
+                    self.show_info(crate::i18n::t!("context_menu.native_failed", error = error));
+                }
+                vec![Effect::Dispatch(
+                    panel,
+                    vec![Command::Refresh { panel: Some(panel) }],
+                )]
+            }
             ContextMessage::InternalShell(panel, outcome) => {
                 if outcome == ShellOutcome::Invoked {
                     return vec![Effect::Dispatch(
@@ -204,6 +215,16 @@ impl App {
             |chord| self.keymap.moved_key(chord).cloned(),
         ));
         let local = is_local(&pane.state.path);
+        if local
+            && pane.state.view == PanelView::Files
+            && let Target::Entries(names) = target
+            && let Some(paths) = alias::paths(&pane.state.path.path, names)
+        {
+            items.push(menu::Item {
+                label: crate::i18n::t!("context_menu.make_alias").to_owned(),
+                choice: Choice::MakeAlias(paths),
+            });
+        }
         if pane.state.view == PanelView::Files
             && (local || is_local(&self.pane(panel.other()).state.path))
         {
@@ -298,6 +319,7 @@ impl App {
             .items
             .iter()
             .map(|item| ShellEntry {
+                after_finder_info: matches!(item.choice, Choice::MakeAlias(_)),
                 title: item.label.to_owned(),
                 key: item
                     .key()
@@ -356,6 +378,7 @@ impl App {
     fn run_entry(&mut self, panel: PanelId, choice: Choice) -> Vec<Effect> {
         self.context_menu = None;
         match choice {
+            Choice::MakeAlias(paths) => vec![alias::create(panel, paths)],
             Choice::OpenDefault => vec![Effect::Dispatch(
                 panel,
                 vec![Command::ShellExecute {

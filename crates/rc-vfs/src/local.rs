@@ -12,6 +12,7 @@ pub struct LocalStamp {
     changed: (i64, i64),
 }
 
+mod alias;
 mod batches;
 mod describe;
 mod exfat;

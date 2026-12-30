@@ -2,6 +2,22 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.7 - 2026-12-30
+
+### Added
+
+- Right-click local files or folders and choose **Make Alias** just below
+  **Get Info in Finder**. eCommander creates a Finder alias beside each selected
+  item and adds a number to the name if needed to preserve existing files.
+- Run `cm_makealias` from the Command Palette, a toolbar button, a user command
+  or the Start menu. It uses the selection or, if nothing is selected, the item
+  under the cursor. Assign a shortcut in **Settings > Shortcuts**. There is no
+  default shortcut.
+
+### Changed
+
+- Updated `reedsolomon-rs` from 0.6.1 to 0.6.2 in `Cargo.lock`.
+
 ## 1.1.6 - 2026-12-29
 
 ### Changed

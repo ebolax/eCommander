@@ -18,7 +18,7 @@ pub const MAX_NAMES: usize = 500;
 pub struct ShellRequest {
     pub folder: PathBuf,
     pub names: Vec<String>,
-    /// All existing commands, in order; native entries supplement them.
+    /// Preserve command indices even when an entry is shown among Finder actions.
     pub own: Vec<ShellEntry>,
     pub anchor: Anchor,
 }
@@ -27,6 +27,7 @@ pub struct ShellRequest {
 pub struct ShellEntry {
     pub title: String,
     pub key: Option<rc_engine::Chord>,
+    pub after_finder_info: bool,
 }
 
 impl ShellRequest {

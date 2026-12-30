@@ -133,6 +133,7 @@ pub enum Choice {
     Key(Chord),
     /// Ask macOS to open the clicked entry, bypassing internal viewers and associations.
     OpenDefault,
+    MakeAlias(std::sync::Arc<[std::path::PathBuf]>),
     /// Open the confirmation for the clicked panel regardless of shortcut changes.
     DeletePermanent(Option<Chord>),
     /// Keep the action available even when its shortcut is unassigned.
@@ -143,7 +144,10 @@ pub enum Choice {
     /// clipboard, one line each.
     CopyNames(NameFormat),
     /// The command `verb` of the internal association of the file `name` (RC-100-91).
-    Association { name: String, verb: String },
+    Association {
+        name: String,
+        verb: String,
+    },
 }
 
 /// One of rCommander's entries: its label and what it runs.
@@ -160,6 +164,7 @@ impl Item {
             Choice::Key(chord) => Some(chord),
             Choice::Clipboard(_, key) | Choice::DeletePermanent(key) => key.as_ref(),
             Choice::OpenDefault
+            | Choice::MakeAlias(_)
             | Choice::Internal(_)
             | Choice::CopyNames(_)
             | Choice::Association { .. } => None,

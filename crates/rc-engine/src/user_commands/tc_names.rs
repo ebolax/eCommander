@@ -77,6 +77,7 @@ pub const TC_NAMES: &[(&str, &str)] = &[
     ("cm_list", "view_file"),
     ("cm_locktab", "tabs.lock"),
     ("cm_lockvault", "vault.lock"),
+    ("cm_makealias", "shell.make_alias"),
     ("cm_maximizeterminal", "terminal.maximize"),
     ("cm_mkdir", "mkdir"),
     ("cm_mountnetworkshare", "map_network_drive"),

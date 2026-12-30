@@ -286,6 +286,19 @@ async fn ui_surfaces_and_existing_window_commands_run_by_identity() {
 }
 
 #[tokio::test]
+async fn make_alias_runs_on_local_entries_but_skips_the_parent_row() {
+    let root = tree(&[("one.txt", "original")]);
+    let mut h = Harness::open(root.path(), root.path()).await;
+    h.app.panes[0].point_at(0);
+    assert!(h.app.run_internal_row("cm_makealias").is_empty());
+    h.app.panes[0].point_at(1);
+    assert!(matches!(
+        h.app.run_internal_row("cm_makealias").as_slice(),
+        [Effect::Task(_)]
+    ));
+}
+
+#[tokio::test]
 async fn shell_internal_commands_refuse_nonlocal_paths_without_native_tasks() {
     let root = tree(&[]);
     let mut h = Harness::open(root.path(), root.path()).await;
@@ -293,6 +306,7 @@ async fn shell_internal_commands_refuse_nonlocal_paths_without_native_tasks() {
     for name in [
         "cm_quicklook",
         "cm_revealinfinder",
+        "cm_makealias",
         "cm_finderinfo",
         "cm_openwith",
         "cm_share",

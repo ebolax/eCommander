@@ -133,6 +133,7 @@ impl App {
             return Vec::new();
         }
         let action = match name {
+            "shell.make_alias" => return self.make_alias_for_selection(),
             "shell.quick_look" => ShellAction::QuickLook,
             "shell.reveal" => ShellAction::Reveal,
             "shell.info" => ShellAction::Info,

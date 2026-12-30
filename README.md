@@ -151,6 +151,7 @@ eCommander's file actions alongside macOS actions:
 | **Open with Default Application** | Open the current entry with the macOS default application, bypassing internal associations and the image viewer. |
 | **Open With** | Choose an application from the handlers discovered through macOS Launch Services. |
 | **Show in Finder** | Reveal the selected files or folders in Finder. |
+| **Make Alias** | Create a Finder alias beside each selected local file or folder. Existing names are preserved by adding a number, as in `Report.pdf alias 2`. |
 | **Get Info** | Request Finder's information window for the selected items. |
 | **Quick Look** | Request the system Quick Look preview for the selected items. Preview support depends on macOS and the file type. |
 | **Share** | Use the macOS sharing menu or picker for the selected items. Available destinations depend on the system and selected files. |
@@ -172,7 +173,7 @@ Right-click a file, folder, or selection in a local or remote file list and choo
 archives, **Delete** already opens the archive deletion prompt.
 
 These integrations also have internal commands: `cm_openwith`, `cm_revealinfinder`,
-`cm_finderinfo`, `cm_quicklook`, `cm_share` and `cm_services`. They can be used through the
+`cm_finderinfo`, `cm_makealias`, `cm_quicklook`, `cm_share` and `cm_services`. They can be used through the
 internal-command workflow or assigned shortcuts, subject to the same local-file restrictions.
 
 ### Other native features
@@ -362,6 +363,7 @@ and additional behavior details.
 | `cm_list` | `F3` | View file externally |
 | `cm_locktab` | None | Lock or unlock the tab |
 | `cm_lockvault` | None | Lock vault |
+| `cm_makealias` | None | Create a Finder alias for each selected local item or the item under the cursor |
 | `cm_maximizeterminal` | `Ctrl+[Quote]` | Terminal over the whole window width, and back |
 | `cm_mkdir` | `F7` | Create directory |
 | `cm_mountnetworkshare` | None | Map network drive… |

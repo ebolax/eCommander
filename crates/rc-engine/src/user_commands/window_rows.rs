@@ -44,6 +44,7 @@ pub const ROWS: &[&str] = &[
     "settings.themes",
     "settings.transfers",
     "shell.info",
+    "shell.make_alias",
     "shell.open_with",
     "shell.quick_look",
     "shell.reveal",

@@ -1270,7 +1270,7 @@ dependencies = [
 
 [[package]]
 name = "ecommander"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4185,7 +4185,7 @@ dependencies = [
 
 [[package]]
 name = "rc-cert"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "base64 0.23.1",
  "sha1",
@@ -4195,7 +4195,7 @@ dependencies = [
 
 [[package]]
 name = "rc-checksum"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4217,7 +4217,7 @@ dependencies = [
 
 [[package]]
 name = "rc-db"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "directories",
  "jiff",
@@ -4235,7 +4235,7 @@ dependencies = [
 
 [[package]]
 name = "rc-engine"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4276,7 +4276,7 @@ dependencies = [
 
 [[package]]
 name = "rc-ops"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4310,7 +4310,7 @@ dependencies = [
 
 [[package]]
 name = "rc-recover"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "tokio",
  "tracing",
@@ -4319,7 +4319,7 @@ dependencies = [
 
 [[package]]
 name = "rc-remote"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4353,7 +4353,7 @@ dependencies = [
 
 [[package]]
 name = "rc-rename"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "jiff",
  "proptest",
@@ -4367,7 +4367,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "alacritty_terminal",
  "nix 0.32.0",
@@ -4388,7 +4388,7 @@ dependencies = [
 
 [[package]]
 name = "rc-term-widget"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "alacritty_terminal",
  "iced",
@@ -4400,11 +4400,11 @@ dependencies = [
 
 [[package]]
 name = "rc-text"
-version = "1.1.6"
+version = "1.1.7"
 
 [[package]]
 name = "rc-vault"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -4425,7 +4425,7 @@ dependencies = [
 
 [[package]]
 name = "rc-vfs"
-version = "1.1.6"
+version = "1.1.7"
 dependencies = [
  "async-trait",
  "bzip2",
@@ -4434,6 +4434,8 @@ dependencies = [
  "jiff",
  "lzma-rust2",
  "nix 0.32.0",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "proptest",
  "rc-recover",
  "ruzstd",
@@ -4528,9 +4530,9 @@ dependencies = [
 
 [[package]]
 name = "reedsolomon-rs"
-version = "0.6.1"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "189996b630c5c9ee71eec3bc9518809973f062f51a4a0a7acee699cb0014c71d"
+checksum = "26b56a880a2271f3ee729a5dbe8af557ed984726a4139ed7e192d826c09367f2"
 dependencies = [
  "memmap2",
  "rayon",
