@@ -1220,6 +1220,48 @@ or assign it a key in **Settings > Shortcuts**. It has no default shortcut.
 
 ### Settings and persistence
 
+eCommander stores settings and application data separately for each macOS account.
+In Finder, press **Cmd+Shift+G** (**Go > Go to Folder**), paste the following path
+and press **Return**.
+
+```text
+~/Library/Application Support/org.ebolax.ecommander
+```
+
+The `~` stands for your home folder. For the macOS account `ebolax`, the full path is
+`/Users/ebolax/Library/Application Support/org.ebolax.ecommander`.
+
+#### What each file contains
+
+| File | Contents |
+|---|---|
+| `ecommander.json` | Preferences such as the interface language, file-list formats, external program paths and shortcut overrides. |
+| `themes.json`, `column_sets.json` | Theme definitions and file-list column layouts. |
+| `button_bars.json`, `user_commands.json`, `start_menu_items.json` | Toolbar buttons, user commands and Start menu entries. |
+| `workspaces.json`, `tabs.json` | Saved workspaces and folder tabs. |
+| `hotlist.json`, `dir_history.json`, `dir_frequent.json` | Favorite folders, folder history and frequently visited folders. |
+| `known_hosts.json`, `revoked_host_keys.json`, `tls_certificates.json` | Known and revoked SSH host keys and saved TLS certificate records. |
+| `ecommander.db` | SQLite database for connections, encrypted credentials, vault metadata, login scripts, transfer jobs, queues and logs. |
+
+Some files appear only after you use the corresponding feature. Copying
+`ecommander.json` alone preserves preferences but leaves out custom themes,
+commands, workspaces and saved connections.
+
+#### Changing settings
+
+Use **Settings** and click **Apply** or **OK** to save changes. Shortcut changes
+take effect immediately after saving. Changing the [interface language](#interface-language)
+requires quitting and reopening eCommander. Use the corresponding in-app editors
+to manage themes, button bars, commands and workspaces.
+
+To edit `ecommander.json` manually, quit eCommander first and make a copy of the
+file. Each preference has a key and a JSON value. For example, `"columns.size_format": "binary"`
+selects binary size units, and `keys.overrides` stores custom shortcut bindings.
+Keep the existing value types and JSON syntax. eCommander reads the file at startup
+and does not monitor it for changes while running.
+
+#### Folder and program settings
+
 Choose **Configuration > Folders** or **Configuration > Programs** to open the
 corresponding Settings page directly.
 
@@ -1232,20 +1274,6 @@ list. Use `cm_rclonesync` to run the configured transfer workflow.
 
 **Clean macOS metadata after sync** appears directly below the exclusions. It defaults to
 unchecked; Apply/OK saves the choice for newly started sync operations without a restart.
-
-By default, settings and saved configuration live in the application's macOS Application
-Support data folder. They are separate from the application executable and source checkout.
-
-| Storage | Contents |
-|---|---|
-| `ecommander.json` | Settings, including shortcut overrides. |
-| Per-table JSON files | User Commands, Start menu entries, button bars, themes, workspaces, tabs and other editable configuration. |
-| `ecommander.db` | Relational and secret-bearing data, including connections, credential records, vault metadata and operation queues. |
-
-Use the application's settings and managers for supported edits. Settings that support live
-application take effect through **Apply** or **OK**; settings marked as requiring a restart
-follow that requirement. Manual changes to `ecommander.json` are read on the next start;
-there is no live file watcher for external edits.
 
 ### Interface language
 
