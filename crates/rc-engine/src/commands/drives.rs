@@ -8,8 +8,7 @@
 //! `favourites.rs`, RC-050-04), and with the folders above it the drive bar shows as buttons
 //! that open the menu at their servers (the root level's unless marked otherwise). Then the quick
 //! connections of this run (Ctrl+N), favourites all. An SSH server opens over SFTP (RC-060-02),
-//! an FTP or FTPS server over FTP (RC-070-03): changing to it connects and shows the directory
-//! last shown there, else the connection's start directory or where the server's login starts.
+//! an FTP or FTPS server over FTP (RC-070-03). The root option bypasses a saved start folder.
 
 use std::path::PathBuf;
 
@@ -21,7 +20,7 @@ use crate::{
     Connection, ConnectionId, ConnectionKind, Drive, DriveGroup, DriveKind, DriveState, Engine,
     EngineError, EngineEvent, FolderNode, Outcome, PanelId,
     drives::{self, drive_key},
-    settings::FOLLOW_OTHER_PANEL_KEY,
+    settings::{DRIVE_SWITCH_KEY, stored_setting},
 };
 
 #[cfg(test)]
@@ -38,14 +37,8 @@ impl Engine {
         Outcome::Drives { drives }
     }
 
-    /// `panel.change_drive`: the panel shows the other panel's folder when that panel is on the
-    /// drive and this one is not (Total Commander; `drives.follow_other_panel`, on by default),
-    /// else - on a server with a session open - the folder either panel last showed there
-    /// (RC-110-38), else the directory it last showed on the drive, else the drive's root - each
-    /// one that is gone is passed over. A drive letter is asked first, at most [`crate::DETAIL_TIMEOUT`]: one
-    /// that does not answer leaves the panel where it is, after a network drive that answered
-    /// "not ready" was connected again where Windows remembers it. A panel showing its tree
-    /// shows its files on the new drive, as a click on a drive button does in Total Commander.
+    /// The drive bar and menu share the same destination preference. A successful
+    /// switch also leaves the tree view.
     pub(crate) async fn change_drive(
         &self,
         panel: Option<PanelId>,
@@ -69,25 +62,13 @@ impl Engine {
         let Some(mut root) = drive.root.clone() else {
             return Err(EngineError::BackendUnavailable);
         };
-        let announce = self.announces_locked_vault();
-        // Asked before the server below connects: a session that was lost reconnects as a
-        // saved server does, an open one returns where a panel last was on it (RC-110-38).
-        let session_dir = self.session_dir(&drive.id);
+        let destination = match self.db() {
+            Ok(db) => stored_setting(db, DRIVE_SWITCH_KEY).await,
+            Err(_) => None,
+        };
+        let destination = destination.as_ref().and_then(|value| value.as_str());
         if drive.group == DriveGroup::Devices {
             root = self.device_start(&drive.id).await?;
-        }
-        match root.backend {
-            BackendId::Sftp { connection_id } => {
-                root = self
-                    .sftp_start(ConnectionId(connection_id), announce)
-                    .await?;
-            }
-            BackendId::Ftp { connection_id } => {
-                root = self
-                    .ftp_start(ConnectionId(connection_id), announce)
-                    .await?;
-            }
-            _ => {}
         }
         if drive.group == DriveGroup::Drives {
             let mut state = self.inner.drives.probe(&drive.id).await;
@@ -105,11 +86,38 @@ impl Engine {
                 });
             }
         }
-        let followed = self.followed_dir(id, &drive.id).await;
+        if destination == Some("root") {
+            return self.show_path(id, root).await;
+        }
+        let announce = self.announces_locked_vault();
+        // Asked before the server below connects: a session that was lost reconnects as a
+        // saved server does, an open one returns where a panel last was on it (RC-110-38).
+        let session_dir = self.session_dir(&drive.id);
+        match root.backend {
+            BackendId::Sftp { connection_id } => {
+                root = self
+                    .sftp_start(ConnectionId(connection_id), announce)
+                    .await?;
+            }
+            BackendId::Ftp { connection_id } => {
+                root = self
+                    .ftp_start(ConnectionId(connection_id), announce)
+                    .await?;
+            }
+            _ => {}
+        }
+        let followed = if destination == Some("other_panel") {
+            self.followed_dir(id, &drive.id)
+        } else {
+            None
+        };
         let remembered = self.state().last_dirs[id.index()].get(&drive.id).cloned();
         let mut tried: Vec<VfsPath> = Vec::with_capacity(3);
         for dir in followed.into_iter().chain(session_dir).chain(remembered) {
-            if dir == root || tried.contains(&dir) {
+            if dir == root {
+                return self.show_path(id, root).await;
+            }
+            if tried.contains(&dir) {
                 continue;
             }
             if let Ok(outcome) = self.show_path(id, dir.clone()).await {
@@ -140,13 +148,8 @@ impl Engine {
         }
     }
 
-    /// The other panel's folder when it lies on the drive `drive` and the panel `id`'s does not,
-    /// with `drives.follow_other_panel` on. Drives are identified by [`drive_key`]; a server
-    /// counts as a drive too.
-    async fn followed_dir(&self, id: PanelId, drive: &str) -> Option<VfsPath> {
-        if !self.setting_on(FOLLOW_OTHER_PANEL_KEY).await {
-            return None;
-        }
+    /// Re-selecting the current drive must not copy the other panel's path.
+    fn followed_dir(&self, id: PanelId, drive: &str) -> Option<VfsPath> {
         let roots = self.inner.drives.roots();
         let (own, other) = {
             let state = self.state();

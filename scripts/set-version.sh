@@ -1,102 +1,99 @@
-#!/usr/bin/env bash
-#
-# The one version of eCommander: `[workspace.package] version` in Cargo.toml. Every crate takes
-# it with `version.workspace = true`; Cargo.lock repeats it for each workspace crate.
-#
-# Usage:
-#   scripts/set-version.sh                 # print the current version
-#   scripts/set-version.sh X.Y.Z           # set it and bring Cargo.lock along
-#   scripts/set-version.sh --check         # every crate takes the workspace version, and
-#                                          # Cargo.lock agrees; exit 1 otherwise
+#!/bin/bash
+# Check or update the eCommander workspace and lockfile.
 set -euo pipefail
-
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=lib/workspace-version.sh
-source "$ROOT/scripts/lib/workspace-version.sh"
-cd "$ROOT"
+cd "$(dirname "$0")/.."
 
 usage() {
-    echo "usage: scripts/set-version.sh [X.Y.Z] [--check]" >&2
-    exit 2
+    echo "Usage: scripts/set-version.sh [X.Y.Z[-pre]] [--check]"
 }
 
-wanted=""
 check=0
-for argument in "$@"; do
-    case "$argument" in
+wanted=""
+for arg in "$@"; do
+    case "$arg" in
         --check) check=1 ;;
-        -*) usage ;;
+        -h|--help) usage; exit 0 ;;
         *)
-            [[ -z "$wanted" ]] || usage
-            wanted="$argument"
+            [[ -z "$wanted" && -n "$arg" ]] || { usage >&2; exit 2; }
+            wanted=${arg#v}
+            number='(0|[1-9][0-9]*)'
+            part="($number|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
+            pattern="^$number[.]$number[.]$number(-$part([.]$part)*)?$"
+            [[ "$wanted" =~ $pattern ]] || { usage >&2; exit 2; }
             ;;
     esac
 done
 
-if [[ -n "$wanted" && ! "$wanted" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-    echo "!! '$wanted' is not a version (X.Y.Z, optionally -pre)" >&2
-    exit 2
-fi
-
-current="$(rc_workspace_version < Cargo.toml)"
-if [[ -z "$current" ]]; then
-    echo "!! Cargo.toml has no [workspace.package] version" >&2
-    exit 1
-fi
-
-# The problems with the version as written: a crate with a version of its own, a Cargo.lock entry
-# of a workspace crate (no `source`) with another version.
-problems() {
-    local manifest name
-    for manifest in crates/*/Cargo.toml; do
-        [[ -e "$manifest" ]] || continue
-        if ! grep -qx 'version.workspace = true' "$manifest"; then
-            echo "$manifest: does not take the workspace version (version.workspace = true)"
-        fi
-    done
-    [[ -f Cargo.lock ]] || { echo "Cargo.lock is missing"; return 0; }
-    for manifest in crates/*/Cargo.toml; do
-        [[ -e "$manifest" ]] || continue
-        name="$(sed -n '/^\[package\]/,/^\[/p' "$manifest" | sed -n 's/^name = "\(.*\)"/\1/p' | head -n 1)"
-        awk -v name="$name" -v want="$1" '
-            /^\[\[package\]\]/ { if (n == name && !src) found = v; n = ""; v = ""; src = 0 }
-            /^name = /    { n = $3; gsub(/"/, "", n) }
-            /^version = / { v = $3; gsub(/"/, "", v) }
-            /^source = /  { src = 1 }
-            END {
-                if (n == name && !src) found = v
-                if (found == "") print "Cargo.lock: no entry for " name
-                else if (found != want) print "Cargo.lock: " name " is " found ", not " want
-            }' Cargo.lock
-    done
+package_version() {
+    awk -F '"' '/^\[/ {in_package = ($0 == "[workspace.package]")}
+        in_package && /^version *=/ {print $2; exit}' Cargo.toml
 }
 
-if [[ "$check" -eq 1 ]]; then
-    status=0
-    if [[ -n "$wanted" && "$wanted" != "$current" ]]; then
-        echo "!! the workspace version is $current, not $wanted"
-        status=1
-    fi
-    found="$(problems "$current")"
-    if [[ -n "$found" ]]; then
-        echo "!! the version copies disagree with Cargo.toml ($current):"
-        printf '   %s\n' "$found"
-        echo "   scripts/set-version.sh $current brings Cargo.lock along"
-        status=1
-    fi
-    [[ "$status" -ne 0 ]] || echo "==> version $current, every copy agrees"
-    exit "$status"
-fi
-
-if [[ -z "$wanted" ]]; then
+current=$(package_version)
+[[ -n "$current" ]] || { echo "Missing workspace version" >&2; exit 1; }
+if [[ "$check" == 0 && -z "$wanted" ]]; then
     echo "$current"
     exit 0
 fi
 
-sed -i '' "/^\[workspace\.package\]/,/^\[/ s/^version = \"$current\"/version = \"$wanted\"/" Cargo.toml
-[[ "$(rc_workspace_version < Cargo.toml)" == "$wanted" ]] || {
-    echo "!! failed to set the workspace version to $wanted" >&2
-    exit 1
+verify() {
+    local version="$1" manifest name
+    [[ "$(package_version)" == "$version" ]] || {
+        echo "Expected eCommander $version in Cargo.toml" >&2
+        exit 1
+    }
+    # The workspace covers crates/*, excluding the separately versioned vendor patch.
+    for manifest in crates/*/Cargo.toml; do
+        name=$(awk -F '"' '
+            /^\[/ {pkg = ($0 == "[package]")}
+            pkg && /^name *=/ {name = $2}
+            pkg && /^version[.]workspace *= *true$/ {inherits = 1}
+            END {if (!inherits || !name) exit 1; print name}' "$manifest") || {
+            echo "$manifest must inherit the workspace version" >&2
+            exit 1
+        }
+        awk -F '"' -v name="$name" -v expected="$version" '
+            function check() {
+                if (pkg == name && !source) {
+                    count++
+                    if (ver != expected) mismatch = 1
+                }
+            }
+            /^\[\[package\]\]/ {check(); pkg = ver = ""; source = 0}
+            /^name = / {pkg = $2}
+            /^version = / {ver = $2}
+            /^source = / {source = 1}
+            END {check(); exit (count != 1 || mismatch)}' Cargo.lock || {
+            echo "Expected $name $version in Cargo.lock" >&2
+            exit 1
+        }
+    done
 }
-cargo update --workspace >/dev/null
+
+if [[ "$check" == 1 ]]; then
+    verify "${wanted:-$current}"
+    tag=${RELEASE_TAG:-}
+    if [[ "${GITHUB_REF_TYPE:-}" == tag ]]; then tag=$GITHUB_REF_NAME; fi
+    if [[ -n "$tag" && "$tag" != "v$current" ]]; then
+        echo "Release tag $tag differs from v$current" >&2
+        exit 1
+    fi
+    echo "eCommander $current verified"
+    exit 0
+fi
+
+backup=$(mktemp -d)
+cp -p Cargo.toml Cargo.lock "$backup/"
+rollback() {
+    cp -p "$backup/Cargo.toml" "$backup/Cargo.lock" .
+    rm -rf "$backup"
+}
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+sed "/^\[workspace\.package\]/,/^\[/ s/^version *= .*/version = \"$wanted\"/" Cargo.toml > "$backup/updated.toml"
+cat "$backup/updated.toml" > Cargo.toml
+cargo update --offline --workspace
+verify "$wanted"
+trap - EXIT
+rm -rf "$backup"
 echo "$wanted"

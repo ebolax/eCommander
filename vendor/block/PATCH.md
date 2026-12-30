@@ -16,6 +16,6 @@ That dev dependency and its helper-dependent tests are replaced with self-contai
 tests of native Blocks runtime copying, invocation, reference counting and disposal.
 The original README and MIT notice are retained.
 
-Run `scripts/cargo.sh test -p block --lib --offline` from the repository root.
+Run `scripts/release.sh cargo test -p block --lib --offline` from the repository root.
 The root Cargo patch covers both wgpu-hal and metal. Remove this directory, the
 patch and workspace exclusion when the Iced graphics stack no longer needs block.

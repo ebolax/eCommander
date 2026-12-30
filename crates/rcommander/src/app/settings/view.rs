@@ -12,7 +12,7 @@ use iced::{
 };
 use rc_engine::{
     SETTINGS,
-    settings::{SettingKind, SettingPage, SettingSpec},
+    settings::{DRIVE_SWITCH_KEY, LANGUAGE_KEY, SettingKind, SettingPage, SettingSpec},
     workspaces::ON_START_KEY,
 };
 
@@ -272,7 +272,7 @@ fn setting_row<'a>(
                 .on_toggle(move |on| wrap(SettingsMessage::Toggle(key, on)));
             focus::toggle(check, key, Some(wrap(SettingsMessage::Toggle(key, !on))))
         }
-        SettingKind::Choice { choices, .. } if key == rc_engine::settings::LANGUAGE_KEY => {
+        SettingKind::Choice { choices, .. } if matches!(key, LANGUAGE_KEY | DRIVE_SWITCH_KEY) => {
             let options: Vec<_> = choices.iter().map(|choice| NamedChoice {
                 id: choice.value.to_owned(),
                 name: lookup(choice.label).to_owned(),

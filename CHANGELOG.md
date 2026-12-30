@@ -2,6 +2,31 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.8 - 2026-12-30
+
+### Changed
+
+- **Settings > Folders > When switching drives** replaces the checkbox for
+  following the other panel. Choose **Last visited folder** (the new default),
+  **Other panel's folder** or **Drive root**. The choice takes effect on the
+  next drive switch after **Apply** or **OK**.
+- eCommander preserves an explicitly saved checkbox preference. If you previously
+  relied on the old default, select **Other panel's folder** to keep following
+  the other panel when it shows the drive you select.
+
+### Maintenance and documentation
+
+- Switched to the stable Rust channel with Rust 1.101 as the minimum. Cargo now
+  targets Apple Silicon with an M1 baseline and four parallel build jobs.
+  Added the `app`, `check-app`, `check-all` and `repo-lints` Cargo aliases
+  and removed the unused Nextest configuration.
+- Consolidated build and release tools into `release.sh`, `set-version.sh` and
+  `target-diet.sh`. Local packages now go directly into
+  `artifacts/ecommander-<version>-macos-aarch64/`. GitHub releases and asset
+  replacements use the DMG and ZIP from that directory.
+- Documented how to find the macOS data folder and which files store
+  preferences, customizations and connections.
+
 ## 1.1.7 - 2026-12-30
 
 ### Added

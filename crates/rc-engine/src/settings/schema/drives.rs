@@ -1,24 +1,32 @@
-//! Changing a panel's drive (RC-010-05, owner 2026-10-19): a drive the other panel shows opens
-//! at the other panel's folder when switching drives, as in Total Commander. On by default; not
-//! protected. Coming back to the window from another program reads the panels on local drives
-//! again (owner 2026-11-01, RC-100-69): on by default; network drives and shares only with their
-//! own switch, off by default. Neither is protected. Portable devices (phones over MTP) in the
-//! drive bar (RC-100-61, owner 2026-11-01): on by default; off, the system is not asked for them.
-//! While a copy or move onto a device runs, the panels say so (RC-110-16, `device_transfer.rs`):
-//! on by default, not protected. The open connections as buttons of their own in the drive bar
-//! (RC-110-38, `drives.connections`): on by default, not protected.
+//! Drive switching, refresh and device visibility.
 
-use super::{SettingKind, SettingPage, SettingSpec};
+use super::{Choice, SettingKind, SettingPage, SettingSpec};
 
-/// Whether a drive the other panel shows opens at the other panel's folder.
-pub const FOLLOW_OTHER_PANEL_KEY: &str = "drives.follow_other_panel";
+/// Which folder to open when selecting a drive.
+pub const DRIVE_SWITCH_KEY: &str = "drives.switch_to";
 
-pub(super) const FOLLOW_OTHER_PANEL: SettingSpec = SettingSpec {
-    key: FOLLOW_OTHER_PANEL_KEY,
+pub(super) const DRIVE_SWITCH: SettingSpec = SettingSpec {
+    key: DRIVE_SWITCH_KEY,
     page: SettingPage::Folders,
-    kind: SettingKind::Bool { default: true },
-    label: "setting.drives.follow_other_panel",
-    help: "setting.drives.follow_other_panel.help",
+    kind: SettingKind::Choice {
+        choices: &[
+            Choice {
+                value: "last_visited",
+                label: "setting.drives.switch_to.last_visited",
+            },
+            Choice {
+                value: "other_panel",
+                label: "setting.drives.switch_to.other_panel",
+            },
+            Choice {
+                value: "root",
+                label: "setting.drives.switch_to.root",
+            },
+        ],
+        default: "last_visited",
+    },
+    label: "setting.drives.switch_to",
+    help: "setting.drives.switch_to.help",
     protected: false,
     restart: false,
 };

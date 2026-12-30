@@ -334,9 +334,8 @@ macro_rules! commands {
                 #[serde(default)]
                 panel: Option<PanelId>,
             },
-            /// The panel shows the other panel's folder when that panel is on the drive
-            /// (`drives.follow_other_panel`), else the directory it last showed there, else the
-            /// drive's root.
+            /// Open the drive at its last folder, the other panel's folder or the root,
+            /// according to `drives.switch_to`.
             "panel.change_drive" => ChangeDrive {
                 #[serde(default)]
                 panel: Option<PanelId>,

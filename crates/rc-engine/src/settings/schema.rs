@@ -231,7 +231,7 @@ pub const SETTINGS: &[SettingSpec] = &[
     },
     mouse::CLICK_CLEARS_MARKS,
     mouse::TAB_DRAG,
-    drives::FOLLOW_OTHER_PANEL,
+    drives::DRIVE_SWITCH,
     drives::REFRESH_ON_FOCUS,
     drives::REFRESH_ON_FOCUS_NETWORK,
     drives::PORTABLE_DEVICES,

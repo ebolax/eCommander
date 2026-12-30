@@ -1260,10 +1260,25 @@ selects binary size units, and `keys.overrides` stores custom shortcut bindings.
 Keep the existing value types and JSON syntax. eCommander reads the file at startup
 and does not monitor it for changes while running.
 
-#### Folder and program settings
+#### Switching drives
 
-Choose **Configuration > Folders** or **Configuration > Programs** to open the
-corresponding Settings page directly.
+Open **Configuration > Folders** and choose **When switching drives**. The drive
+bar and drive menu use this choice on the next switch after **Apply** or **OK**.
+
+- **Last visited folder** (default) returns to the last folder visited on that drive.
+  If the panel has no saved folder there or the folder is gone, it opens the drive root.
+- **Other panel's folder** opens the folder shown in the other panel if it is on the
+  selected drive. Otherwise, it uses the last visited folder.
+- **Drive root** opens the top level of the selected volume. For FTP, FTPS and SFTP
+  connections, it opens `/` even if a different start folder is configured.
+
+When upgrading to 1.1.8, a previously saved checkbox value of **On** selects
+**Other panel's folder**. **Off** or no saved preference selects **Last visited folder**.
+Once you save a new choice, `drives.switch_to` in `ecommander.json` takes precedence.
+
+#### Program settings
+
+Choose **Configuration > Programs** to open this page directly.
 
 **Settings > Programs** includes **rclone executable path** (for example
 `/opt/homebrew/bin/rclone`) and **rclone exclusions** directly below it. Add one rclone
@@ -1587,19 +1602,26 @@ components and target.
 ```sh
 git clone https://github.com/ebolax/eCommander.git
 cd eCommander
-scripts/cargo.sh run --bin ecommander
+scripts/release.sh cargo app
 ```
 
-Use `scripts/cargo.sh` for Cargo commands that compile code. It applies the project's build
-settings and coordinates builds when `flock` is available. The first build needs network
-access to download dependencies; add `--offline` when they are already cached.
+[`.cargo/config.toml`](.cargo/config.toml) sets the default target to
+`aarch64-apple-darwin`, uses the Apple M1 CPU baseline and allows four parallel
+build jobs. Cargo places debug builds in `target/aarch64-apple-darwin/debug/`.
+Use `-j N` to override the job count for one build.
+
+Run Cargo through `scripts/release.sh cargo` to coordinate builds when `flock` is
+available. The first build needs network access to download dependencies. Add
+`--offline` when they are already cached.
 
 ### Checks and tests
 
 ```sh
-scripts/cargo.sh check --workspace --all-targets --offline
-scripts/cargo.sh test -p ecommander --offline
-scripts/cargo.sh test -p rc-engine --offline
+scripts/release.sh cargo check-app --offline    # Check the application
+scripts/release.sh cargo check-all --offline    # Check all workspace targets
+scripts/release.sh cargo repo-lints --offline   # Run repository checks
+scripts/release.sh cargo test -p ecommander --offline
+scripts/release.sh cargo test -p rc-engine --offline
 ```
 
 Some native integration tests require macOS services or permissions that may be unavailable
@@ -1607,11 +1629,23 @@ in restricted environments. Headless tests do not replace interactive UI verific
 
 ### macOS release packages
 
+Build local packages for the current workspace version without publishing them.
+Despite its name, `--dry-run` compiles the app and writes the files to disk.
+
 ```sh
-./scripts/package-macos.sh --profile release
+scripts/release.sh --dry-run
 ```
 
-This creates an application bundle directory under `artifacts/macos/`:
+Packages go directly into `artifacts/ecommander-<version>-macos-aarch64/`.
+For example, version 1.1.8 produces the following files. GitHub releases and
+asset replacements use the DMG and ZIP from this same directory.
+
+```text
+artifacts/ecommander-1.1.8-macos-aarch64/
+├── eCommander.app
+├── ecommander-1.1.8-macos-aarch64.dmg
+└── ecommander-1.1.8-macos-aarch64.zip
+```
 
 | Output | Contents |
 |---|---|
@@ -1624,8 +1658,28 @@ before launching the installed app. No additional disk-image packaging tools are
 
 Use `--profile release-test` for the faster optimized test profile. Omitting `--profile`
 selects `release`. The script signs the app ad hoc and does not notarize it.
-The existing package guard rejects replacing a build from a different or dirty working
-tree; use `RC_REPACK=1` only when intentionally replacing existing packages.
+The script protects existing packages from being overwritten by a different commit
+or a build with uncommitted changes. To intentionally replace only the local packages
+for the current version, run `RC_REPACK=1 scripts/release.sh --dry-run`.
+
+#### Maintainer commands
+
+- Run `scripts/set-version.sh` to print the workspace version or add `--check` to
+  verify every workspace crate against `Cargo.lock`. Pass `X.Y.Z` to update the
+  workspace and lockfile offline.
+- Run `scripts/release.sh --dry-run X.Y.Z` with a higher version to test it in a
+  temporary source copy. Use `scripts/release.sh --dry-run --profile release-test` for a
+  faster local build of the current version.
+- **Publishing** with `scripts/release.sh X.Y.Z` requires a clean `main` checkout,
+  a matching changelog entry and an authenticated GitHub CLI. It commits any
+  version bump, pushes the commit and tag, and creates the GitHub release.
+  `RC_REPACK=1 scripts/release.sh X.Y.Z` replaces the existing DMG and ZIP on
+  GitHub only when the remote tag points to the checked-out commit.
+- Run `scripts/release.sh schema-change vX.Y.Z` to compare database migrations
+  with the previous tag on the same release channel.
+- Preview cache cleanup with `scripts/target-diet.sh --report` or `--dry-run`.
+  Running it without flags removes older build outputs. Use `--help` for retention
+  options and ensure Cargo is idle before deleting anything.
 
 ### First launch and Gatekeeper
 

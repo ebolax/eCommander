@@ -36,7 +36,7 @@ pub use schema::button_bar::{
 pub use schema::checksum::CHECKSUM_ENTER_KEY;
 pub use schema::disk_usage::{DISK_USAGE_LARGEST_KEY, DISK_USAGE_SIZE_KEY};
 pub use schema::drives::{
-    DEVICE_TRANSFER_HINT_KEY, FOLLOW_OTHER_PANEL_KEY, PORTABLE_DEVICES_KEY, REFRESH_ON_FOCUS_KEY,
+    DEVICE_TRANSFER_HINT_KEY, DRIVE_SWITCH_KEY, PORTABLE_DEVICES_KEY, REFRESH_ON_FOCUS_KEY,
     REFRESH_ON_FOCUS_NETWORK_KEY, SHOW_CONNECTIONS_KEY,
 };
 pub use schema::folders::{
@@ -169,7 +169,31 @@ impl SettingValue {
 /// default otherwise. `None` for a key the schema does not have.
 pub async fn stored_setting(db: &Db, key: &str) -> Option<Value> {
     let spec = setting(key)?;
+    if key == DRIVE_SWITCH_KEY {
+        let stored = db.get_json_many(&[key, LEGACY_FOLLOW_OTHER_PANEL]).await;
+        return Some(effective(
+            spec,
+            stored.and_then(|rows| stored_row(key, &rows)),
+        ));
+    }
     Some(effective(spec, db.get::<Value>(key).await))
+}
+
+const LEGACY_FOLLOW_OTHER_PANEL: &str = "drives.follow_other_panel";
+
+// Preserve an explicitly saved checkbox until the user chooses a destination.
+// An absent checkbox must use the new default, even though the old default was on.
+fn stored_row(key: &str, rows: &BTreeMap<String, String>) -> Result<Option<Value>, DbError> {
+    if key == DRIVE_SWITCH_KEY && !rows.contains_key(key) {
+        let legacy = parsed(
+            LEGACY_FOLLOW_OTHER_PANEL,
+            rows.get(LEGACY_FOLLOW_OTHER_PANEL),
+        )?;
+        if legacy == Some(Value::Bool(true)) {
+            return Ok(Some(Value::from("other_panel")));
+        }
+    }
+    parsed(key, rows.get(key))
 }
 
 /// The switch `key` (a `Bool` row) in `db`: stored, or its default when nothing valid is
@@ -253,7 +277,10 @@ impl Engine {
         };
         // One query for every row asked (`Db::get_json_many`, RC-080-50); a failing read leaves
         // each its default, as a row that cannot be read does.
-        let keys: Vec<&str> = specs.iter().map(|spec| spec.key).collect();
+        let mut keys: Vec<&str> = specs.iter().map(|spec| spec.key).collect();
+        if keys.contains(&DRIVE_SWITCH_KEY) {
+            keys.push(LEGACY_FOLLOW_OTHER_PANEL);
+        }
         let stored = db.get_json_many(&keys).await.unwrap_or_else(|error| {
             tracing::warn!(%error, "the stored settings cannot be read; their defaults apply");
             BTreeMap::new()
@@ -261,7 +288,7 @@ impl Engine {
         let settings = specs
             .into_iter()
             .map(|spec| {
-                let value = effective(spec, parsed(spec.key, stored.get(spec.key)));
+                let value = effective(spec, stored_row(spec.key, &stored));
                 SettingValue::of(spec, value)
             })
             .collect();

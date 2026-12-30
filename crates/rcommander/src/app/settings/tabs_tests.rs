@@ -175,3 +175,52 @@ async fn window_language_defaults_to_english_and_persists_for_next_start() {
         assert_eq!(stored_setting(&db, LANGUAGE_KEY).await, Some(json!(code)));
     }
 }
+
+#[tokio::test]
+async fn drive_switch_choice_is_editable_on_folders_and_saved_without_restart() {
+    use crate::app::settings::{
+        draft::{Draft, Field, Loaded},
+        save,
+    };
+    use rc_engine::settings::{DRIVE_SWITCH_KEY, stored_setting};
+    use serde_json::json;
+
+    let spec = setting(DRIVE_SWITCH_KEY).unwrap();
+    assert_eq!(spec.page, SettingPage::Folders);
+    assert!(here(spec.key) && shows(None, spec) && !spec.restart);
+    let SettingKind::Choice { choices, .. } = spec.kind else {
+        panic!("expected a drive destination picker");
+    };
+    let values: Vec<_> = choices.iter().map(|choice| choice.value).collect();
+    assert_eq!(values, ["last_visited", "other_panel", "root"]);
+
+    let db = rc_db::Db::open_in_memory().await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let engine = rc_engine::Engine::headless(rc_vfs::VfsPath::local(root.path()))
+        .await
+        .unwrap();
+    assert!(engine.attach_db(db.clone()));
+    let rc_engine::Outcome::Settings { settings: values } = engine
+        .dispatch(rc_engine::Command::GetSettings { key: None })
+        .await
+        .unwrap()
+    else {
+        panic!("missing settings");
+    };
+    let mut draft = Draft::new(Loaded {
+        values,
+        retention: vec![],
+        shells: vec![],
+        workspaces: vec![],
+        fonts: vec![],
+    });
+    assert_eq!(
+        draft.field(spec.key),
+        Some(&Field::Text("last_visited".into()))
+    );
+    draft.edit(spec.key, Field::Text("root".into()));
+    let changes = draft.changes().unwrap();
+    assert_eq!(changes.settings, [(spec.key, json!("root"))]);
+    assert_eq!(save::store(engine, db.clone(), changes).await.error, None);
+    assert_eq!(stored_setting(&db, spec.key).await, Some(json!("root")));
+}

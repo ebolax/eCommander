@@ -1,0 +1,13 @@
+[build]
+target = "aarch64-apple-darwin"
+jobs = 4
+
+[target.aarch64-apple-darwin]
+# Keep distributed builds compatible with the first Apple Silicon Macs.
+rustflags = ["-C", "target-cpu=apple-m1"]
+
+[alias]
+app = "run --bin ecommander"
+check-app = "check -p ecommander"
+check-all = "check --workspace --all-targets"
+repo-lints = "test -p ecommander --test repo_lints"
