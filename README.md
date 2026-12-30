@@ -1580,8 +1580,9 @@ platforms available in upstream rCommander are not necessarily available in eCom
 ## Build and run
 
 Build on an Apple Silicon Mac with Apple's command line developer tools and Rust installed
-through [rustup](https://rustup.rs/). The repository's Rust toolchain configuration is in
-[`rust-toolchain.toml`](rust-toolchain.toml).
+through [rustup](https://rustup.rs/). The project uses the `stable` channel and requires
+Rust 1.101 or later. See [`rust-toolchain.toml`](rust-toolchain.toml) for the required
+components and target.
 
 ```sh
 git clone https://github.com/ebolax/eCommander.git
