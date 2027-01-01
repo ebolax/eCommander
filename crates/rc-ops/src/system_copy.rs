@@ -1,8 +1,7 @@
 //! A copy from disk to disk through the operating system's own call (RC-110-65,
 //! `rc_vfs::Vfs::copy_file`): APFS cloning on macOS where supported. A file of
 //! [`SYSTEM_COPY_MIN`] bytes or more takes it between two places on this machine's disks, unless
-//! the job verifies (the stream computes the source's checksum on its way) or the file's part is
-//! continued; everything else is streamed (`stream_pair.rs`).
+//! verification, a speed limit or a partial transfer requires streaming (`stream_pair.rs`).
 //!
 //! It keeps what the stream keeps: the progress counts the cloned bytes, pause/cancel is
 //! checked before and after the short clone call; the file is written under a hidden
@@ -29,10 +28,9 @@ use crate::{
     walk::Item,
 };
 
-/// The smallest file copied through the system: below it a file is a few of the stream's
-/// buffers, and the call's own work - on Windows the file's streams and attributes looked at -
-/// costs more than it saves.
-pub(crate) const SYSTEM_COPY_MIN: u64 = 1 << 20;
+/// In local APFS queue benchmarks, streaming small files finished sooner than cloning
+/// and resetting metadata. At 8 MiB the avoided data transfer began to pay off.
+pub(crate) const SYSTEM_COPY_MIN: u64 = 8 << 20;
 
 /// How often a running system copy's bytes are counted and the job's pause and cancel looked at.
 const LOOK: Duration = Duration::from_millis(50);

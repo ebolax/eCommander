@@ -18,7 +18,7 @@
 //! back after a restart continues the part of the file it was writing without asking.
 //!
 //! What the file keeps of its source: the modification time, and the Unix mode where the source
-//! has one and the target can hold one (never on Windows) - of a foreign source only what
+//! has one and the target can hold one - of a foreign source only what
 //! [`kept_mode`] lets through; else only the read-only flag. The job's `keep_attributes` turns
 //! all of it off.
 

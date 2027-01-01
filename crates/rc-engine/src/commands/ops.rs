@@ -105,9 +105,9 @@ impl Engine {
             .await
     }
 
-    /// Submits `spec` into the queue list `list`: with `queue.one_job_per_item` on (the default)
-    /// a copy, move or delete of several sources as one job per source, side by side in their
-    /// order ([`per_item`], RC-010-14), the outcome listing them; else one job. A link to a
+    /// Submit the whole selection as one job by default. With `queue.one_job_per_item`
+    /// enabled, split copies, moves and deletes into ordered jobs in the same queue list
+    /// ([`per_item`], RC-010-14) and return them together in the outcome. A link to a
     /// folder goes as `ops.copy_links` says (RC-080-63). Refused as `target_in_transfer` when a
     /// job that has not ended writes one of its files onto a device already (RC-110-16).
     pub(super) async fn submit_items(

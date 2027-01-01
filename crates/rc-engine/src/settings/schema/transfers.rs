@@ -29,6 +29,7 @@ pub const TRANSFER_TOTAL_KEY: &str = "transfers.max_running";
 pub const TRANSFER_RETRY_COUNT_KEY: &str = "transfers.retry_count";
 /// The wait before the first retry, in seconds; each further one doubles it.
 pub const TRANSFER_RETRY_DELAY_KEY: &str = "transfers.retry_delay_secs";
+pub const ESCAPE_CANCEL_COPY_KEY: &str = "transfers.escape_cancel_copy";
 /// Whether a copy, move or delete of several sources becomes one job per source.
 pub const ONE_JOB_PER_ITEM_KEY: &str = "queue.one_job_per_item";
 /// Whether the queue opens in a window of its own, the main window usable beside it.
@@ -117,10 +118,20 @@ pub(super) const RETRY_DELAY: SettingSpec = SettingSpec {
     restart: false,
 };
 
+pub(super) const ESCAPE_CANCEL_COPY: SettingSpec = SettingSpec {
+    key: ESCAPE_CANCEL_COPY_KEY,
+    page: SettingPage::Transfers,
+    kind: SettingKind::Bool { default: false },
+    label: "setting.transfers.escape_cancel_copy",
+    help: "setting.transfers.escape_cancel_copy.help",
+    protected: false,
+    restart: false,
+};
+
 pub(super) const ONE_JOB_PER_ITEM: SettingSpec = SettingSpec {
     key: ONE_JOB_PER_ITEM_KEY,
     page: SettingPage::Transfers,
-    kind: SettingKind::Bool { default: true },
+    kind: SettingKind::Bool { default: false },
     label: "setting.queue.one_job_per_item",
     help: "setting.queue.one_job_per_item.help",
     protected: false,

@@ -70,6 +70,7 @@ pub struct FileOps {
     pub bar: Vec<rc_engine::QueueEntry>,
     /// `queue.show_at_once` is off: the queue window lists the queue's lists alone.
     pub hide_at_once: bool,
+    escape_cancel_copy: bool,
     pub(super) queue_alert: super::queue_window::QueueAlert,
     /// `queue.total_speed` off: the queue window shows the selected job's speed alone.
     pub hide_total_speed: bool,
@@ -128,6 +129,11 @@ pub enum FileOpsMsg {
     Pause(JobId),
     Resume(JobId),
     Abort(JobId),
+    EscapeProgress(JobId),
+    AnswerCancelCopy {
+        progress: JobId,
+        cancel: bool,
+    },
     /// The job's progress window goes into the background bar, or comes back.
     Background(JobId),
     Foreground(JobId),
@@ -231,8 +237,10 @@ impl App {
             });
         }
         if let Some(job) = self.progress_job_with_keys() {
-            // F2 as in the copy dialog: the job goes on behind the window (RC-010-26).
-            if key("Escape") || key("F2") {
+            if key("Escape") {
+                return Some(self.escape_progress(job));
+            }
+            if key("F2") {
                 return Some(self.background_job(job));
             }
             return Some(Vec::new());
@@ -373,6 +381,10 @@ impl App {
                 return self.steer_all(job, |job| Command::OpsResume { job });
             }
             FileOpsMsg::Abort(job) => return self.steer_all(job, |job| Command::OpsCancel { job }),
+            FileOpsMsg::EscapeProgress(job) => return self.escape_progress(job),
+            FileOpsMsg::AnswerCancelCopy { progress, cancel } => {
+                return self.answer_cancel_copy(progress, cancel);
+            }
             FileOpsMsg::Background(job) => return self.background_job(job),
             FileOpsMsg::Foreground(job) => return self.foreground_job(job),
             FileOpsMsg::WalkProgress(id, back) => return floating::walk(id, back),
@@ -409,20 +421,7 @@ impl App {
                     .into_iter()
                     .collect();
             }
-            FileOpsMsg::Settings(settings) => {
-                self.file_ops.manual_properties_count = !settings.auto_count_sizes;
-                self.file_ops.hide_bar = !settings.bar;
-                self.file_ops.mkdir_blank = !settings.prefill;
-                self.file_ops.rename_inline = !settings.selection_dialog;
-                self.file_ops.strip_rows = Some(settings.rows);
-                self.file_ops.hide_at_once = !settings.at_once;
-                self.file_ops.queue_alert.muted = !settings.queue_sound;
-                self.file_ops.hide_total_speed = !settings.total_speed;
-                self.file_ops.hide_single_lane = settings.hide_single_lane;
-                self.file_ops.hide_device_hint = !settings.device_hint;
-                self.show_device_hints();
-                self.refresh_queue_window();
-            }
+            FileOpsMsg::Settings(settings) => self.apply_file_ops_settings(settings),
             FileOpsMsg::Compare(job) => return self.compare_question(job),
         }
         Vec::new()

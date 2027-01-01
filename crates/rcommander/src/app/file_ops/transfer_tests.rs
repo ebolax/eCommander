@@ -271,3 +271,52 @@ async fn f5_refuses_encrypted_and_multipart_archives_without_creating_a_job() {
         assert!(std::fs::read_dir(target.path()).unwrap().next().is_none());
     }
 }
+
+#[tokio::test]
+async fn copy_selection_is_one_job_unless_per_item_is_enabled() {
+    for split in [false, true] {
+        let source = tree(&[("folder/nested", "inside"), ("file", "outside")]);
+        let target = tree(&[]);
+        let mut h = Harness::open_with_db(source.path(), target.path()).await;
+        let engine = h.app.engine().clone();
+        if split {
+            engine
+                .dispatch(Command::SetSetting {
+                    key: rc_engine::settings::ONE_JOB_PER_ITEM_KEY.into(),
+                    value: serde_json::json!(true),
+                })
+                .await
+                .unwrap();
+        }
+        engine
+            .dispatch(Command::ToggleSelection {
+                panel: None,
+                names: vec!["folder".into(), "file".into()],
+            })
+            .await
+            .unwrap();
+        h.settle().await;
+        h.press("F5").await;
+        h.press("Enter").await;
+        let jobs = engine.ops().jobs();
+        assert_eq!(jobs.len(), if split { 2 } else { 1 });
+        if split {
+            assert!(jobs[0].batch.is_some());
+            assert_eq!(jobs[0].batch, jobs[1].batch);
+        }
+        for job in jobs {
+            let done =
+                tokio::time::timeout(std::time::Duration::from_secs(5), engine.ops().wait(job.id))
+                    .await
+                    .unwrap()
+                    .unwrap();
+            assert_eq!(done.state, rc_engine::JobState::Completed);
+        }
+        for (name, data) in [("folder/nested", "inside"), ("file", "outside")] {
+            assert_eq!(
+                std::fs::read_to_string(target.path().join(name)).unwrap(),
+                data
+            );
+        }
+    }
+}

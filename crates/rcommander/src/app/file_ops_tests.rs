@@ -225,3 +225,101 @@ async fn destination_wait_does_not_lock_the_main_window_or_open_a_question() {
     h.press("F5").await;
     assert!(h.app.file_ops.dialog.is_some());
 }
+
+#[tokio::test]
+async fn escape_confirmation_is_optional_and_scoped_to_the_focused_copy() {
+    let (_root, mut h, _) = active_copies().await;
+    let window = iced::window::Id::unique();
+    let kind = DialogWindow::Progress(1002);
+    let app = &mut h.app;
+    app.dialog_windows.opened(kind, window, Geometry::default());
+    app.dialog_windows.focus(window, true);
+    let escape = || Message::Key("Escape".parse().unwrap());
+    app.apply(escape());
+    assert!(app.file_ops.jobs.progress_job(1002).is_none());
+    app.foreground_job(1002);
+    app.on_file_ops(FileOpsMsg::Settings(strip::Stored {
+        escape_cancel_copy: true,
+        ..Default::default()
+    }));
+    let asking = |app: &App, id| {
+        app.file_ops
+            .jobs
+            .progress_job(id)
+            .unwrap()
+            .confirming_cancel
+    };
+    assert!(app.apply(escape()).is_empty());
+    assert!(asking(app, 1002));
+    assert!(!asking(app, 1001));
+    assert!(
+        app.file_ops_body(kind, crate::theme::tokens(false))
+            .is_some()
+    );
+    assert!(app.apply(escape()).is_empty());
+    assert!(!asking(app, 1002));
+    app.apply(escape());
+    assert!(
+        app.on_file_ops(FileOpsMsg::AnswerCancelCopy {
+            progress: 1002,
+            cancel: false
+        })
+        .is_empty()
+    );
+    assert!(!asking(app, 1002));
+    app.apply(escape());
+    app.apply(Message::Key("F2".parse().unwrap()));
+    assert!(app.file_ops.jobs.progress_job(1002).is_none());
+    app.foreground_job(1002);
+    assert!(!asking(app, 1002));
+    app.close_requested(window);
+    assert!(app.file_ops.jobs.progress_job(1002).is_none());
+    assert!(!asking(app, 1001));
+}
+
+#[tokio::test]
+async fn confirmed_escape_follows_the_copy_batch_and_ignores_stale_answers() {
+    let (_root, mut h, _) = active_copies().await;
+    let app = &mut h.app;
+    app.file_ops.escape_cancel_copy = true;
+    let jobs = &mut app.file_ops.jobs;
+    jobs.get_mut(1001).unwrap().snapshot.batch = Some(7);
+    for id in [1003, 1004] {
+        jobs.adopt(
+            snapshot(id, Some(7)),
+            PanelId::Left,
+            FollowUp::Refresh,
+            false,
+        );
+    }
+    let confirm = || FileOpsMsg::AnswerCancelCopy {
+        progress: 1001,
+        cancel: true,
+    };
+    assert!(app.on_file_ops(confirm()).is_empty());
+    assert!(app.on_file_ops(FileOpsMsg::EscapeProgress(1001)).is_empty());
+    app.file_ops.jobs.apply(
+        1001,
+        JobChange::Finished {
+            state: JobState::Completed,
+        },
+    );
+    let effects = app.on_file_ops(confirm());
+    let [Effect::Dispatch(_, commands)] = effects.as_slice() else {
+        panic!("expected cancellation")
+    };
+    assert!(matches!(
+        commands.as_slice(),
+        [
+            Command::OpsCancel { job: 1003 },
+            Command::OpsCancel { job: 1004 }
+        ]
+    ));
+    assert!(app.on_file_ops(confirm()).is_empty());
+    app.file_ops.jobs.get_mut(1002).unwrap().snapshot.kind = JobKind::Move {
+        sources: vec![VfsPath::local("/source/file")],
+        target: VfsPath::local("/target"),
+    };
+    app.on_file_ops(FileOpsMsg::EscapeProgress(1002));
+    assert!(app.file_ops.jobs.progress_job(1002).is_none());
+}

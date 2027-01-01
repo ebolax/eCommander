@@ -322,7 +322,10 @@ impl Widget<Message, Theme, Renderer> for Floating<'_> {
         {
             use keyboard::{Key, key::Named};
             let action = match key {
-                Key::Named(Named::Escape | Named::F2) if modifiers.is_empty() => {
+                Key::Named(Named::Escape) if modifiers.is_empty() => {
+                    Some(FileOpsMsg::EscapeProgress(card.job))
+                }
+                Key::Named(Named::F2) if modifiers.is_empty() => {
                     Some(FileOpsMsg::Background(card.job))
                 }
                 Key::Named(Named::Tab) if (*modifiers - keyboard::Modifiers::SHIFT).is_empty() => {

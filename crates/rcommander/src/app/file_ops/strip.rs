@@ -9,9 +9,9 @@ use iced::{
 use rc_engine::{
     Command, JobId, JobState, QueueEntry,
     settings::{
-        DEVICE_TRANSFER_HINT_KEY, FKEY_BAR_KEY, HIDE_SINGLE_LANE_KEY, MKDIR_PREFILL_KEY,
-        PROPERTIES_AUTO_COUNT_KEY, QUEUE_SOUND_KEY, RENAME_SELECTION_DIALOG_KEY, SHOW_AT_ONCE_KEY,
-        STRIP_ROWS_KEY, TOTAL_SPEED_KEY, stored_bool, stored_setting,
+        DEVICE_TRANSFER_HINT_KEY, ESCAPE_CANCEL_COPY_KEY, FKEY_BAR_KEY, HIDE_SINGLE_LANE_KEY,
+        MKDIR_PREFILL_KEY, PROPERTIES_AUTO_COUNT_KEY, QUEUE_SOUND_KEY, RENAME_SELECTION_DIALOG_KEY,
+        SHOW_AT_ONCE_KEY, STRIP_ROWS_KEY, TOTAL_SPEED_KEY, stored_bool, stored_setting,
     },
 };
 
@@ -61,6 +61,7 @@ pub struct Stored {
     pub rows: usize,
     /// `queue.show_at_once`: the queue window lists the jobs run at once.
     pub at_once: bool,
+    pub escape_cancel_copy: bool,
     pub auto_count_sizes: bool,
     pub queue_sound: bool,
     /// `queue.total_speed`: the queue window shows its running jobs' speed together.
@@ -82,6 +83,7 @@ impl Default for Stored {
             prefill: true,
             rows: DEFAULT_ROWS,
             at_once: true,
+            escape_cancel_copy: false,
             auto_count_sizes: true,
             queue_sound: true,
             total_speed: true,
@@ -99,6 +101,7 @@ pub fn concerns(key: &str) -> bool {
         MKDIR_PREFILL_KEY,
         STRIP_ROWS_KEY,
         SHOW_AT_ONCE_KEY,
+        ESCAPE_CANCEL_COPY_KEY,
         PROPERTIES_AUTO_COUNT_KEY,
         QUEUE_SOUND_KEY,
         TOTAL_SPEED_KEY,
@@ -118,18 +121,17 @@ pub enum All {
 }
 
 impl App {
-    /// The jobs of the bar, in the queue window's order: every unfinished one but the job in the
-    /// progress window.
+    /// A progress window represents the entire batch, even while it displays just one file.
+    /// Exclude all its jobs from both the bar and the background controls.
     pub(super) fn background(&self) -> Vec<&QueueEntry> {
         self.file_ops
             .bar
             .iter()
             .filter(|entry| {
-                !self
-                    .file_ops
-                    .jobs
-                    .foreground_jobs()
-                    .any(|job| job.id() == entry.job.id)
+                !self.file_ops.jobs.foreground_jobs().any(|job| {
+                    job.id() == entry.job.id
+                        || (entry.job.batch.is_some() && job.snapshot.batch == entry.job.batch)
+                })
             })
             .collect()
     }
@@ -190,6 +192,22 @@ impl App {
         vec![Effect::Dispatch(self.active, commands)]
     }
 
+    pub(super) fn apply_file_ops_settings(&mut self, settings: Stored) {
+        self.file_ops.escape_cancel_copy = settings.escape_cancel_copy;
+        self.file_ops.manual_properties_count = !settings.auto_count_sizes;
+        self.file_ops.hide_bar = !settings.bar;
+        self.file_ops.mkdir_blank = !settings.prefill;
+        self.file_ops.rename_inline = !settings.selection_dialog;
+        self.file_ops.strip_rows = Some(settings.rows);
+        self.file_ops.hide_at_once = !settings.at_once;
+        self.file_ops.queue_alert.muted = !settings.queue_sound;
+        self.file_ops.hide_total_speed = !settings.total_speed;
+        self.file_ops.hide_single_lane = settings.hide_single_lane;
+        self.file_ops.hide_device_hint = !settings.device_hint;
+        self.show_device_hints();
+        self.refresh_queue_window();
+    }
+
     /// Reads the function-key bar, whether F7 offers the name under the cursor, how many jobs
     /// the background bar lists, whether the queue window lists the jobs run at once, whether it
     /// shows their speed together, whether it leaves out a lane column all its jobs share,
@@ -206,6 +224,7 @@ impl App {
                 let switches = [
                     (&mut stored.bar, FKEY_BAR_KEY),
                     (&mut stored.prefill, MKDIR_PREFILL_KEY),
+                    (&mut stored.escape_cancel_copy, ESCAPE_CANCEL_COPY_KEY),
                     (&mut stored.at_once, SHOW_AT_ONCE_KEY),
                     (&mut stored.auto_count_sizes, PROPERTIES_AUTO_COUNT_KEY),
                     (&mut stored.queue_sound, QUEUE_SOUND_KEY),

@@ -43,7 +43,7 @@ use crate::{
     CopyLinks, Failure, OpsError,
     copy_dirs::{DirDone, DirOutcome, DirectoryTargets, OpenLink, subtree_end},
     links::{LinkDone, is_dir_link},
-    name::{check_target, keeps_windows_rules},
+    name::check_target,
     resume::Placement,
     runner::{Runner, Step, Stop, attempt},
     staging::{Resolved, is_resumable, is_staged, open_part, remove_leftover, replace_by_rename},
@@ -223,8 +223,7 @@ impl Runner {
             );
         }
         // Names out of an archive are judged as unpacking judges them, everywhere (RC-080-12).
-        let strict = keeps_windows_rules(&target.backend)
-            || matches!(self.src_id, BackendId::Archive { .. });
+        let strict = matches!(self.src_id, BackendId::Archive { .. });
         for (at, item) in items.iter().enumerate() {
             self.close_links(&mut open, &mut dirs, at);
             if subtrees.skipped(at) {
@@ -246,8 +245,6 @@ impl Runner {
             }
             let before = (!paired.is_empty()).then(|| self.counts());
             let mut to = targets.path(&target.path, item);
-            // On a local Windows folder every name keeps Windows' rules, the sources' own too: a
-            // listed `a:b` is no stream there, `con` no device (RC-080-12).
             let named = || check_target(&item.rel, strict).map_err(Step::from);
             if attempt!(self, &on_target(&to), named()).is_none() {
                 let (files, bytes) = subtrees.give_up(at);

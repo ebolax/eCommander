@@ -5,9 +5,7 @@
 //! then takes the job's snapshot from the queue, so nothing it asked in the meantime is lost.
 //! Jobs of other callers (an agent's) are not followed: they answer their questions in advance.
 //!
-//! The progress window's total covers the whole operation, as in Total Commander (RC-010-07):
-//! every job of the batch, the finished ones remembered here until the last one is over, with
-//! its speed, time left and time since the start measured over the batch (`pace.rs`).
+//! Totals and pace include finished jobs until the whole operation ends.
 
 use std::{collections::BTreeSet, time::Instant};
 
@@ -29,6 +27,7 @@ pub struct Tracked {
     pub foreground: bool,
     /// Stable window identity as a multi-file operation advances through its batch.
     pub progress_id: JobId,
+    pub confirming_cancel: bool,
     pub snapshot: JobSnapshot,
     pub speed_draft: String,
     /// "Skip all" was answered to a failing file: later ones are skipped without asking.
@@ -119,6 +118,7 @@ impl Jobs {
             follow,
             foreground,
             progress_id: snapshot.id,
+            confirming_cancel: false,
             speed_draft: super::speed::draft(snapshot.options.speed_limit_kbps),
             snapshot,
             skip_errors: false,
@@ -298,8 +298,7 @@ impl Jobs {
             .find(|job| job.progress_id == progress_id)
     }
 
-    /// The jobs the window follows outside the progress window; the background bar shows the
-    /// queue's own (`strip.rs`).
+    /// Tracked jobs without their own progress window.
     #[cfg(test)]
     pub fn background(&self) -> impl Iterator<Item = &Tracked> {
         self.list.iter().filter(|job| !job.foreground)
@@ -388,6 +387,7 @@ impl Jobs {
         {
             next.foreground = true;
             next.progress_id = done.progress_id;
+            next.confirming_cancel = done.confirming_cancel;
             next.speed_draft.clone_from(&done.speed_draft);
         }
     }
@@ -451,6 +451,7 @@ impl Jobs {
             .map_or(id, |job| job.progress_id);
         for job in &mut self.list {
             if job.id() == id {
+                job.confirming_cancel = false;
                 job.foreground = foreground;
                 if foreground {
                     job.progress_id = progress_id;

@@ -662,11 +662,11 @@ verification or metadata work remains. Native copies flush each 8 MiB to bound p
 writes. Actual filesystem sync uses the longer, finite timeout; ordinary transfer silence still
 uses the short request timeout.
 
-Fresh local copies of at least 1 MiB can use APFS copy-on-write cloning when both locations
-are on a supporting filesystem. The files remain independent when edited. Cloning can be
+Fresh local copies of at least 8 MiB can use copy-on-write cloning when both locations
+are on the same APFS volume. The files remain independent when edited. Cloning can be
 very fast because it initially shares data blocks; it does not measure physical disk-write
 throughput. Unsupported filesystems, source files with custom extended attributes or flags,
-verified copies and transfers continued from partial files use the existing buffered stream.
+verified copies, speed-limited transfers and resumed copies use the buffered stream.
 Source metadata is not silently adopted by the fast path: destination creation time and the
 **Keep timestamps and permissions** option retain the behavior described above. A successful
 clone may complete its progress bar immediately.
@@ -677,8 +677,21 @@ the **Pause/Resume**, **Background** and **Cancel** buttons in Copying/Moving. E
 activates a focused button. Tab in the main file panels keeps its panel-switching behavior;
 Ctrl+Tab and other modified shortcuts keep their existing actions.
 
-Sending a running operation to **Background** (button, F2 or Escape in its progress window)
-hides the progress window and lets it continue without opening or raising Queue.
+By default, copying, moving or deleting a selection creates one queue job.
+Enable **Settings > Transfers > One queue job per file or folder** to manage items
+individually in Queue. If you previously saved this option, eCommander keeps your choice.
+Either way, one progress window covers the entire selection. None of its jobs appear
+in the background bar while that window is open.
+
+**Background**, F2 and the close button hide the progress window and let the operation
+continue without opening or raising Queue. Escape does the same by default.
+
+Enable **Settings > Transfers > Cancel the copy with Escape** to have Escape ask
+**Cancel this copy?** in the focused copy progress window or floating card.
+Copying continues while you decide. Choose **Cancel copy** to cancel the entire
+operation, including any remaining files. Choose **Keep copying** or press Escape
+again to dismiss the question. Other operations are unaffected.
+
 The bottom background bar shows a live progress bar and percentage even when collapsed.
 For multiple unfinished jobs it combines their progress by bytes, or by file count when
 there are no byte totals (such as moving items to Trash). `~` marks estimated progress
@@ -1637,14 +1650,14 @@ scripts/release.sh --dry-run
 ```
 
 Packages go directly into `artifacts/ecommander-<version>-macos-aarch64/`.
-For example, version 1.1.8 produces the following files. GitHub releases and
+For example, version 1.1.9 produces the following files. GitHub releases and
 asset replacements use the DMG and ZIP from this same directory.
 
 ```text
-artifacts/ecommander-1.1.8-macos-aarch64/
+artifacts/ecommander-1.1.9-macos-aarch64/
 ├── eCommander.app
-├── ecommander-1.1.8-macos-aarch64.dmg
-└── ecommander-1.1.8-macos-aarch64.zip
+├── ecommander-1.1.9-macos-aarch64.dmg
+└── ecommander-1.1.9-macos-aarch64.zip
 ```
 
 | Output | Contents |

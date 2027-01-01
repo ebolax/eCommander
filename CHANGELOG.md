@@ -2,6 +2,37 @@
 
 Notable changes to eCommander are documented here.
 
+## 1.1.9 - 2027-01-01
+
+### Added
+
+- **Settings > Transfers > Cancel the copy with Escape** is off by default.
+  Turn it on to have Escape ask **Cancel this copy?** in the focused copy
+  progress window. Copying continues while you decide. Choose **Cancel copy**
+  to stop the operation, or **Keep copying** to dismiss the question.
+  F2 and the close button still send the operation to the background.
+
+### Changed
+
+- Copying, moving or deleting a selection now creates one queue job by default.
+  To manage items individually, enable **Settings > Transfers > One queue job
+  per file or folder**. Existing saved preferences are preserved.
+- Raised the minimum file size for APFS cloning from 1 MiB to 8 MiB after
+  local tests showed that buffered copying was faster for smaller files.
+  Copies below 8 MiB now use separate storage from the start.
+
+### Fixed
+
+- When a selection has one queue job per item, the background bar no longer
+  lists the remaining items while their progress window is open. Background
+  controls now leave the entire foreground operation alone.
+
+### Maintenance
+
+- Removed obsolete Windows-specific checks and comments from the copy path.
+  Added tests for the cloning threshold, queue grouping and Escape confirmation.
+  The archive name validation test now uses a real ZIP file.
+
 ## 1.1.8 - 2026-12-30
 
 ### Changed

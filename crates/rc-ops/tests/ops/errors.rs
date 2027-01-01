@@ -401,21 +401,32 @@ async fn listed_names_that_lead_out_of_their_folder_fail_and_write_nothing() {
 /// stored `con`, `report.` or `notes:x` fails with `invalid_name`, everything else is copied.
 #[tokio::test]
 async fn names_out_of_an_archive_are_judged_as_unpacking_judges_them() {
-    let harness = Harness::start();
-    let archive = BackendId::Archive {
-        outer: Box::new(mem(9, "/a.zip")),
-        format: rc_vfs::ArchiveFormat::Zip,
-    };
-    let inside = harness.memory_as(archive.clone());
-    for name in [
-        "/con",
-        "/report.",
-        "/dir/notes:x",
-        "/dir/kept.txt",
-        "/ok.txt",
-    ] {
-        write(&inside, name, b"x").await;
+    use rc_vfs::{ArchiveFs, ArchiveSettings, LocalFs, VfsPath};
+    use std::io::Write;
+    use zip::{ZipWriter, write::SimpleFileOptions};
+
+    // Only an archive backend can authorize panel copies before name validation.
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("a.zip");
+    let mut zip = ZipWriter::new(std::fs::File::create(&path).unwrap());
+    for name in ["con", "report.", "dir/notes:x", "dir/kept.txt", "ok.txt"] {
+        zip.start_file(name, SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"x").unwrap();
     }
+    zip.finish().unwrap();
+    let inside = ArchiveFs::open(Arc::new(LocalFs), &path, ArchiveSettings::default())
+        .await
+        .unwrap()
+        .unwrap();
+    let archive = BackendId::Archive {
+        outer: Box::new(VfsPath::local(&path)),
+        format: inside.format(),
+    };
+    let harness = Harness::start();
+    harness.local();
+    harness
+        .queue
+        .register(archive.clone(), Backend::new(Arc::new(inside)));
     let two = harness.memory(2);
     two.mkdir(Path::new("/dst"), true).await.expect("mkdir");
     let sources = ["/con", "/report.", "/dir", "/ok.txt"].map(|path| rc_vfs::VfsPath {

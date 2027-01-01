@@ -370,7 +370,7 @@ pub(super) fn progress_card<'a>(
             Some(wrap(FileOpsMsg::Pause(id))),
         )
     };
-    // No primary: Enter has no action in a progress window, Escape and F2 send it to the background.
+    // Enter alone must never cancel a running transfer.
     let buttons = layout::button_row(
         None,
         [
@@ -411,6 +411,31 @@ pub(super) fn progress_card<'a>(
         .spacing(12),
     ]
     .spacing(10);
+    if job.confirming_cancel {
+        let answer = |cancel| {
+            Some(wrap(FileOpsMsg::AnswerCancelCopy {
+                progress: job.progress_id,
+                cancel,
+            }))
+        };
+        let choices = layout::button_row(
+            Some(layout::primary_button(
+                t!("ops.keep_copying"),
+                answer(false),
+            )),
+            [layout::secondary_button(
+                t!("ops.cancel_copy"),
+                answer(true),
+            )],
+            [],
+        );
+        return (
+            title.into(),
+            body.push(fit::line(t!("ops.confirm_cancel_copy")).font(theme::UI_FONT_STRONG))
+                .push(choices)
+                .into(),
+        );
+    }
     if job.is_copy() {
         body = body.push(super::speed::field(job, tokens));
     }

@@ -9,9 +9,8 @@
 //! The keys: a file operation's window has them before the other dialogs while no other modal
 //! dialog's window has the keyboard ([`App::file_ops_first`]); of its windows the question has
 //! them but while the dialog's or the progress window has the keyboard
-//! ([`App::job_question_has_keys`]). So Escape, F10 and the title bar's X do what Escape does in
-//! that window: in the question's they cancel the question, in the dialog's they close the
-//! dialog, in the progress window they send the job to the background.
+//! ([`App::job_question_has_keys`]). Escape can ask to cancel a copy. Closing a progress window
+//! always sends its operation to the background.
 
 use rc_engine::Question;
 

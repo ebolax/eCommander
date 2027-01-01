@@ -415,6 +415,13 @@ impl App {
             Some(DialogWindow::Queue) => {
                 return self.on_queue(super::queue_window::QueueMsg::Close);
             }
+            // Closing a progress window always backgrounds it, regardless of the Escape setting.
+            Some(DialogWindow::Progress(progress)) => {
+                if let Some(job) = self.file_ops.jobs.progress_job(progress) {
+                    return self.on_file_ops(super::file_ops::FileOpsMsg::Background(job.id()));
+                }
+                return Vec::new();
+            }
             // Escape in that window, the top layer first: a question in the dialog, a running
             // search, then the dialog. Clicking the X gives the window the keyboard anyway.
             Some(_) => {

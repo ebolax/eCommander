@@ -216,3 +216,32 @@ async fn show_on_second_background_row_restores_only_that_operation() {
     assert!(!h.app.file_ops.jobs.get(1001).unwrap().foreground);
     assert!(h.app.file_ops.jobs.get(1002).unwrap().foreground);
 }
+
+#[tokio::test]
+async fn foreground_batch_stays_out_of_the_bar_until_backgrounded() {
+    use crate::app::file_ops::tests::active_copies;
+    let (_root, mut h, _) = active_copies().await;
+    let app = &mut h.app;
+    app.file_ops.jobs.get_mut(1001).unwrap().snapshot.batch = Some(7);
+    for id in [1001, 1002, 1003] {
+        let mut row = entry(id, copy(), Progress::default());
+        if id != 1002 {
+            row.job.batch = Some(7);
+        }
+        app.file_ops.bar.push(row);
+    }
+    let visible = |app: &App| {
+        app.background()
+            .iter()
+            .map(|row| row.job.id)
+            .collect::<Vec<_>>()
+    };
+    assert!(visible(app).is_empty());
+    app.background_job(1002);
+    assert_eq!(visible(app), [1002]);
+    app.foreground_job(1002);
+    app.background_job(1001);
+    assert_eq!(visible(app), [1001, 1003]);
+    app.foreground_job(1001);
+    assert!(visible(app).is_empty());
+}

@@ -58,6 +58,36 @@ impl App {
         ))
     }
 
+    pub(super) fn escape_progress(&mut self, id: JobId) -> Vec<Effect> {
+        let Some(job) = self.file_ops.jobs.get_mut(id).filter(|job| job.foreground) else {
+            return Vec::new();
+        };
+        if job.confirming_cancel || (self.file_ops.escape_cancel_copy && job.is_copy()) {
+            job.confirming_cancel = !job.confirming_cancel;
+            return Vec::new();
+        }
+        self.background_job(id)
+    }
+
+    // The current file may have finished while the user was deciding.
+    pub(super) fn answer_cancel_copy(&mut self, progress: JobId, cancel: bool) -> Vec<Effect> {
+        let Some(job) = self
+            .file_ops
+            .jobs
+            .progress_job(progress)
+            .filter(|job| job.confirming_cancel)
+        else {
+            return Vec::new();
+        };
+        let id = job.id();
+        self.file_ops.jobs.get_mut(id).unwrap().confirming_cancel = false;
+        if cancel {
+            self.steer_all(id, |job| Command::OpsCancel { job })
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Dismiss the progress window while its operation continues in the background.
     pub(super) fn background_job(&mut self, job: JobId) -> Vec<Effect> {
         if !self

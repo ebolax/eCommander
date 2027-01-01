@@ -15,8 +15,8 @@ use rc_vfs::{BackendId, CopyWatch, LocalFs, Vfs, VfsError, VfsPath};
 
 use crate::support::{Harness, payload};
 
-/// Above the size from which a file takes the system's copy (1 MiB).
-const SIZE: usize = 3 << 20;
+/// Exercise the native path at its lower boundary.
+const SIZE: usize = 8 << 20;
 
 /// `root/src/big.bin` of [`SIZE`] bytes with an old modification time.
 fn source(root: &Path) -> PathBuf {
@@ -73,6 +73,35 @@ fn last_bytes(harness: &Harness, job: JobId) -> Option<u64> {
             JobChange::Progress { progress } => Some(progress.bytes_done),
             _ => None,
         })
+}
+
+#[tokio::test]
+async fn just_below_the_clone_threshold_streams_without_a_native_attempt() {
+    struct StreamOnly(LocalFs);
+    #[async_trait]
+    impl rc_vfs::testing::Forward for StreamOnly {
+        fn inner(&self) -> &dyn Vfs {
+            &self.0
+        }
+        async fn copy_file(&self, _: &Path, _: &Path, _: Arc<CopyWatch>) -> rc_vfs::Result<u64> {
+            panic!("small files must bypass the native copy");
+        }
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("small.bin");
+    let data = payload(SIZE - 1, 5);
+    fs::write(&file, &data).unwrap();
+    let harness = Harness::start();
+    harness.queue.register(
+        BackendId::Local,
+        Backend::new(Arc::new(StreamOnly(LocalFs::new()))),
+    );
+    let target = root.path().join("out");
+    let done = harness.run(copy(&file, &target, false)).await;
+    assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
+    assert_eq!(done.progress.bytes_done, data.len() as u64);
+    assert_eq!(fs::read(target.join("small.bin")).unwrap(), data);
 }
 
 #[tokio::test]
@@ -317,7 +346,7 @@ async fn speed_limit_paces_large_local_files_even_without_verification() {
     harness.local();
     let target = root.path().join("limited");
     let mut spec = copy(&file, &target, false);
-    spec.options.speed_limit_kbps = std::num::NonZeroU32::new(6144);
+    spec.options.speed_limit_kbps = std::num::NonZeroU32::new((SIZE / 512) as u32);
     let start = std::time::Instant::now();
     let done = harness.run(spec).await;
     assert_eq!(done.state, JobState::Completed, "{:?}", done.failures);
